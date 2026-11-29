@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
+  "type": "golem_logix:saturator",
+  "ingredient": {
+    "tag": "minecraft:coals"
+  },
+  "result": {
+    "id": "thaumaturge:alumentum",
+    "count": 1
+  },
+  "source": 3500,
+  "ticks": 140
+}

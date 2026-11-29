@@ -40,6 +40,10 @@ public class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("cryo_mixer", () ->
                     BlockEntityType.Builder.of(com.golemlogix.blockentity.CryoMixerBlockEntity::new, ModBlocks.CRYO_MIXER.get()).build(null));
 
+    public static final Supplier<BlockEntityType<CryoPumpBlockEntity>> CRYO_PUMP =
+            BLOCK_ENTITY_TYPES.register("cryo_pump", () ->
+                    BlockEntityType.Builder.of(CryoPumpBlockEntity::new, ModBlocks.CRYO_PUMP.get()).build(null));
+
     public static final Supplier<BlockEntityType<com.golemlogix.blockentity.TelegraphBlockEntity>> TELEGRAPH =
             BLOCK_ENTITY_TYPES.register("cryo_source_telegraph", () ->
                     BlockEntityType.Builder.of(com.golemlogix.blockentity.TelegraphBlockEntity::new, ModBlocks.CRYO_SOURCE_TELEGRAPH.get()).build(null));

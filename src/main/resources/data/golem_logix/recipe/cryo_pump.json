@@ -1,0 +1,44 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "ars_nouveau"
+      }
+    },
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "neovitae"
+      }
+    },
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "thaumaturge"
+      }
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "G": { "tag": "c:glass_blocks" },
+    "F": { "item": "golem_logix:flattened_cryo_substrate" },
+    "B": { "item": "minecraft:bucket" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "M": { "item": "golem_logix:flattened_copper_matrix" }
+  },
+  "pattern": [
+    "CGC",
+    "FBF",
+    "IMI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "golem_logix:cryo_pump"
+  }
+}

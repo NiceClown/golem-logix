@@ -1620,8 +1620,8 @@ public class GolemGameTests {
             GolemNetwork n = net(helper, ORIGIN);
             helper.assertTrue(n.hasCore(), "core");
             if (!com.golemlogix.system.SourceHelper.sourceRequired()) {
-                // without Ars Nouveau the network works for free
-                helper.assertTrue(n.isOnline(), "without Ars Nouveau the network needs no Source");
+                // when requireSource config is false the network works without Source
+                helper.assertTrue(n.isOnline(), "with requireSource=false the network needs no Source");
                 helper.succeed();
                 return;
             }
@@ -2280,10 +2280,23 @@ public class GolemGameTests {
                         String id = e.get("id").getAsString();
                         // an entry about another mod's integration names that mod's items: they exist only when it is installed
                         String requires = e.has("requires") ? e.get("requires").getAsString() : "";
-                        boolean items = requires.isEmpty() || "no_source_mod".equals(requires);
+                        boolean items = requires.isEmpty();
                         if (!items) {
                             for (String mod : requires.split("\\|")) {
-                                if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
+                                if (mod.isEmpty()) {
+                                    continue;
+                                }
+                                if ("no_source_mod".equals(mod)) {
+                                    if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("no_copper_golem".equals(mod)) {
+                                    if (!com.golemlogix.system.SourceHelper.hasCopperGolemMod()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if (net.neoforged.fml.ModList.get().isLoaded(mod)) {
                                     items = true;
                                     break;
                                 }
@@ -2307,8 +2320,11 @@ public class GolemGameTests {
                             var page = pe.getAsJsonObject();
                             String type = page.get("type").getAsString();
                             String when = page.has("when") ? page.get("when").getAsString() : "";
-                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one", "no_source_mod").contains(when),
+                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one", "no_source_mod", "no_copper_golem").contains(when),
                                     "entry " + id + ": bad page condition " + when);
+                            boolean pageItems = items
+                                    && (!"no_source_mod".equals(when) || !com.golemlogix.system.SourceHelper.hasSourceProviderMod())
+                                    && (!"no_copper_golem".equals(when) || !com.golemlogix.system.SourceHelper.hasCopperGolemMod());
                             sig.append(type).append(page.has("recipe") ? page.get("recipe").getAsString() : "")
                                     .append(page.has("texture") ? page.get("texture").getAsString() : "")
                                     .append(page.has("layer") ? page.get("layer").getAsString() : "")
@@ -2324,7 +2340,7 @@ public class GolemGameTests {
                                     sig.append(t.getAsJsonObject().get("id").getAsString()).append("+");
                                 }
                             }
-                            if (page.has("recipe") && items) {
+                            if (page.has("recipe") && pageItems) {
                                 ResourceLocation rid = ResourceLocation.parse(page.get("recipe").getAsString());
                                 helper.assertTrue(server.getRecipeManager().byKey(rid).isPresent(), "entry " + id + ": unknown recipe " + rid);
                             }
@@ -2337,14 +2353,14 @@ public class GolemGameTests {
                                 checkItem(helper, page.get("result").getAsString(), id + " result");
                             }
                             for (String key : new String[]{"inputs", "outputs"}) {
-                                if (page.has(key) && items) {
+                                if (page.has(key) && pageItems) {
                                     for (var s : page.getAsJsonArray(key)) {
                                         checkItem(helper, s.getAsString(), id + " " + key);
                                     }
                                 }
                             }
                             for (String key : new String[]{"station", "item"}) {
-                                if (page.has(key) && items) {
+                                if (page.has(key) && pageItems) {
                                     checkItem(helper, page.get(key).getAsString(), id + " " + key);
                                 }
                             }
@@ -2623,7 +2639,7 @@ public class GolemGameTests {
             if (com.golemlogix.system.SourceHelper.sourceRequired()) {
                 helper.assertTrue(b.getSource() == 0, "isolated saturator stays empty, got " + b.getSource());
             } else {
-                helper.assertTrue(b.getSource() > 0, "without Ars Nouveau the saturator fills for free, got " + b.getSource());
+                helper.assertTrue(b.getSource() > 0, "with requireSource=false the saturator fills without a jar, got " + b.getSource());
             }
             // the pipe sees only the "central box": the port has a sleeve, the wing next to it does not
             var pipe = helper.getBlockState(new BlockPos(9, 1, 8));
@@ -3097,9 +3113,15 @@ public class GolemGameTests {
      */
     @GameTest(template = T, timeoutTicks = 20)
     public static void copperBootstrapKnowsGolems(GameTestHelper helper) {
-        boolean golem = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.withDefaultNamespace("copper_golem"));
+        boolean golem = com.golemlogix.system.SourceHelper.hasCopperGolemMod();
+        boolean chilled = helper.getLevel().getServer().getRecipeManager()
+                .byKey(ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "chilled_copper_golem"))
+                .isPresent();
         boolean stuck = com.golemlogix.event.CopperBootstrap.firstMatrixImpossible(helper.getLevel().getServer());
-        helper.assertTrue(stuck == !golem, "stuck " + stuck + " although a copper golem is " + (golem ? "there" : "missing"));
+        helper.assertTrue(chilled == !golem,
+                "chilled_copper_golem recipe presence (" + chilled + ") must match !hasCopperGolemMod (" + !golem + ")");
+        helper.assertTrue(stuck == (!golem && !chilled),
+                "stuck " + stuck + " although copper golem=" + golem + " chilled=" + chilled);
         helper.succeed();
     }
 

@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
+  "type": "golem_logix:saturator",
+  "ingredient": {
+    "item": "minecraft:glowstone_dust"
+  },
+  "result": {
+    "id": "thaumaturge:nitor_yellow",
+    "count": 1
+  },
+  "source": 4000,
+  "ticks": 140
+}

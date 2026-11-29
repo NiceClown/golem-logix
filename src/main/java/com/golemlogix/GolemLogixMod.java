@@ -56,6 +56,7 @@ public class GolemLogixMod {
         ModMenus.MENUS.register(modEventBus);
         ModRecipes.SERIALIZERS.register(modEventBus);
         ModRecipes.TYPES.register(modEventBus);
+        ModRecipes.CONDITION_CODECS.register(modEventBus);
         ModSounds.SOUND_EVENTS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         ModTriggers.TRIGGERS.register(modEventBus);

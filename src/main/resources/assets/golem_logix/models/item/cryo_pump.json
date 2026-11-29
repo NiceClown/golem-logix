@@ -1,0 +1,314 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "display": {
+    "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.625, 0.625, 0.625]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.32, 0.32, 0.32]},
+    "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [0.55, 0.55, 0.55]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
+    "firstperson_righthand": {"rotation": [0, 135, 0], "translation": [0, 0.5, 0], "scale": [0.42, 0.42, 0.42]},
+    "firstperson_lefthand": {"rotation": [0, 135, 0], "translation": [0, 0.5, 0], "scale": [0.42, 0.42, 0.42]}
+  },
+  "textures": {
+    "particle": "minecraft:block/nether_bricks",
+    "brick": "minecraft:block/nether_bricks",
+    "copper": "golem_logix:block/tank_copper",
+    "brass": "golem_logix:block/tank_brass",
+    "iron": "golem_logix:block/tank_iron",
+    "glass": "golem_logix:block/tank_glass",
+    "gauge": "golem_logix:block/tank_gauge",
+    "water": "golem_logix:block/conduit_blue",
+    "rune": "golem_logix:block/conduit_ice",
+    "dark": "golem_logix:block/sat_dark"
+  },
+  "elements": [
+    {
+      "name": "plinth_base",
+      "from": [1, 0, 1],
+      "to": [15, 4.5, 15],
+      "faces": {
+        "north": {"texture": "#brick"},
+        "south": {"texture": "#brick"},
+        "east": {"texture": "#brick"},
+        "west": {"texture": "#brick"},
+        "up": {"texture": "#iron"},
+        "down": {"texture": "#brick"}
+      }
+    },
+    {
+      "name": "plinth_trim",
+      "from": [0.5, 4.5, 0.5],
+      "to": [15.5, 5.6, 15.5],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#iron"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "front_rune_strip",
+      "from": [2, 1.4, 0.8],
+      "to": [14, 2.7, 1.1],
+      "faces": {
+        "north": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "east": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "west": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "up": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "down": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}}
+      }
+    },
+    {
+      "name": "front_gauge_bezel",
+      "from": [5.6, 2.4, 0.45],
+      "to": [10.4, 6.6, 1.1],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "front_gauge_face",
+      "from": [6.3, 3.1, 0.35],
+      "to": [9.7, 5.9, 0.5],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#gauge"}
+      }
+    },
+    {
+      "name": "intake_collar",
+      "from": [4.5, 1.5, 14.5],
+      "to": [11.5, 8.5, 16],
+      "faces": {
+        "north": {"texture": "#copper"},
+        "south": {"texture": "#copper"},
+        "east": {"texture": "#copper"},
+        "west": {"texture": "#copper"},
+        "up": {"texture": "#copper"},
+        "down": {"texture": "#copper"}
+      }
+    },
+    {
+      "name": "intake_grate",
+      "from": [5.6, 2.6, 15.85],
+      "to": [10.4, 7.4, 16.05],
+      "faces": {
+        "south": {"texture": "#dark"}
+      }
+    },
+    {
+      "name": "chamber_cap_bottom",
+      "from": [1.5, 5.6, 2],
+      "to": [8.5, 6.6, 11.5],
+      "faces": {
+        "north": {"texture": "#copper"},
+        "south": {"texture": "#copper"},
+        "east": {"texture": "#copper"},
+        "west": {"texture": "#copper"},
+        "up": {"texture": "#copper"},
+        "down": {"texture": "#copper"}
+      }
+    },
+    {
+      "name": "chamber_cap_top",
+      "from": [1.5, 13.5, 2],
+      "to": [8.5, 14.8, 11.5],
+      "faces": {
+        "north": {"texture": "#copper"},
+        "south": {"texture": "#copper"},
+        "east": {"texture": "#copper"},
+        "west": {"texture": "#copper"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#copper"}
+      }
+    },
+    {
+      "name": "chamber_post_nw",
+      "from": [1.5, 6.6, 2],
+      "to": [2.4, 13.5, 2.9],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#iron"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"}
+      }
+    },
+    {
+      "name": "chamber_post_ne",
+      "from": [7.6, 6.6, 2],
+      "to": [8.5, 13.5, 2.9],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#iron"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"}
+      }
+    },
+    {
+      "name": "chamber_post_sw",
+      "from": [1.5, 6.6, 10.6],
+      "to": [2.4, 13.5, 11.5],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#iron"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"}
+      }
+    },
+    {
+      "name": "chamber_post_se",
+      "from": [7.6, 6.6, 10.6],
+      "to": [8.5, 13.5, 11.5],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#iron"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"}
+      }
+    },
+    {
+      "name": "chamber_glass",
+      "from": [2.1, 6.6, 2.6],
+      "to": [7.9, 13.5, 10.9],
+      "faces": {
+        "north": {"texture": "#glass"},
+        "south": {"texture": "#glass"},
+        "east": {"texture": "#glass"},
+        "west": {"texture": "#glass"}
+      }
+    },
+    {
+      "name": "chamber_water_fill",
+      "from": [2.5, 6.7, 3.0],
+      "to": [7.5, 11.6, 10.5],
+      "faces": {
+        "north": {"texture": "#water"},
+        "south": {"texture": "#water"},
+        "east": {"texture": "#water"},
+        "west": {"texture": "#water"},
+        "up": {"texture": "#rune", "neoforge_data": {"block_light": 10, "sky_light": 10}}
+      }
+    },
+    {
+      "name": "chamber_frost_crystal",
+      "from": [4.0, 10.8, 5.6],
+      "to": [6.0, 12.8, 7.6],
+      "faces": {
+        "north": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "south": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "east": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "west": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "up": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}},
+        "down": {"texture": "#rune", "neoforge_data": {"block_light": 14, "sky_light": 14}}
+      }
+    },
+    {
+      "name": "pump_cylinder",
+      "from": [9.6, 5.6, 3.4],
+      "to": [14.4, 12.2, 9.6],
+      "faces": {
+        "north": {"texture": "#copper"},
+        "south": {"texture": "#copper"},
+        "east": {"texture": "#copper"},
+        "west": {"texture": "#copper"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#copper"}
+      }
+    },
+    {
+      "name": "pump_band_low",
+      "from": [9.3, 6.8, 3.1],
+      "to": [14.7, 7.8, 9.9],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "pump_band_high",
+      "from": [9.3, 10.8, 3.1],
+      "to": [14.7, 11.8, 9.9],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "pump_connector_pipe",
+      "from": [8.4, 8.2, 5.6],
+      "to": [9.7, 9.8, 7.4],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "piston_rod",
+      "from": [11.2, 12.2, 5.7],
+      "to": [12.8, 15.2, 7.3],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "outlet_flange",
+      "from": [3.8, 14.8, 5.55],
+      "to": [6.2, 15.35, 7.95],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "outlet_spigot",
+      "from": [4.2, 15.35, 5.95],
+      "to": [5.8, 16.0, 7.55],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#rune", "neoforge_data": {"block_light": 12, "sky_light": 12}},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "pump_lever_handle",
+      "from": [9.4, 14.5, 5.5],
+      "to": [14.8, 15.8, 7.5],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#iron"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#iron"},
+        "down": {"texture": "#iron"}
+      }
+    }
+  ]
+}

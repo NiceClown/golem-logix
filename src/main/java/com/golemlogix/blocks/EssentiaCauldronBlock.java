@@ -119,9 +119,15 @@ public class EssentiaCauldronBlock extends Block implements EntityBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        if (!level.isClientSide() && state.getValue(SECTION) == 0 && oldState.is(this)) {
-            level.invalidateCapabilities(pos);
-            ThaumaturgeCompat.refreshAdjacentTubes(level, pos);
+        if (!level.isClientSide() && state.getValue(SECTION) == 0) {
+            if (oldState.is(this)) {
+                level.invalidateCapabilities(pos);
+                ThaumaturgeCompat.refreshAdjacentTubes(level, pos);
+            } else if (level.getBlockState(pos.above()).isAir()) {
+                // Supports multiblock rituals (e.g. Salis Mundus) that clear the upper block and place section=0 directly.
+                VerticalMultiblock.placeAbove(level, pos, state, SECTION, HEIGHT);
+                ThaumaturgeCompat.refreshAdjacentTubes(level, pos);
+            }
         }
     }
 

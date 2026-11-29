@@ -39,6 +39,7 @@ public class GolemLogixClientEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.CRYO_JAR.get(), CryoJarRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.DISTILLATION_TOWER.get(), DistillationTowerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRYO_MIXER.get(), CryoMixerRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.CRYO_PUMP.get(), CryoPumpRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STOCK_MANOMETER.get(), StockManometerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STOCK_REQUESTER.get(), StockRequesterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRYO_DIODE.get(), CryoDiodeRenderer::new);
@@ -95,6 +96,7 @@ public class GolemLogixClientEvents {
         event.register(ModMenus.MAINFRAME.get(), MainframeScreen::new);
         event.register(ModMenus.DISTILLATION_TOWER.get(), DistillationTowerScreen::new);
         event.register(ModMenus.CRYO_MIXER.get(), CryoMixerScreen::new);
+        event.register(ModMenus.CRYO_PUMP.get(), CryoPumpScreen::new);
         event.register(ModMenus.CARD_CATALOG.get(), CardCatalogScreen::new);
         event.register(ModMenus.CONCENTRATOR.get(), ConcentratorScreen::new);
         event.register(ModMenus.TELEGRAPH.get(), TelegraphScreen::new);
@@ -150,6 +152,7 @@ public class GolemLogixClientEvents {
             CryoMainframeRenderer.clearBaked();
             VisCondenserRenderer.clearBaked();
             EssentiaCauldronRenderer.clearBaked();
+            CryoPumpRenderer.clearBaked();
             com.golemlogix.client.book.BookModel.invalidate();
         });
     }
