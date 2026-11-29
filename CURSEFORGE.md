@@ -1,8 +1,8 @@
 # Golem Logix
 
-![Golem Logix Overview](https://media.forgecdn.net/attachments/2270/619/00-golem-logix-preview-v215-gif.gif)
+![Golem Logix Overview](https://media.forgecdn.net/attachments/description/1735911/description_5b7289fe-d1d7-4b54-bb4b-6327c588822f.gif)
 
-**Cold, occult, analog logistics.** An autonomous storage and autocrafting network built not from modern electronic circuits, but from brass, copper, glass, and frosted ice — powered by golems, cryogenic logic, and Source.
+**Cold, occult, analog logistics.** An autonomous storage and autocrafting network built not from modern electronic circuits, but from brass, copper, glass, and frosted ice - powered by golems, cryogenic logic, and Source.
 
 Available for **Minecraft 26.1.2** (`NeoForge 26.1.2.x`, Java 25) and backported to **Minecraft 1.21.1** (`NeoForge 21.1.x`, Java 21).
 
@@ -19,7 +19,7 @@ Golem Logix gives you a full logistics network:
 - **Buses & automation:** import, export, periscope storage, Mason's Formation, Hewer's Annihilation, and Golem Interfaces.
 - **Terminals:** analog CRT terminals, crafting terminals, and wireless Portable Chronometers.
 - **Autocrafting:** punch-card patterns, Cryo-Calculators, Cryo-Mainframes, Order Ledgers, and Recipe Monitors.
-- **Source, Cryo-Distillation, Thaumaturge & Standalone Cryo-Pump:** always powered by Source from **Ars Nouveau** Source jars, **Neo Vitae** blood distilled into Cryo-Source Jars, Giga Jars, and Antigravity Reactors, **Thaumaturge** chunk Vis & Essentia condensed via the **Vis Condenser** and **Essentia Cryo-Cauldron** (with full item aspects, Crucible recipes, and Infusion Altar stabilization), or the built-in **Cryo-Pump** when no magic Source mod is installed (zero hard mod dependencies on either 26.1.2 or 1.21.1).
+- **Source, Cryo-Distillation, Thaumaturge & Standalone Cryo-Pump:** always powered by Source, with strongly recommended magic integrations for **Ars Nouveau** Source jars, **Neo Vitae** blood distilled into Cryo-Source Jars, Giga Jars, and Antigravity Reactors, and **Thaumaturge** chunk Vis & Essentia condensed via the **Vis Condenser** and **Essentia Cryo-Cauldron** (with full item aspects, Crucible recipes, and Infusion Altar stabilization). Zero third-party mods are required: if no magic Source mod is installed, the built-in **Cryo-Pump** keeps your network running standalone.
 
 Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, violet runes, nixie counters, and animated golems everywhere.
 
@@ -32,7 +32,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 - **Expanders:** Channel Expanders and Quantum Channel Expanders in the walls raise capacity up to **1,600 channels** (or **2,000** with an Antigravity Reactor).
 - **Ghost projection:** the in-game grimoire projects ghost blocks showing what to place where (`Y` confirms, `N` cancels).
 
-![Atlas Array](https://media.forgecdn.net/attachments/description/1735911/description_c37a6066-36b0-4c33-920c-2a4a281ee979.gif)
+![Atlas Array](https://media.forgecdn.net/attachments/description/1735911/description_218449b2-8ae1-4ffd-ac77-fe92efbf0380.gif)
 
 ### Storage & Disks
 
@@ -46,11 +46,11 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Periscope Storage Bus:** turns any chest, barrel, or fluid tank into prioritized network storage with deny lists and fuzzy matching.
 
-![Periscope Storage Bus](https://media.forgecdn.net/attachments/description/1735911/description_67155ac0-ef11-43c1-97d0-beca5e84003d.gif)
+![Periscope Storage Bus](https://media.forgecdn.net/attachments/description/1735911/description_dbcca9e2-8436-4a13-8274-91c6ef5d5ee4.gif)
 
 - **Copper Tank:** a glass-enclosed copper tank holding 16,000 mB (craft multiple together up to 1,024,000 mB), retaining contents when broken, plus sneak-right-click bucket mode.
 
-![Copper Tank](https://media.forgecdn.net/attachments/description/1735911/description_806f3473-fdb2-4190-8e8f-b5226149357a.png)
+![Copper Tank](https://media.forgecdn.net/attachments/description/1735911/description_bede022b-55a0-4e86-8b5c-8dd719351ada.png)
 
 ### Frost Pipes & Channel Management
 
@@ -58,48 +58,48 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 - **Channel routing:** channels route from the core along the shortest path (dense pipes first), with Jade tooltips (`Device Online`, `Device Missing Channel`, `X of Y Channels`).
 - **Glow:** pipes emit soft non-light glow layers that work cleanly alongside shaders.
 
-![Frost Pipes and Channel Routing](https://media.forgecdn.net/attachments/description/1735911/description_ce6d9e0a-40bf-42e4-88db-86196dd64f57.gif)
+![Frost Pipes and Channel Routing](https://media.forgecdn.net/attachments/description/1735911/description_5b10cf59-686b-4d01-bdda-11182e8bb769.gif)
 
 - **Channel Counter:** three nixie tubes on a walnut base fixed directly to a pipe, bushing, or device; shows live channel load (or capacity on right-click) without using a channel.
 
-![Channel Counter](https://media.forgecdn.net/attachments/description/1735911/description_526d4e3b-ea3c-4a68-b02a-331c2fb81137.png)
+![Channel Counter](https://media.forgecdn.net/attachments/description/1735911/description_f375f2e9-0aea-4af9-864e-a9ff63792867.png)
 
 - **Cryo-Diode:** directional subnet isolator passing Liquid Cryo-Source across networks without merging their channel topologies.
 
-![Cryo-Diode](https://media.forgecdn.net/attachments/description/1735911/description_8450bfe4-6b1a-4561-82cf-ceb41944acaa.gif)
+![Cryo-Diode](https://media.forgecdn.net/attachments/description/1735911/description_d33b0d1f-3cb1-4eab-b832-629dd4a03c83.gif)
 
 ### Cryo-Source Telegraph & Security
 
 - **Cryo-Source Telegraph:** a 2×2 relay with a three-block mast linking distant outposts across the base network (200 blocks, whole dimension with an **Aether Resonance Core**, or cross-dimension with the **Void-Glass Prism**).
 
-![Cryo-Source Telegraph](https://media.forgecdn.net/attachments/description/1735911/description_126a935e-e450-403b-a8b8-df78ae3b8194.gif)
+![Cryo-Source Telegraph](https://media.forgecdn.net/attachments/description/1735911/description_c470a4c0-5bd4-44f9-b4f2-ab7db58fa15b.gif)
 
 - **Security Terminal & Identity Punch Card:** per-player network permissions (`Insert`, `Extract`, `Craft`, `Build`) guarding all connected blocks and terminals in multiplayer, with a CRT sweep display.
 
-![Security Terminal and Identity Punch Card](https://media.forgecdn.net/attachments/description/1735911/description_49a49223-375c-418f-8d17-3d9d4b657a22.gif)
+![Security Terminal and Identity Punch Card](https://media.forgecdn.net/attachments/description/1735911/description_457fd031-b632-4ba9-af58-b6300210414b.gif)
 
 ### Buses & Interfaces
 
 - **Vacuum Import Bus**, **Injector Export Bus**, **Periscope Storage Bus**, **Mason's Formation Bus** (places blocks, with a **Replace / Respect fluids** toggle for re-freezing melted Ice under Essentia Cryo-Cauldrons), and **Hewer's Annihilation Bus** (breaks/interacts with blocks using a held tool or iron-tier strength; upgradeable with **Plasma Temper** for Netherite-tier harvesting plus +1 Fortune and +1 Looting).
 - **Upgrades & Pacing:** buses hold up to **28 Compressed Co-Processors** in a single stack slot (up to 128 items/tick), plus Autocraft Modules, Redstone Modules (`Ignore`, `High`, `Low`, `Pulse`), and Fuzzy Cards (match any NBT/components or a chosen tag). Self-pacing buses sleep when idle and admins can monitor or cap server impact with `busMaxMillisPerTick` and `/golemlogix_buses`.
 
-![Vacuum Import and Injector Export Buses](https://media.forgecdn.net/attachments/description/1735911/description_cbc7e9a5-cfca-4aab-9029-5b6e493a5db7.gif)
+![Vacuum Import and Injector Export Buses](https://media.forgecdn.net/attachments/description/1735911/description_49426555-10e3-4c8c-aa3b-b28fd530c12a.gif)
 
-![Mason's Formation and Hewer's Annihilation Buses](https://media.forgecdn.net/attachments/description/1735911/description_4fc7ab21-25e9-4d7a-8973-70e3a79c9d8c.gif)
+![Mason's Formation and Hewer's Annihilation Buses](https://media.forgecdn.net/attachments/description/1735911/description_d624cdaa-2bb3-4103-80bd-8346d04d4967.gif)
 
 - **Golem Interface:** keeps stocked items and fluids, pushes incoming items/fluids directly to storage without throttling, and supports fuzzy filters and redstone pulse mode.
 
-![Golem Interface](https://media.forgecdn.net/attachments/description/1735911/description_5292753b-7f93-4e06-8bd5-2ab7ef622e69.gif)
+![Golem Interface](https://media.forgecdn.net/attachments/description/1735911/description_be370a63-88b3-4c87-8977-d94f750fd9f5.gif)
 
 ### Terminals & Wireless
 
 - **Analog CRT Terminal & Crafting Terminal:** unified searchable item + fluid list (`@mod`, `#tooltip`), sorting, fluid bucket filling/pouring, resizable window heights, JEI `R`/`U`/`+` recipe transfer, and **Ctrl + "+"** precrafting.
 
-![Analog CRT and Crafting Terminals](https://media.forgecdn.net/attachments/description/1735911/description_6aafbfb5-9171-4413-aa65-f719b2f1147d.gif)
+![Analog CRT and Crafting Terminals](https://media.forgecdn.net/attachments/description/1735911/description_d84694c9-b4b9-4a9f-a5d4-8b7afe67accb.gif)
 
 - **Portable Chronometer:** wireless crafting terminal in three range tiers (up to cross-dimension), **Ctrl+E** hotkey, Curios slot support, and a tiny animated Wither on its CRT screen. Recharged automatically through the **Eternal Frost Resonator**.
 
-![Portable Chronometer and Eternal Frost Resonator](https://media.forgecdn.net/attachments/description/1735911/description_85dcdabe-13d0-4156-b73d-9d90328d193c.gif)
+![Portable Chronometer and Eternal Frost Resonator](https://media.forgecdn.net/attachments/description/1735911/description_7d81a982-2851-4fb7-a96c-94f243ed9439.gif)
 
 ![Portable Chronometer GUI](https://media.forgecdn.net/attachments/description/1735911/description_19f942ff-a46a-4413-afa0-a88642f626a8.png)
 
@@ -107,11 +107,11 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Punch Card Catalog:** a 3×2×2 archival filing cabinet housing punch-card patterns with sliding drawers and a live CRT search screen.
 
-![Punch Card Catalog](https://media.forgecdn.net/attachments/description/1735911/description_fb72d807-6b92-45c6-8b34-cf3525a71364.gif)
+![Punch Card Catalog](https://media.forgecdn.net/attachments/description/1735911/description_4e0d6e72-6bec-4be8-a239-f69bec420da4.gif)
 
 - **Cryo-Calculator:** plans arbitrarily large dependency trees cleanly (including cyclic patterns and catalysts), with idle calculators lending steps to busy jobs. **Cooling Co-Processors** beside calculators pump like flywheels for parallel speedup.
 
-![Cryo-Calculator and Cooling Co-Processors](https://media.forgecdn.net/attachments/description/1735911/description_8345b536-64a2-460b-a101-016fbc856dd0.gif)
+![Cryo-Calculator and Cooling Co-Processors](https://media.forgecdn.net/attachments/description/1735911/description_b69d1e5c-9429-404c-9bfe-af3b5a29ac9e.gif)
 
 - **Cryo-Mainframe:** multi-tier server rack multiblock framed by iron Atlants for high-throughput parallel autocrafting.
 
@@ -119,17 +119,17 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Pattern Encoder, Pattern Provider & Recipe Monitor:** encodes crafting and processing recipes (with fluids in mB and fuzzy tag matching), feeds machines, retrieves results through return slots, and monitors active jobs with optional typewriter bells on completion and warning ticks for blocked jobs.
 
-![Pattern Bench and Pattern Encoder](https://media.forgecdn.net/attachments/description/1735911/description_80fbc3b0-eac3-47a1-b738-a568f6958820.gif)
+![Pattern Bench and Pattern Encoder](https://media.forgecdn.net/attachments/description/1735911/description_a7ee746e-0a43-467e-b6cc-0f5d86fdc011.gif)
 
-![Pattern Provider and Recipe Monitor](https://media.forgecdn.net/attachments/description/1735911/description_f8170c70-0847-444d-93af-57c85ebc3eca.gif)
+![Pattern Provider and Recipe Monitor](https://media.forgecdn.net/attachments/description/1735911/description_4de83d51-f18a-44ce-b85b-4ec26f8d0632.gif)
 
 - **Order Ledger (Stock Requester):** a brass-and-copper ledger with 9 target stock slots and a copper golem clerk that automatically maintains target item/fluid stock levels via network autocrafting.
 
-![Order Ledger](https://media.forgecdn.net/attachments/description/1735911/description_9d5f5f8d-72a2-4586-87ff-49c0e5ea1976.gif)
+![Order Ledger](https://media.forgecdn.net/attachments/description/1735911/description_ca2777bf-e8a2-4b69-8c99-fc265a23788a.gif)
 
 - **Stock Manometer (Warden):** a clockwork redstone level emitter (Above, Below, Analog `0..15`, hysteresis, Autocraft Module trigger) with miniature redstone-carrying golems on copper bridges to neighbouring receivers.
 
-![Stock Manometer](https://media.forgecdn.net/attachments/description/1735911/description_641dbe97-3607-49bf-b29e-163f1a807ed0.gif)
+![Stock Manometer](https://media.forgecdn.net/attachments/description/1735911/description_e419b3ad-4047-4d13-8277-03f43fa0bbda.gif)
 
 ### Golem Rituals, Cryo-Distillation & Cryo-Mixer
 
@@ -153,27 +153,44 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Standalone Cryo-Pump & Chilled Copper Golem Fallback:** when no magic Source mod is installed, build the **Cryo-Pump** to draw water from a pool or pipe and freeze snow or ice into Cryo-Source for adjacent jars and networked Giga Jars / Reactors. On Minecraft 1.21.1, when no mod adds copper golems (such as Copper Age Backport), craft a **Chilled Copper Golem** statue from copper ingots and ice and drop an anvil on it for a **Flattened Copper Matrix**.
 
-- **Thaumaturge Integration (Vis Condenser, Essentia Cryo-Cauldron, Rituals & Stabilization):**
-  - **Vis Condenser:** early two-block aura condenser where a goggled copper golem pulls ambient chunk Vis (`6 Vis/s -> 15 Source/s`) into adjacent Cryo-Source Jars and networked Giga Jars / Reactors, complete with a live brass manometer, configurable `%` / exact `Vis` stop floor + hysteresis, redstone pause, and `<10%` low-Vis Flux risk.
-  - **Essentia Cryo-Cauldron:** forge a **Hollow Golem Head** in a Thaumaturge Crucible (`Flattened Iron Core` + `20 Vacuos` + `20 Gelum` + `15 Auram`, no research gate), place it on top of a **Warded Jar**, and sprinkle **Salis Mundus** to awaken a two-block iron-skull cauldron tended by an Archmage copper golem. Pipes `Auram` on the left and `Gelum` on the right (`1 Auram + 2 Gelum -> 160 Source`, `40 Source/s` base, 0 Flux, up to 28 Compressed Co-Processors -> `600 Source/s`) over **Ice** (`Blue Ice -> Packed Ice -> Ice -> Water`, easily automated with a Mason's Formation Bus); missing Ice or Gelum triggers Flux boil-off after a 2 s grace window unless paused by redstone.
-  - **Mana Saturator, Ethical Crucible & Infusion Stabilization:** forge Brass, Thaumium, Alumentum, and Yellow Nitor in the Mana Saturator; craft golem plates peacefully in a research-gated Crucible; stabilize Runic Matrix infusions with symmetric pairs of **Eternal Frost Source Resonators** or a charged **3x3 Antigravity Reactor** centered under the altar; plus full Thaumaturge item aspect coverage (`base_aspects.json`).
+![Standalone Cryo-Pump](https://media.forgecdn.net/attachments/description/1735911/description_c0269f05-34fd-4e95-8d7e-8706e08f888e.gif)
+
+### Thaumaturge Integration
+
+- **Vis Condenser:** early two-block aura condenser where a goggled copper golem pulls ambient chunk Vis (`6 Vis/s -> 15 Source/s`) into adjacent Cryo-Source Jars and networked Giga Jars / Reactors, complete with a live brass manometer, configurable `%` / exact `Vis` stop floor + hysteresis, redstone pause, and `<10%` low-Vis Flux risk.
+
+![Thaumaturge Vis Condenser](https://media.forgecdn.net/attachments/description/1735911/description_b92056c6-1348-48d5-913b-dfad9e9cf343.gif)
+
+- **Essentia Cryo-Cauldron:** forge a **Hollow Golem Head** in a Thaumaturge Crucible (`Flattened Iron Core` + `20 Vacuos` + `20 Gelum` + `15 Auram`, no research gate), place it on top of a **Warded Jar**, and sprinkle **Salis Mundus** to awaken a two-block iron-skull cauldron tended by an Archmage copper golem. Pipes `Auram` on the left and `Gelum` on the right (`1 Auram + 2 Gelum -> 160 Source`, `40 Source/s` base, 0 Flux, up to 28 Compressed Co-Processors -> `600 Source/s`) over **Ice** (`Blue Ice -> Packed Ice -> Ice -> Water`, easily automated with a Mason's Formation Bus); missing Ice or Gelum triggers Flux boil-off after a 2 s grace window unless paused by redstone.
+
+![Thaumaturge Essentia Cryo-Cauldron](https://media.forgecdn.net/attachments/description/1735911/description_ae66c9f2-ce7b-40f5-b7a2-a957b6195b2d.gif)
+
+- **Mana Saturator, Ethical Crucible & Infusion Stabilization:** forge Brass, Thaumium, Alumentum, and Yellow Nitor in the Mana Saturator; craft golem plates peacefully in a research-gated Crucible; stabilize Runic Matrix infusions with symmetric pairs of **Eternal Frost Source Resonators** or a charged **3×3 Antigravity Reactor** centered under the altar; plus full Thaumaturge item aspect coverage (`base_aspects.json`).
+
+![Antigravity Reactor Stabilizing Thaumaturge Infusion Altar](https://media.forgecdn.net/attachments/description/1735911/description_d94510f1-1453-405e-a052-1309909be0a4.gif)
 
 ### Mod Integrations & Guide Book
 
-- **Optional Magic Power Integrations:** **Neo Vitae** (blood distillation via the Cryo-Distillation Tower), **Thaumaturge** (Vis Condenser, Salis Mundus cauldron ritual, Essentia Cryo-Cauldron, Saturator/Crucible recipes, Infusion Altar stabilization, Cryo-Source Jars, and full item aspects), and **Ars Nouveau** (Source jars, Dispel rituals, Saturator Source Gems, and Blue Ice imbuement; built-in and activates automatically once ported to 26.1.2). None are required: without any magic Source mod installed, the built-in **Cryo-Pump** provides standalone Source.
-- **Other Optional Integrations:** **Copper Age Backport** `0.1.5+` (vanilla on 26.1.2; on 1.21.1 it adds copper golems & statues, with the built-in Chilled Copper Golem filling in if absent), **Create** (Mixer, Press, and Sequential Assembly recipes on 1.21.1; built-in for 26.1.2 once ported), **Curios** (dedicated Portable Chronometer slot), **JEI**, and **Jade**.
+- **Strongly Recommended Magic Power Integrations (not required):** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron Salis Mundus ritual, Mana Saturator & Ethical Crucible recipes, Infusion Altar stabilization, Cryo-Source Jars, and full item aspects), **Neo Vitae** (*Essentia Vitae* blood cryo-distillation via the Cryo-Distillation Tower), and **Ars Nouveau** (Source jars, Dispel rituals, Saturator Source Gems, and Blue Ice imbuement on 1.21.1; built-in and activates automatically once ported to 26.1.2). None are required: without any magic Source mod installed, Golem Logix still works completely standalone via the built-in **Cryo-Pump**, though pairing it with at least one magic mod gives the full intended occult-logistics progression.
+- **Strongly Recommended on 1.21.1 (not required):** **Copper Age Backport** `0.1.5+` adds real copper golems & statues (vanilla on 26.1.2); without it, the built-in **Chilled Copper Golem** fallback handles Copper Matrices automatically.
+- **Optional Integrations:** **Create** (Mixer, Press, and Sequential Assembly recipes on 1.21.1; built-in for 26.1.2 once ported), **Curios** (dedicated Portable Chronometer slot), **JEI** (EMI + JEI also works on 1.21.1), and **Jade**.
 - **Occult Grimoire of Logistics:** built-in illustrated, searchable research map with multiblock checklists and ghost projections in **English and Russian**.
 
 ## Requirements
 
-Zero third-party mod dependencies are required on either Minecraft version:
+Zero third-party mod dependencies are required on either Minecraft version.
 
-- **Minecraft 26.1.2:**
-    - **Required:** NeoForge `26.1.2.x`, Java `25`.
-    - **Optional Magic & Content:** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron, rituals & Infusion Altar stabilization), **Neo Vitae** (*Essentia Vitae* for the Cryo-Distillation Tower), Curios, JEI, Jade. *(Without Thaumaturge or Neo Vitae, the built-in Cryo-Pump powers the network standalone. Copper golems & statues are vanilla on 26.1.2; Ars Nouveau and Create integrations activate automatically once ported to 26.1.2.)*
-- **Minecraft 1.21.1:**
-    - **Required:** NeoForge `21.1.x`, Java `21`.
-    - **Optional Magic & Content:** **Ars Nouveau** (Source jars, Dispel rituals, Saturator Source Gems, Blue Ice imbuement), **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron, rituals & Infusion Altar stabilization), **Neo Vitae** (blood-to-Source cryo-distillation), **Copper Age Backport** `0.1.5+` (adds copper golems & statues; if absent, the built-in Chilled Copper Golem fallback handles Copper Matrices), **Create** (Mixer/Press/Sequential Assembly recipes), Curios, JEI, Jade. *(Without any magic Source mod, the built-in Cryo-Pump powers the network standalone.)*
+### Minecraft 26.1.2
+
+- **Required:** Minecraft `26.1.2`, NeoForge `26.1.2.x`, Java `25` (no required third-party mods; copper golems & statues are vanilla on 26.1.2).
+- **Strongly Recommended (not required; pick at least one magic power mod):** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron Salis Mundus ritual, Mana Saturator & Ethical Crucible recipes, Infusion Altar stabilization, and full item aspects) or **Neo Vitae** (*Essentia Vitae* blood cryo-distillation). Without either, Golem Logix still works completely standalone via the built-in **Cryo-Pump**, but pairing it with a magic mod gives the full intended occult-logistics progression.
+- **Optional:** **Curios** (dedicated Portable Chronometer slot), **JEI**, **Jade**. *(Create and Ars Nouveau integrations are already built in and activate automatically once those mods are ported to 26.1.2.)*
+
+### Minecraft 1.21.1
+
+- **Required:** Minecraft `1.21.1`, NeoForge `21.1.x`, Java `21` (no required third-party mods).
+- **Strongly Recommended (not required):** at least one magic power mod (**Ars Nouveau**, **Thaumaturge**, or **Neo Vitae**) AND **Copper Age Backport** `0.1.5+` (for real copper golems & statues). Without Copper Age Backport, the built-in **Chilled Copper Golem** fallback handles Copper Matrices automatically, and without any magic mod the built-in **Cryo-Pump** provides standalone Source, though installing them gives the full intended occult-logistics progression.
+- **Optional:** **Create** (Mixer, Press, and Sequential Assembly recipes), **Curios** (dedicated Portable Chronometer slot), **JEI** (EMI + JEI also works on 1.21.1), **Jade**.
 
 Install on both client and server.
 
