@@ -1,6 +1,6 @@
 # Golem Logix
 
-![Golem Logix Overview](https://media.forgecdn.net/attachments/description/1735911/description_5b7289fe-d1d7-4b54-bb4b-6327c588822f.gif)
+![Golem Logix Overview](https://media.forgecdn.net/attachments/description/1735911/description_fadc55db-807e-4742-a03e-f6f528aafb15.gif)
 
 **Cold, occult, analog logistics.** An autonomous storage and autocrafting network built not from modern electronic circuits, but from brass, copper, glass, and frosted ice - powered by golems, cryogenic logic, and Source.
 
@@ -32,7 +32,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 - **Expanders:** Channel Expanders and Quantum Channel Expanders in the walls raise capacity up to **1,600 channels** (or **2,000** with an Antigravity Reactor).
 - **Ghost projection:** the in-game grimoire projects ghost blocks showing what to place where (`Y` confirms, `N` cancels).
 
-![Atlas Array](https://media.forgecdn.net/attachments/description/1735911/description_218449b2-8ae1-4ffd-ac77-fe92efbf0380.gif)
+![Atlas Array](https://media.forgecdn.net/attachments/description/1735911/description_9a796bb1-5a1c-46f8-876a-6b37b7e0fc0d.gif)
 
 ### Storage & Disks
 
@@ -46,7 +46,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Periscope Storage Bus:** turns any chest, barrel, or fluid tank into prioritized network storage with deny lists and fuzzy matching.
 
-![Periscope Storage Bus](https://media.forgecdn.net/attachments/description/1735911/description_dbcca9e2-8436-4a13-8274-91c6ef5d5ee4.gif)
+![Periscope Storage Bus](https://media.forgecdn.net/attachments/description/1735911/description_0fb030b5-751d-439a-9a53-8aff66817620.gif)
 
 - **Copper Tank:** a glass-enclosed copper tank holding 16,000 mB (craft multiple together up to 1,024,000 mB), retaining contents when broken, plus sneak-right-click bucket mode.
 
@@ -76,7 +76,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Security Terminal & Identity Punch Card:** per-player network permissions (`Insert`, `Extract`, `Craft`, `Build`) guarding all connected blocks and terminals in multiplayer, with a CRT sweep display.
 
-![Security Terminal and Identity Punch Card](https://media.forgecdn.net/attachments/description/1735911/description_457fd031-b632-4ba9-af58-b6300210414b.gif)
+![Security Terminal and Identity Punch Card](https://media.forgecdn.net/attachments/description/1735911/description_fa617a39-6643-4341-a334-bb895677ec67.gif)
 
 ### Buses & Interfaces
 
@@ -85,7 +85,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ![Vacuum Import and Injector Export Buses](https://media.forgecdn.net/attachments/description/1735911/description_49426555-10e3-4c8c-aa3b-b28fd530c12a.gif)
 
-![Mason's Formation and Hewer's Annihilation Buses](https://media.forgecdn.net/attachments/description/1735911/description_d624cdaa-2bb3-4103-80bd-8346d04d4967.gif)
+![Mason's Formation and Hewer's Annihilation Buses](https://media.forgecdn.net/attachments/description/1735911/description_2b289306-9e28-40f2-a40d-b00d55dedc4c.gif)
 
 - **Golem Interface:** keeps stocked items and fluids, pushes incoming items/fluids directly to storage without throttling, and supports fuzzy filters and redstone pulse mode.
 
@@ -167,7 +167,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Mana Saturator, Ethical Crucible & Infusion Stabilization:** forge Brass, Thaumium, Alumentum, and Yellow Nitor in the Mana Saturator; craft golem plates peacefully in a research-gated Crucible; stabilize Runic Matrix infusions with symmetric pairs of **Eternal Frost Source Resonators** or a charged **3×3 Antigravity Reactor** centered under the altar; plus full Thaumaturge item aspect coverage (`base_aspects.json`).
 
-![Antigravity Reactor Stabilizing Thaumaturge Infusion Altar](https://media.forgecdn.net/attachments/description/1735911/description_d94510f1-1453-405e-a052-1309909be0a4.gif)
+![Antigravity Reactor Stabilizing Thaumaturge Infusion Altar](https://media.forgecdn.net/attachments/description/1735911/description_6caec07a-8729-469d-87cc-1546a97f53b9.gif)
 
 ### Mod Integrations & Guide Book
 
