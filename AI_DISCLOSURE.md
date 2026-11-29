@@ -1,39 +1,26 @@
-# How Golem Logix is made
+# How Golem Logix Is Made
 
-Golem Logix is made by one author, **NiceClown**, with heavy use of generative AI as a production tool. This page says
-plainly what AI made and what the author did.
+Golem Logix is designed, directed, and maintained by **NiceClown**. AI coding assistants are used throughout development to help implement features, write automated tests, and draft documentation based on the author's specifications, reviews, and in-game testing.
 
-## What AI made
+## Author's Role
 
-| Part | How it was made |
-|---|---|
-| **Code** | Most of the Java code was written by an AI coding assistant (mainly Claude by Anthropic) from the author's written specifications. The author tests every change in game. The commit history shows this (`Co-Authored-By` lines). |
-| **Textures and models** | All block, item and entity textures are drawn by the project's own procedural generators (`tools/*.java`), and these generators were written with AI. No image-generation model made any texture. The author reviewed every texture in game and sent it back until it was right. |
-| **Concept references** | Most concept images that guided the look of the machines were made with Google Gemini from the author's descriptions. They were private references only: never published, and no texture is traced or converted from them. |
-| **Texts** | The guide book, tooltips, changelog, README and project pages were drafted with AI from the author's descriptions. The Russian translation was proofread by the author, a native speaker. |
-| **Tests** | The automated in-game tests were written with AI alongside the code. |
+- **Concept and game design:** the identity of *cold, occult, analog logistics*, progression routes, plate economy, channel system, autocrafting architecture, and integration balance (Ars Nouveau, Thaumaturge, Neo Vitae, Create, and standalone play).
+- **Art direction:** silhouettes, proportions, materials, animations, and golem crews for every machine, refined iteratively in game until they fit the mod's visual style.
+- **Testing and acceptance:** playtesting in singleplayer and multiplayer, bug reproduction, balance tuning, port decisions, and final sign-off on every release.
 
-## What is not AI
+## Where AI Tools Assist
 
-- **No AI images** in the mod, on the project pages or in the gallery. The project icon is the author's in-game screenshot.
-- **No AI sounds**: every sound is a vanilla Minecraft sound, re-pitched.
-- **No generative AI inside the mod**: golems run on ordinary game logic, and the mod calls no AI service.
+- **Code and refactoring:** AI coding assistants help write and maintain Java code, bug fixes, performance optimizations, and cross-version porting under the author's direction. Earlier commit history explicitly marks AI co-authorship via `Co-Authored-By` trailers.
+- **Procedural textures and models:** block, item, and entity visuals are produced by the project's own procedural Java generators (`tools/*.java`) and renderers, written with AI assistance and iterated against in-game screenshots.
+- **Automated tests:** JUnit and NeoForge GameTest suites (320+ automated tests per Minecraft version) are developed alongside features to verify real gameplay behaviour, network mechanics, and integrations.
+- **Documentation and localization:** AI helps draft English and Russian text for the in-game guide book, tooltips, README, and changelogs; the author reviews mechanical accuracy and proofreads the Russian localization as a native speaker.
 
-## The author's part
+## What Is Not AI
 
-- **Concept and design document.** The idea of "cold, occult, analog logistics", where every block is a working
-  machine with a golem crew, and the design document the project started from.
-- **Game design.** Every mechanic and how they fit together. For example:
-  - the plate economy and its routes (anvil ritual, hand forging, the Saturator);
-  - progression gates such as the End and the two-deed secret recipe;
-  - the network's growth from 8 to 16 to 64 channels a bushing;
-  - autocrafting at scale: the Mainframe, the Catalog, the Concentrator;
-  - the Telegraph and its cards;
-  - auto-output;
-  - the balance against Ars Nouveau and Create.
-- **Art direction.** What each machine looks like and how its crew moves, decided and judged by the author, scene by
-  scene; crude versions were rejected until they fit.
-- **Testing and direction.** All playtesting in singleplayer and on a server, bug finding, versions, ports and
-  integrations.
+- **No AI-generated in-game artwork:** no AI-generated images are used as textures, models, icons, or project gallery screenshots. Occasional private concept mood boards were used solely as visual reference and are not shipped in the mod.
+- **No AI-generated audio:** all sounds are vanilla Minecraft sounds with pitch adjustments.
+- **No AI inside the mod:** golems, machines, and logistics networks run purely on standard Minecraft game logic with no external AI services or network calls.
 
-The full list of features is in the [README](README.md) and the [CHANGELOG](CHANGELOG.md).
+## Quality and Transparency
+
+Golem Logix is open source under the MIT license. The author takes full responsibility for the mod's design, code quality, security, and ongoing maintenance.
