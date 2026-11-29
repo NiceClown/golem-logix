@@ -174,12 +174,12 @@ public class ModBlocks {
 
     public static final DeferredBlock<EternalFrostResonatorBlock> ETERNAL_FROST_RESONATOR = registerBlock("eternal_frost_resonator",
             "tooltip.golem_logix.eternal_frost_resonator",
-            () -> new EternalFrostResonatorBlock(props()));
+            () -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.createResonatorBlock(props()));
 
     // Source without Ars Nouveau: blood distilled into Cryo-Source (Neo Vitae)
     public static final DeferredBlock<CryoJarBlock> CRYO_SOURCE_JAR = registerBlock("cryo_source_jar",
             "tooltip.golem_logix.cryo_source_jar",
-            () -> new CryoJarBlock(props()));
+            () -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.createCryoJarBlock(props()));
     public static final DeferredBlock<DistillationTowerBlock> CRYO_DISTILLATION_TOWER = registerBlock("cryo_distillation_tower",
             "tooltip.golem_logix.cryo_distillation_tower",
             () -> new DistillationTowerBlock(props()));
@@ -187,11 +187,17 @@ public class ModBlocks {
     public static final DeferredBlock<CryoMixerBlock> CRYO_MIXER = registerBlock("cryo_mixer",
             "tooltip.golem_logix.cryo_mixer",
             () -> new CryoMixerBlock(props()));
+    // Standalone Cryo-Pump: draws water and freezes snow/ice catalysts into Cryo-Source when no magic Source mod is installed
+    public static final DeferredBlock<CryoPumpBlock> CRYO_PUMP = registerBlock("cryo_pump",
+            "tooltip.golem_logix.cryo_pump",
+            () -> new CryoPumpBlock(props()));
 
     // Thaumaturge integration: chunk Vis condensation and ice-cooled Essentia alchemy into Cryo-Source
     public static final DeferredBlock<VisCondenserBlock> VIS_CONDENSER = registerBlock("vis_condenser",
             "tooltip.golem_logix.vis_condenser",
             () -> new VisCondenserBlock(props()));
+    public static final DeferredBlock<HollowGolemHeadBlock> HOLLOW_GOLEM_HEAD = registerPart("hollow_golem_head",
+            () -> new HollowGolemHeadBlock(props()));
     public static final DeferredBlock<EssentiaCauldronBlock> ESSENTIA_CAULDRON = registerBlock("essentia_cryo_cauldron",
             "tooltip.golem_logix.essentia_cryo_cauldron",
             () -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.createCauldronBlock(props()));

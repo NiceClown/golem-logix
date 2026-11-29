@@ -44,6 +44,8 @@ public final class GolemConfig {
     public static final ModConfigSpec.IntValue MIXER_ICE_WATER;
     public static final ModConfigSpec.IntValue MIXER_ICE_CRYO;
     public static final ModConfigSpec.IntValue MIXER_ICE_TICKS;
+    public static final ModConfigSpec.IntValue CRYO_PUMP_RATE;
+    public static final ModConfigSpec.IntValue CRYO_PUMP_WATER_PER_SOURCE;
     public static final ModConfigSpec.BooleanValue TYPEWRITER_DING;
     public static final ModConfigSpec.BooleanValue MONITOR_BLOCKED_TICK;
     public static final ModConfigSpec.DoubleValue VIS_CONDENSER_DRAIN_PER_SEC;
@@ -71,8 +73,7 @@ public final class GolemConfig {
 
         b.push("network");
         REQUIRE_SOURCE = b.comment("If false the network and the Mana Saturator work without any Source (creative-like).",
-                        "Without Ars Nouveau and without a blood mod for the Cryo-Distillation Tower (Neo Vitae) Source is never required:",
-                        "there would be nowhere to get it from.")
+                        "When true, Source is always required: supplied by Ars Nouveau, Neo Vitae, Thaumaturge, or the built-in Cryo-Pump when no magic mod is installed.")
                 .define("requireSource", true);
         CORE_SOURCE_PER_SECOND = b.comment("Source drained every second by the Atlas Core itself.")
                 .defineInRange("coreSourcePerSecond", 1, 0, 100000);
@@ -167,6 +168,13 @@ public final class GolemConfig {
                 .defineInRange("iceCryo", 100, 0, 64000);
         MIXER_ICE_TICKS = b.comment("Cryo-Mixer, ice mode: ticks for one block of ice without Compressed Co-Processors.")
                 .defineInRange("iceTicks", 100, 1, 72000);
+        b.pop();
+
+        b.push("pump");
+        CRYO_PUMP_RATE = b.comment("Maximum Source per second produced by the standalone Cryo-Pump (active only when no magic Source mod is installed).")
+                .defineInRange("cryoPumpRate", 20, 1, 10000);
+        CRYO_PUMP_WATER_PER_SOURCE = b.comment("Water (mB) consumed by the Cryo-Pump per 1 Source produced.")
+                .defineInRange("cryoPumpWaterPerSource", 10, 1, 1000);
         b.pop();
 
         b.push("sound");

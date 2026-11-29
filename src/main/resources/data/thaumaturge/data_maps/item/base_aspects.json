@@ -459,6 +459,13 @@
       { "aspect": "thaumaturge:machina", "amount": 15 },
       { "aspect": "thaumaturge:metallum", "amount": 25 },
       { "aspect": "thaumaturge:auram", "amount": 8 }
+    ],
+    "golem_logix:cryo_pump": [
+      { "aspect": "thaumaturge:aqua", "amount": 15 },
+      { "aspect": "thaumaturge:gelum", "amount": 15 },
+      { "aspect": "thaumaturge:machina", "amount": 12 },
+      { "aspect": "thaumaturge:metallum", "amount": 15 },
+      { "aspect": "thaumaturge:vitreus", "amount": 8 }
     ]
   }
 }

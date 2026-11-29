@@ -45,6 +45,9 @@ public class ModMenus {
     public static final Supplier<MenuType<com.golemlogix.menu.CryoMixerMenu>> CRYO_MIXER =
             MENUS.register("cryo_mixer", () -> IMenuTypeExtension.create(com.golemlogix.menu.CryoMixerMenu::fromNetwork));
 
+    public static final Supplier<MenuType<CryoPumpMenu>> CRYO_PUMP =
+            MENUS.register("cryo_pump", () -> IMenuTypeExtension.create(CryoPumpMenu::fromNetwork));
+
     public static final Supplier<MenuType<VisCondenserMenu>> VIS_CONDENSER =
             MENUS.register("vis_condenser", () -> IMenuTypeExtension.create(VisCondenserMenu::fromNetwork));
 

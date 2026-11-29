@@ -14,6 +14,8 @@ import com.leclowndu93150.thaumaturge.api.essentia.IEssentiaItemStorage;
 import com.leclowndu93150.thaumaturge.api.essentia.IEssentiaTransport;
 import com.leclowndu93150.thaumaturge.api.essentia.ItemEssentiaTransferResult;
 import com.leclowndu93150.thaumaturge.content.essentia.tube.BlockEssentiaTransport;
+import com.leclowndu93150.thaumaturge.content.infusion.BlockInfusionMatrix;
+import com.leclowndu93150.thaumaturge.content.infusion.MatrixEnvironment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -227,5 +229,35 @@ final class ThaumaturgeBridge {
             }
         }
         return allLoaded;
+    }
+
+    /**
+     * Scans {@code dy = 4..7} directly above the horizontal center {@code controllerPos.offset(1, dy, 1)} of a 3x3
+     * Antigravity Reactor for a valid Thaumaturge Infusion Matrix + altar base, returning the lowest matching {@code dy}
+     * or {@code -1}.
+     */
+    static int infusionAltarOffsetAboveReactor(@Nullable Level level, @Nullable BlockPos controllerPos) {
+        if (level == null || controllerPos == null) {
+            return -1;
+        }
+        int cx = controllerPos.getX() + 1;
+        int cy = controllerPos.getY();
+        int cz = controllerPos.getZ() + 1;
+        for (int dy = 4; dy <= 7; dy++) {
+            BlockPos matrixPos = new BlockPos(cx, cy + dy, cz);
+            int baseY = cy + dy - 2;
+            if (!level.isLoaded(matrixPos)
+                    || !level.isLoaded(new BlockPos(cx - 1, baseY, cz - 1))
+                    || !level.isLoaded(new BlockPos(cx + 1, baseY, cz - 1))
+                    || !level.isLoaded(new BlockPos(cx - 1, baseY, cz + 1))
+                    || !level.isLoaded(new BlockPos(cx + 1, baseY, cz + 1))) {
+                continue;
+            }
+            if (level.getBlockState(matrixPos).getBlock() instanceof BlockInfusionMatrix
+                    && MatrixEnvironment.validLocation(level, matrixPos)) {
+                return dy;
+            }
+        }
+        return -1;
     }
 }

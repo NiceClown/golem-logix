@@ -1,0 +1,34 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
+  "type": "thaumaturge:crucible",
+  "catalyst": "minecraft:copper_block",
+  "aspects": [
+    {
+      "aspect": "thaumaturge:cognitio",
+      "amount": 20
+    },
+    {
+      "aspect": "thaumaturge:spiritus",
+      "amount": 15
+    },
+    {
+      "aspect": "thaumaturge:permutatio",
+      "amount": 15
+    },
+    {
+      "aspect": "thaumaturge:machina",
+      "amount": 10
+    }
+  ],
+  "research": {
+    "entry": "thaumaturge:base_alchemy"
+  },
+  "result": {
+    "id": "golem_logix:flattened_copper_matrix"
+  }
+}

@@ -1,0 +1,372 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "display": {
+    "gui": {"rotation": [30, 225, 0], "translation": [0, 1, 0], "scale": [0.72, 0.72, 0.72]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.38, 0.38, 0.38]},
+    "fixed": {"rotation": [0, 180, 0], "translation": [0, 0.5, 0], "scale": [0.64, 0.64, 0.64]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.44, 0.44, 0.44]},
+    "firstperson_righthand": {"rotation": [0, 135, 0], "translation": [0, 1.5, 0], "scale": [0.48, 0.48, 0.48]},
+    "firstperson_lefthand": {"rotation": [0, 135, 0], "translation": [0, 1.5, 0], "scale": [0.48, 0.48, 0.48]}
+  },
+  "textures": {
+    "particle": "minecraft:block/iron_block",
+    "iron": "minecraft:block/iron_block",
+    "shadow": "minecraft:block/polished_andesite",
+    "cavity": "golem_logix:block/sat_dark",
+    "eye": "minecraft:block/black_concrete",
+    "brass": "golem_logix:block/sat_brass"
+  },
+  "elements": [
+    {
+      "name": "basin_floor",
+      "from": [2.5, 0, 2.5],
+      "to": [13.5, 1.8, 13.5],
+      "faces": {
+        "north": {"texture": "#shadow"},
+        "south": {"texture": "#shadow"},
+        "east": {"texture": "#shadow"},
+        "west": {"texture": "#shadow"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "wall_north",
+      "from": [2, 1.8, 2],
+      "to": [14, 10.2, 4],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#cavity"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "wall_south",
+      "from": [2, 1.8, 12],
+      "to": [14, 10.2, 14],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "south": {"texture": "#iron"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "wall_west",
+      "from": [2, 1.8, 4],
+      "to": [4, 10.2, 12],
+      "faces": {
+        "east": {"texture": "#cavity"},
+        "west": {"texture": "#iron"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "wall_east",
+      "from": [12, 1.8, 4],
+      "to": [14, 10.2, 12],
+      "faces": {
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#cavity"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "brow_ridge",
+      "from": [1.6, 7.6, 1.0],
+      "to": [14.4, 9.4, 2.0],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#shadow"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"},
+        "up": {"texture": "#iron"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "brow_shadow_right",
+      "from": [1.8, 7.2, 1.2],
+      "to": [6.5, 7.6, 2.0],
+      "faces": {
+        "north": {"texture": "#shadow"},
+        "west": {"texture": "#shadow"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "brow_shadow_left",
+      "from": [9.5, 7.2, 1.2],
+      "to": [14.2, 7.6, 2.0],
+      "faces": {
+        "north": {"texture": "#shadow"},
+        "east": {"texture": "#shadow"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "nose",
+      "from": [6.5, 2.6, 0.2],
+      "to": [9.5, 7.6, 2.0],
+      "faces": {
+        "north": {"texture": "#iron"},
+        "east": {"texture": "#iron"},
+        "west": {"texture": "#iron"},
+        "up": {"texture": "#iron"}
+      }
+    },
+    {
+      "name": "nose_shadow",
+      "from": [6.6, 2.2, 0.4],
+      "to": [9.4, 2.6, 2.0],
+      "faces": {
+        "north": {"texture": "#shadow"},
+        "east": {"texture": "#shadow"},
+        "west": {"texture": "#shadow"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "eye_left",
+      "from": [9.8, 5.4, 1.65],
+      "to": [12.8, 7.2, 2.0],
+      "faces": {
+        "north": {"texture": "#eye"},
+        "east": {"texture": "#eye"},
+        "west": {"texture": "#eye"},
+        "down": {"texture": "#eye"}
+      }
+    },
+    {
+      "name": "eye_right",
+      "from": [3.2, 5.4, 1.65],
+      "to": [6.2, 7.2, 2.0],
+      "faces": {
+        "north": {"texture": "#eye"},
+        "east": {"texture": "#eye"},
+        "west": {"texture": "#eye"},
+        "down": {"texture": "#eye"}
+      }
+    },
+    {
+      "name": "cheek_left",
+      "from": [9.6, 4.8, 1.5],
+      "to": [13.2, 5.4, 2.0],
+      "faces": {
+        "north": {"texture": "#shadow"},
+        "east": {"texture": "#shadow"},
+        "west": {"texture": "#shadow"},
+        "up": {"texture": "#shadow"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "cheek_right",
+      "from": [2.8, 4.8, 1.5],
+      "to": [6.4, 5.4, 2.0],
+      "faces": {
+        "north": {"texture": "#shadow"},
+        "east": {"texture": "#shadow"},
+        "west": {"texture": "#shadow"},
+        "up": {"texture": "#shadow"},
+        "down": {"texture": "#shadow"}
+      }
+    },
+    {
+      "name": "rim_north",
+      "from": [1.4, 10.2, 1.4],
+      "to": [14.6, 12.0, 3.8],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "rim_south",
+      "from": [1.4, 10.2, 12.2],
+      "to": [14.6, 12.0, 14.6],
+      "faces": {
+        "north": {"texture": "#brass"},
+        "south": {"texture": "#brass"},
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "rim_west",
+      "from": [1.4, 10.2, 3.8],
+      "to": [3.8, 12.0, 12.2],
+      "faces": {
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "rim_east",
+      "from": [12.2, 10.2, 3.8],
+      "to": [14.6, 12.0, 12.2],
+      "faces": {
+        "east": {"texture": "#brass"},
+        "west": {"texture": "#brass"},
+        "up": {"texture": "#brass"},
+        "down": {"texture": "#brass"}
+      }
+    },
+    {
+      "name": "rivet_n_w",
+      "from": [2.6, 10.7, 1.15],
+      "to": [3.4, 11.5, 1.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_n_c",
+      "from": [7.6, 10.7, 1.15],
+      "to": [8.4, 11.5, 1.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_n_e",
+      "from": [12.6, 10.7, 1.15],
+      "to": [13.4, 11.5, 1.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_s_w",
+      "from": [2.6, 10.7, 14.6],
+      "to": [3.4, 11.5, 14.85],
+      "faces": {
+        "south": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_s_c",
+      "from": [7.6, 10.7, 14.6],
+      "to": [8.4, 11.5, 14.85],
+      "faces": {
+        "south": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_s_e",
+      "from": [12.6, 10.7, 14.6],
+      "to": [13.4, 11.5, 14.85],
+      "faces": {
+        "south": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_w_n",
+      "from": [1.15, 10.7, 2.6],
+      "to": [1.4, 11.5, 3.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "south": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_w_c",
+      "from": [1.15, 10.7, 7.6],
+      "to": [1.4, 11.5, 8.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "south": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_w_s",
+      "from": [1.15, 10.7, 12.6],
+      "to": [1.4, 11.5, 13.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "south": {"texture": "#cavity"},
+        "west": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_e_n",
+      "from": [14.6, 10.7, 2.6],
+      "to": [14.85, 11.5, 3.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "south": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_e_c",
+      "from": [14.6, 10.7, 7.6],
+      "to": [14.85, 11.5, 8.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "south": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    },
+    {
+      "name": "rivet_e_s",
+      "from": [14.6, 10.7, 12.6],
+      "to": [14.85, 11.5, 13.4],
+      "faces": {
+        "north": {"texture": "#cavity"},
+        "south": {"texture": "#cavity"},
+        "east": {"texture": "#cavity"},
+        "up": {"texture": "#cavity"},
+        "down": {"texture": "#cavity"}
+      }
+    }
+  ]
+}

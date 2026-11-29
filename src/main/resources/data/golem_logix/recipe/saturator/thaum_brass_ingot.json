@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
+  "type": "golem_logix:saturator",
+  "ingredient": "minecraft:copper_ingot",
+  "result": {
+    "id": "thaumaturge:ingot_brass",
+    "count": 1
+  },
+  "source": 1000,
+  "ticks": 100
+}

@@ -7,10 +7,9 @@ The 1.21.1 backport lives in the branch [`mc-1.21.1`](https://github.com/NiceClo
 A Refined Storage / AE2 style storage network built from brass, copper, glass and ice instead of circuits: a multiblock
 **Atlas Array** powers the network, **cassette cabinets** store items and fluids, **frost pipes** carry the channels (watch the
 snowmen run inside them), **buses** move items between chests and the network, **terminals** give access, and a **cryo calculator**
-crafts things automatically from punch-card patterns. The whole network runs on **Source**: from Ars Nouveau jars, distilled
+crafts things automatically from punch-card patterns. The whole network always runs on **Source**: from Ars Nouveau jars, distilled
 from Neo Vitae blood by the **Cryo-Distillation Tower**, or condensed from **Thaumaturge** chunk Vis and Essentia via the
-**Vis Condenser** and **Essentia Cryo-Cauldron** into **Cryo-Source Jars** (merging into **Giga Jars** and **Antigravity Reactors**; without any of those mods
-it simply runs for free); the late-game **Eternal Frost Resonator** keeps your Portable Chronometers charged through the aether.
+**Vis Condenser** and **Essentia Cryo-Cauldron** into **Cryo-Source Jars** (merging into **Giga Jars** and **Antigravity Reactors**). When no magic Source mod is installed, the built-in **Cryo-Pump** lets you generate Cryo-Source standalone from water and snow or ice; the late-game **Eternal Frost Resonator** keeps your Portable Chronometers charged through the aether.
 
 Everything comes with an illustrated, searchable **guide book** (Russian and English) that remembers the page you left it on. Its whole text can be read here too, without the game: [docs/guidebook](docs/guidebook/en_us.md).
 
@@ -25,9 +24,11 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
   which automatically merge into **2x2 Giga Jars** (44 000 Source, non-stacking **-7%** network Source consumption discount) and
   **3x3 Antigravity Reactors** (108 000 Source, non-stacking **+25%** network channel capacity boost: e.g. 16 -> 20, 64 -> 80, 128 -> 160,
   320 -> 400, up to 2000). Extra Giga Jars and Reactors still stack Source storage, and both network bonuses apply independently.
-- **Thaumaturge Integration (Vis Condenser & Essentia Cryo-Cauldron)** - full optional integration with **Thaumaturge** (plus custom Thaumaturge aspects for all Golem Logix items):
+- **Thaumaturge Integration (Vis Condenser, Essentia Cryo-Cauldron, Rituals & Stabilization)** - full optional integration with **Thaumaturge** (plus custom Thaumaturge aspects for all Golem Logix items):
   - **Vis Condenser** - early two-block brass-and-frost tower where a goggled copper golem drains chunk Vis (6 Vis/s -> 15 Source/s) into adjacent jars and networked Giga Jars / Reactors, with configurable `%` or exact `Vis` stop floor + hysteresis to avoid Flux (<10% Vis emits Flux) and redstone pause.
-  - **Essentia Cryo-Cauldron** - craft a **Hollow Golem Head** in a Thaumaturge Crucible (`Flattened Iron Core` + `20 Vacuos` + `20 Gelum` + `15 Auram`, no research gate) to build a two-block iron-skull cauldron staffed by an Archmage copper golem. Pipes `Auram` on the left and `Gelum` on the right (`1 Auram + 2 Gelum / 4s -> 160 Source`, `40 Source/s` base with 0 Flux, up to 28 Compressed Co-Processors -> 600 Source/s) over **Ice** underneath (`Blue Ice -> Packed Ice -> Ice -> Water`, easily automated with a Mason's Formation Bus). Missing Ice or Gelum triggers a 2 s grace window before Flux boil-off; redstone pauses safely.
+  - **Essentia Cryo-Cauldron** - craft a **Hollow Golem Head** in a Thaumaturge Crucible (`Flattened Iron Core` + `20 Vacuos` + `20 Gelum` + `15 Auram`, no research gate), place it on top of a **Warded Jar**, and awaken the two-block cauldron with **Salis Mundus**. Pipes `Auram` on the left and `Gelum` on the right (`1 Auram + 2 Gelum / 4s -> 160 Source`, `40 Source/s` base with 0 Flux, up to 28 Compressed Co-Processors -> 600 Source/s) over **Ice** underneath (`Blue Ice -> Packed Ice -> Ice -> Water`, easily automated with a Mason's Formation Bus). Missing Ice or Gelum triggers a 2 s grace window before Flux boil-off; redstone pauses safely.
+  - **Mana Saturator, Ethical Crucible & Infusion Stabilization** - forge Brass, Thaumium, Alumentum, and Yellow Nitor in the Mana Saturator; transmute Flattened Iron Cores, Copper Matrices, and Cryo-Substrates peacefully in a Crucible (research-gated); and stabilize Runic Matrix infusions with symmetric pairs of **Eternal Frost Source Resonators** or a charged **3x3 Antigravity Reactor** centered beneath the altar (braced by upside-down copper golems).
+- **Standalone Cryo-Pump** - when no magic Source mod (Ars Nouveau, Neo Vitae, or Thaumaturge) is installed, the **Cryo-Pump** provides built-in Source generation: it draws water through its rear intake (a 1x3 or 2x2 infinite water pool keeps it fed, or water can be piped/bucketed) and consumes snow or ice catalysts (`Snowball`, `Snow Block`, `Ice`, `Packed Ice`, `Blue Ice`) to pump Cryo-Source through an overhead connector pipe into adjacent **Cryo-Source Jars** and networked Giga Jars / Reactors, pausing cleanly on Redstone. Automatically disabled whenever a magic Source mod is present.
 - **Drive Cabinet (2x2)** — one item, four blocks, **10 cassette slots** with a priority setting. Behind the glass every disk is a
   cassette with a colored label (color = capacity) and fill LEDs, reels spin and tape winds while the network is powered, copper
   archivist golems carry crates along the shelves.
@@ -90,9 +91,9 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
 
 ## Requirements
 
-- Minecraft 26.1.2, NeoForge 26.1.2.x (tested with 26.1.2.122), Java 25
+- Minecraft 26.1.2, NeoForge 26.1.2.x (tested with 26.1.2.122), Java 25 (zero required third-party mods; works standalone using the built-in **Cryo-Pump**)
 - Copper golems and copper golem statues are the game's own: nothing else is needed for the rituals and the Punch Card Catalog
-- Optional: **Thaumaturge** (Vis Condenser, Hollow Golem Head Crucible recipe, Essentia Cryo-Cauldron, Cryo-Source Jars, and full item aspects), **Neo Vitae** (Essentia Vitae for the Cryo-Distillation Tower and the Cryo-Source Jar), Curios (a Chronometer slot), JEI,
+- Optional: **Thaumaturge** (Vis Condenser, Hollow Golem Head + Salis Mundus ritual, Essentia Cryo-Cauldron, Saturator/Crucible recipes, Infusion Altar stabilization, Cryo-Source Jars, and full item aspects), **Neo Vitae** (Essentia Vitae for the Cryo-Distillation Tower and the Cryo-Source Jar), Curios (a Chronometer slot), JEI,
   Jade. Ars Nouveau (Source, the Dispel method, Source Gems in the Saturator, Blue Ice imbuement) and Create (mixer and press
   recipes, the Co-Processor assembly line) have no 26.1.2 builds yet: their integrations and recipes are in the mod and wake up
   once they are ported
@@ -111,7 +112,7 @@ Put `golem_logix-<version>.jar` into the `mods` folder (client and server). On a
 ## Building from source
 
 ```
-gradlew build              # build/libs/golem_logix-26.1.2-2.1.5.jar (JAVA_HOME must point at JDK 25)
+gradlew build              # build/libs/golem_logix-26.1.2-2.3.3.jar (JAVA_HOME must point at JDK 25)
 gradlew runGameTestServer  # game tests on a real server with Neo Vitae & Thaumaturge (add -PtestMods for JEI, Jade, Curios; -PnoVitae or -PnoThaumaturge to omit them)
 ```
 
@@ -132,6 +133,7 @@ The rituals are data, so a modpack can change or add them with a data pack or Ku
 - Fluid tag `golem_logix:cryo_distillable`: the blood the Cryo-Distillation Tower turns into Source (Essentia Vitae by default; add
   another mod's blood to use it). The rate, jar sizes, and Giga Jar / Reactor network bonuses are in the config (`distillation`).
 - Thaumaturge balance (`[thaumaturge]` in `golem_logix-common.toml`): Vis Condenser drain rate, Source/Vis conversion, hysteresis, low-Vis Flux threshold, Essentia Cryo-Cauldron aspect IDs/costs, Ice tier charges, Co-Processor bonus, and Flux boil-off settings; item aspects live in `data/thaumaturge/data_maps/item/base_aspects.json`.
+- Standalone Cryo-Pump (`[cryo_pump]` in `golem_logix-common.toml`): pump rate (default 20 Source/s) and water per Source (default 10 mB).
 
 The defaults live in `data/golem_logix/recipe/saturator` and `data/golem_logix/recipe/anvil_crushing`. Ingredients use the
 26.1 format: an item id, a `#tag` or a list of ids.

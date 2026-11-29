@@ -2326,7 +2326,7 @@ public final class GolemGameTestsExtra {
         helper.runAfterDelay(5, () -> {
             GolemNetwork n = net(helper, bay);
             if (!com.golemlogix.system.SourceHelper.sourceRequired()) {
-                helper.assertTrue(n.isOnline(), "without the Source mods the network needs no Source");
+                helper.assertTrue(n.isOnline(), "with requireSource=false the network needs no Source");
                 helper.succeed();
                 return;
             }
@@ -2356,7 +2356,7 @@ public final class GolemGameTestsExtra {
         helper.runAfterDelay(5, () -> {
             GolemNetwork n = net(helper, bay);
             if (!com.golemlogix.system.SourceHelper.sourceRequired()) {
-                helper.assertTrue(n.isOnline(), "without Ars Nouveau the network needs no Source");
+                helper.assertTrue(n.isOnline(), "with requireSource=false the network needs no Source");
                 helper.succeed();
                 return;
             }
@@ -3012,8 +3012,8 @@ public final class GolemGameTestsExtra {
         helper.runAfterDelay(20, () -> {
             GolemNetwork n = net(helper, bay);
             if (!com.golemlogix.system.SourceHelper.sourceRequired()) {
-                // without Ars Nouveau and Neo Vitae (-PnoVitae) the network needs no Source, so there is no "without Source" case
-                helper.assertTrue(n.isOnline(), "without the Source mods the network needs no Source");
+                // when requireSource config is false there is no "without Source" case
+                helper.assertTrue(n.isOnline(), "with requireSource=false the network needs no Source");
                 helper.succeed();
                 return;
             }

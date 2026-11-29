@@ -313,6 +313,11 @@ public final class GolemGameTestRegistry {
             new Test("thaumcauldronformationbusautomation", ThaumaturgeIntegrationTests::cauldronFormationBusAutomation, 220, 0),
             new Test("thaumcauldronboiloffgraceandredstone", ThaumaturgeIntegrationTests::cauldronBoilOffGraceAndRedstone, 220, 0),
             new Test("thaumcruciblerecipeanditemaspects", ThaumaturgeIntegrationTests::crucibleRecipeAndItemAspects, 40, 0),
+            new Test("thaumhollowheadandsalismundus", ThaumaturgeIntegrationTests::hollowGolemHeadAndSalisMundusRitual, 220, 0),
+            new Test("thaumsaturatorrecipes", ThaumaturgeIntegrationTests::thaumaturgeSaturatorRecipes, 380, 0),
+            new Test("thauminfusionaltarstabilisers", ThaumaturgeIntegrationTests::infusionAltarStabilisers, 100, 0),
+            // Standalone Cryo-Pump & Free Mode removal (dual-mode: WITH and WITHOUT magic mods)
+            new Test("cryopumpstandalone", CryoPumpGameTests::cryoPumpStandalone, 300, 0),
             // 2.3.0 Economy & End Rod ritual tests
             new Test("irongolemanvilbonuschance", BalanceAndRitualTests::ironGolemAnvilBonusChance, 40, 0),
             new Test("endrodthreephaseritual", BalanceAndRitualTests::endRodThreePhaseRitual, 400, 0),
@@ -347,13 +352,15 @@ public final class GolemGameTestRegistry {
 
     private static void registerTests(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(id("default"), new TestEnvironmentDefinition.AllOf(List.of()));
-        // Flux-polluting Thaumaturge tests run in separate batches so they can never share a 16x16 chunk with zero-Flux assertions
+        // Flux-polluting and Infusion-survey Thaumaturge tests run in separate batches so adjacent test boxes never interfere
         Holder<TestEnvironmentDefinition<?>> fluxCondenserEnv = event.registerEnvironment(id("thaum_flux_condenser"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> fluxBoilEnv = event.registerEnvironment(id("thaum_flux_boiloff"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> infusionStabEnv = event.registerEnvironment(id("thaum_infusion_stabilisers"), new TestEnvironmentDefinition.AllOf(List.of()));
         for (Test t : TESTS) {
             Holder<TestEnvironmentDefinition<?>> targetEnv = switch (t.name()) {
                 case "thaumviscondenserdrainjarsfloorsandflux" -> fluxCondenserEnv;
                 case "thaumcauldronboiloffgraceandredstone" -> fluxBoilEnv;
+                case "thauminfusionaltarstabilisers" -> infusionStabEnv;
                 default -> env;
             };
             ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id(t.name()));

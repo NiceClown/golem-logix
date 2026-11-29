@@ -2299,8 +2299,8 @@ public class GolemGameTests {
             GolemNetwork n = net(helper, ORIGIN);
             helper.assertTrue(n.hasCore(), "core");
             if (!com.golemlogix.system.SourceHelper.sourceRequired()) {
-                // without Ars Nouveau the network works for free
-                helper.assertTrue(n.isOnline(), "without Ars Nouveau the network needs no Source");
+                // when requireSource config is false the network needs no Source
+                helper.assertTrue(n.isOnline(), "with requireSource=false the network needs no Source");
                 helper.succeed();
                 return;
             }
@@ -2938,12 +2938,17 @@ public class GolemGameTests {
                     for (var ee : ce.getAsJsonObject().getAsJsonArray("entries")) {
                         var e = ee.getAsJsonObject();
                         String id = e.get("id").getAsString();
-                        // an entry about another mod's integration names that mod's items: they exist only when it is installed
+                        // an entry about another mod's integration (or standalone-only Cryo-Pump) names recipes that exist only when its condition is met
                         String requires = e.has("requires") ? e.get("requires").getAsString() : "";
-                        boolean items = requires.isEmpty() || "no_source_mod".equals(requires);
+                        boolean items = requires.isEmpty();
                         if (!items) {
                             for (String mod : requires.split("\\|")) {
-                                if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
+                                if ("no_source_mod".equals(mod)) {
+                                    if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
                                     items = true;
                                     break;
                                 }
@@ -2984,7 +2989,8 @@ public class GolemGameTests {
                                     sig.append(t.getAsJsonObject().get("id").getAsString()).append("+");
                                 }
                             }
-                            if (page.has("recipe") && items) {
+                            boolean pageItems = items && (!"no_source_mod".equals(when) || !com.golemlogix.system.SourceHelper.hasSourceProviderMod());
+                            if (page.has("recipe") && pageItems) {
                                 Identifier rid = Identifier.parse(page.get("recipe").getAsString());
                                 helper.assertTrue(server.getRecipeManager().byKey(com.golemlogix.system.Recipes.key(rid)).isPresent(), "entry " + id + ": unknown recipe " + rid);
                             }
@@ -3271,7 +3277,7 @@ public class GolemGameTests {
             if (com.golemlogix.system.SourceHelper.sourceRequired()) {
                 helper.assertTrue(b.getSource() == 0, "isolated saturator stays empty, got " + b.getSource());
             } else {
-                helper.assertTrue(b.getSource() > 0, "without Ars Nouveau the saturator fills for free, got " + b.getSource());
+                helper.assertTrue(b.getSource() > 0, "with requireSource=false the saturator fills for free, got " + b.getSource());
             }
             // the pipe sees only the "central box": the port has a sleeve, the wing next to it does not
             var pipe = helper.getBlockState(new BlockPos(9, 1, 8));

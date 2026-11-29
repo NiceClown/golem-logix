@@ -6,7 +6,7 @@
 
 Available for **Minecraft 26.1.2** (`NeoForge 26.1.2.x`, Java 25) and backported to **Minecraft 1.21.1** (`NeoForge 21.1.x`, Java 21).
 
-[![Join the Golem Logix Discord](https://media.forgecdn.net/attachments/description/1735911/description_7e3c4489-7ccc-497d-81f6-a737df9ea2bb.png)](https://discord.gg/qJ8fvNzFkA)
+[![Join the Golem Logix Discord](https://media.forgecdn.net/attachments/description/1735911/description_8e877321-8c84-4048-98b7-33fc950e6121.png)](https://discord.gg/qJ8fvNzFkA)
 
 ---
 
@@ -19,7 +19,7 @@ Golem Logix gives you a full logistics network:
 - **Buses & automation:** import, export, periscope storage, Mason's Formation, Hewer's Annihilation, and Golem Interfaces.
 - **Terminals:** analog CRT terminals, crafting terminals, and wireless Portable Chronometers.
 - **Autocrafting:** punch-card patterns, Cryo-Calculators, Cryo-Mainframes, Order Ledgers, and Recipe Monitors.
-- **Magic-Powered Source, Cryo-Distillation & Thaumaturge:** powered by magical Source - **Neo Vitae** blood distilled into Cryo-Source Jars, Giga Jars, and Antigravity Reactors, **Thaumaturge** chunk Vis & Essentia condensed via the **Vis Condenser** and **Essentia Cryo-Cauldron** (with full Thaumaturge item aspects and Crucible crafting), or **Ars Nouveau** Source jars (required on 1.21.1; built-in integration activates automatically once ported to 26.1.2).
+- **Source, Cryo-Distillation, Thaumaturge & Standalone Cryo-Pump:** always powered by Source from **Ars Nouveau** Source jars, **Neo Vitae** blood distilled into Cryo-Source Jars, Giga Jars, and Antigravity Reactors, **Thaumaturge** chunk Vis & Essentia condensed via the **Vis Condenser** and **Essentia Cryo-Cauldron** (with full item aspects, Crucible recipes, and Infusion Altar stabilization), or the built-in **Cryo-Pump** when no magic Source mod is installed (zero hard mod dependencies on either 26.1.2 or 1.21.1).
 
 Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, violet runes, nixie counters, and animated golems everywhere.
 
@@ -151,29 +151,29 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ![Cryo-Mixer](https://media.forgecdn.net/attachments/description/1735911/description_dd70b3e9-c4ed-41ce-bb7c-82ccf8903ff8.gif)
 
-- **Thaumaturge Integration (Vis Condenser & Essentia Cryo-Cauldron):**
+- **Standalone Cryo-Pump & Chilled Copper Golem Fallback:** when no magic Source mod is installed, build the **Cryo-Pump** to draw water from a pool or pipe and freeze snow or ice into Cryo-Source for adjacent jars and networked Giga Jars / Reactors. On Minecraft 1.21.1, when no mod adds copper golems (such as Copper Age Backport), craft a **Chilled Copper Golem** statue from copper ingots and ice and drop an anvil on it for a **Flattened Copper Matrix**.
+
+- **Thaumaturge Integration (Vis Condenser, Essentia Cryo-Cauldron, Rituals & Stabilization):**
   - **Vis Condenser:** early two-block aura condenser where a goggled copper golem pulls ambient chunk Vis (`6 Vis/s -> 15 Source/s`) into adjacent Cryo-Source Jars and networked Giga Jars / Reactors, complete with a live brass manometer, configurable `%` / exact `Vis` stop floor + hysteresis, redstone pause, and `<10%` low-Vis Flux risk.
-  - **Essentia Cryo-Cauldron:** forge a **Hollow Golem Head** in a Thaumaturge Crucible (`Flattened Iron Core` + `20 Vacuos` + `20 Gelum` + `15 Auram`, no research gate) to assemble a two-block iron-skull cauldron tended by an Archmage copper golem. Pipes `Auram` on the left and `Gelum` on the right (`1 Auram + 2 Gelum -> 40 Source`, 0 Flux, up to 28 Compressed Co-Processors) over **Ice** (`Blue Ice -> Packed Ice -> Ice -> Water`, easily automated with a Mason's Formation Bus); missing Ice or Gelum triggers Flux boil-off after a 2 s grace window unless paused by redstone.
-  - Full Thaumaturge aspect coverage (`base_aspects.json`) for all Golem Logix items and blocks.
+  - **Essentia Cryo-Cauldron:** forge a **Hollow Golem Head** in a Thaumaturge Crucible (`Flattened Iron Core` + `20 Vacuos` + `20 Gelum` + `15 Auram`, no research gate), place it on top of a **Warded Jar**, and sprinkle **Salis Mundus** to awaken a two-block iron-skull cauldron tended by an Archmage copper golem. Pipes `Auram` on the left and `Gelum` on the right (`1 Auram + 2 Gelum -> 160 Source`, `40 Source/s` base, 0 Flux, up to 28 Compressed Co-Processors -> `600 Source/s`) over **Ice** (`Blue Ice -> Packed Ice -> Ice -> Water`, easily automated with a Mason's Formation Bus); missing Ice or Gelum triggers Flux boil-off after a 2 s grace window unless paused by redstone.
+  - **Mana Saturator, Ethical Crucible & Infusion Stabilization:** forge Brass, Thaumium, Alumentum, and Yellow Nitor in the Mana Saturator; craft golem plates peacefully in a research-gated Crucible; stabilize Runic Matrix infusions with symmetric pairs of **Eternal Frost Source Resonators** or a charged **3x3 Antigravity Reactor** centered under the altar; plus full Thaumaturge item aspect coverage (`base_aspects.json`).
 
 ### Mod Integrations & Guide Book
 
-- **Magic Power Integrations:** **Neo Vitae** (blood distillation via the Cryo-Distillation Tower), **Thaumaturge** (Vis Condenser, Hollow Golem Head Crucible recipe, Essentia Cryo-Cauldron, Cryo-Source Jars, and full item aspects - optional on 26.1.2), and **Ars Nouveau** (Source jars, Dispel rituals, Saturator Source Gems, and Blue Ice imbuement - **required on 1.21.1**, built-in and activates automatically once ported to 26.1.2).
-- **Optional Integrations:** **Copper Age Backport** `0.1.5+` (recommended on 1.21.1 for early copper golems & statues; vanilla on 26.1.2), **Create** (Mixer, Press, and Sequential Assembly recipes on 1.21.1; built-in for 26.1.2 once ported), **Curios** (dedicated Portable Chronometer slot), **JEI**, and **Jade**.
+- **Optional Magic Power Integrations:** **Neo Vitae** (blood distillation via the Cryo-Distillation Tower), **Thaumaturge** (Vis Condenser, Salis Mundus cauldron ritual, Essentia Cryo-Cauldron, Saturator/Crucible recipes, Infusion Altar stabilization, Cryo-Source Jars, and full item aspects), and **Ars Nouveau** (Source jars, Dispel rituals, Saturator Source Gems, and Blue Ice imbuement; built-in and activates automatically once ported to 26.1.2). None are required: without any magic Source mod installed, the built-in **Cryo-Pump** provides standalone Source.
+- **Other Optional Integrations:** **Copper Age Backport** `0.1.5+` (vanilla on 26.1.2; on 1.21.1 it adds copper golems & statues, with the built-in Chilled Copper Golem filling in if absent), **Create** (Mixer, Press, and Sequential Assembly recipes on 1.21.1; built-in for 26.1.2 once ported), **Curios** (dedicated Portable Chronometer slot), **JEI**, and **Jade**.
 - **Occult Grimoire of Logistics:** built-in illustrated, searchable research map with multiblock checklists and ghost projections in **English and Russian**.
 
 ## Requirements
 
-Golem Logix is powered exclusively by magic mods — each Minecraft version requires its primary magic power mod on CurseForge:
+Zero third-party mod dependencies are required on either Minecraft version:
 
 - **Minecraft 26.1.2:**
-    - **Recommended Magic Power (at least one):** **Neo Vitae** (provides *Essentia Vitae* for the Cryo-Distillation Tower & Cryo-Source Jars) or **Thaumaturge** (unlocks the Vis Condenser, Essentia Cryo-Cauldron, Crucible recipe, Cryo-Source Jars, and item aspects). *(Golem Logix also runs standalone in Free Mode without either.)*
     - **Required:** NeoForge `26.1.2.x`, Java `25`.
-    - **Optional:** Curios, JEI, Jade. *(Copper golems & statues are vanilla on 26.1.2; Ars Nouveau and Create integrations are already built in and activate automatically once released for 26.1.2.)*
+    - **Optional Magic & Content:** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron, rituals & Infusion Altar stabilization), **Neo Vitae** (*Essentia Vitae* for the Cryo-Distillation Tower), Curios, JEI, Jade. *(Without Thaumaturge or Neo Vitae, the built-in Cryo-Pump powers the network standalone. Copper golems & statues are vanilla on 26.1.2; Ars Nouveau and Create integrations activate automatically once ported to 26.1.2.)*
 - **Minecraft 1.21.1:**
-    - **Required:** NeoForge `21.1.x`, Java `21`, and **Ars Nouveau** (provides Source jars, Dispel rituals, Saturator Source Gems, and Blue Ice imbuement).
-    - **Recommended:** **Copper Age Backport** `0.1.5+` (adds copper golems & statues for early anvil rituals and the Punch Card Catalog; optional if a modpack supplies `#golem_logix:copper_golems` or custom datapack recipes).
-    - **Optional:** **Neo Vitae** (blood-to-Source cryo-distillation alongside Ars Nouveau), **Create** (Mixer/Press/Sequential Assembly recipes), Curios, JEI, Jade.
+    - **Required:** NeoForge `21.1.x`, Java `21`.
+    - **Optional Magic & Content:** **Ars Nouveau** (Source jars, Dispel rituals, Saturator Source Gems, Blue Ice imbuement), **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron, rituals & Infusion Altar stabilization), **Neo Vitae** (blood-to-Source cryo-distillation), **Copper Age Backport** `0.1.5+` (adds copper golems & statues; if absent, the built-in Chilled Copper Golem fallback handles Copper Matrices), **Create** (Mixer/Press/Sequential Assembly recipes), Curios, JEI, Jade. *(Without any magic Source mod, the built-in Cryo-Pump powers the network standalone.)*
 
 Install on both client and server.
 

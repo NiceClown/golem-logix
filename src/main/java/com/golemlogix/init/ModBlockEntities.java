@@ -40,6 +40,10 @@ public class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("cryo_mixer", () ->
                     new BlockEntityType<>(com.golemlogix.blockentity.CryoMixerBlockEntity::new, ModBlocks.CRYO_MIXER.get()));
 
+    public static final Supplier<BlockEntityType<CryoPumpBlockEntity>> CRYO_PUMP =
+            BLOCK_ENTITY_TYPES.register("cryo_pump", () ->
+                    new BlockEntityType<>(CryoPumpBlockEntity::new, ModBlocks.CRYO_PUMP.get()));
+
     public static final Supplier<BlockEntityType<VisCondenserBlockEntity>> VIS_CONDENSER =
             BLOCK_ENTITY_TYPES.register("vis_condenser", () ->
                     new BlockEntityType<>(VisCondenserBlockEntity::new, ModBlocks.VIS_CONDENSER.get()));

@@ -56,6 +56,9 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.COPPER_TANK.get(), (be, side) -> be.tank());
         event.registerItem(Capabilities.Fluid.ITEM, (stack, access) -> new com.golemlogix.items.CopperTankItem.Contents(access),
                 ModBlocks.COPPER_TANK.get().asItem());
+        // Cryo-Pump: water in via pipes/buckets from any side; snow/ice catalysts insert-only from any side
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.CRYO_PUMP.get(), (be, side) -> be.fluidResources());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CRYO_PUMP.get(), (be, side) -> be.itemResources());
         // Thaumaturge Essentia capabilities for the Essentia Cryo-Cauldron (only when Thaumaturge is loaded)
         com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.registerCapabilities(event);
     }
