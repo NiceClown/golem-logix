@@ -9,7 +9,7 @@ A Refined Storage / AE2 style storage network built from brass, copper, glass an
 snowmen run inside them), **buses** move items between chests and the network, **terminals** give access, and a **cryo calculator**
 crafts things automatically from punch-card patterns. The whole network always runs on **Source**: from Ars Nouveau jars, distilled
 from Neo Vitae blood by the **Cryo-Distillation Tower**, or condensed from **Thaumaturge** chunk Vis and Essentia via the
-**Vis Condenser** and **Essentia Cryo-Cauldron** into **Cryo-Source Jars** (merging into **Giga Jars** and **Antigravity Reactors**). When no magic Source mod is installed, the built-in **Cryo-Pump** lets you generate Cryo-Source standalone from water and snow or ice; the late-game **Eternal Frost Resonator** keeps your Portable Chronometers charged through the aether.
+**Vis Condenser** and **Essentia Cryo-Cauldron** into **Cryo-Source Jars** (merging into **Giga Jars** and **Antigravity Reactors**). No third-party mods are required: when no magic Source mod is installed, the built-in **Cryo-Pump** generates Cryo-Source standalone from water and snow or ice (though pairing with a magic mod such as **Thaumaturge** or **Neo Vitae** is strongly recommended for the full intended occult-logistics progression). The late-game **Eternal Frost Resonator** keeps your Portable Chronometers charged through the aether.
 
 Everything comes with an illustrated, searchable **guide book** (Russian and English) that remembers the page you left it on. Its whole text can be read here too, without the game: [docs/guidebook](docs/guidebook/en_us.md).
 
@@ -24,7 +24,7 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
   which automatically merge into **2x2 Giga Jars** (44 000 Source, non-stacking **-7%** network Source consumption discount) and
   **3x3 Antigravity Reactors** (108 000 Source, non-stacking **+25%** network channel capacity boost: e.g. 16 -> 20, 64 -> 80, 128 -> 160,
   320 -> 400, up to 2000). Extra Giga Jars and Reactors still stack Source storage, and both network bonuses apply independently.
-- **Thaumaturge Integration (Vis Condenser, Essentia Cryo-Cauldron, Rituals & Stabilization)** - full optional integration with **Thaumaturge** (plus custom Thaumaturge aspects for all Golem Logix items):
+- **Thaumaturge Integration (Vis Condenser, Essentia Cryo-Cauldron, Rituals & Stabilization)** - strongly recommended (optional) integration with **Thaumaturge** (plus custom Thaumaturge aspects for all Golem Logix items):
   - **Vis Condenser** - early two-block brass-and-frost tower where a goggled copper golem drains chunk Vis (6 Vis/s -> 15 Source/s) into adjacent jars and networked Giga Jars / Reactors, with configurable `%` or exact `Vis` stop floor + hysteresis to avoid Flux (<10% Vis emits Flux) and redstone pause.
   - **Essentia Cryo-Cauldron** - craft a **Hollow Golem Head** in a Thaumaturge Crucible (`Flattened Iron Core` + `20 Vacuos` + `20 Gelum` + `15 Auram`, no research gate), place it on top of a **Warded Jar**, and awaken the two-block cauldron with **Salis Mundus**. Pipes `Auram` on the left and `Gelum` on the right (`1 Auram + 2 Gelum / 4s -> 160 Source`, `40 Source/s` base with 0 Flux, up to 28 Compressed Co-Processors -> 600 Source/s) over **Ice** underneath (`Blue Ice -> Packed Ice -> Ice -> Water`, easily automated with a Mason's Formation Bus). Missing Ice or Gelum triggers a 2 s grace window before Flux boil-off; redstone pauses safely.
   - **Mana Saturator, Ethical Crucible & Infusion Stabilization** - forge Brass, Thaumium, Alumentum, and Yellow Nitor in the Mana Saturator; transmute Flattened Iron Cores, Copper Matrices, and Cryo-Substrates peacefully in a Crucible (research-gated); and stabilize Runic Matrix infusions with symmetric pairs of **Eternal Frost Source Resonators** or a charged **3x3 Antigravity Reactor** centered beneath the altar (braced by upside-down copper golems).
@@ -91,12 +91,9 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
 
 ## Requirements
 
-- Minecraft 26.1.2, NeoForge 26.1.2.x (tested with 26.1.2.122), Java 25 (zero required third-party mods; works standalone using the built-in **Cryo-Pump**)
-- Copper golems and copper golem statues are the game's own: nothing else is needed for the rituals and the Punch Card Catalog
-- Optional: **Thaumaturge** (Vis Condenser, Hollow Golem Head + Salis Mundus ritual, Essentia Cryo-Cauldron, Saturator/Crucible recipes, Infusion Altar stabilization, Cryo-Source Jars, and full item aspects), **Neo Vitae** (Essentia Vitae for the Cryo-Distillation Tower and the Cryo-Source Jar), Curios (a Chronometer slot), JEI,
-  Jade. Ars Nouveau (Source, the Dispel method, Source Gems in the Saturator, Blue Ice imbuement) and Create (mixer and press
-  recipes, the Co-Processor assembly line) have no 26.1.2 builds yet: their integrations and recipes are in the mod and wake up
-  once they are ported
+- **Required:** Minecraft 26.1.2, NeoForge 26.1.2.x (tested with 26.1.2.122), Java 25. Zero third-party mods are required; copper golems and copper golem statues are vanilla on 26.1.2.
+- **Strongly Recommended (not required; pick at least one magic power mod):** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron Salis Mundus ritual, Mana Saturator & Ethical Crucible recipes, Infusion Altar stabilization, Cryo-Source Jars, and full item aspects) or **Neo Vitae** (Essentia Vitae blood cryo-distillation for the Cryo-Distillation Tower and Cryo-Source Jars). Without either, Golem Logix still works completely standalone via the built-in **Cryo-Pump**, but pairing it with a magic mod gives the full intended occult-logistics progression.
+- **Optional:** **Curios** (dedicated Portable Chronometer slot), **JEI**, **Jade**. **Create** (Mixer, Press, and Sequential Assembly recipes) and **Ars Nouveau** (Source jars, Dispel method, Source Gems in the Saturator, Blue Ice imbuement) have no 26.1.2 builds yet; their integrations are already built in and activate automatically once ported.
 
 ## Installing
 
