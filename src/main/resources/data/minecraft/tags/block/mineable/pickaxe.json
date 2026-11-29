@@ -43,6 +43,9 @@
     "golem_logix:cryo_diode",
     "golem_logix:security_terminal",
     "golem_logix:vis_condenser",
-    "golem_logix:essentia_cryo_cauldron"
+    "golem_logix:essentia_cryo_cauldron",
+    "golem_logix:hollow_golem_head",
+    "golem_logix:cryo_pump",
+    "golem_logix:chilled_copper_golem"
   ]
 }

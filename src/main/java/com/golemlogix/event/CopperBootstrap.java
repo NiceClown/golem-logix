@@ -35,8 +35,11 @@ public final class CopperBootstrap {
         return ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, path);
     }
 
-    /** No anvil ritual with an existing golem and no other recipe (a modpack's) makes a Copper Matrix. */
+    /** No anvil ritual with an existing golem, no Chilled Copper Golem fallback, and no other recipe makes a Copper Matrix. */
     public static boolean firstMatrixImpossible(MinecraftServer server) {
+        if (server.getRecipeManager().byKey(id("chilled_copper_golem")).isPresent()) {
+            return false;
+        }
         for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
             if (NOT_A_START.contains(holder.id())) {
                 continue;

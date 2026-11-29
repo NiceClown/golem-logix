@@ -132,6 +132,11 @@ public class GolemLogixJeiPlugin implements IModPlugin {
             jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
                     List.of(new ItemStack(ModItems.INCOMPLETE_COMPRESSED_COPROCESSOR.get())));
         }
+        // the Chilled Copper Golem fallback is hidden whenever a mod adding copper golems is installed
+        if (SourceHelper.hasCopperGolemMod()) {
+            jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
+                    List.of(new ItemStack(ModBlocks.CHILLED_COPPER_GOLEM.get())));
+        }
         // the mod's terminal search <-> the JEI search line
         ClientHooks.jeiSetSearch = text -> {
             if (runtime != null && !text.equals(runtime.getIngredientFilter().getFilterText())) {
@@ -390,17 +395,22 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipes(EndRodRitualCategory.TYPE, EndRodRitualCategory.recipes());
     }
 
-    /** Cryo-distillation and Thaumaturge Source condenser info pages shown when the corresponding mod is loaded. */
+    /** Cryo-distillation, standalone Cryo-Pump, and Thaumaturge Source condenser info pages shown when active. */
     private static void registerDistillationInfo(IRecipeRegistration registration) {
         boolean distill = SourceHelper.distillationAvailable();
         boolean thaum = SourceHelper.thaumaturgeLoaded();
+        boolean cryoPump = SourceHelper.cryoPumpEnabled();
         if (distill) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_DISTILLATION_TOWER.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.distillation_tower"));
         }
-        if (distill || thaum) {
+        if (distill || thaum || cryoPump) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_SOURCE_JAR.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.cryo_jar"));
+        }
+        if (cryoPump) {
+            registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_PUMP.get()),
+                    VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.cryo_pump"));
         }
         if (thaum) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.VIS_CONDENSER.get()),
@@ -422,6 +432,14 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                     anvilRecipes.add(r);
                 }
             }
+        }
+        if (!SourceHelper.hasCopperGolemMod()) {
+            anvilRecipes.add(new AnvilCrushRecipe(
+                    new ItemStack(ModBlocks.CHILLED_COPPER_GOLEM.get()),
+                    Component.translatable("block.golem_logix.chilled_copper_golem"),
+                    Component.translatable("jei.golem_logix.hp.chilled_copper_golem"),
+                    new ItemStack(ModItems.FLATTENED_COPPER_MATRIX.get()),
+                    null, Float.NaN, Float.NaN, 0f));
         }
         anvilRecipes.add(witherRitual());
         registration.addRecipes(AnvilCrushCategory.TYPE, anvilRecipes);

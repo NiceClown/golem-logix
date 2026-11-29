@@ -6,6 +6,7 @@ import com.golemlogix.blocks.CatalogPartBlock;
 import com.golemlogix.blocks.ChannelCounterBlock;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.CryoMainframeBlock;
+import com.golemlogix.blocks.CryoPumpBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.blocks.EssentiaCauldronBlock;
 import com.golemlogix.blocks.MainframePartBlock;
@@ -31,6 +32,7 @@ public class GolemJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
         registration.registerBlockDataProvider(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
         registration.registerBlockDataProvider(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
+        registration.registerBlockDataProvider(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
         registration.registerBlockDataProvider(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
     }
 
@@ -41,6 +43,7 @@ public class GolemJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
         registration.registerBlockComponent(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
         registration.registerBlockComponent(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
+        registration.registerBlockComponent(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
         registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
         registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
         registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);

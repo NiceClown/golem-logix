@@ -1,7 +1,16 @@
 # Changelog
 
-## 2.3.3 (1.21.1) - Autocrafting Batch Tracking, Multiblock Storage & Sided Machine Fixes
+## 2.3.3 (1.21.1) - Standalone Cryo-Pump, Chilled Copper Golem, Expanded Thaumaturge & Storage Fixes
 
+- **Standalone Cryo-Pump & Removal of Free Mode:**
+  - **Source Always Required:** removed automatic Free Mode when no magic mod is installed; networks, Mana Saturators, Forge Hammers, Cryo-Calculators, and Portable Chronometers now always run on Source.
+  - **Built-in Cryo-Pump:** when no magic Source mod (Ars Nouveau, Neo Vitae, or Thaumaturge) is installed, players can craft the new Cryo-Pump to power their network standalone. It draws water through its rear intake (a 1x3 or 2x2 infinite water pool keeps it fed, or water can be supplied by pipes and buckets) and freezes snow or ice catalysts (Snowball, Snow Block, Ice, Packed Ice, Blue Ice) into Cryo-Source through an overhead brass-and-ice connector pipe into adjacent jars and networked Giga Jars or Antigravity Reactors, pausing cleanly on Redstone. The Cryo-Pump is disabled whenever a magic Source mod is present.
+- **Chilled Copper Golem Fallback:**
+  - **Built-in Copper Matrix Fallback:** when no mod adding copper golems (such as Copper Age Backport) is installed, players can craft a **Chilled Copper Golem** statue from copper ingots and ice, place it in the world, and drop an anvil onto it to crush it into a **Flattened Copper Matrix**. Automatically disabled whenever any copper-golem mod is installed.
+- **Expanded Thaumaturge Integration:**
+  - **In-World Essentia Cryo-Cauldron Ritual:** the Hollow Golem Head is now a placeable block. Stack it on top of a Warded Jar and sprinkle Salis Mundus to awaken the Essentia Cryo-Cauldron directly in the world (replacing its crafting table recipe).
+  - **Mana Saturator & Crucible Recipes:** added balanced Mana Saturator recipes for Brass, Thaumium, Alumentum, and Yellow Nitor, plus research-gated Crucible recipes to craft golem plates without harming living golems.
+  - **Infusion Altar Stabilization:** symmetric pairs of Eternal Frost Source Resonators around a Runic Matrix now stabilize infusions, and a charged 3x3 Antigravity Reactor centered beneath an Infusion Altar adds strong, zero-asymmetry stability (complete with upside-down copper golems bracing the floating core).
 - **Autocrafting & Storage Fixes:**
   - **Blocking Pattern Providers:** when multiple calculators or blocking Pattern Providers run the same recipe in parallel, returning a batch through a shared provider now settles every job waiting on that provider first instead of prematurely releasing another waiting machine.
   - **Cryo-Mixer & Multiblock Periscopes:** connecting two Periscope Storage Buses to both halves of a Cryo-Mixer (or multiple parts of a Cryo-Distillation Tower or Mana Saturator) no longer doubles the reported stock or misleads autocrafting plans.

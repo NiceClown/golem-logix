@@ -542,7 +542,7 @@ public final class BlockEntityRegressionTests {
                 helper.assertTrue(!core.isPowered(), "core lost power");
                 helper.assertTrue(core.visualSyncCount() > syncs0[0], "power change synced visuals immediately");
             } else {
-                helper.assertTrue(core.isPowered(), "core stays powered in free mode without Source jar");
+                helper.assertTrue(core.isPowered(), "core stays powered when requireSource=false");
             }
             helper.succeed();
         });

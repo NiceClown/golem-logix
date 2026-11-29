@@ -494,6 +494,12 @@ public final class BlocksRegressionTests {
         for (String name : core) {
             helper.assertTrue(recipes.byKey(id(name)).isPresent(), "missing or invalid recipe: " + name);
         }
+        boolean hasPump = SourceHelper.cryoPumpEnabled();
+        helper.assertTrue(recipes.byKey(id("cryo_pump")).isPresent() == hasPump,
+                "cryo_pump recipe presence must match cryoPumpEnabled");
+        helper.assertTrue(recipes.byKey(id("chilled_copper_golem")).isPresent() == !SourceHelper.hasCopperGolemMod(),
+                "chilled_copper_golem recipe presence must match !hasCopperGolemMod");
+
         if (SourceHelper.distillationAvailable()) {
             helper.assertTrue(recipes.byKey(id("cryo_distillation_tower")).isPresent(),
                     "missing or invalid recipe: cryo_distillation_tower");
@@ -502,13 +508,10 @@ public final class BlocksRegressionTests {
         } else {
             helper.assertTrue(recipes.byKey(id("cryo_distillation_tower")).isEmpty(),
                     "cryo_distillation_tower recipe must be gated off without distillation mod");
-            if (SourceHelper.thaumaturgeLoaded()) {
-                helper.assertTrue(recipes.byKey(id("cryo_source_jar")).isPresent(),
-                        "missing or invalid thaumaturge recipe: cryo_source_jar");
-            } else {
-                helper.assertTrue(recipes.byKey(id("cryo_source_jar")).isEmpty(),
-                        "cryo_source_jar recipe must be gated off in standalone mode");
-            }
+            boolean expectJar = SourceHelper.thaumaturgeLoaded() || hasPump;
+            helper.assertTrue(recipes.byKey(id("cryo_source_jar")).isPresent() == expectJar,
+                    "cryo_source_jar recipe presence (" + recipes.byKey(id("cryo_source_jar")).isPresent()
+                            + ") must match thaumaturgeLoaded || cryoPumpEnabled (" + expectJar + ")");
         }
         helper.succeed();
     }

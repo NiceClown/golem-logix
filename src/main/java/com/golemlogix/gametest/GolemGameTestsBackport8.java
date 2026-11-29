@@ -158,7 +158,7 @@ public class GolemGameTestsBackport8 {
         helper.runAfterDelay(5, () -> {
             GolemNetwork n = GolemGameTests.net(helper, bay);
             if (!com.golemlogix.system.SourceHelper.sourceRequired()) {
-                helper.assertTrue(n.isOnline(), "without Ars Nouveau the network needs no Source");
+                helper.assertTrue(n.isOnline(), "when requireSource=false the network needs no Source");
                 helper.succeed();
                 return;
             }

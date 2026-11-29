@@ -146,7 +146,11 @@ public class AnvilCrushCategory implements IRecipeCategory<AnvilCrushRecipe> {
             int hurt = t >= IMPACT ? Math.max(0, 10 - (int) ((t - IMPACT) * 1.5f)) : 0;
             drawGolem(g, golem, squash, hurt);
         } else {
-            g.renderItem(recipe.golemRepresentation(), GX - 8, FEET_Y - 16);
+            g.pose().pushPose();
+            g.pose().translate(GX, FEET_Y, 0);
+            g.pose().scale(1.4f * (1f + (1f - squash) * 0.35f), 1.4f * squash, 1f);
+            g.renderItem(recipe.golemRepresentation(), -8, -16);
+            g.pose().popPose();
         }
     }
 

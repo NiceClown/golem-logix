@@ -48,6 +48,12 @@ public class ModCreativeTabs {
                         output.accept(ModBlocks.CRYO_SOURCE_JAR.get());
                         output.accept(ModBlocks.CRYO_DISTILLATION_TOWER.get());
                         output.accept(ModBlocks.CRYO_MIXER.get());
+                        if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
+                            output.accept(ModBlocks.CRYO_PUMP.get());
+                        }
+                        if (!com.golemlogix.system.SourceHelper.hasCopperGolemMod()) {
+                            output.accept(ModBlocks.CHILLED_COPPER_GOLEM.get());
+                        }
                         output.accept(ModBlocks.VIS_CONDENSER.get());
                         output.accept(ModItems.HOLLOW_GOLEM_HEAD.get());
                         output.accept(ModBlocks.ESSENTIA_CAULDRON.get());

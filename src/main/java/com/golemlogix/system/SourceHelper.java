@@ -8,9 +8,12 @@ import com.golemlogix.init.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -108,13 +111,40 @@ public class SourceHelper {
         return arsNouveauLoaded() || distillationAvailable() || thaumaturgeLoaded();
     }
 
+    /** Whether the standalone Cryo-Pump is enabled (only when no Source-providing magic mod is installed). */
+    public static boolean cryoPumpEnabled() {
+        return !hasSourceProviderMod();
+    }
+
+    /** Whether any mod providing copper golems (Copper Age Backport, Friends & Foes, or a modpack entity/tag) is present. */
+    public static boolean hasCopperGolemMod() {
+        return hasCopperGolemMod(null);
+    }
+
+    /** Condition-aware check for copper golem mods (uses {@link ICondition.IContext#getTag} during recipe loading when provided). */
+    public static boolean hasCopperGolemMod(@Nullable ICondition.IContext context) {
+        if (ModList.get().isLoaded("copperagebackport")) {
+            return true;
+        }
+        for (ResourceLocation key : BuiltInRegistries.ENTITY_TYPE.keySet()) {
+            if (key.getPath().contains("copper_golem")) {
+                return true;
+            }
+        }
+        if (context != null && !context.getTag(ModTags.COPPER_GOLEMS).isEmpty()) {
+            return true;
+        }
+        return BuiltInRegistries.ENTITY_TYPE.getTag(ModTags.COPPER_GOLEMS)
+                .map(t -> t.size() > 0).orElse(false);
+    }
+
     /**
-     * Whether Source has to be paid. By the requireSource setting yes, but only if there is a way to get it in survival: Ars Nouveau,
-     * or blood for the Cryo-Distillation Tower (Neo Vitae). Without either (the Resonator is made in the Saturator, which needs Source
-     * itself) the network and the Saturator work for free.
+     * Whether Source has to be paid. Controlled solely by {@link GolemConfig#REQUIRE_SOURCE}: the network and
+     * Mana Saturator always require Source when enabled (supplied by Ars Nouveau, Neo Vitae, Thaumaturge,
+     * or the built-in Cryo-Pump when no magic mod is installed).
      */
     public static boolean sourceRequired() {
-        return GolemConfig.REQUIRE_SOURCE.get() && hasSourceProviderMod();
+        return GolemConfig.REQUIRE_SOURCE.get();
     }
 
     /** A Source supplier connected to the network. */

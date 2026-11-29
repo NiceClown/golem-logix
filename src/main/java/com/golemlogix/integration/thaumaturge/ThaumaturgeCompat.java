@@ -1,7 +1,9 @@
 package com.golemlogix.integration.thaumaturge;
 
 import com.golemlogix.blockentity.EssentiaCauldronBlockEntity;
+import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.EssentiaCauldronBlock;
+import com.golemlogix.blocks.EternalFrostResonatorBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -34,6 +36,24 @@ public final class ThaumaturgeCompat {
     /** Creates the Thaumaturge {@code IEssentiaStreamPort} subclass when loaded, or plain {@link EssentiaCauldronBlock}. */
     public static EssentiaCauldronBlock createCauldronBlock(BlockBehaviour.Properties properties) {
         return isLoaded() ? ThaumaturgeCauldronFactory.create(properties) : new EssentiaCauldronBlock(properties);
+    }
+
+    /** Creates the Thaumaturge {@code IInfusionStabiliser} subclass when loaded, or plain {@link EternalFrostResonatorBlock}. */
+    public static EternalFrostResonatorBlock createResonatorBlock(BlockBehaviour.Properties properties) {
+        return isLoaded() ? ThaumaturgeStabiliserFactory.createResonator(properties) : new EternalFrostResonatorBlock(properties);
+    }
+
+    /** Creates the Thaumaturge {@code IInfusionStabiliser} subclass when loaded, or plain {@link CryoJarBlock}. */
+    public static CryoJarBlock createCryoJarBlock(BlockBehaviour.Properties properties) {
+        return isLoaded() ? ThaumaturgeStabiliserFactory.createCryoJar(properties) : new CryoJarBlock(properties);
+    }
+
+    /**
+     * Returns the Y offset (4..7) of a valid Thaumaturge Infusion Matrix centered directly above a 3x3
+     * Antigravity Reactor whose lower-NW corner is {@code controllerPos}, or {@code -1} if absent/invalid.
+     */
+    public static int infusionAltarOffsetAboveReactor(Level level, BlockPos controllerPos) {
+        return isLoaded() ? ThaumaturgeBridge.infusionAltarOffsetAboveReactor(level, controllerPos) : -1;
     }
 
     /** Registers Thaumaturge essentia capabilities when Thaumaturge is loaded. */

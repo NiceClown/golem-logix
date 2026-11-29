@@ -1,6 +1,7 @@
 package com.golemlogix.event;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.init.ModSounds;
 import com.golemlogix.recipe.AnvilCrushingRecipe;
@@ -45,11 +46,22 @@ public class AnvilCrushingHandler {
     }
 
     /**
-     * While the Wither is invulnerable (just summoned) it takes no damage at all, and no damage event happens.
-     * So the falling anvil is caught by intersecting its hitbox every tick of the window.
+     * Catches falling anvils crushing a placed Chilled Copper Golem statue block (fallback when no copper-golem mod
+     * is installed) as well as falling anvils intersecting a freshly summoned Wither during its invulnerable window.
      */
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Pre event) {
+        if (event.getEntity() instanceof FallingBlockEntity fb
+                && fb.level() instanceof ServerLevel serverLevel
+                && !fb.isRemoved()
+                && fb.getBlockState().getBlock() instanceof AnvilBlock
+                && fb.getDeltaMovement().y <= 0) {
+            BlockPos hitPos = findChilledCopperGolem(serverLevel, fb);
+            if (hitPos != null) {
+                crushChilledCopperGolem(serverLevel, hitPos);
+                return;
+            }
+        }
         if (!(event.getEntity() instanceof WitherBoss wither)
                 || !(wither.level() instanceof ServerLevel serverLevel)
                 || wither.isRemoved()
@@ -63,6 +75,28 @@ public class AnvilCrushingHandler {
                 return;
             }
         }
+    }
+
+    private static BlockPos findChilledCopperGolem(ServerLevel level, FallingBlockEntity fb) {
+        BlockPos p1 = fb.blockPosition();
+        if (level.isLoaded(p1) && level.getBlockState(p1).is(ModBlocks.CHILLED_COPPER_GOLEM.get())) {
+            return p1;
+        }
+        BlockPos p2 = BlockPos.containing(fb.getX(), fb.getY() - 0.1, fb.getZ());
+        if (!p2.equals(p1) && level.isLoaded(p2) && level.getBlockState(p2).is(ModBlocks.CHILLED_COPPER_GOLEM.get())) {
+            return p2;
+        }
+        BlockPos p3 = BlockPos.containing(fb.getX(), fb.getY() + fb.getDeltaMovement().y, fb.getZ());
+        if (!p3.equals(p1) && !p3.equals(p2) && level.isLoaded(p3) && level.getBlockState(p3).is(ModBlocks.CHILLED_COPPER_GOLEM.get())) {
+            return p3;
+        }
+        return null;
+    }
+
+    private static void crushChilledCopperGolem(ServerLevel serverLevel, BlockPos hitPos) {
+        serverLevel.removeBlock(hitPos, false);
+        ItemStack reward = new ItemStack(ModItems.FLATTENED_COPPER_MATRIX.get());
+        awardPlateEffects(serverLevel, hitPos, hitPos.getX() + 0.5, hitPos.getY() + 0.2, hitPos.getZ() + 0.5, reward);
     }
 
     private static void implodeWither(ServerLevel serverLevel, WitherBoss wither) {
@@ -129,30 +163,34 @@ public class AnvilCrushingHandler {
     }
 
     private static void completeCrush(ServerLevel serverLevel, Entity victim, ItemStack reward) {
+        awardPlateEffects(serverLevel, victim.blockPosition(), victim.getX(), victim.getY() + 0.2, victim.getZ(), reward);
+        victim.discard();
+    }
+
+    private static void awardPlateEffects(ServerLevel serverLevel, BlockPos effectPos, double x, double y, double z, ItemStack reward) {
         Component rewardName = reward.getCount() > 1
                 ? Component.literal(reward.getCount() + "x ").append(reward.getHoverName())
                 : reward.getHoverName();
-        serverLevel.addFreshEntity(new ItemEntity(serverLevel, victim.getX(), victim.getY() + 0.2, victim.getZ(), reward));
+        serverLevel.addFreshEntity(new ItemEntity(serverLevel, x, y, z, reward));
 
-        serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, victim.getX(), victim.getY() + 0.5, victim.getZ(),
+        serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, x, y + 0.3, z,
                 35, 0.3, 0.3, 0.3, 0.05);
-        serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, victim.getX(), victim.getY() + 0.5, victim.getZ(),
+        serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.3, z,
                 25, 0.2, 0.2, 0.2, 0.03);
 
-        serverLevel.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+        serverLevel.playSound(null, x, y, z,
                 ModSounds.ANVIL_CRUSH.get(), SoundSource.BLOCKS, 1.2f, 1.0f);
-        serverLevel.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+        serverLevel.playSound(null, x, y, z,
                 SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.0f, 0.9f);
 
-        notifyNearbyPlayers(serverLevel, victim.blockPosition(),
+        notifyNearbyPlayers(serverLevel, effectPos,
                 Component.translatable("message.golem_logix.crush_success", rewardName).withStyle(ChatFormatting.AQUA));
         // the first plate made on an anvil opens the Dispel method to everyone who saw it
-        for (Player p : serverLevel.getEntitiesOfClass(Player.class, new AABB(victim.blockPosition()).inflate(12.0))) {
+        for (Player p : serverLevel.getEntitiesOfClass(Player.class, new AABB(effectPos).inflate(12.0))) {
             if (p instanceof ServerPlayer sp) {
                 SecretKnowledge.plateMade(sp);
             }
         }
-        victim.discard();
     }
 
     private static boolean isAnvilDamage(Level level, Entity victim, DamageSource source) {

@@ -57,6 +57,9 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.COPPER_TANK.get(), (be, side) -> be.tank());
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new com.golemlogix.items.CopperTankItem.Contents(stack),
                 ModBlocks.COPPER_TANK.get().asItem());
+        // Cryo-Pump: water in via pipes/buckets from any side; snow/ice catalysts insert-only from any side
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.CRYO_PUMP.get(), (be, side) -> be.fluidHandler());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.CRYO_PUMP.get(), (be, side) -> be.itemHandler());
         com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.registerCapabilities(event);
     }
 }

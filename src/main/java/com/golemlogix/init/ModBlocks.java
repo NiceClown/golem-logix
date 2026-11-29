@@ -171,12 +171,12 @@ public class ModBlocks {
 
     public static final DeferredBlock<EternalFrostResonatorBlock> ETERNAL_FROST_RESONATOR = registerBlock("eternal_frost_resonator",
             "tooltip.golem_logix.eternal_frost_resonator",
-            () -> new EternalFrostResonatorBlock(BlockBehaviour.Properties.of()));
+            () -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.createResonatorBlock(BlockBehaviour.Properties.of()));
 
     // Source without Ars Nouveau: blood distilled into Cryo-Source (Neo Vitae)
     public static final DeferredBlock<CryoJarBlock> CRYO_SOURCE_JAR = registerBlock("cryo_source_jar",
             "tooltip.golem_logix.cryo_source_jar",
-            () -> new CryoJarBlock(BlockBehaviour.Properties.of()));
+            () -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.createCryoJarBlock(BlockBehaviour.Properties.of()));
     public static final DeferredBlock<DistillationTowerBlock> CRYO_DISTILLATION_TOWER = registerBlock("cryo_distillation_tower",
             "tooltip.golem_logix.cryo_distillation_tower",
             () -> new DistillationTowerBlock(BlockBehaviour.Properties.of()));
@@ -184,11 +184,21 @@ public class ModBlocks {
     public static final DeferredBlock<CryoMixerBlock> CRYO_MIXER = registerBlock("cryo_mixer",
             "tooltip.golem_logix.cryo_mixer",
             () -> new CryoMixerBlock(BlockBehaviour.Properties.of()));
+    // Standalone Cryo-Pump: draws water and freezes snow/ice catalysts into Cryo-Source when no magic Source mod is installed
+    public static final DeferredBlock<CryoPumpBlock> CRYO_PUMP = registerBlock("cryo_pump",
+            "tooltip.golem_logix.cryo_pump",
+            () -> new CryoPumpBlock(BlockBehaviour.Properties.of()));
+    // Fallback copper golem statue when no mod adding copper golems is installed
+    public static final DeferredBlock<ChilledCopperGolemBlock> CHILLED_COPPER_GOLEM = registerBlock("chilled_copper_golem",
+            () -> new ChilledCopperGolemBlock(BlockBehaviour.Properties.of()),
+            (block, props) -> new ModBlockItem(block, "tooltip.golem_logix.chilled_copper_golem", props.stacksTo(16)));
 
     // Thaumaturge integration: chunk Vis condensation and ice-cooled Essentia alchemy into Cryo-Source
     public static final DeferredBlock<VisCondenserBlock> VIS_CONDENSER = registerBlock("vis_condenser",
             "tooltip.golem_logix.vis_condenser",
             () -> new VisCondenserBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredBlock<HollowGolemHeadBlock> HOLLOW_GOLEM_HEAD = BLOCKS.register("hollow_golem_head",
+            () -> new HollowGolemHeadBlock(BlockBehaviour.Properties.of()));
     public static final DeferredBlock<EssentiaCauldronBlock> ESSENTIA_CAULDRON = registerBlock("essentia_cryo_cauldron",
             "tooltip.golem_logix.essentia_cryo_cauldron",
             () -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.createCauldronBlock(BlockBehaviour.Properties.of()));
