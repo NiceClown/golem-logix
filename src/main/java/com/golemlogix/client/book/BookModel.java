@@ -99,17 +99,18 @@ public final class BookModel {
             if (showAll) {
                 return true;
             }
-            // an entry about another mod's integration is shown only when that mod (or any |-separated mod) is installed (or none, for free_mode)
+            // an entry about another mod's integration is shown only when that mod (or any |-separated mod/condition) is met
             if (!requires.isEmpty()) {
                 boolean met = false;
-                if ("no_source_mod".equals(requires)) {
-                    met = !com.golemlogix.system.SourceHelper.hasSourceProviderMod();
-                } else {
-                    for (String mod : requires.split("\\|")) {
-                        if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
+                for (String mod : requires.split("\\|")) {
+                    if ("no_source_mod".equals(mod)) {
+                        if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()) {
                             met = true;
                             break;
                         }
+                    } else if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
+                        met = true;
+                        break;
                     }
                 }
                 if (!met) {

@@ -1,0 +1,35 @@
+{
+  "keys": {
+    "H": {
+      "source": {
+        "type": "block",
+        "block": "golem_logix:hollow_golem_head"
+      },
+      "target": {
+        "type": "air"
+      }
+    },
+    "J": {
+      "source": {
+        "type": "block",
+        "block": "thaumaturge:jar_normal"
+      },
+      "target": {
+        "type": "block",
+        "apply_player_facing": true,
+        "block": "golem_logix:essentia_cryo_cauldron"
+      }
+    }
+  },
+  "pattern": [
+    [
+      "H"
+    ],
+    [
+      "J"
+    ]
+  ],
+  "x_size": 1,
+  "y_size": 2,
+  "z_size": 1
+}

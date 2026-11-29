@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.JarForm;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.integration.thaumaturge.ThaumaturgeCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -116,7 +117,16 @@ final class JarWholeRenderer {
         if (form == JarForm.GIGA) {
             GigaJarRenderer.render(pose, buffers, baked, light, time, fill, charged, crew, detail, ambient);
         } else {
-            AntigravityReactorRenderer.render(pose, buffers, baked, ironGolem, light, time, fill, charged, crew, detail);
+            int altarDy = ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, pos);
+            int bracerLight = light;
+            if (altarDy >= 4) {
+                LIGHT_PROBE.set(pos.getX() + 1, pos.getY() + (altarDy == 4 ? 3 : altarDy - 3), pos.getZ() + 1);
+                int upper = LevelRenderer.getLightCoords(level, LIGHT_PROBE);
+                bracerLight = LightCoordsUtil.pack(
+                        Math.max(LightCoordsUtil.block(light), LightCoordsUtil.block(upper)),
+                        Math.max(LightCoordsUtil.sky(light), LightCoordsUtil.sky(upper)));
+            }
+            AntigravityReactorRenderer.render(pose, buffers, baked, ironGolem, light, bracerLight, time, fill, charged, crew, detail, altarDy);
         }
         pose.popPose();
     }

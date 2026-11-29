@@ -104,13 +104,18 @@ public class SourceHelper {
         return arsNouveauLoaded() || distillationAvailable() || thaumaturgeLoaded();
     }
 
+    /** Whether the standalone Cryo-Pump is enabled (only when no Source-providing magic mod is installed). */
+    public static boolean cryoPumpEnabled() {
+        return !hasSourceProviderMod();
+    }
+
     /**
-     * Whether Source has to be paid. By the requireSource setting yes, but only if there is a way to get it in survival: Ars Nouveau,
-     * or blood for the Cryo-Distillation Tower (Neo Vitae). Without either (the Resonator is made in the Saturator, which needs Source
-     * itself) the network and the Saturator work for free.
+     * Whether Source has to be paid. Controlled solely by {@link GolemConfig#REQUIRE_SOURCE}: the network and
+     * Mana Saturator always require Source when enabled (supplied by Ars Nouveau, Neo Vitae, Thaumaturge,
+     * or the built-in Cryo-Pump when no magic mod is installed).
      */
     public static boolean sourceRequired() {
-        return GolemConfig.REQUIRE_SOURCE.get() && hasSourceProviderMod();
+        return GolemConfig.REQUIRE_SOURCE.get();
     }
 
     /** A Source supplier connected to the network. */

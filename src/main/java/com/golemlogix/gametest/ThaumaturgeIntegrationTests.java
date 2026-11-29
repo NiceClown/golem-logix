@@ -4,10 +4,15 @@ import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.CryoJarBlockEntity;
 import com.golemlogix.blockentity.EssentiaCauldronBlockEntity;
 import com.golemlogix.blockentity.FormationBusBlockEntity;
+import com.golemlogix.blockentity.ManaSaturatorBlockEntity;
 import com.golemlogix.blockentity.VisCondenserBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.EssentiaCauldronBlock;
+import com.golemlogix.blocks.EternalFrostResonatorBlock;
+import com.golemlogix.blocks.HollowGolemHeadBlock;
 import com.golemlogix.blocks.JarForm;
+import com.golemlogix.blocks.ManaSaturatorBlock;
+import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.blocks.VisCondenserBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.ModBlocks;
@@ -15,9 +20,11 @@ import com.golemlogix.init.ModItems;
 import com.golemlogix.integration.thaumaturge.ThaumaturgeCompat;
 import com.golemlogix.menu.BusMenu;
 import com.golemlogix.menu.VisCondenserMenu;
+import com.golemlogix.recipe.SaturatorRecipe;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.ItemKey;
 import com.golemlogix.system.Recipes;
+import com.golemlogix.system.SaturatorStructure;
 import com.golemlogix.system.SourceHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,17 +37,23 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.List;
 
@@ -134,12 +147,30 @@ public final class ThaumaturgeIntegrationTests {
 
         boolean hasCondRecipe = server.getRecipeManager().byKey(Recipes.key(id("vis_condenser"))).isPresent();
         boolean hasHeadRecipe = server.getRecipeManager().byKey(Recipes.key(id("hollow_golem_head"))).isPresent();
-        boolean hasCaulRecipe = server.getRecipeManager().byKey(Recipes.key(id("essentia_cryo_cauldron"))).isPresent();
+        boolean hasOldCaulRecipe = server.getRecipeManager().byKey(Recipes.key(id("essentia_cryo_cauldron"))).isPresent();
+        boolean hasCaulRitual = server.getRecipeManager().byKey(Recipes.key(id("essentia_cryo_cauldron_ritual"))).isPresent();
+        boolean hasSatBrass = server.getRecipeManager().byKey(Recipes.key(id("saturator/thaum_brass_ingot"))).isPresent();
+        boolean hasSatThaumium = server.getRecipeManager().byKey(Recipes.key(id("saturator/thaum_thaumium_ingot"))).isPresent();
+        boolean hasSatAlumentum = server.getRecipeManager().byKey(Recipes.key(id("saturator/thaum_alumentum"))).isPresent();
+        boolean hasSatNitor = server.getRecipeManager().byKey(Recipes.key(id("saturator/thaum_nitor_yellow"))).isPresent();
+        boolean hasEthicalIron = server.getRecipeManager().byKey(Recipes.key(id("crucible/ethical_flattened_iron_core"))).isPresent();
+        boolean hasEthicalCopper = server.getRecipeManager().byKey(Recipes.key(id("crucible/ethical_flattened_copper_matrix"))).isPresent();
+        boolean hasEthicalCryo = server.getRecipeManager().byKey(Recipes.key(id("crucible/ethical_flattened_cryo_substrate"))).isPresent();
+
+        helper.assertTrue(!hasOldCaulRecipe, "legacy crafting-table essentia_cryo_cauldron recipe must be removed");
 
         if (!loaded) {
+            helper.assertTrue(SourceHelper.sourceRequired() == GolemConfig.REQUIRE_SOURCE.get(),
+                    "even without Thaumaturge, sourceRequired() must match REQUIRE_SOURCE");
             helper.assertTrue(ModBlocks.ESSENTIA_CAULDRON.get().getClass() == EssentiaCauldronBlock.class,
                     "without Thaumaturge, cauldron uses plain EssentiaCauldronBlock");
-            helper.assertTrue(!hasCondRecipe && !hasHeadRecipe && !hasCaulRecipe,
+            helper.assertTrue(ModBlocks.ETERNAL_FROST_RESONATOR.get().getClass() == EternalFrostResonatorBlock.class,
+                    "without Thaumaturge, resonator uses plain EternalFrostResonatorBlock");
+            helper.assertTrue(ModBlocks.CRYO_SOURCE_JAR.get().getClass() == CryoJarBlock.class,
+                    "without Thaumaturge, cryo jar uses plain CryoJarBlock");
+            helper.assertTrue(!hasCondRecipe && !hasHeadRecipe && !hasCaulRitual
+                            && !hasSatBrass && !hasSatThaumium && !hasSatAlumentum && !hasSatNitor
+                            && !hasEthicalIron && !hasEthicalCopper && !hasEthicalCryo,
                     "conditional Thaumaturge recipes must be absent without Thaumaturge");
             helper.assertTrue(ThaumaturgeCompat.readAura(level, helper.absolutePos(condPos)).base() == 0,
                     "readAura fallback is empty");
@@ -147,6 +178,8 @@ public final class ThaumaturgeIntegrationTests {
                     "drainVis fallback returns 0");
             helper.assertTrue(ThaumaturgeCompat.pullEssentia(level, helper.absolutePos(caulPos), Direction.WEST, true, 8) == 0,
                     "pullEssentia fallback returns 0");
+            helper.assertTrue(ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, helper.absolutePos(condPos)) == -1,
+                    "infusionAltarOffsetAboveReactor fallback returns -1");
             helper.runAfterDelay(15, () -> {
                 VisCondenserBlockEntity vc = helper.getBlockEntity(condPos, VisCondenserBlockEntity.class);
                 EssentiaCauldronBlockEntity ec = helper.getBlockEntity(caulPos, EssentiaCauldronBlockEntity.class);
@@ -163,8 +196,16 @@ public final class ThaumaturgeIntegrationTests {
                 "with Thaumaturge loaded, sourceRequired() must be true");
         helper.assertTrue(ModBlocks.ESSENTIA_CAULDRON.get().getClass() != EssentiaCauldronBlock.class,
                 "with Thaumaturge loaded, cauldron uses IEssentiaStreamPort subclass");
-        helper.assertTrue(hasCondRecipe && hasHeadRecipe && hasCaulRecipe,
-                "all 3 conditional Thaumaturge recipes loaded: cond=" + hasCondRecipe + " head=" + hasHeadRecipe + " caul=" + hasCaulRecipe);
+        helper.assertTrue(ModBlocks.ETERNAL_FROST_RESONATOR.get().getClass() != EternalFrostResonatorBlock.class,
+                "with Thaumaturge loaded, resonator uses IInfusionStabiliser subclass");
+        helper.assertTrue(ModBlocks.CRYO_SOURCE_JAR.get().getClass() != CryoJarBlock.class,
+                "with Thaumaturge loaded, cryo jar uses IInfusionStabiliser subclass");
+        helper.assertTrue(hasCondRecipe && hasHeadRecipe && hasCaulRitual
+                        && hasSatBrass && hasSatThaumium && hasSatAlumentum && hasSatNitor
+                        && hasEthicalIron && hasEthicalCopper && hasEthicalCryo,
+                "all conditional Thaumaturge recipes loaded: cond=" + hasCondRecipe + " head=" + hasHeadRecipe
+                        + " ritual=" + hasCaulRitual + " sat=" + (hasSatBrass && hasSatThaumium && hasSatAlumentum && hasSatNitor)
+                        + " ethical=" + (hasEthicalIron && hasEthicalCopper && hasEthicalCryo));
         helper.succeed();
     }
 
@@ -709,8 +750,9 @@ public final class ThaumaturgeIntegrationTests {
     }
 
     /**
-     * Crucible recipe & item aspect index check:
+     * Crucible recipes & item aspect index check:
      * - golem_logix:hollow_golem_head Crucible recipe loaded with no research gate, matches flattened_iron_core + Vacuos(20)+Gelum(20)+Auram(15).
+     * - All 3 Ethical Alchemy Crucible recipes loaded with thaumaturge:base_alchemy research gate and exact catalysts/aspects.
      * - Thaumaturge AspectIndexAccess resolves non-empty aspects for key Golem Logix items with no Auram smelting exploit.
      */
     public static void crucibleRecipeAndItemAspects(GameTestHelper helper) {
@@ -719,8 +761,347 @@ public final class ThaumaturgeIntegrationTests {
             return;
         }
         ThaumApi.verifyCrucibleRecipe(helper);
+        ThaumApi.verifyEthicalCrucibleRecipes(helper);
         ThaumApi.verifyItemAspects(helper);
         helper.succeed();
+    }
+
+    /**
+     * Placeable Hollow Golem Head + Salis Mundus multiblock ritual:
+     * - In BOTH modes: HollowGolemHeadBlock is registered as a Block + BlockItem (stack 16, same ID), rotates/mirrors,
+     *   has a non-full VoxelShape, and drops itself.
+     * - With Thaumaturge: dusting a Thaumaturge Essentia Jar topped with a Hollow Golem Head using Salis Mundus triggers
+     *   the real DustTriggerMultiblockRecipe, assembles both halves of EssentiaCauldronBlock with matching facing,
+     *   and yields a fully functional cauldron that brews Cryo-Source over Blue Ice.
+     */
+    public static void hollowGolemHeadAndSalisMundusRitual(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Item headItem = ModItems.HOLLOW_GOLEM_HEAD.get();
+        helper.assertTrue(headItem instanceof BlockItem bi && bi.getBlock() == ModBlocks.HOLLOW_GOLEM_HEAD.get(),
+                "hollow_golem_head item is a BlockItem for HollowGolemHeadBlock");
+        helper.assertTrue(ModBlocks.HOLLOW_GOLEM_HEAD.get().asItem() == headItem,
+                "HollowGolemHeadBlock.asItem() matches ModItems.HOLLOW_GOLEM_HEAD");
+        helper.assertTrue(new ItemStack(headItem).getMaxStackSize() == 16,
+                "hollow_golem_head keeps max stack size 16");
+        helper.assertTrue(BuiltInRegistries.ITEM.getKey(headItem).equals(id("hollow_golem_head"))
+                        && BuiltInRegistries.BLOCK.getKey(ModBlocks.HOLLOW_GOLEM_HEAD.get()).equals(id("hollow_golem_head")),
+                "hollow_golem_head keeps exact registry ID golem_logix:hollow_golem_head");
+
+        BlockPos samplePos = new BlockPos(2, 1, 2);
+        BlockState placed = ModBlocks.HOLLOW_GOLEM_HEAD.get().defaultBlockState()
+                .setValue(HollowGolemHeadBlock.FACING, Direction.EAST);
+        helper.setBlock(samplePos, placed);
+        BlockState actual = helper.getBlockState(samplePos);
+        helper.assertTrue(actual.is(ModBlocks.HOLLOW_GOLEM_HEAD.get())
+                        && actual.getValue(HollowGolemHeadBlock.FACING) == Direction.EAST,
+                "HollowGolemHeadBlock placed with facing=EAST");
+        helper.assertTrue(actual.rotate(Rotation.CLOCKWISE_90).getValue(HollowGolemHeadBlock.FACING) == Direction.SOUTH,
+                "HollowGolemHeadBlock rotates EAST -> SOUTH");
+        helper.assertTrue(actual.mirror(Mirror.FRONT_BACK).getValue(HollowGolemHeadBlock.FACING) == Direction.WEST,
+                "HollowGolemHeadBlock mirrors EAST -> WEST");
+        VoxelShape shape = actual.getShape(level, helper.absolutePos(samplePos));
+        helper.assertTrue(!shape.isEmpty() && !shape.equals(Shapes.block()),
+                "HollowGolemHeadBlock has a clean non-full VoxelShape");
+        List<ItemStack> drops = Block.getDrops(actual, level, helper.absolutePos(samplePos), null);
+        helper.assertTrue(drops.size() == 1 && drops.get(0).is(headItem) && drops.get(0).getCount() == 1,
+                "HollowGolemHeadBlock drops itself, got " + drops);
+
+        if (!SourceHelper.thaumaturgeLoaded()) {
+            helper.succeed();
+            return;
+        }
+
+        // Real Salis Mundus multiblock ritual: Blue Ice below, Thaumaturge Essentia Jar at base, Hollow Golem Head above
+        BlockPos icePos = new BlockPos(6, 1, 6);
+        BlockPos basePos = icePos.above();
+        BlockPos topPos = basePos.above();
+        BlockPos cryoJarPos = basePos.north();
+        helper.setBlock(icePos, Blocks.BLUE_ICE);
+        CryoJarBlock.place(level, helper.absolutePos(cryoJarPos), Direction.SOUTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        ThaumApi.placeEmptyJar(level, helper.absolutePos(basePos));
+        helper.setBlock(topPos, ModBlocks.HOLLOW_GOLEM_HEAD.get().defaultBlockState()
+                .setValue(HollowGolemHeadBlock.FACING, Direction.NORTH));
+
+        ServerPlayer player = GolemGameTests.testPlayer(helper);
+        player.getAbilities().instabuild = false;
+        InteractionResult dustResult = ThaumApi.useSalisMundus(level, player, helper.absolutePos(basePos), Direction.SOUTH);
+        helper.assertTrue(dustResult.consumesAction(), "Salis Mundus triggered multiblock ritual, got " + dustResult);
+        helper.assertTrue(player.getMainHandItem().getCount() == 1,
+                "Salis Mundus consumed 1 dust (2 -> 1), remaining=" + player.getMainHandItem().getCount());
+
+        // Swap queue default delay is 50 ticks; verify both halves assembled cleanly by tick 60
+        helper.runAfterDelay(60, () -> {
+            BlockState lower = helper.getBlockState(basePos);
+            BlockState upper = helper.getBlockState(topPos);
+            helper.assertTrue(lower.is(ModBlocks.ESSENTIA_CAULDRON.get())
+                            && lower.getValue(EssentiaCauldronBlock.SECTION) == 0
+                            && lower.getValue(EssentiaCauldronBlock.FACING) == Direction.SOUTH,
+                    "ritual assembled lower cauldron section=0 facing=SOUTH, got " + lower);
+            helper.assertTrue(upper.is(ModBlocks.ESSENTIA_CAULDRON.get())
+                            && upper.getValue(EssentiaCauldronBlock.SECTION) == 1
+                            && upper.getValue(EssentiaCauldronBlock.FACING) == Direction.SOUTH,
+                    "ritual assembled upper cauldron section=1 facing=SOUTH, got " + upper);
+
+            EssentiaCauldronBlockEntity be = helper.getBlockEntity(basePos, EssentiaCauldronBlockEntity.class);
+            helper.assertTrue(EssentiaCauldronBlock.entityOf(level, helper.absolutePos(topPos), upper) == be,
+                    "upper half resolves to base EssentiaCauldronBlockEntity");
+            ThaumApi.assertSidedCapabilities(helper, level, helper.absolutePos(basePos),
+                    EssentiaCauldronBlock.primarySide(Direction.SOUTH),
+                    EssentiaCauldronBlock.coolantSide(Direction.SOUTH));
+
+            // Confirm the assembled cauldron actually brews Cryo-Source
+            be.addPrimary(4, false);
+            be.addCoolant(4, false);
+        });
+
+        helper.runAfterDelay(155, () -> {
+            CryoJarBlockEntity jar = helper.getBlockEntity(cryoJarPos, CryoJarBlockEntity.class);
+            helper.assertTrue(jar.available() >= 160,
+                    "ritual-assembled cauldron brewed >= 160 Cryo-Source, got " + jar.available());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * All 4 Thaumaturge Mana Saturator recipes:
+     * - Metadata check (exact Source cost, ticks, output, NO hand_result / cannot be hand-forged on anvil).
+     * - Real execution in assembled Mana Saturators for copper_ingot -> ingot_brass, iron_ingot -> ingot_thaumium,
+     *   coal & charcoal -> alumentum, and glowstone_dust -> nitor_yellow.
+     */
+    public static void thaumaturgeSaturatorRecipes(GameTestHelper helper) {
+        if (!SourceHelper.thaumaturgeLoaded()) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        Item brass = BuiltInRegistries.ITEM.getValue(Identifier.parse("thaumaturge:ingot_brass"));
+        Item thaumium = BuiltInRegistries.ITEM.getValue(Identifier.parse("thaumaturge:ingot_thaumium"));
+        Item alumentum = BuiltInRegistries.ITEM.getValue(Identifier.parse("thaumaturge:alumentum"));
+        Item nitor = BuiltInRegistries.ITEM.getValue(Identifier.parse("thaumaturge:nitor_yellow"));
+
+        assertSaturatorSpec(helper, level, new ItemStack(Items.COPPER_INGOT), brass, 1000, 100);
+        assertSaturatorSpec(helper, level, new ItemStack(Items.IRON_INGOT), thaumium, 2500, 120);
+        assertSaturatorSpec(helper, level, new ItemStack(Items.COAL), alumentum, 3500, 140);
+        assertSaturatorSpec(helper, level, new ItemStack(Items.CHARCOAL), alumentum, 3500, 140);
+        assertSaturatorSpec(helper, level, new ItemStack(Items.GLOWSTONE_DUST), nitor, 4000, 140);
+
+        // Verify unassembled Mana Saturator anvil refuses hand-forging for Thaumaturge recipes
+        BlockPos anvilPos = new BlockPos(6, 1, 6);
+        helper.setBlock(anvilPos, ModBlocks.MANA_SATURATOR.get().defaultBlockState());
+        ManaSaturatorBlockEntity anvil = helper.getBlockEntity(anvilPos, ManaSaturatorBlockEntity.class);
+        ServerPlayer player = GolemGameTests.testPlayer(helper);
+        ItemStack hammer = new ItemStack(ModItems.FORGE_HAMMER.get());
+        com.golemlogix.items.ForgeHammerItem.setCharge(hammer, 1000);
+        anvil.placeOnAnvil(new ItemStack(Items.COPPER_INGOT));
+        helper.assertTrue(anvil.strike(level, helper.absolutePos(anvilPos), player, hammer) == ManaSaturatorBlockEntity.Strike.NOTHING,
+                "copper_ingot -> ingot_brass must NOT be hand-forgeable on unassembled anvil");
+
+        // Build 4 assembled Mana Saturators in parallel inside the 12x12 arena, then mount 5 roof coolers after assembly
+        BlockPos satA = new BlockPos(3, 3, 3);
+        BlockPos satB = new BlockPos(8, 3, 3);
+        BlockPos satC = new BlockPos(3, 3, 8);
+        BlockPos satD = new BlockPos(8, 3, 8);
+        BlockPos[] allSats = {satA, satB, satC, satD};
+        for (BlockPos ctl : allSats) {
+            buildSaturatorWithJar(helper, ctl);
+        }
+
+        // Wait for assembly, then mount 5 Cooling Co-Processors onto the formed SaturatorPartBlock vent cells
+        helper.runAfterDelay(25, () -> {
+            for (BlockPos ctl : allSats) {
+                helper.assertTrue(helper.getBlockState(ctl).getValue(ManaSaturatorBlock.FORMED),
+                        "saturator at " + ctl + " assembled");
+                mountAllCoolers(helper, ctl);
+            }
+        });
+
+        // Wait for coolers to register (every 20t) and Source buffers to fill (900 Source / 5t with 5 coolers)
+        helper.runAfterDelay(55, () -> {
+            for (BlockPos ctl : allSats) {
+                ManaSaturatorBlockEntity be = helper.getBlockEntity(ctl, ManaSaturatorBlockEntity.class);
+                helper.assertTrue(be.getCoolers() == 5, "saturator at " + ctl + " mounted 5 coolers, got " + be.getCoolers());
+            }
+            helper.getBlockEntity(satA, ManaSaturatorBlockEntity.class).addToDeck(new ItemStack(Items.COPPER_INGOT));
+            helper.getBlockEntity(satB, ManaSaturatorBlockEntity.class).addToDeck(new ItemStack(Items.IRON_INGOT));
+            helper.getBlockEntity(satC, ManaSaturatorBlockEntity.class).addToDeck(new ItemStack(Items.COAL));
+            helper.getBlockEntity(satD, ManaSaturatorBlockEntity.class).addToDeck(new ItemStack(Items.GLOWSTONE_DUST));
+        });
+
+        helper.runAfterDelay(195, () -> {
+            ManaSaturatorBlockEntity a = helper.getBlockEntity(satA, ManaSaturatorBlockEntity.class);
+            ManaSaturatorBlockEntity b = helper.getBlockEntity(satB, ManaSaturatorBlockEntity.class);
+            ManaSaturatorBlockEntity c = helper.getBlockEntity(satC, ManaSaturatorBlockEntity.class);
+            ManaSaturatorBlockEntity d = helper.getBlockEntity(satD, ManaSaturatorBlockEntity.class);
+            helper.assertTrue(a.outputDeck().is(brass) && a.outputDeck().getCount() == 1,
+                    "copper_ingot -> 1x ingot_brass, got " + a.outputDeck());
+            helper.assertTrue(b.outputDeck().is(thaumium) && b.outputDeck().getCount() == 1,
+                    "iron_ingot -> 1x ingot_thaumium, got " + b.outputDeck());
+            helper.assertTrue(c.outputDeck().is(alumentum) && c.outputDeck().getCount() == 1,
+                    "coal -> 1x alumentum, got " + c.outputDeck());
+            helper.assertTrue(d.outputDeck().is(nitor) && d.outputDeck().getCount() == 1,
+                    "glowstone_dust -> 1x nitor_yellow, got " + d.outputDeck());
+
+            // Also verify charcoal -> alumentum via #minecraft:coals tag
+            c.takeFromDecks();
+            c.addToDeck(new ItemStack(Items.CHARCOAL));
+        });
+
+        helper.runAfterDelay(325, () -> {
+            ManaSaturatorBlockEntity c = helper.getBlockEntity(satC, ManaSaturatorBlockEntity.class);
+            helper.assertTrue(c.outputDeck().is(alumentum) && c.outputDeck().getCount() == 1,
+                    "charcoal -> 1x alumentum, got " + c.outputDeck());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Infusion Altar stabilization via Thaumaturge InfusionStabilitySurvey:
+     * - Single Cryo-Source Jar & 2x2 Giga Jar contribute 0 (no bonus AND no asymmetry penalty).
+     * - Symmetric pair of Eternal Frost Resonators contributes +0.25f.
+     * - Charged 3x3 Antigravity Reactor centered below a valid Infusion Altar (dy = 7 and dy = 6) contributes ~+1.00f
+     *   (0.95..1.05), drops to 0 when drained, and contributes 0 with no penalty when shifted off-center.
+     */
+    public static void infusionAltarStabilisers(GameTestHelper helper) {
+        if (!SourceHelper.thaumaturgeLoaded()) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        BlockPos matrixDy7 = new BlockPos(6, 8, 6);
+        BlockPos matrixDy6 = new BlockPos(6, 7, 6);
+        BlockPos matrixOffCenter = new BlockPos(7, 7, 6);
+        BlockPos reactorCorner = new BlockPos(5, 1, 5); // center is (6, 1, 6)
+
+        // Phase 1: Baseline + single CryoJarBlock + symmetric Eternal Frost Resonators + asymmetric 2x2 Giga Jar
+        ThaumApi.placeInfusionAltar(level, helper.absolutePos(matrixDy7));
+        ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy7), 0f, 0f, "clean altar baseline");
+
+        // Asymmetric single Cryo-Source Jar -> 0 bonus, 0 penalty
+        BlockPos singleJar = new BlockPos(3, 6, 6);
+        CryoJarBlock.place(level, helper.absolutePos(singleJar), Direction.SOUTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        helper.getBlockEntity(singleJar, CryoJarBlockEntity.class).fill(1000, false);
+        ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy7), 0f, 0f,
+                "single CryoJarBlock near altar causes neither bonus nor asymmetry penalty");
+        clearJarSquare(helper, singleJar, 1);
+
+        // Symmetric pair of Eternal Frost Resonators -> +0.25f
+        BlockPos resWest = new BlockPos(4, 6, 6);
+        BlockPos resEast = new BlockPos(8, 6, 6);
+        helper.setBlock(resWest, ModBlocks.ETERNAL_FROST_RESONATOR.get());
+        helper.setBlock(resEast, ModBlocks.ETERNAL_FROST_RESONATOR.get());
+        ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy7), 0.249f, 0.251f,
+                "symmetric pair of EternalFrostResonatorBlock adds +0.25f");
+        helper.setBlock(resWest, Blocks.AIR);
+        helper.setBlock(resEast, Blocks.AIR);
+
+        // Asymmetric 2x2 Giga Jar -> merge, charge, and verify 0 bonus / 0 penalty
+        BlockPos gigaCorner = new BlockPos(2, 6, 5);
+        placeJarSquare(helper, gigaCorner, 2);
+
+        helper.runAfterDelay(5, () -> {
+            CryoJarBlockEntity giga = helper.getBlockEntity(gigaCorner, CryoJarBlockEntity.class);
+            helper.assertTrue(giga.form() == JarForm.GIGA, "2x2 Giga Jar merged");
+            giga.fill(10000, false);
+            ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy7), 0f, 0f,
+                    "2x2 Giga Jar near altar causes neither bonus nor asymmetry penalty");
+            clearJarSquare(helper, gigaCorner, 2);
+
+            // Phase 2: Build 3x3 Antigravity Reactor centered below matrixDy7 (dy = 7)
+            placeJarSquare(helper, reactorCorner, 3);
+        });
+
+        helper.runAfterDelay(12, () -> {
+            CryoJarBlockEntity reactor = helper.getBlockEntity(reactorCorner, CryoJarBlockEntity.class);
+            helper.assertTrue(reactor.form() == JarForm.SUPER, "3x3 Antigravity Reactor merged");
+            BlockPos absCorner = helper.absolutePos(reactorCorner);
+            helper.assertTrue(ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, absCorner) == 7,
+                    "altar detected at dy=7, got " + ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, absCorner));
+
+            // Uncharged (0 Source) -> 0 stability, 0 penalty
+            ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy7), 0f, 0f,
+                    "uncharged Reactor contributes 0");
+
+            // Charged (5000 Source) at dy=7 -> ~+1.00f (0.998f)
+            reactor.fill(5000, false);
+            ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy7), 0.95f, 1.05f,
+                    "charged Reactor centered at dy=7 contributes ~+1.00f");
+
+            // Drained back to 0 Source -> drops cleanly back to 0
+            reactor.takeAll();
+            ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy7), 0f, 0f,
+                    "drained Reactor drops back to 0");
+
+            // Phase 3: Charged Reactor centered at dy=6
+            reactor.fill(5000, false);
+            ThaumApi.clearInfusionAltar(level, helper.absolutePos(matrixDy7));
+            ThaumApi.placeInfusionAltar(level, helper.absolutePos(matrixDy6));
+            helper.assertTrue(ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, absCorner) == 6,
+                    "altar detected at dy=6, got " + ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, absCorner));
+            ThaumApi.assertStability(helper, level, helper.absolutePos(matrixDy6), 0.95f, 1.05f,
+                    "charged Reactor centered at dy=6 contributes ~+1.00f");
+
+            // Phase 4: Charged Reactor shifted off-center -> offset == -1, 0 bonus, 0 asymmetry penalty
+            ThaumApi.clearInfusionAltar(level, helper.absolutePos(matrixDy6));
+            ThaumApi.placeInfusionAltar(level, helper.absolutePos(matrixOffCenter));
+            helper.assertTrue(ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, absCorner) == -1,
+                    "off-center altar returns -1, got " + ThaumaturgeCompat.infusionAltarOffsetAboveReactor(level, absCorner));
+            ThaumApi.assertStability(helper, level, helper.absolutePos(matrixOffCenter), 0f, 0f,
+                    "off-center charged Reactor causes 0 bonus and 0 asymmetry penalty");
+
+            helper.succeed();
+        });
+    }
+
+    private static void assertSaturatorSpec(GameTestHelper helper, Level level, ItemStack input, Item expectedOutput,
+                                            int expectedSource, int expectedTicks) {
+        SaturatorRecipe recipe = SaturatorRecipe.find(level, input);
+        helper.assertTrue(recipe != null, "Saturator recipe missing for " + input);
+        helper.assertTrue(recipe.result().is(expectedOutput) && recipe.result().getCount() == 1,
+                "Saturator output for " + input + ": expected 1x " + expectedOutput + ", got " + recipe.result());
+        helper.assertTrue(recipe.source() == expectedSource,
+                "Saturator source cost for " + input + ": expected " + expectedSource + ", got " + recipe.source());
+        helper.assertTrue(recipe.ticks() == expectedTicks,
+                "Saturator ticks for " + input + ": expected " + expectedTicks + ", got " + recipe.ticks());
+        helper.assertTrue(recipe.handResult().isEmpty()
+                        && !ManaSaturatorBlockEntity.isManualInput(level, input)
+                        && ManaSaturatorBlockEntity.manualOutputFor(level, input).isEmpty(),
+                "Thaumaturge Saturator recipe for " + input + " must have NO hand_result");
+    }
+
+    private static void buildSaturatorWithJar(GameTestHelper helper, BlockPos ctlRel) {
+        var level = helper.getLevel();
+        BlockPos absCtl = helper.absolutePos(ctlRel);
+        for (int i = 0; i < SaturatorStructure.CELLS; i++) {
+            BlockState s = SaturatorStructure.required(i).defaultBlockState();
+            if (i == SaturatorStructure.CONTROLLER) {
+                s = s.setValue(ManaSaturatorBlock.FACING, Direction.NORTH);
+            }
+            level.setBlock(SaturatorStructure.cellPos(absCtl, Direction.NORTH, i), s, Block.UPDATE_ALL);
+        }
+        helper.setBlock(ctlRel.offset(2, -2, 0), ModBlocks.CREATIVE_SOURCE_JAR.get());
+    }
+
+    private static void mountAllCoolers(GameTestHelper helper, BlockPos ctlRel) {
+        var level = helper.getLevel();
+        BlockPos absCtl = helper.absolutePos(ctlRel);
+        for (int vent : SaturatorStructure.VENTS) {
+            BlockPos p = SaturatorStructure.cellPos(absCtl, Direction.NORTH, vent);
+            BlockState part = level.getBlockState(p);
+            helper.assertTrue(part.getBlock() instanceof SaturatorPartBlock,
+                    "expected SaturatorPartBlock at vent " + vent + ", got " + part);
+            level.setBlock(p, part.setValue(SaturatorPartBlock.COOLER, true), Block.UPDATE_ALL);
+        }
+    }
+
+    private static void clearJarSquare(GameTestHelper helper, BlockPos corner, int width) {
+        var level = helper.getLevel();
+        for (int x = 0; x < width; x++) {
+            for (int z = 0; z < width; z++) {
+                BlockPos lower = helper.absolutePos(corner.offset(x, 0, z));
+                level.setBlock(lower.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(lower, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
     }
 
     private static void placeJarSquare(GameTestHelper helper, BlockPos corner, int width) {
@@ -899,6 +1280,115 @@ public final class ThaumaturgeIntegrationTests {
             helper.assertTrue(!crucible.matches(
                     new com.leclowndu93150.thaumaturge.content.recipe.crucible.CrucibleRecipeInput(new ItemStack(Items.IRON_INGOT), exactAspects), level),
                     "Crucible recipe must reject wrong catalyst");
+        }
+
+        static void placeEmptyJar(Level level, BlockPos absPos) {
+            Block jarBlock = BuiltInRegistries.BLOCK.getValue(Identifier.parse("thaumaturge:jar_normal"));
+            level.setBlock(absPos, jarBlock.defaultBlockState(), Block.UPDATE_ALL);
+        }
+
+        static InteractionResult useSalisMundus(Level level, ServerPlayer player, BlockPos absPos, Direction face) {
+            Item salis = BuiltInRegistries.ITEM.getValue(Identifier.parse("thaumaturge:salis_mundus"));
+            ItemStack stack = new ItemStack(salis, 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absPos), face, absPos, false);
+            return salis.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        }
+
+        static void placeInfusionAltar(Level level, BlockPos absMatrix) {
+            Block matrix = BuiltInRegistries.BLOCK.getValue(Identifier.parse("thaumaturge:infusion_matrix"));
+            Block pedestal = BuiltInRegistries.BLOCK.getValue(Identifier.parse("thaumaturge:pedestal_arcane"));
+            Block pillar = BuiltInRegistries.BLOCK.getValue(Identifier.parse("thaumaturge:pillar_arcane"));
+            level.setBlock(absMatrix, matrix.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(absMatrix.below(2), pedestal.defaultBlockState(), Block.UPDATE_ALL);
+            for (int dx : new int[]{-1, 1}) {
+                for (int dz : new int[]{-1, 1}) {
+                    level.setBlock(absMatrix.offset(dx, -2, dz), pillar.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+
+        static void clearInfusionAltar(Level level, BlockPos absMatrix) {
+            level.setBlock(absMatrix, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(absMatrix.below(2), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            for (int dx : new int[]{-1, 1}) {
+                for (int dz : new int[]{-1, 1}) {
+                    level.setBlock(absMatrix.offset(dx, -2, dz), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+
+        static void assertStability(GameTestHelper helper, Level level, BlockPos absMatrix,
+                                    float minExpected, float maxExpected, String label) {
+            helper.assertTrue(com.leclowndu93150.thaumaturge.content.infusion.MatrixEnvironment.validLocation(level, absMatrix),
+                    label + ": valid Infusion Altar location");
+            var res = com.leclowndu93150.thaumaturge.content.infusion.InfusionStabilitySurvey.survey(level, absMatrix);
+            helper.assertTrue(res.stabilityReplenish() >= minExpected && res.stabilityReplenish() <= maxExpected,
+                    label + ": expected stability in [" + minExpected + ", " + maxExpected + "], got " + res.stabilityReplenish());
+            helper.assertTrue(res.problemBlocks().isEmpty(),
+                    label + ": expected 0 asymmetry problem blocks, got " + res.problemBlocks());
+        }
+
+        static void verifyEthicalCrucibleRecipes(GameTestHelper helper) {
+            var level = helper.getLevel();
+            var cognitio = resolveAspect(level, "thaumaturge:cognitio");
+            var spiritus = resolveAspect(level, "thaumaturge:spiritus");
+            var machina = resolveAspect(level, "thaumaturge:machina");
+            var ordo = resolveAspect(level, "thaumaturge:ordo");
+            var permutatio = resolveAspect(level, "thaumaturge:permutatio");
+            var gelum = resolveAspect(level, "thaumaturge:gelum");
+            Identifier gate = Identifier.parse("thaumaturge:base_alchemy");
+
+            assertCrucible(helper, level, "crucible/ethical_flattened_iron_core",
+                    new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.COPPER_BLOCK),
+                    com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY
+                            .add(cognitio, 25).add(spiritus, 20).add(machina, 20).add(ordo, 10),
+                    com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY
+                            .add(cognitio, 24).add(spiritus, 20).add(machina, 20).add(ordo, 10),
+                    ModItems.FLATTENED_IRON_CORE.get(), gate);
+
+            assertCrucible(helper, level, "crucible/ethical_flattened_copper_matrix",
+                    new ItemStack(Items.COPPER_BLOCK), new ItemStack(Items.IRON_BLOCK),
+                    com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY
+                            .add(cognitio, 20).add(spiritus, 15).add(permutatio, 15).add(machina, 10),
+                    com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY
+                            .add(cognitio, 19).add(spiritus, 15).add(permutatio, 15).add(machina, 10),
+                    ModItems.FLATTENED_COPPER_MATRIX.get(), gate);
+
+            assertCrucible(helper, level, "crucible/ethical_flattened_cryo_substrate",
+                    new ItemStack(Items.BLUE_ICE), new ItemStack(Items.ICE),
+                    com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY
+                            .add(gelum, 20).add(cognitio, 15).add(spiritus, 10).add(ordo, 10),
+                    com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY
+                            .add(gelum, 19).add(cognitio, 15).add(spiritus, 10).add(ordo, 10),
+                    ModItems.FLATTENED_CRYO_SUBSTRATE.get(), gate);
+        }
+
+        private static void assertCrucible(GameTestHelper helper, Level level, String recipePath,
+                                           ItemStack catalyst, ItemStack wrongCatalyst,
+                                           com.leclowndu93150.thaumaturge.api.aspect.AspectList exactAspects,
+                                           com.leclowndu93150.thaumaturge.api.aspect.AspectList shortAspects,
+                                           Item expectedResult, Identifier expectedGate) {
+            var holderOpt = level.getServer().getRecipeManager().byKey(Recipes.key(id(recipePath)));
+            helper.assertTrue(holderOpt.isPresent(), recipePath + " Crucible recipe must be loaded");
+            var recipe = holderOpt.get().value();
+            helper.assertTrue(recipe instanceof com.leclowndu93150.thaumaturge.content.recipe.crucible.CrucibleRecipe,
+                    recipePath + " must be CrucibleRecipe, got " + recipe.getClass().getName());
+            var crucible = (com.leclowndu93150.thaumaturge.content.recipe.crucible.CrucibleRecipe) recipe;
+            helper.assertTrue(crucible.researchGate().isPresent()
+                            && expectedGate.equals(crucible.researchGate().get().entry()),
+                    recipePath + " must require research " + expectedGate + ", got " + crucible.researchGate());
+            var exactInput = new com.leclowndu93150.thaumaturge.content.recipe.crucible.CrucibleRecipeInput(catalyst, exactAspects);
+            helper.assertTrue(crucible.matches(exactInput, level), recipePath + " matches exact catalyst & aspects");
+            ItemStack out = crucible.assemble(exactInput);
+            helper.assertTrue(out.is(expectedResult) && out.getCount() == 1,
+                    recipePath + " produces 1x " + expectedResult + ", got " + out);
+            helper.assertTrue(!crucible.matches(
+                    new com.leclowndu93150.thaumaturge.content.recipe.crucible.CrucibleRecipeInput(catalyst, shortAspects), level),
+                    recipePath + " rejects insufficient aspects");
+            helper.assertTrue(!crucible.matches(
+                    new com.leclowndu93150.thaumaturge.content.recipe.crucible.CrucibleRecipeInput(wrongCatalyst, exactAspects), level),
+                    recipePath + " rejects wrong catalyst");
         }
 
         static void verifyItemAspects(GameTestHelper helper) {

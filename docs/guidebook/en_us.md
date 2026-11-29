@@ -37,43 +37,43 @@ Inside an article flip the spread with the arrows, the mouse wheel or **← →*
 If you want the road from zero to your first terminal, open **Quick start**.
 
 ### No Magic Mods
-<!-- {"id": "free_mode", "icon": "golem_logix:creative_source_jar", "x": 0, "y": -1, "parents": ["intro"], "requires": "no_source_mod", "gold": true} -->
+<!-- {"id": "free_mode", "icon": "golem_logix:cryo_pump", "x": 0, "y": -1, "parents": ["intro"], "requires": "no_source_mod", "gold": true} -->
 
-#### Standalone Free Mode
+#### Standalone Cryo-Source
 
 &6Neither **Ars Nouveau**, **Neo Vitae**, nor **Thaumaturge** is installed.&r Golem Logix has no hard dependencies and runs completely on its own.
 
-Because there is nowhere to draw **Source** in survival, **Free Mode** is active automatically: the Atlas Core, Mana Saturator, Forge Hammer, Cryo-Calculators, Cryo-Mixer and Chronometer work without Source jars.
+The network still runs on **Source**: craft a **Cryo-Pump** and **Cryo-Source Jars** to turn water and snow or ice into **Cryo-Source** (see **Cryo-Pump**).
 
-#### Better with Magic
+#### Optional Magic Mods
 
-For the intended progression, **installing at least one of these mods is strongly recommended**:
+Optional mods add magical Source generators and rituals:
 
-- **Ars Nouveau** - Source Jars, apparatus recipes, Saturator gems and the Dispel ritual.
+- **Ars Nouveau** - Source Jars, Saturator gems and Dispel.
 
-- **Neo Vitae** - blood **Cryo-Distillation**, **Cryo-Source Jars**, **Giga Jars** and the **Reactor**.
+- **Neo Vitae** - blood **Cryo-Distillation** and large jars.
 
-- **Thaumaturge** - chunk aura **Vis Condenser**, **Essentia Cryo-Cauldron**, **Cryo-Source Jars**, **Giga Jars** and the **Reactor**.
+- **Thaumaturge** - **Vis Condenser**, **Essentia Cryo-Cauldron** and altar stability.
 
-*Add any of these mods later: the world switches to Source on its own.*
+*Adding any of them disables the Cryo-Pump.*
 
 ### Source - the only energy
 <!-- {"id": "source", "icon": "golem_logix:creative_source_jar", "x": 1, "y": 0, "parents": ["intro"]} -->
 
-#### Free Mode Active
+#### Standalone Cryo-Pump
 <!-- {"when": "no_source_mod"} -->
 
-&6Neither **Ars Nouveau**, **Neo Vitae**, nor **Thaumaturge** was found in this world.&r
+&6No magic Source mod (**Ars Nouveau**, **Neo Vitae**, or **Thaumaturge**) is installed.&r
 
-With nowhere to get **Source** in survival, Golem Logix runs in **Free Mode**: the Atlas Core, Mana Saturator, Forge Hammer, calculators and Chronometer need no Source at all.
+Source is still required for every network, Saturator, hammer and Chronometer. Craft the **Cryo-Pump** and **Cryo-Source Jars** (see **Cryo-Pump**).
 
-**Installing Ars Nouveau, Neo Vitae, or Thaumaturge is strongly recommended** to unlock the intended magical energy logistics, rituals and Source multiblocks.
+*Adding a magic mod later disables the Cryo-Pump.*
 
 #### Powering the network
 
 There is no RF or FE here: the network runs on magical **Source** - the same power that flows in runes, blood, aura and gems. A source can be:
 
-- a **Cryo-Source Jar**: filled by a **Cryo-Distillation Tower** from Neo Vitae blood (see “Cryo-Distillation”), or by a **Vis Condenser** / **Essentia Cryo-Cauldron** from Thaumaturge Vis and Essentia,
+- a **Cryo-Source Jar**: filled by a **Cryo-Distillation Tower** (Neo Vitae), **Vis Condenser** / **Essentia Cryo-Cauldron** (Thaumaturge), or the built-in **Cryo-Pump** (no magic mods),
 
 - a Source Jar from Ars Nouveau (or any of its machines holding Source),
 
@@ -97,7 +97,7 @@ Every autocrafting step costs **2 Source** too.
 
 Connecting a **Giga Jar** to the network cuts all network Source consumption by **7%** (once per network; extra Giga Jars add storage only).
 
-*If the world has none of Neo Vitae, Thaumaturge, or Ars Nouveau, there is nowhere to get Source: then the network, the Saturator, the hammer and the Chronometer work for free.*
+*Without Neo Vitae, Thaumaturge, or Ars Nouveau, the built-in **Cryo-Pump** supplies Cryo-Source for the network, Saturator, hammer and Chronometer.*
 
 ### Quick start
 <!-- {"id": "quickstart", "icon": "golem_logix:analog_terminal", "x": 2, "y": 0, "parents": ["source"], "gold": true} -->
@@ -120,7 +120,7 @@ The first network takes **4 cores and 6 matrices**.
 
 The network runs on **Source** alone. Put a supply against any block of the network:
 
-- a **Cryo-Source Jar** - filled by the Cryo-Distillation Tower (Neo Vitae) or by the Vis Condenser / Essentia Cryo-Cauldron (Thaumaturge),
+- a **Cryo-Source Jar** - filled by the Cryo-Distillation Tower (Neo Vitae), Vis Condenser / Essentia Cryo-Cauldron (Thaumaturge), or the Cryo-Pump (no magic mods),
 
 - an Ars Nouveau Source Jar,
 
@@ -128,7 +128,7 @@ The network runs on **Source** alone. Put a supply against any block of the netw
 
 The core takes 1 Source a second, plus 1/4 per channel in use.
 
-*No Neo Vitae, Thaumaturge, or Ars Nouveau in the pack: it runs free.*
+*No magic mods in the pack: start with a **Cryo-Pump** and a **Cryo-Source Jar**.*
 
 #### The first network
 
@@ -230,6 +230,38 @@ The workshop left no names. Only its rules remain: do not cripple a golem withou
 
 *Italics* are tips and remarks.
 
+### Cryo-Pump
+<!-- {"id": "cryo_pump", "icon": "golem_logix:cryo_pump", "x": 1, "y": -1, "parents": ["source"], "requires": "no_source_mod", "gold": true} -->
+
+#### Standalone Cryo-Source
+
+Active **only when no magic Source mod** (Ars Nouveau, Neo Vitae, Thaumaturge) is installed; disabled otherwise.
+
+Point its **rear intake** at water: a **1x3** or **2x2** infinite pool fills its **8 000 mB** tank (pipes and buckets also work).
+
+Uses **10 mB** water per Source, up to **20 Source/s** into adjacent jars and networked **Giga Jars** / **Reactors**. **Redstone** pauses it.
+
+#### Frost catalysts
+<!-- {"type": "table", "widths": [84, 64]} -->
+
+| Catalyst | Yield |
+|---|---|
+| Snowball | 5 Source |
+| Snow Block | 20 Source |
+| Ice | 80 Source |
+| Packed Ice | 720 Source |
+| Blue Ice | 6 480 Source |
+
+Insert snow or ice by hand, hopper, or bus. The pump never wastes catalysts while jars are full.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_pump"} -->
+
+Craftable only when no magic mod is installed. No Source is required to craft your first pump.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_source_jar"} -->
+
+Stores **10 000 Source** beside the pump and feeds any touching network block. Merges into a **2x2 Giga Jar** (-7% Source cost) or **3x3 Reactor** (+25% channels).
+
 ### Cryo-Distillation
 <!-- {"id": "distillation", "icon": "golem_logix:cryo_distillation_tower", "x": 1, "y": -1, "parents": ["source"], "requires": "neovitae"} -->
 
@@ -268,13 +300,13 @@ Three blocks high: a rune plinth, a glass column with the coil, a brass head und
 Two blocks high. Right-click it to see how much Source it holds; a comparator reads its level.
 
 ### Cryo-Source Jars
-<!-- {"id": "src_jars", "icon": "golem_logix:cryo_source_jar", "x": 2, "y": 1, "parents": ["source"], "requires": "neovitae|thaumaturge", "gold": true} -->
+<!-- {"id": "src_jars", "icon": "golem_logix:cryo_source_jar", "x": 2, "y": 1, "parents": ["source"], "requires": "neovitae|thaumaturge|no_source_mod", "gold": true} -->
 
 #### Three sizes
 
 Source is kept in jars, and jars grow:
 
-- **Jar**: 10 000 Source. Stands against the tower, and against the network to feed it.
+- **Jar**: 10 000 Source. Stands against a generator, and against the network to feed it.
 - **Giga Jar**: 4 jars, 44 000 Source. A derrick; cuts network Source consumption by **7%**.
 - **Antigravity Reactor**: 9 jars, 108 000 Source. The largest store; raises network channels by **25%**.
 
@@ -303,6 +335,8 @@ The discount applies **once per network**: extra Giga Jars do not stack the disc
 While at least one **Antigravity Reactor** touches the network, every channel limit in the network rises by **25%**: basic pipes and device chains carry **20** channels instead of 16, dense pipes, telegraphs and base bushing lines carry **80** instead of 64 (128 becomes **160**, a full array rises from 320 to **400**, up to **2000** with 8 quantum expanders).
 
 The boost applies **once per network**: extra reactors do not stack the channel bonus, though you can connect any number of them for storage. A Giga Jar and a Reactor work side by side, granting both bonuses independently.
+
+With Thaumaturge installed, a charged **Antigravity Reactor** centered directly beneath an Infusion Altar also adds about **+1.0** infusion stability (see **Infusion Stabilization**). Single jars and Giga Jars never disrupt altar symmetry.
 
 #### Anywhere on the network
 
@@ -347,11 +381,16 @@ Stores **10 000 Source** beside the condenser or cauldron and feeds any touching
 
 > 20 Vacuos, 20 Gelum, 15 Auram (no research gate).
 
-To scale beyond thin chunk Vis, forge a **Hollow Golem Head** in a boiling **Crucible**: drop a **Flattened Iron Core** into **20 Vacuos**, **20 Gelum**, and **15 Auram**. The scoured iron skull becomes the indestructible vessel of the Essentia Cryo-Cauldron.
+To scale beyond thin chunk Vis, forge a **Hollow Golem Head** in a boiling **Crucible**: drop a **Flattened Iron Core** into **20 Vacuos**, **20 Gelum**, and **15 Auram**. The scoured iron skull is a placeable vessel that forms the upper half of the Essentia Cryo-Cauldron.
 
-<!-- {"type": "crafting", "recipe": "golem_logix:essentia_cryo_cauldron"} -->
+#### Salis Mundus assembly
+<!-- {"type": "ritual", "station": "thaumaturge:salis_mundus", "inputs": ["thaumaturge:jar_normal", "golem_logix:hollow_golem_head"], "outputs": ["golem_logix:essentia_cryo_cauldron"]} -->
 
-Two blocks high: an Iron Golem head vessel lined with Alchemical Brass, dual Essentia tubes, a Warded Jar heat-sink and an Archmage Copper Golem perched on the rim.
+> Stack the Hollow Golem Head on a Warded Jar, then dust with Salis Mundus.
+
+There is no crafting-table recipe for the **Essentia Cryo-Cauldron**: like Thaumaturge's own apparatus, it is awakened in the world.
+
+Place a **Warded Jar** on the ground, place the **Hollow Golem Head** directly on top of it, and right-click the stack with **Salis Mundus** (no extra research gate). The two blocks merge into a two-block-tall **Essentia Cryo-Cauldron** facing you.
 
 #### Sided Essentia and brewing
 
@@ -378,6 +417,25 @@ The reaction sheds heat into the block directly **underneath** the cauldron, slo
 Point a **Mason's Formation Bus** at the space below with **Replace fluids** enabled (default) and Ice in its filter: the moment Ice melts to Water, the bus replaces it automatically.
 
 **Flux boil-off**: if Ice or **Gelum** runs dry while **Auram** sits inside, the Archmage panics after a **2-second (40-tick)** grace window and boils **1 Auram** into **Flux** every 2 seconds. A **redstone signal** pauses suction, brewing, and boil-off safely with **0 Flux**.
+
+### Infusion Stabilization
+<!-- {"id": "thaum_stabilization", "icon": "golem_logix:eternal_frost_resonator", "x": 3, "y": -1, "parents": ["vis_condenser", "src_jars"], "requires": "thaumaturge"} -->
+
+#### Eternal Frost Resonators
+
+Two Golem Logix structures calm the Thaumaturge **Infusion Altar**, letting your cryo-network steady delicate infusions directly.
+
+Place **Eternal Frost Source Resonators** in symmetric pairs around a **Runic Matrix**. Each matching pair adds **+0.25** stability, following Thaumaturge's standard diminishing returns across repeated pairs.
+
+#### Antigravity Reactor
+
+Build a 3x3 **Antigravity Reactor** centered directly beneath a valid Infusion Altar so the **Runic Matrix** sits **4 to 7 blocks** above the reactor's base layer, and keep at least some **Source** stored inside it.
+
+- While charged, the reactor's field contributes about **+1.0** total stability with **zero symmetry penalty**, and two upside-down copper golems brace the levitating Cryo-Source core beneath the altar.
+
+- If the reactor runs dry (**0 Source**) or stands off-center, it gives **0** stability and never causes asymmetry penalties.
+
+- Single **Cryo-Source Jars** and 2x2 **Giga Jars** never count as stabilizers, so normal network jars near your altar will never upset symmetry.
 
 ## Golem Rituals
 <!-- {"id": "rituals", "icon": "golem_logix:flattened_iron_core", "color": "e0b04a"} -->
@@ -422,6 +480,36 @@ Matrices are the basis of disks, buses, punch cards and cabinets.
 A snow golem has only 4 HP. Hit it once with your hand - 3 are left and the anvil will now work (snowballs do not hurt snow golems).
 
 Substrates go into pipes, cryo blocks and fluid disks.
+
+### Crucible: Ethical Plates
+<!-- {"id": "thaum_ethical_plates", "icon": "thaumaturge:crucible", "x": 0, "y": -1, "parents": ["anvil"], "requires": "thaumaturge"} -->
+
+#### Plates without harm
+
+With Thaumaturge's **Basic Alchemy** research, you do not have to crush a living golem to get your first plates. Steep the raw block directly in a boiling **Crucible** with the aspects of mind, spirit and order.
+
+Each bath produces **1 plate** cleanly with zero harm. Once you assemble the **Mana Saturator**, its forge still doubles the yield to **2 plates** per block for Source alone.
+
+#### Flattened Iron Core
+<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:iron_block"], "outputs": ["golem_logix:flattened_iron_core"]} -->
+
+> 25 Cognitio, 20 Spiritus, 20 Machina, 10 Ordo (Basic Alchemy).
+
+Drop an **Iron Block** into the boiling Crucible to extract a single **Flattened Iron Core**.
+
+#### Flattened Copper Matrix
+<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:copper_block"], "outputs": ["golem_logix:flattened_copper_matrix"]} -->
+
+> 20 Cognitio, 15 Spiritus, 15 Permutatio, 10 Machina (Basic Alchemy).
+
+Drop a **Copper Block** into the boiling Crucible to extract a single **Flattened Copper Matrix**.
+
+#### Flattened Cryo-Substrate
+<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:blue_ice"], "outputs": ["golem_logix:flattened_cryo_substrate"]} -->
+
+> 20 Gelum, 15 Cognitio, 10 Spiritus, 10 Ordo (Basic Alchemy).
+
+Drop **Blue Ice** into the boiling Crucible to extract a single **Flattened Cryo-Substrate**.
 
 ### Mana Saturator
 <!-- {"id": "saturator", "icon": "golem_logix:mana_saturator", "x": 1, "y": 0, "parents": ["anvil"]} -->
@@ -528,7 +616,7 @@ The hammer runs on **Source** from its own charge (up to **4000**), like the Por
 
 **Left-click the anvil** to strike (100 Source; does not break the anvil).
 
-*Without Neo Vitae, Thaumaturge, or Ars Nouveau in the world, the hammer strikes for free.*
+*Without magic mods in the world, fill a Cryo-Source Jar with a Cryo-Pump to keep the hammer charged.*
 
 ### End Rod Cryo-Forging
 <!-- {"id": "end_rod_ritual", "icon": "minecraft:end_rod", "x": 1, "y": 2, "parents": ["hammer", "saturator"], "gold": true} -->
@@ -579,6 +667,43 @@ Lapis Lazuli works the same way.
 > 2660 Source, 5 s (the chamber: 2000, 10 s).
 
 The Saturator's bowl holds 5000 Source and refills on its own.
+
+### Thaumaturge in the Saturator
+<!-- {"id": "thaum_saturator", "icon": "thaumaturge:ingot_brass", "x": 2, "y": 2, "parents": ["saturator"], "requires": "thaumaturge"} -->
+
+#### Source-forged alchemy
+
+With Thaumaturge installed, the **assembled** Mana Saturator can press core alchemical staples using pure **Source** alone, skipping the Crucible and keeping Flux out of your workshop.
+
+These recipes require the full 3x3x2 multiblock: they **cannot** be forged by hand with the Forge Hammer. Roof **Cooling Co-Processors**, buses and **Stamping Gateways** automate them just like plates.
+
+#### Alchemical Brass Ingot
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:copper_ingot"], "outputs": ["thaumaturge:ingot_brass"]} -->
+
+> 1 000 Source, 5 s (assembled Saturator only).
+
+Turns a **Copper Ingot** straight into an **Alchemical Brass Ingot**.
+
+#### Thaumium Ingot
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:iron_ingot"], "outputs": ["thaumaturge:ingot_thaumium"]} -->
+
+> 2 500 Source, 6 s (assembled Saturator only).
+
+Turns an **Iron Ingot** into a **Thaumium Ingot**.
+
+#### Alumentum
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:coal"], "outputs": ["thaumaturge:alumentum"]} -->
+
+> 3 500 Source, 7 s (coal or charcoal; assembled Saturator only).
+
+Presses **Coal** or **Charcoal** into **Alumentum**.
+
+#### Yellow Nitor
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:glowstone_dust"], "outputs": ["thaumaturge:nitor_yellow"]} -->
+
+> 4 000 Source, 7 s (assembled Saturator only).
+
+Condenses **Glowstone Dust** into **Yellow Nitor**.
 
 ### Dispel: the Mind of Metal
 <!-- {"id": "dispel", "icon": "golem_logix:raw_copper_mind", "x": 1, "y": -1, "parents": ["anvil"], "secret": "mind", "requires": "ars_nouveau"} -->
@@ -2473,7 +2598,7 @@ The chronometer runs on its own store of **Source** (up to 10,000): opening the 
 
 If an **Eternal Frost Source Resonator** is attached to the network, the watch never needs charging again: the resonator sends it Source through the aether wherever you are.
 
-*If the world has no way to get Source (none of Neo Vitae, Thaumaturge, or Ars Nouveau), no charge is needed at all.*
+*Without magic mods in the world, charge it from a Cryo-Source Jar filled by a Cryo-Pump.*
 
 #### Hotkey
 
@@ -2519,6 +2644,8 @@ Put it against any node of the network: snowflakes start falling around it — t
 - It does **not feed the network**: the Core still takes Source from jars.
 
 - It does **not fill Source jars**.
+
+- With Thaumaturge installed, symmetric pairs around an **Infusion Altar** also add **+0.25** infusion stability per pair.
 
 *One resonator is enough for every chronometer of the network.*
 

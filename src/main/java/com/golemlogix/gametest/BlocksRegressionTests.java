@@ -529,10 +529,14 @@ public final class BlocksRegressionTests {
         boolean distillPresent = recipes.byKey(Recipes.key(id("cryo_distillation_tower"))).isPresent();
         helper.assertTrue(distillPresent == distillAvailable,
                 "cryo_distillation_tower recipe presence (" + distillPresent + ") must match distillationAvailable (" + distillAvailable + ")");
-        boolean jarExpected = distillAvailable || SourceHelper.thaumaturgeLoaded();
+        boolean jarExpected = distillAvailable || SourceHelper.thaumaturgeLoaded() || SourceHelper.cryoPumpEnabled();
         boolean jarPresent = recipes.byKey(Recipes.key(id("cryo_source_jar"))).isPresent();
         helper.assertTrue(jarPresent == jarExpected,
-                "cryo_source_jar recipe presence (" + jarPresent + ") must match neovitae/thaumaturge availability (" + jarExpected + ")");
+                "cryo_source_jar recipe presence (" + jarPresent + ") must match neovitae/thaumaturge/standalone availability (" + jarExpected + ")");
+        boolean pumpExpected = SourceHelper.cryoPumpEnabled();
+        boolean pumpPresent = recipes.byKey(Recipes.key(id("cryo_pump"))).isPresent();
+        helper.assertTrue(pumpPresent == pumpExpected,
+                "cryo_pump recipe presence (" + pumpPresent + ") must match cryoPumpEnabled (" + pumpExpected + ")");
         helper.succeed();
     }
 }
