@@ -16,6 +16,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -29,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
  * Periscope Storage Bus: attaches an external container or tank to the network with configurable priority,
  * access direction (both / insert-only / extract-only), allow/deny + fuzzy filters, and redstone gating.
  */
-public class PeriscopeBlockEntity extends BlockEntity {
+public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     public static final int FILTER_SLOTS = 9;
     public static final int BOTH = 0, INSERT_ONLY = 1, EXTRACT_ONLY = 2;
 
@@ -66,6 +67,11 @@ public class PeriscopeBlockEntity extends BlockEntity {
 
     public UpgradeContainer getUpgrades() {
         return upgrades;
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(upgrades);
     }
 
     public OwnedContainer getFilters() {

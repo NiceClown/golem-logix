@@ -39,6 +39,7 @@ public class VisCondenserBlockEntity extends BlockEntity {
     public static final int STATUS_NO_JAR = 3;
     public static final int STATUS_REDSTONE = 4;
     public static final int STATUS_NO_THAUMATURGE = 5;
+    public static final int STATUS_DISABLED_BY_CONFIG = 6;
 
     private static final int PERIOD = 10;
 
@@ -193,6 +194,12 @@ public class VisCondenserBlockEntity extends BlockEntity {
         long now = level.getGameTime();
         if (!ThaumaturgeCompat.isLoaded()) {
             status = STATUS_NO_THAUMATURGE;
+            lowVisWarning = false;
+            syncIfNeeded(now);
+            return;
+        }
+        if (!SourceHelper.thaumaturgeConfigEnabled()) {
+            status = STATUS_DISABLED_BY_CONFIG;
             lowVisWarning = false;
             syncIfNeeded(now);
             return;

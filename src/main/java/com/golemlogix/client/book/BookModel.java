@@ -104,7 +104,7 @@ public final class BookModel {
                 boolean met = false;
                 for (String mod : requires.split("\\|")) {
                     if ("no_source_mod".equals(mod)) {
-                        if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()) {
+                        if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
                             met = true;
                             break;
                         }
@@ -242,7 +242,7 @@ public final class BookModel {
         }
         String cond = page.get("when").getAsString();
         if ("no_source_mod".equals(cond)) {
-            return !com.golemlogix.system.SourceHelper.hasSourceProviderMod();
+            return com.golemlogix.system.SourceHelper.cryoPumpEnabled();
         }
         boolean w = com.golemlogix.client.ClientSecrets.wither(), d = com.golemlogix.client.ClientSecrets.dimension();
         return switch (cond) {

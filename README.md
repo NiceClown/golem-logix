@@ -1,8 +1,8 @@
 # Golem Logix
 
-*Cold, occult, analog logistics for Minecraft 26.1.2 (NeoForge 26.1).*
+*Cold, occult, analog logistics for Minecraft **1.21.1** (NeoForge 21.1) and **26.1.2** (NeoForge 26.1).*
 
-The 1.21.1 backport lives in the branch [`mc-1.21.1`](https://github.com/NiceClown/golem-logix/tree/mc-1.21.1).
+This branch (`main`) targets **Minecraft 26.1.2**; the **Minecraft 1.21.1** branch lives at [`mc-1.21.1`](https://github.com/NiceClown/golem-logix/tree/mc-1.21.1) with full feature parity. Join our [Discord](https://discord.gg/qJ8fvNzFkA) for feedback, balance discussions, and support.
 
 A Refined Storage / AE2 style storage network built from brass, copper, glass and ice instead of circuits: a multiblock
 **Atlas Array** powers the network, **cassette cabinets** store items and fluids, **frost pipes** carry the channels (watch the
@@ -47,9 +47,10 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
   The faces are alive: the vacuum turbine turns, the injector's dot blinks, the periscope's ender eye looks around.
   Upgrade slots: up to 28 Compressed Co-Processors (self-pacing, up to 128 items/tick), an Autocraft Module (the export bus orders what is missing), a Redstone Module and a
   Fuzzy Card (filters take the same item with any components, or any item of a tag chosen on the filter with a middle-click). Server admins can inspect bus load with `/golemlogix_buses`.
-- **Golem buses** - Mason's Formation Bus (a copper golem fused into a copper block sets blocks from the network down in front, with a **Replace / Respect fluids** toggle for automating melted Ice under Essentia Cryo-Cauldrons)
+- **Golem buses & Plasma Temper** - Mason's Formation Bus (a copper golem fused into a copper block sets blocks from the network down in front, with a **Replace / Respect fluids** toggle for automating melted Ice under Essentia Cryo-Cauldrons)
   and Hewer's Annihilation Bus (an iron golem in a brass niche mines the block in front into the network, or right-clicks it,
-  with the tool you give it or the strength of every iron tool; clicker-like settings and allow / deny filters).
+  with the tool you give it or the strength of every iron tool; clicker-like settings and allow / deny filters). Upgrade the Hewer's Annihilation Bus with **Plasma Temper** so the held tool never loses durability and harvests at Netherite tier with **+1 Fortune** and **+1 Looting** (Silk Touch tools keep Silk Touch instead of gaining Fortune).
+- **Golem Interface** - a copper cube combining stock-keeping export and unthrottled network intake on **one channel**, supporting both items and fluids (up to 256 buckets per stock slot), with up to four Compressed Co-Processors, an Autocraft Module, a Redstone Module, and a Fuzzy Card.
 - **Redstone control** for buses, periscopes, pattern providers, calculators and the Mana Saturator: ignore / with signal / without
   signal / one action per pulse, as in AE2 and Refined Storage.
 - **Terminals** — analog CRT terminal (search, sorting, items and fluids in one list with fluids counted in buckets, bucket support),
@@ -58,14 +59,18 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
   processing input takes any components or a chosen tag), a Cryo Calculator with Cooling Coprocessors around it and Compressed Co-Processors in its
   upgrade slots (it shows what it is making and its coprocessors pump like flywheels), pattern providers that feed machines (with a waiting mode) and take the results back through their return slots, crafting tree planning with intermediates and a resource planner in the order window, precraft from
   JEI (Ctrl + "+"), "order ready" notifications and the **Recipe Monitor** to watch and abort every job of the network.
+  - **Cryo-Mainframe** — a 3x2x2 server-rack multiblock framed by two iron Atlants housing up to **12 Cryo Calculators** (**24 independent crafting cores** on a single channel) and up to 6 Compressed Co-Processors that accelerate every core simultaneously (up to 49 steps/cycle per core), with animated snowman crews and opening glass doors.
+  - **Punch Card Catalog** — a 3x2x2 archival filing cabinet with copper golem statues at the sides that holds up to 64 Stamping Gateways (**1 728 crafting-table punch-card slots** on one channel), with live search, Redstone Module control, and animated sliding drawers.
+  - **Cryo Schematic Concentrator** — a single-channel holographic console listing every punch card across all network Stamping Gateways and Punch Card Catalogs, grouped by target machine with search and remote card swapping.
 - **Rituals** — flattened plates by dropping an anvil on damaged iron / copper / snow golems, by hand on the **Mana Saturator** anvil,
   or with the assembled Saturator, a 3x3x2 multiblock where a small iron golem forges blocks into plates (roof coolers speed it up). A secret recipe opens after two trials.
   With Ars Nouveau, the first anvil plate opens the **Dispel method** (a battered golem's raw mind, pressed into two plates on an
   Enchanting Apparatus), and the assembled Saturator makes **Source Gems** (the Imbuement Chamber's recipes, twice as fast for a
   third more Source) and the Imbuement Chamber charges Blue Ice into cryo-substrates; with Create, a Mixer tears a block's mind in
   Liquid Cryo-Source and a Press makes a plate of it, and an assembly line (Spout, Deployers with an iron sheet and a popped chorus fruit,
-  Press, three passes) finishes Compressed Co-Processors. The Saturator (Nether quartz: its anvil forges by hand from the Nether, the machine on an End Rod after the End) stays the cheapest way to
+  Press, three passes) finishes Compressed Co-Processors. The Saturator (Nether quartz: its unassembled anvil forges plates by hand from the Nether, and the full 3x3x2 machine assembles on an End Rod) stays the cheapest way to
   make plates; before it they come from golems, the Dispel or Create's mixer.
+  - **End Rod Cryo-Forging Ritual (pre-End)** — need an End Rod before reaching the End? Surround an unassembled Mana Saturator anvil with **4 Blue Ice** blocks (N/S/E/W) and strike it **40 times** with a charged Forge Hammer (4 000 Source total) across three phases: **Phase 1** — Block of Diamond (15 strikes, Blue Ice -> Packed Ice); **Phase 2** — 2 Eyes of Ender (15 strikes, Packed Ice -> Ice); **Phase 3** — 2 Ghast Tears + 1 Netherite Ingot (10 strikes, Ice -> Water), leaving a forged End Rod on the anvil (Shift + Right-Click with an empty hand cancels and returns reagents).
 - **Liquid Cryo-Source and fluid autocrafting** — the network's own fluid, made from Source when an Export Bus, a Pattern Provider
   or an Interface pumps it out (no bucket, never stored). Patterns can have fluid ingredients in mB (JEI "+" carries them over), and
   the Pattern Provider pours them into the machine together with the items.
@@ -81,13 +86,13 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
   neighbouring inventory.
 - **Stock Manometer** — a level emitter with an animated needle dial: monitors an item or fluid on the network and outputs redstone (Above, Below, Analog 0..15). Supports hysteresis bands and autocraft module triggers.
 - **Stock Requester** — automated stock keeper: a 3x3 ledger keeping target item and fluid quantities through network autocrafting in batches of up to 64, avoiding duplicate pending orders.
-- **Cryo-Diode** — a directional subnet isolator: passes Liquid Cryo-Source across networks without merging their channel topologies.
+- **Cryo-Diode** — a directional subnet isolator: passes **Source power** from the inlet network to the outlet subnet without merging their channel topologies, storage, or autocrafting.
 - **Security Terminal & Identity Punch Card** — network protection for multiplayer: configure permissions (Insert, Extract, Craft, Build) per player card with Creative operator bypass.
 - **Channel Counter** — three nixie tubes on a walnut base that show how many channels pass through the attached pipe or block; right-click switches to capacity mode.
 - **Mechanical ASMR** — typewriter bell sounds upon completing craft orders and soft warning ticks for blocked jobs in the Recipe Monitor.
 - **Extras** — Portable Chronometer (a brass handheld with a green screen where a Wither keeps firing at you; a wireless crafting
   terminal with its own Source charge; **Ctrl+E** opens it from anywhere on you, and with Curios it has its own Chronometer slot),
-  Jade tooltips, JEI categories, server settings in `golem_logix-common.toml`.
+  Jade tooltips, JEI categories, server settings in `golem_logix-common.toml` (including `[source_providers]` toggles to enable/disable Ars Nouveau, Cryo-Distillation, Thaumaturge, and Cryo-Pump `AUTO`/`ALWAYS`/`NEVER` per modpack).
 
 ## Requirements
 
@@ -109,7 +114,7 @@ Put `golem_logix-<version>.jar` into the `mods` folder (client and server). On a
 ## Building from source
 
 ```
-gradlew build              # build/libs/golem_logix-26.1.2-2.3.3.jar (JAVA_HOME must point at JDK 25)
+gradlew build              # build/libs/golem_logix-26.1.2-2.3.4.jar (JAVA_HOME must point at JDK 25)
 gradlew runGameTestServer  # game tests on a real server with Neo Vitae & Thaumaturge (add -PtestMods for JEI, Jade, Curios; -PnoVitae or -PnoThaumaturge to omit them)
 ```
 
@@ -130,7 +135,7 @@ The rituals are data, so a modpack can change or add them with a data pack or Ku
 - Fluid tag `golem_logix:cryo_distillable`: the blood the Cryo-Distillation Tower turns into Source (Essentia Vitae by default; add
   another mod's blood to use it). The rate, jar sizes, and Giga Jar / Reactor network bonuses are in the config (`distillation`).
 - Thaumaturge balance (`[thaumaturge]` in `golem_logix-common.toml`): Vis Condenser drain rate, Source/Vis conversion, hysteresis, low-Vis Flux threshold, Essentia Cryo-Cauldron aspect IDs/costs, Ice tier charges, Co-Processor bonus, and Flux boil-off settings; item aspects live in `data/thaumaturge/data_maps/item/base_aspects.json`.
-- Standalone Cryo-Pump (`[cryo_pump]` in `golem_logix-common.toml`): pump rate (default 20 Source/s) and water per Source (default 10 mB).
+- Standalone Cryo-Pump (`[pump]` in `golem_logix-common.toml`): pump rate (default 20 Source/s) and water per Source (default 10 mB).
 
 The defaults live in `data/golem_logix/recipe/saturator` and `data/golem_logix/recipe/anvil_crushing`. Ingredients use the
 26.1 format: an item id, a `#tag` or a list of ids.
@@ -144,7 +149,9 @@ that both books have the same structure. A new language is a new lang file and, 
 
 ## Credits and license
 
-MIT, see `LICENSE`. The copper golem puppets use the game's own copper golem model and textures.
+MIT, see `LICENSE` (third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). The copper golem puppets use the game's own copper golem model and textures.
+
+Community & feedback: [Discord](https://discord.gg/qJ8fvNzFkA) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/golem-logix) · [Issue Tracker](https://github.com/NiceClown/golem-logix/issues).
 
 How the mod is made, what the author did and where generative AI was used: see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 

@@ -13,9 +13,12 @@ import com.golemlogix.system.AtlasPart;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
 import com.mojang.logging.LogUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +39,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.slf4j.Logger;
 
+import java.net.URI;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashSet;
@@ -45,6 +49,8 @@ import java.util.Set;
 @Mod(GolemLogixMod.MOD_ID)
 public class GolemLogixMod {
     public static final String MOD_ID = "golem_logix";
+    public static final String DISCORD_URL = "https://discord.gg/qJ8fvNzFkA";
+    public static final String GITHUB_ISSUES_URL = "https://github.com/NiceClown/golem-logix/issues";
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public GolemLogixMod(IEventBus modEventBus, ModContainer modContainer) {
@@ -68,6 +74,7 @@ public class GolemLogixMod {
             }
         }
         ModRecipes.TYPES.register(modEventBus);
+        ModRecipes.CONDITION_CODECS.register(modEventBus);
         ModSounds.SOUND_EVENTS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         ModTriggers.TRIGGERS.register(modEventBus);
@@ -98,14 +105,31 @@ public class GolemLogixMod {
                                 String.format(java.util.Locale.ROOT, "%.2f", com.golemlogix.system.BusLoad.worstMillis()),
                                 com.golemlogix.config.GolemConfig.BUS_MAX_MILLIS_PER_TICK.get(),
                                 com.golemlogix.system.BusLoad.deferredPerSecond()), false);
+                        ctx.getSource().sendSuccess(GameEvents::busFeedbackFooter, false);
                         return 1;
                     }));
+        }
+
+        private static Component busFeedbackFooter() {
+            return Component.translatable("message.golem_logix.bus_feedback",
+                            urlLink("message.golem_logix.link.github_issues", "message.golem_logix.link.github_issues_hint", GITHUB_ISSUES_URL),
+                            urlLink("message.golem_logix.link.discord", "message.golem_logix.link.discord_hint", DISCORD_URL))
+                    .withStyle(ChatFormatting.GRAY);
+        }
+
+        private static Component urlLink(String labelKey, String hintKey, String url) {
+            return Component.translatable(labelKey).withStyle(style -> style
+                    .withColor(ChatFormatting.AQUA)
+                    .withUnderlined(true)
+                    .withClickEvent(new ClickEvent.OpenUrl(URI.create(url)))
+                    .withHoverEvent(new HoverEvent.ShowText(Component.translatable(hintKey))));
         }
 
         @SubscribeEvent
         public static void onServerStopped(ServerStoppedEvent event) {
             GolemNetwork.forgetAll();
             com.golemlogix.system.TelegraphLinks.clear();
+            com.golemlogix.blockentity.AtlasCoreBlockEntity.clearLiveCores();
         }
 
         /** After /reload the golem_logix:not_gear tag may have changed: keep disk used-space counters in step with it. */

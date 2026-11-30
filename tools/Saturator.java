@@ -682,21 +682,32 @@ final class Saturator {
         return p;
     }
 
-    /** Translucent faceted crystal ice of a deep sapphire-azure tint. */
+    /** Translucent faceted crystal ice of a deep sapphire-azure tint (16x16 units = 32x32 px at 2 px/unit). */
     static Paint ice() {
-        Paint p = new Paint(4, 4, K);
-        p.fill(0, 0, 4, 4, (u, v) -> {
-            double diag = ((u - 2) + (v - 2)) / 4.0;
-            double edge = Math.max(Math.abs(u - 2) / 2.0, Math.abs(v - 2) / 2.0);
-            int base = Paint.mix(rgb(0x4AAED4), rgb(0x86E0FA), 0.5 + 0.5 * diag);
-            int alpha = (int) (155 + 85 * Math.pow(edge, 1.5));
+        Paint p = new Paint(16, 16, K);
+        p.fill(0, 0, 16, 16, (u, v) -> {
+            // Tile-seamless angular crystal facets across 0..16 units (periods divide 16)
+            double a = Math.PI * 2.0 / 16.0;
+            double f1 = Math.sin((u + v) * a * 2.0 + 0.4) * 0.5 + 0.5;
+            double f2 = Math.cos((u - v * 2.0) * a * 2.0 - 0.8) * 0.5 + 0.5;
+            double facet = Math.floor((f1 * 0.6 + f2 * 0.4) * 5.0) / 4.0;
+            int base = Paint.mix(rgb(0x46A6CE), rgb(0x98E8FF), 0.15 + 0.78 * facet);
+            int alpha = (int) (170 + 60 * Math.abs(f1 - 0.5) * 2.0);
             return argb(alpha, base & 0xFFFFFF);
         });
-        // Crystal facets and light highlights
-        p.line(0.2, 0.2, 3.8, 3.8, 0.35, argb(230, 0xFFFFFF));
-        p.line(0.4, 0.2, 0.4, 3.8, 0.25, argb(200, 0xE8F8FF));
-        p.line(3.6, 0.2, 3.6, 3.8, 0.25, argb(180, 0x2878A0));
-        p.sparkle(2.0, 2.0, argb(255, 0xFFFFFF));
+        // Crisp 2-px/unit diagonal crystal glints & frost veins distributed organically across 16x16
+        double[][] glints = {
+                {0.8, 1.2, 4.2, 4.6}, {6.2, 0.8, 10.4, 5.0}, {11.8, 2.0, 15.0, 5.2},
+                {1.4, 6.4, 5.2, 10.2}, {7.6, 6.0, 11.4, 9.8}, {12.4, 7.6, 15.2, 10.4},
+                {0.8, 11.4, 4.4, 15.0}, {5.8, 11.8, 9.6, 15.4}, {11.0, 11.2, 14.8, 15.0}
+        };
+        for (double[] g : glints) {
+            p.line(g[0], g[1], g[2], g[3], 0.28, argb(220, 0xEAF9FF));
+            p.line(g[0] + 0.35, g[1] + 0.15, g[2] + 0.35, g[3] + 0.15, 0.18, argb(150, 0x26749C));
+        }
+        for (double[] sp : new double[][]{{2.5, 2.9}, {8.3, 2.9}, {13.4, 3.6}, {3.3, 8.3}, {9.5, 7.9}, {13.8, 9.0}, {2.6, 13.2}, {7.7, 13.6}, {12.9, 13.1}}) {
+            p.sparkle(sp[0], sp[1], argb(245, 0xFFFFFF));
+        }
         return p;
     }
 
@@ -1066,7 +1077,7 @@ final class Saturator {
         crystal().save(Forge2.tex("sat_crystal"));
         liquid().save(Forge2.entityTex("saturator_liquid"));
         press().save(Forge2.entityTex("saturator_press"));
-        for (String old : new String[]{"saturator_stone", "saturator_liquid", "sat_f_11"}) {
+        for (String old : new String[]{"saturator_stone", "saturator_liquid", "sat_f_11", "sat_anvil_horn"}) {
             java.nio.file.Files.deleteIfExists(Forge2.tex(old).toPath());
         }
     }

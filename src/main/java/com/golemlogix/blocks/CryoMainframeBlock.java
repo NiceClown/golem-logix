@@ -3,12 +3,14 @@ package com.golemlogix.blocks;
 import com.golemlogix.blockentity.CryoMainframeBlockEntity;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.menu.MainframeMenu;
+import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
 import com.golemlogix.system.MainframeStructure;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
@@ -137,6 +139,14 @@ public class CryoMainframeBlock extends HorizontalDirectionalBlock implements co
             if (state.getValue(FORMED)) {
                 MainframeStructure.disassemble(level, pos, state.getValue(FACING), pos);
             }
+        }
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        if (movedByPiston) {
+            GolemNetwork.nodesChanged(level, pos);
         }
     }
 }

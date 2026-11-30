@@ -4,11 +4,15 @@ import com.golemlogix.GolemLogixMod;
 import com.golemlogix.recipe.AnvilCrushingRecipe;
 import com.golemlogix.recipe.ChronometerUpgradeRecipe;
 import com.golemlogix.recipe.SaturatorRecipe;
+import com.golemlogix.recipe.SourceProviderCondition;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.function.Supplier;
 
@@ -17,6 +21,11 @@ public class ModRecipes {
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, GolemLogixMod.MOD_ID);
     public static final DeferredRegister<RecipeType<?>> TYPES =
             DeferredRegister.create(Registries.RECIPE_TYPE, GolemLogixMod.MOD_ID);
+    public static final DeferredRegister<MapCodec<? extends ICondition>> CONDITION_CODECS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, GolemLogixMod.MOD_ID);
+
+    public static final Supplier<MapCodec<SourceProviderCondition>> SOURCE_PROVIDER_CONDITION =
+            CONDITION_CODECS.register("source_provider", () -> SourceProviderCondition.CODEC);
 
     public static final Supplier<RecipeSerializer<ChronometerUpgradeRecipe>> CHRONOMETER_UPGRADE =
             SERIALIZERS.register("chronometer_upgrade", () -> ChronometerUpgradeRecipe.SERIALIZER);

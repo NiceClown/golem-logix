@@ -7,6 +7,7 @@ import com.golemlogix.client.ghost.GhostProjection;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.system.AtlasBlueprint;
 import com.google.gson.JsonObject;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 import static com.golemlogix.client.book.BookLayout.INK;
@@ -73,7 +75,7 @@ final class BookPageRenderer {
     }
 
     void drawArticle(GuiGraphicsExtractor g, Font font, List<BookLayout.View> views, int spread, int spreads,
-                     int mx, int my, Runnable closeBook) {
+                     int mx, int my, Runnable closeBook, Consumer<String> openUrl) {
         clickables.clear();
         // spine and pages
         g.fill(LEFT_PAGE_X - 2, PAGES_Y - 2, RIGHT_PAGE_X + PAGE_W + 2, PAGES_Y + PAGE_H + 2, 0xFF1A0F08);
@@ -88,10 +90,10 @@ final class BookPageRenderer {
 
         int li = spread * 2;
         if (li < views.size()) {
-            drawView(g, font, views.get(li), LEFT_PAGE_X, PAGES_Y, mx, my, li + 1, closeBook);
+            drawView(g, font, views.get(li), LEFT_PAGE_X, PAGES_Y, mx, my, li + 1, closeBook, openUrl);
         }
         if (li + 1 < views.size()) {
-            drawView(g, font, views.get(li + 1), RIGHT_PAGE_X, PAGES_Y, mx, my, li + 2, closeBook);
+            drawView(g, font, views.get(li + 1), RIGHT_PAGE_X, PAGES_Y, mx, my, li + 2, closeBook, openUrl);
         }
 
         // navigation
@@ -142,7 +144,7 @@ final class BookPageRenderer {
     }
 
     private void drawView(GuiGraphicsExtractor g, Font font, BookLayout.View v, int x, int y, int mx, int my,
-                          int pageNo, Runnable closeBook) {
+                          int pageNo, Runnable closeBook, Consumer<String> openUrl) {
         switch (v.kind()) {
             case TEXT -> {
                 if (v.hh() > 0) {
@@ -157,6 +159,7 @@ final class BookPageRenderer {
             case SPOTLIGHT -> drawSpotlight(g, font, v, x, y, mx, my);
             case CHECKLIST -> drawChecklist(g, font, v, x, y, mx, my, closeBook);
             case TASKS -> drawTasks(g, font, v, x, y);
+            case LINKS -> drawLinks(g, font, v, x, y, mx, my, openUrl);
         }
         for (BookLayout.Line l : v.lines()) {
             g.text(font, l.seq(), x + l.x(), y + l.y(), l.color(), false);
@@ -473,6 +476,29 @@ final class BookPageRenderer {
                 ty += LINE_H;
             }
             yy = Math.max(yy + 14, ty) + 4;
+        }
+    }
+
+    private void drawLinks(GuiGraphicsExtractor g, Font font, BookLayout.View v, int x, int y, int mx, int my,
+                           Consumer<String> openUrl) {
+        if (v.hh() > 0) {
+            heading(g, font, v, x, y);
+        }
+        BookLayout.LinksData data = (BookLayout.LinksData) v.extra();
+        int yy = y + v.hh() + 6;
+        int bx = x + 8, bw = PAGE_W - 16, bh = 18;
+        for (BookLayout.LinkButton btn : data.buttons()) {
+            boolean hover = mx >= bx && mx < bx + bw && my >= yy && my < yy + bh;
+            g.fill(bx, yy, bx + bw, yy + bh, 0xFF1A0F08);
+            g.fill(bx + 1, yy + 1, bx + bw - 1, yy + bh - 1, hover ? GolemGui.CYAN : GolemGui.BRASS);
+            g.fill(bx + 2, yy + 2, bx + bw - 2, yy + bh - 2, hover ? 0xFF1B4A48 : 0xFF3A2314);
+            g.centeredText(font, btn.label(), bx + bw / 2, yy + 5, hover ? 0xFFFFE9A8 : GolemGui.PARCHMENT);
+            if (hover) {
+                hoverText = Component.literal(btn.url()).withStyle(ChatFormatting.AQUA);
+            }
+            String url = btn.url();
+            clickables.add(new Clickable(bx, yy, bw, bh, () -> openUrl.accept(url)));
+            yy += bh + 4;
         }
     }
 

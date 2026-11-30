@@ -24,6 +24,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -53,7 +54,7 @@ import java.util.Set;
  * <li>Upgrades: speed co-processors, Autocraft Module, Fuzzy Card, and Redstone Module.</li>
  * </ul>
  */
-public class InterfaceBlockEntity extends BlockEntity {
+public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     public static final int SLOTS = 9;
     public static final int TANK = 16000;
     public static final int MB_PER_BUCKET = 1000;
@@ -195,6 +196,11 @@ public class InterfaceBlockEntity extends BlockEntity {
 
     public UpgradeContainer getUpgrades() {
         return upgrades;
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(stock, inbox, upgrades);
     }
 
     public boolean itemMode(int i) {

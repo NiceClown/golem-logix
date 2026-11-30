@@ -51,7 +51,7 @@ public class ModCreativeTabs {
                         if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
                             output.accept(ModBlocks.CRYO_PUMP.get());
                         }
-                        if (com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.isLoaded()) {
+                        if (com.golemlogix.system.SourceHelper.thaumaturgeSourceEnabled()) {
                             output.accept(ModBlocks.VIS_CONDENSER.get());
                             output.accept(ModItems.HOLLOW_GOLEM_HEAD.get());
                             output.accept(ModBlocks.ESSENTIA_CAULDRON.get());

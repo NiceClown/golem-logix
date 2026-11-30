@@ -22,6 +22,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
@@ -70,7 +71,7 @@ import java.util.UUID;
  * With an Autocraft Module it keeps its tool slot filled from the network with what the player last placed there.
  */
 @EventBusSubscriber(modid = GolemLogixMod.MOD_ID)
-public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlaneBlock.Waking {
+public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlaneBlock.Waking, Clearable {
     public static final int FILTER_SLOTS = 9;
     private static final int MAX_IDLE_TICKS = 20, MAX_IDLE_STEPS = 5;
     private static final int CRAFT_REQUEST_COOLDOWN = 40, REFILL_EVERY = 10;
@@ -711,6 +712,11 @@ public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlan
         }
         stopMining();
         BlockEntities.dropContainers(level, worldPosition, tool, upgrades);
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(tool, upgrades);
     }
 
     private void sync() {

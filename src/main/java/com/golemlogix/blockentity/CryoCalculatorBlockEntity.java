@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
@@ -48,7 +49,7 @@ import java.util.Map;
  * Cryo-Calculator: single-job autocrafting CPU. Adjacent Cooling Co-Processors and installed Compressed Co-Processors
  * execute multiple steps per cycle; idle calculators lend spare steps to busy jobs in the same network.
  */
-public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCpu {
+public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCpu, Clearable {
     public static final int CYCLE_TICKS = 4;
     public static final int BASE_WORKERS = 1;
     public static final int WORKERS_PER_COPROCESSOR = 2;
@@ -222,6 +223,12 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
             return;
         }
         CraftingCpus.refundAndDrop(level, worldPosition, job, GolemNetwork.aroundRemoved(level, worldPosition), 0.5);
+        job = null;
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(upgrades);
         job = null;
     }
 

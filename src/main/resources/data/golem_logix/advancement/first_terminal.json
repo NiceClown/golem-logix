@@ -1,0 +1,37 @@
+{
+  "parent": "golem_logix:copper_drive_bay",
+  "display": {
+    "icon": {
+      "id": "golem_logix:analog_terminal"
+    },
+    "title": {
+      "translate": "advancements.golem_logix.first_terminal.title"
+    },
+    "description": {
+      "translate": "advancements.golem_logix.first_terminal.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has_terminal": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "golem_logix:analog_terminal",
+              "golem_logix:crafting_terminal"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_terminal"
+    ]
+  ]
+}

@@ -15,6 +15,8 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
@@ -42,6 +44,36 @@ final class MachineParts {
     private static final BlockPos.MutableBlockPos SOCKET_POS = new BlockPos.MutableBlockPos();
 
     private MachineParts() {
+    }
+
+    /**
+     * Squared distance from the camera to block-local {@code (lx, ly, lz)} via the active {@link PoseStack}.
+     * Uses the pose matrix rather than raw {@code cameraPos - blockPos} so sub-levels/contraptions transformed into
+     * world space compute the true camera distance.
+     */
+    static double cameraDistSq(PoseStack pose, float lx, float ly, float lz) {
+        Matrix4f m = pose.last().pose();
+        float vx = m.m00() * lx + m.m10() * ly + m.m20() * lz + m.m30();
+        float vy = m.m01() * lx + m.m11() * ly + m.m21() * lz + m.m31();
+        float vz = m.m02() * lx + m.m12() * ly + m.m22() * lz + m.m32();
+        return (double) vx * vx + (double) vy * vy + (double) vz * vz;
+    }
+
+    /**
+     * Returns true when the camera lies in front of the plane at block-local {@code (lx, ly, lz)} with outward normal
+     * {@code (nx, ny, nz)} by more than {@code minFront}, evaluated through {@code pose} for rotated sub-levels.
+     */
+    static boolean isFaceVisible(PoseStack pose, float lx, float ly, float lz, float nx, float ny, float nz, double minFront) {
+        PoseStack.Pose last = pose.last();
+        Matrix4f m = last.pose();
+        float vx = m.m00() * lx + m.m10() * ly + m.m20() * lz + m.m30();
+        float vy = m.m01() * lx + m.m11() * ly + m.m21() * lz + m.m31();
+        float vz = m.m02() * lx + m.m12() * ly + m.m22() * lz + m.m32();
+        Matrix3f nm = last.normal();
+        float tnx = nm.m00() * nx + nm.m10() * ny + nm.m20() * nz;
+        float tny = nm.m01() * nx + nm.m11() * ny + nm.m21() * nz;
+        float tnz = nm.m02() * nx + nm.m12() * ny + nm.m22() * nz;
+        return -((double) vx * tnx + (double) vy * tny + (double) vz * tnz) > minFront;
     }
 
     /**

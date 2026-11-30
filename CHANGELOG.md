@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.3.4 (26.1.2) - Configurable Source Providers, Onboarding, Physics Stability & Texture Polish
+
+- **Configurable Source Providers:**
+  - **Per-Provider Config (`[source_providers]` in `golem_logix-common.toml`):** independently toggle `arsNouveau`, `distillation`, `thaumaturge`, and `cryoPump` (`AUTO` / `ALWAYS` / `NEVER`) to customize which Source providers are active in your world or modpack.
+  - **Clean Machine & Integration Gating:** disabled providers pause cleanly without wasting fuel, chunk Vis, Essentia, or blood, and automatically hide or update matching recipes, JEI entries, Guide Book chapters, and Creative Tab items.
+- **Onboarding & In-Game Feedback:**
+  - **First-Join Guide Book:** players now automatically receive the **Occult Logistics Grimoire** on first join (`[onboarding].giveGuideBookOnFirstJoin = true`), tracked persistently across relogs and deaths.
+  - **Starter Advancement Chain:** added a 6-step progression advancement chain (`Occult Grimoire`, `First Plate`, `Atlas Core`, `Copper Drive Bay`, `First Terminal`, and `Autocrafting`) to guide new players through building their first network.
+  - **Community & Issue Links:** added clickable **Discord** and **GitHub Issues** buttons inside the Guide Book (EN/RU) and in the `/golemlogix_buses` command footer.
+- **Physics, Contraption & Moving-Ship Stability (Sable / Create Aeronautics Prep):**
+  - **UUID-Tracked Wireless Links:** Atlas Cores and Cryo-Source Telegraphs now track links by stable UUIDs with safe level-unload eviction and clone protection, keeping Portable Chronometers and Telegraph links reliable across movement and dimension unloads.
+  - **Rotated Cryo-Source Jar Re-Election:** 2x2 Giga Jars and 3x3 Antigravity Reactors now store relative member offsets and safely re-elect their controller after 90/180/270-degree rotation or disassembly with zero Source loss.
+  - **Multiblock Dupe & Rotation Guards:** added piston and contraption disassembly guards across multiblocks to prevent item duplication (such as Cooling Co-Processors on Mana Saturators), and implemented proper block rotation and mirroring for multiblock part blocks.
+- **Visuals, Textures & Metadata:**
+  - **Crisp 32x32 Pixel Density:** fixed 9 mismatched-resolution block and item textures to uniform 32x32 pixel density and removed unused texture assets.
+  - **License & Metadata Cleanup:** cleaned `LICENSE` to pure MIT (moving third-party attributions to `THIRD_PARTY_NOTICES.md`) and updated `neoforge.mods.toml`, `README.md`, and `CURSEFORGE.md` metadata.
+
 ## 2.3.3 (26.1.2) - Standalone Cryo-Pump, Expanded Thaumaturge Integration & Storage Fixes
 
 - **Standalone Cryo-Pump & Removal of Free Mode:**

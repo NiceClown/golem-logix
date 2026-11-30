@@ -1,5 +1,6 @@
 package com.golemlogix.config;
 
+import com.golemlogix.system.SourceProviderPolicy;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -9,6 +10,11 @@ public final class GolemConfig {
     public static final ModConfigSpec SPEC;
 
     public static final ModConfigSpec.BooleanValue REQUIRE_SOURCE;
+    public static final ModConfigSpec.BooleanValue SOURCE_ARS_NOUVEAU;
+    public static final ModConfigSpec.BooleanValue SOURCE_DISTILLATION;
+    public static final ModConfigSpec.BooleanValue SOURCE_THAUMATURGE;
+    public static final ModConfigSpec.EnumValue<SourceProviderPolicy.CryoPumpMode> SOURCE_CRYO_PUMP;
+    public static final ModConfigSpec.BooleanValue GIVE_GUIDE_BOOK_ON_FIRST_JOIN;
     public static final ModConfigSpec.IntValue CORE_SOURCE_PER_SECOND;
     public static final ModConfigSpec.DoubleValue CHANNEL_SOURCE_PER_SECOND;
     public static final ModConfigSpec.IntValue CRYO_SOURCE_COST;
@@ -71,9 +77,15 @@ public final class GolemConfig {
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
+        b.push("onboarding");
+        GIVE_GUIDE_BOOK_ON_FIRST_JOIN = b.comment(
+                        "Grant each player one Occult Logistics Grimoire the first time they join a world (tracked per-player across relogs and deaths).")
+                .define("giveGuideBookOnFirstJoin", true);
+        b.pop();
+
         b.push("network");
         REQUIRE_SOURCE = b.comment("If false the network and the Mana Saturator work without any Source (creative-like).",
-                        "When true, Source is always required: supplied by Ars Nouveau, Neo Vitae, Thaumaturge, or the built-in Cryo-Pump when no magic mod is installed.")
+                        "When true, Source is always required: supplied by enabled [source_providers] (Ars Nouveau, Cryo-Distillation, Thaumaturge, or the built-in Cryo-Pump).")
                 .define("requireSource", true);
         CORE_SOURCE_PER_SECOND = b.comment("Source drained every second by the Atlas Core itself.")
                 .defineInRange("coreSourcePerSecond", 1, 0, 100000);
@@ -83,6 +95,21 @@ public final class GolemConfig {
                 .defineInRange("cryoSourceCost", 1, 0, 1000);
         TELEGRAPH_SOURCE_PER_SECOND = b.comment("Source the Atlas Core spends every second on each working Cryo-Source Telegraph link.")
                 .defineInRange("telegraphSourcePerSecond", 2, 0, 100000);
+        b.pop();
+
+        b.push("source_providers");
+        SOURCE_ARS_NOUVEAU = b.comment(
+                        "Allow Ars Nouveau Source Jars and ISourceTile blocks to supply Source to Golem Logix networks/machines and receive Source from Golem Logix generators.")
+                .define("arsNouveau", true);
+        SOURCE_DISTILLATION = b.comment(
+                        "Allow the Cryo-Distillation Tower to distil Essentia Vitae (#golem_logix:cryo_distillable) into Cryo-Source.")
+                .define("distillation", true);
+        SOURCE_THAUMATURGE = b.comment(
+                        "Allow Thaumaturge Source generators (Vis Condenser and Essentia Cryo-Cauldron) to produce Cryo-Source.")
+                .define("thaumaturge", true);
+        SOURCE_CRYO_PUMP = b.comment(
+                        "Controls the built-in standalone Cryo-Pump: AUTO = active only when no enabled magic Source provider is present, ALWAYS = always enabled, NEVER = always disabled.")
+                .defineEnum("cryoPump", SourceProviderPolicy.CryoPumpMode.AUTO);
         b.pop();
 
         b.push("array");
@@ -171,7 +198,7 @@ public final class GolemConfig {
         b.pop();
 
         b.push("pump");
-        CRYO_PUMP_RATE = b.comment("Maximum Source per second produced by the standalone Cryo-Pump (active only when no magic Source mod is installed).")
+        CRYO_PUMP_RATE = b.comment("Maximum Source per second produced by the standalone Cryo-Pump (activation controlled by [source_providers].cryoPump).")
                 .defineInRange("cryoPumpRate", 20, 1, 10000);
         CRYO_PUMP_WATER_PER_SOURCE = b.comment("Water (mB) consumed by the Cryo-Pump per 1 Source produced.")
                 .defineInRange("cryoPumpWaterPerSource", 10, 1, 1000);

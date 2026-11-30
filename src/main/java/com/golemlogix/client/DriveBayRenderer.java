@@ -24,7 +24,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -127,20 +126,16 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
             return;
         }
         Direction facing = state.getValue(CopperDriveBayBlock.FACING);
-        BlockPos pos = be.getBlockPos();
-        Vec3 cam = LegacyBer.camera();
         // The cabinet's back, sides, top, and bottom are opaque chunk blocks: when closed and viewed from behind, nothing inside is visible.
-        if (be.door <= 0.001f && be.doorPrev <= 0.001f) {
-            double frontX = pos.getX() + 0.5 + 0.5 * facing.getStepX();
-            double frontZ = pos.getZ() + 0.5 + 0.5 * facing.getStepZ();
-            double inFront = (cam.x - frontX) * facing.getStepX() + (cam.z - frontZ) * facing.getStepZ();
-            if (inFront < -0.15) {
-                return;
-            }
+        if (be.door <= 0.001f && be.doorPrev <= 0.001f
+                && !MachineParts.isFaceVisible(pose,
+                        0.5f + 0.5f * facing.getStepX(), 1.0f, 0.5f + 0.5f * facing.getStepZ(),
+                        facing.getStepX(), 0f, facing.getStepZ(), -0.15)) {
+            return;
         }
 
         Direction right = CopperDriveBayBlock.rightOf(facing);
-        double distSq = cam.distanceToSqr(pos.getX() + 0.5 + 0.5 * right.getStepX(), pos.getY() + 1.0, pos.getZ() + 0.5 + 0.5 * right.getStepZ());
+        double distSq = MachineParts.cameraDistSq(pose, 0.5f + 0.5f * right.getStepX(), 1.0f, 0.5f + 0.5f * right.getStepZ());
         boolean detail = distSq < DETAIL_SIGHT_SQ;
         boolean active = state.getValue(GolemProperties.ACTIVE);
         float time = (be.getLevel().getGameTime() % 72000L) + partialTick;

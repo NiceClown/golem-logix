@@ -1,0 +1,36 @@
+{
+  "parent": "golem_logix:atlas_core",
+  "display": {
+    "icon": {
+      "id": "golem_logix:copper_drive_bay"
+    },
+    "title": {
+      "translate": "advancements.golem_logix.copper_drive_bay.title"
+    },
+    "description": {
+      "translate": "advancements.golem_logix.copper_drive_bay.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has_drive_bay": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "golem_logix:copper_drive_bay"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_drive_bay"
+    ]
+  ]
+}

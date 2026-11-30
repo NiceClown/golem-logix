@@ -6,6 +6,7 @@ import com.golemlogix.security.SecurityPermission;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -15,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
-public class SecurityTerminalBlockEntity extends BlockEntity {
+public class SecurityTerminalBlockEntity extends BlockEntity implements Clearable {
     @Override
     public void onLoad() {
         super.onLoad();
@@ -51,6 +52,11 @@ public class SecurityTerminalBlockEntity extends BlockEntity {
 
     public Container getCards() {
         return cards;
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(cards);
     }
 
     public boolean isOwner(Player player) {

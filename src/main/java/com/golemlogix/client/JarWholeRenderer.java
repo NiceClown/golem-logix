@@ -4,7 +4,6 @@ import com.golemlogix.blockentity.CryoJarBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.JarForm;
 import com.golemlogix.client.render.BerBuffers;
-import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.integration.thaumaturge.ThaumaturgeCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -21,7 +20,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import static com.golemlogix.client.MachineParts.BRASS;
@@ -93,8 +91,7 @@ final class JarWholeRenderer {
         float fill = Math.min(1f, Mth.lerp(partialTick, be.fillPrev, be.fill));
         float time = (level.getGameTime() % 72000L) + partialTick;
         boolean charged = be.clientSource() > 0;
-        Vec3 cam = LegacyBer.camera();
-        double distance = cam.distanceToSqr(pos.getX() + width / 2.0, pos.getY() + 2.0, pos.getZ() + width / 2.0);
+        double distance = MachineParts.cameraDistSq(pose, width / 2.0f, 2.0f, width / 2.0f);
         boolean crew = distance < CREW_SIGHT * CREW_SIGHT, detail = distance < DETAIL_SIGHT * DETAIL_SIGHT;
         // what dims glass that glows by itself: how much light really falls on it now
         int skyNow = Math.max(0, LightCoordsUtil.sky(light) - level.getSkyDarken());

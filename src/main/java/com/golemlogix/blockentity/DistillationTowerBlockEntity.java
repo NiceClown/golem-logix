@@ -22,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,10 +45,11 @@ import java.util.Set;
  * Cryo-Distillation Tower: distils blood (any fluid in {@link ModTags#CRYO_DISTILLABLE}) into Source twice per second
  * whenever adjacent or network-joined Cryo-Source Jars have room. Fractional Source carries over across batches.
  */
-public class DistillationTowerBlockEntity extends BlockEntity {
+public class DistillationTowerBlockEntity extends BlockEntity implements Clearable {
     public static final int TANK = 8000;
     public static final int TANK_PER_FOUR = 2000;
     public static final int DATA_COUNT = 8;
+    public static final int STATUS_DISABLED_BY_CONFIG = 3;
     private static final int PERIOD = 10;
 
     private final FluidStacksResourceHandler tank = new FluidStacksResourceHandler(1, TANK) {
@@ -70,7 +72,7 @@ public class DistillationTowerBlockEntity extends BlockEntity {
     private final ResourceHandler<FluidResource> inputResources = Transfers.insertOnly(tank);
     private final List<BlockPos> cells;
 
-    /** Status: 0 = no blood, 1 = working, 2 = no jar with room. */
+    /** Status: 0 = no blood, 1 = working, 2 = no jar with room, 3 = disabled in config. */
     private int status;
     private double carry;
     private boolean working;
@@ -133,6 +135,10 @@ public class DistillationTowerBlockEntity extends BlockEntity {
 
     /** Distils one batch of blood into adjacent and network-joined jars, delivering leftover carry Source first. */
     void distil(long now) {
+        if (!SourceHelper.distillationConfigEnabled()) {
+            status = STATUS_DISABLED_BY_CONFIG;
+            return;
+        }
         int haveBlood = tank.getAmountAsInt(0);
         if (carry < 1 && haveBlood <= 0) {
             status = 0;
@@ -271,6 +277,9 @@ public class DistillationTowerBlockEntity extends BlockEntity {
     }
 
     public int status() {
+        if (!SourceHelper.distillationConfigEnabled()) {
+            return STATUS_DISABLED_BY_CONFIG;
+        }
         return tank.getAmountAsInt(0) <= 0 ? 0 : status;
     }
 
@@ -308,6 +317,11 @@ public class DistillationTowerBlockEntity extends BlockEntity {
 
     public void dropContents() {
         BlockEntities.dropContainers(level, worldPosition, upgrades);
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(upgrades);
     }
 
     public Component statusLine() {
