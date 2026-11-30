@@ -118,7 +118,11 @@ final class BookMapView {
         }
         // header
         g.drawString(font, cat.title, 12, 10, GolemGui.BRASS_L, false);
-        g.drawString(font, cat.blurb, 12 + font.width(cat.title) + 8, 10, 0xFF9A8E78, false);
+        int blurbX = 12 + font.width(cat.title) + 8;
+        int blurbMaxW = (W - 130 - 6) - blurbX;
+        if (blurbMaxW > 0 && cat.blurb != null && !cat.blurb.isEmpty()) {
+            g.drawString(font, font.plainSubstrByWidth(cat.blurb, blurbMaxW), blurbX, 10, 0xFF9A8E78, false);
+        }
         // search field frame
         g.fill(W - 130, 6, W - 16, 22, 0xFF1A0F08);
         g.fill(W - 129, 7, W - 17, 21, 0xFF0B1620);
@@ -162,7 +166,8 @@ final class BookMapView {
         } else {
             hoverTip = null;
         }
-        if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()) {
+        if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()
+                && com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
             String label = font.plainSubstrByWidth(NO_MAGIC_BANNER.getString(), BANNER_MAX_W - 12);
             int bw = font.width(label) + 12;
             lastBannerW = bw;
@@ -319,6 +324,7 @@ final class BookMapView {
 
     boolean clickNoMagicBanner(BookModel book, double bx, double by, Consumer<BookModel.Entry> onOpen) {
         if (lastBannerW > 0 && !com.golemlogix.system.SourceHelper.hasSourceProviderMod()
+                && com.golemlogix.system.SourceHelper.cryoPumpEnabled()
                 && bx >= BANNER_X && bx < BANNER_X + lastBannerW
                 && by >= BANNER_Y && by < BANNER_Y + BANNER_H) {
             BookModel.Entry e = book.byId.get("free_mode");

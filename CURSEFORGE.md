@@ -4,7 +4,13 @@
 
 **Cold, occult, analog logistics.** An autonomous storage and autocrafting network built not from modern electronic circuits, but from brass, copper, glass, and frosted ice - powered by golems, cryogenic logic, and Source.
 
-Available for **Minecraft 26.1.2** (`NeoForge 26.1.2.x`, Java 25) and backported to **Minecraft 1.21.1** (`NeoForge 21.1.x`, Java 21).
+Available for **Minecraft 1.21.1** (`NeoForge 21.1.x`, Java 21) and **Minecraft 26.1.2** (`NeoForge 26.1.2.x`, Java 25) - full feature parity on both versions.
+
+- **vs. AE2:** same channel routing, subnets, and deep autocrafting trees - rebuilt from brass, frost pipes, punch cards, and Source instead of silicon circuits.
+- **vs. Ars Nouveau Storage Lectern:** full cassette-disk storage, multi-step recursive autocrafting, and channel logistics built natively around Source power.
+- **vs. Create 6 Stock Network:** instant high-throughput disk storage and recursive punch-card autocrafting, with animated golem crews and optional Create recipes.
+
+> **Feedback & balance critique welcome:** share ideas, rough edges, or integration requests in the comments, on [GitHub](https://github.com/NiceClown/golem-logix/issues), or in Discord.
 
 [![Join the Golem Logix Discord](https://media.forgecdn.net/attachments/description/1735911/description_8e877321-8c84-4048-98b7-33fc950e6121.png)](https://discord.gg/qJ8fvNzFkA)
 
@@ -56,7 +62,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Basic pipe:** 16 channels. **Dense pipe:** 64 channels. **Pipe Plugs** isolate adjacent runs.
 - **Channel routing:** channels route from the core along the shortest path (dense pipes first), with Jade tooltips (`Device Online`, `Device Missing Channel`, `X of Y Channels`).
-- **Glow:** pipes emit soft non-light glow layers that work cleanly alongside shaders.
+- **Glow:** pipes emit a soft glow (`light level 6`) with emissive frost accents that work cleanly alongside shaders.
 
 ![Frost Pipes and Channel Routing](https://media.forgecdn.net/attachments/description/1735911/description_5b10cf59-686b-4d01-bdda-11182e8bb769.gif)
 
@@ -64,7 +70,7 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ![Channel Counter](https://media.forgecdn.net/attachments/description/1735911/description_f375f2e9-0aea-4af9-864e-a9ff63792867.png)
 
-- **Cryo-Diode:** directional subnet isolator passing Liquid Cryo-Source across networks without merging their channel topologies.
+- **Cryo-Diode:** directional subnet isolator passing **Source power** from the inlet network to the outlet subnet without merging their channel topologies, storage, or autocrafting.
 
 ![Cryo-Diode](https://media.forgecdn.net/attachments/description/1735911/description_d33b0d1f-3cb1-4eab-b832-629dd4a03c83.gif)
 
@@ -141,6 +147,8 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ![Mana Saturator](https://media.forgecdn.net/attachments/description/1735911/description_1fa44607-e18a-45aa-8cb0-68c17fb09d4c.gif)
 
+- **End Rod Cryo-Forging Ritual (pre-End):** need an End Rod to assemble the Mana Saturator before slaying the Ender Dragon? Surround an unassembled Saturator anvil with **4 Blue Ice** (N/S/E/W) and strike it 40 times with a charged Forge Hammer (4,000 Source total) across three phases to cryo-forge an End Rod: **Phase 1:** Block of Diamond (15 strikes, Blue Ice -> Packed Ice); **Phase 2:** 2 Eyes of Ender (15 strikes, Packed Ice -> Ice); **Phase 3:** 2 Ghast Tears + 1 Netherite Ingot (10 strikes, Ice -> Water).
+
 - **Cryo-Distillation Tower & Cryo-Source Jars:** distills Essentia Vitae (or any `#golem_logix:cryo_distillable` fluid) into Source stored in Cryo-Source Jars, which automatically merge into **2×2 Giga Jars** (non-stacking -7% network Source consumption discount) and **3×3 Antigravity Reactors** (non-stacking +25% network channel capacity boost, e.g. 64 -> 80, 128 -> 160). Extra Giga Jars and Reactors still stack Source storage, and both bonuses work independently.
 
 ![Cryo-Distillation Tower and Cryo-Source Jars](https://media.forgecdn.net/attachments/description/1735911/description_2e8fd469-236d-4aad-946f-c3bb97306cb8.gif)
@@ -180,23 +188,23 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 Zero third-party mod dependencies are required on either Minecraft version.
 
-### Minecraft 26.1.2
-
-- **Required:** Minecraft `26.1.2`, NeoForge `26.1.2.x`, Java `25` (no required third-party mods; copper golems & statues are vanilla on 26.1.2).
-- **Strongly Recommended (not required; pick at least one magic power mod):** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron Salis Mundus ritual, Mana Saturator & Ethical Crucible recipes, Infusion Altar stabilization, and full item aspects) or **Neo Vitae** (*Essentia Vitae* blood cryo-distillation). Without either, Golem Logix still works completely standalone via the built-in **Cryo-Pump**, but pairing it with a magic mod gives the full intended occult-logistics progression.
-- **Optional:** **Curios** (dedicated Portable Chronometer slot), **JEI**, **Jade**. *(Create and Ars Nouveau integrations are already built in and activate automatically once those mods are ported to 26.1.2.)*
-
 ### Minecraft 1.21.1
 
 - **Required:** Minecraft `1.21.1`, NeoForge `21.1.x`, Java `21` (no required third-party mods).
 - **Strongly Recommended (not required):** at least one magic power mod (**Ars Nouveau**, **Thaumaturge**, or **Neo Vitae**) AND **Copper Age Backport** `0.1.5+` (for real copper golems & statues). Without Copper Age Backport, the built-in **Chilled Copper Golem** fallback handles Copper Matrices automatically, and without any magic mod the built-in **Cryo-Pump** provides standalone Source, though installing them gives the full intended occult-logistics progression.
 - **Optional:** **Create** (Mixer, Press, and Sequential Assembly recipes), **Curios** (dedicated Portable Chronometer slot), **JEI** (EMI + JEI also works on 1.21.1), **Jade**.
 
+### Minecraft 26.1.2
+
+- **Required:** Minecraft `26.1.2`, NeoForge `26.1.2.x`, Java `25` (no required third-party mods; copper golems & statues are vanilla on 26.1.2).
+- **Strongly Recommended (not required; pick at least one magic power mod):** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron Salis Mundus ritual, Mana Saturator & Ethical Crucible recipes, Infusion Altar stabilization, and full item aspects) or **Neo Vitae** (*Essentia Vitae* blood cryo-distillation). Without either, Golem Logix still works completely standalone via the built-in **Cryo-Pump**, but pairing it with a magic mod gives the full intended occult-logistics progression.
+- **Optional:** **Curios** (dedicated Portable Chronometer slot), **JEI**, **Jade**. *(Create and Ars Nouveau integrations are already built in and activate automatically once those mods are ported to 26.1.2.)*
+
 Install on both client and server.
 
 ## Getting Started
 
-1. Craft the **Guide Book** (`Book` + `Copper Ingot`, shapeless).
+1. Open the **Guide Book** you receive on first join (or craft a replacement with `Book` + `Copper Ingot`, shapeless, if lost).
 2. Follow **Quick start** to forge your first plates, set up an Atlas Core + Cable Bushing + Copper Drive Bay + Terminal, and power the network with Source.
 
 ---

@@ -16,6 +16,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
@@ -41,6 +43,33 @@ final class MachineParts {
     private static final BlockPos.MutableBlockPos SOCKET_POS = new BlockPos.MutableBlockPos();
 
     private MachineParts() {
+    }
+
+    /** Squared distance from the camera to block-local {@code (ox, oy, oz)} in view space (safe on rotated/moving sub-levels). */
+    static double cameraDistSq(PoseStack pose, float ox, float oy, float oz) {
+        Matrix4f m = pose.last().pose();
+        float x = m.m00() * ox + m.m10() * oy + m.m20() * oz + m.m30();
+        float y = m.m01() * ox + m.m11() * oy + m.m21() * oz + m.m31();
+        float z = m.m02() * ox + m.m12() * oy + m.m22() * oz + m.m32();
+        return (double) x * x + (double) y * y + (double) z * z;
+    }
+
+    /** True when the camera sits on the front side of the plane at local {@code (ox, oy, oz)} with normal {@code (nx, ny, nz)}. */
+    static boolean isFaceVisible(PoseStack pose, float ox, float oy, float oz, float nx, float ny, float nz, float threshold) {
+        PoseStack.Pose last = pose.last();
+        Matrix4f m = last.pose();
+        float px = m.m00() * ox + m.m10() * oy + m.m20() * oz + m.m30();
+        float py = m.m01() * ox + m.m11() * oy + m.m21() * oz + m.m31();
+        float pz = m.m02() * ox + m.m12() * oy + m.m22() * oz + m.m32();
+        Matrix3f n = last.normal();
+        float tnx = n.m00() * nx + n.m10() * ny + n.m20() * nz;
+        float tny = n.m01() * nx + n.m11() * ny + n.m21() * nz;
+        float tnz = n.m02() * nx + n.m12() * ny + n.m22() * nz;
+        return -(px * tnx + py * tny + pz * tnz) > threshold;
+    }
+
+    static boolean isFaceVisible(PoseStack pose, float ox, float oy, float oz, Direction face, float threshold) {
+        return isFaceVisible(pose, ox, oy, oz, face.getStepX(), face.getStepY(), face.getStepZ(), threshold);
     }
 
     /**

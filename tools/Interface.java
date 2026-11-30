@@ -139,7 +139,7 @@ final class Interface {
      * so the luminous cyan core behind it shines right through the spinning rotor!
      */
     static Paint turbine() {
-        Paint p = new Paint(8, 8, 8);
+        Paint p = new Paint(8, 8, 4);
         for (int b = 0; b < 8; b++) {
             double a0 = b * 2 * Math.PI / 8;
             for (double rr = 1.05; rr < 3.65; rr += 0.05) {

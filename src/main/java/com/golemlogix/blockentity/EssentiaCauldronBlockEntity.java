@@ -20,6 +20,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -33,7 +34,7 @@ import java.util.List;
  * over an Ice block underneath into Cryo-Source for adjacent and network-joined jars. Scales with up to 28
  * Compressed Co-Processors, pauses cleanly on Redstone, and boils off uncooled/unbalanced Auram into Flux after a 40-tick grace.
  */
-public class EssentiaCauldronBlockEntity extends BlockEntity {
+public class EssentiaCauldronBlockEntity extends BlockEntity implements Clearable {
     public static final int TANK_CAPACITY = 64;
     public static final int ICE_NONE = CauldronMath.ICE_NONE;
     public static final int ICE_NORMAL = CauldronMath.ICE_NORMAL;
@@ -48,6 +49,7 @@ public class EssentiaCauldronBlockEntity extends BlockEntity {
     public static final int STATUS_REDSTONE = 5;
     public static final int STATUS_BOIL_OFF = 6;
     public static final int STATUS_NO_THAUMATURGE = 7;
+    public static final int STATUS_DISABLED_BY_CONFIG = 8;
 
     private static final int PULL_INTERVAL = 5;
     private static final int MAX_PULL_PER_CYCLE = 16;
@@ -122,7 +124,7 @@ public class EssentiaCauldronBlockEntity extends BlockEntity {
     }
 
     public int addPrimary(int amount, boolean simulate) {
-        if (amount <= 0) {
+        if (amount <= 0 || !SourceHelper.thaumaturgeConfigEnabled()) {
             return 0;
         }
         int accept = Math.min(amount, primarySpace());
@@ -135,7 +137,7 @@ public class EssentiaCauldronBlockEntity extends BlockEntity {
     }
 
     public int addCoolant(int amount, boolean simulate) {
-        if (amount <= 0) {
+        if (amount <= 0 || !SourceHelper.thaumaturgeConfigEnabled()) {
             return 0;
         }
         int accept = Math.min(amount, coolantSpace());
@@ -222,6 +224,11 @@ public class EssentiaCauldronBlockEntity extends BlockEntity {
         BlockEntities.dropContainers(level, worldPosition, upgrades);
     }
 
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(upgrades);
+    }
+
     private static int detectIceTier(BlockState state) {
         if (state.is(Blocks.BLUE_ICE)) {
             return ICE_BLUE;
@@ -281,6 +288,13 @@ public class EssentiaCauldronBlockEntity extends BlockEntity {
         syncIceBelow();
         if (!ThaumaturgeCompat.isLoaded()) {
             status = STATUS_NO_THAUMATURGE;
+            boilOff = false;
+            boilTimer = 0;
+            syncIfNeeded(now);
+            return;
+        }
+        if (!SourceHelper.thaumaturgeConfigEnabled()) {
+            status = STATUS_DISABLED_BY_CONFIG;
             boilOff = false;
             boilTimer = 0;
             syncIfNeeded(now);

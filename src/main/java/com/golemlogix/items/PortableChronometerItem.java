@@ -1,5 +1,6 @@
 package com.golemlogix.items;
 
+import com.golemlogix.blockentity.AtlasCoreBlockEntity;
 import com.golemlogix.blocks.AtlasCoreBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.ModDataComponents;
@@ -29,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Portable Chronometer: a wireless crafting terminal (with a crafting grid) built into a pocket watch.
@@ -62,7 +64,7 @@ public class PortableChronometerItem extends Item {
         }
     }
 
-    private record TargetCore(ServerLevel level, BlockPos pos) {
+    private record TargetCore(Level level, BlockPos pos) {
     }
 
     public static RangeTier getTier(ItemStack stack) {
@@ -73,6 +75,11 @@ public class PortableChronometerItem extends Item {
     @Nullable
     public static GlobalPos getBound(ItemStack stack) {
         return stack.get(ModDataComponents.BOUND_CORE.get());
+    }
+
+    @Nullable
+    public static UUID getBoundId(ItemStack stack) {
+        return stack.get(ModDataComponents.BOUND_CORE_ID.get());
     }
 
     public static int getCharge(ItemStack stack) {
@@ -87,6 +94,24 @@ public class PortableChronometerItem extends Item {
         if (stack.getOrDefault(ModDataComponents.RESONATOR_LINK.get(), false) != linked) {
             stack.set(ModDataComponents.RESONATOR_LINK.get(), linked);
         }
+    }
+
+    public static boolean inRange(int tier, Player player, Level netLevel, BlockPos anchor) {
+        return inRange(tier, player, netLevel, anchor, GolemConfig.LOCAL_WIRELESS_RANGE.get());
+    }
+
+    public static boolean inRange(int tier, Player player, Level netLevel, BlockPos anchor, double localRange) {
+        if (tier >= 2) {
+            return true;
+        }
+        if (player.level().dimension() != netLevel.dimension()) {
+            return false;
+        }
+        if (tier == 1) {
+            return true;
+        }
+        // Entity#distanceToSqr (not Vec3#distanceToSqr) lets sub-level mods like Sable project coordinates automatically
+        return player.distanceToSqr(anchor.getX() + 0.5, anchor.getY() + 0.5, anchor.getZ() + 0.5) <= localRange * localRange;
     }
 
     public static boolean inRange(int tier, Level playerLevel, Vec3 playerPos, Level netLevel, BlockPos anchor) {
@@ -115,8 +140,11 @@ public class PortableChronometerItem extends Item {
         }
         if (player.isShiftKeyDown() && level.getBlockState(context.getClickedPos()).getBlock() instanceof AtlasCoreBlock) {
             if (!level.isClientSide()) {
-                context.getItemInHand().set(ModDataComponents.BOUND_CORE.get(),
-                        GlobalPos.of(level.dimension(), context.getClickedPos()));
+                ItemStack hand = context.getItemInHand();
+                hand.set(ModDataComponents.BOUND_CORE.get(), GlobalPos.of(level.dimension(), context.getClickedPos()));
+                if (level.getBlockEntity(context.getClickedPos()) instanceof AtlasCoreBlockEntity core) {
+                    hand.set(ModDataComponents.BOUND_CORE_ID.get(), core.id());
+                }
                 player.displayClientMessage(Component.translatable("message.golem_logix.chronometer.bound")
                         .withStyle(ChatFormatting.AQUA), true);
             }
@@ -181,30 +209,57 @@ public class PortableChronometerItem extends Item {
     @Nullable
     private static TargetCore resolveTargetCore(ServerPlayer sp, ItemStack stack, int tier) {
         Level level = sp.level();
+        UUID boundId = getBoundId(stack);
         GlobalPos bound = getBound(stack);
-        if (bound == null) {
+        if (boundId == null && bound == null) {
             sp.displayClientMessage(Component.translatable("message.golem_logix.chronometer.unbound").withStyle(ChatFormatting.RED), true);
             return null;
         }
-        // trying to reach the core from another dimension is one of the secret recipe trials
-        if (level.dimension() != bound.dimension()) {
-            ModTriggers.CHRONOMETER_DIMENSION.get().trigger(sp);
+        Level netLevel = null;
+        BlockPos corePos = null;
+        if (boundId != null) {
+            AtlasCoreBlockEntity live = AtlasCoreBlockEntity.findLive(boundId);
+            if (live != null && live.getLevel() != null && !live.getLevel().isClientSide()
+                    && live.getLevel().isLoaded(live.getBlockPos())
+                    && live.getLevel().getBlockState(live.getBlockPos()).getBlock() instanceof AtlasCoreBlock) {
+                netLevel = live.getLevel();
+                corePos = live.getBlockPos();
+            }
         }
-        if (tier < 2 && level.dimension() != bound.dimension()) {
-            sp.displayClientMessage(Component.translatable("message.golem_logix.chronometer.other_dimension").withStyle(ChatFormatting.RED), true);
-            return null;
+        if (netLevel == null && bound != null) {
+            // trying to reach the core from another dimension is one of the secret recipe trials
+            if (level.dimension() != bound.dimension()) {
+                ModTriggers.CHRONOMETER_DIMENSION.get().trigger(sp);
+            }
+            if (tier < 2 && level.dimension() != bound.dimension()) {
+                sp.displayClientMessage(Component.translatable("message.golem_logix.chronometer.other_dimension").withStyle(ChatFormatting.RED), true);
+                return null;
+            }
+            ServerLevel candidate = sp.server.getLevel(bound.dimension());
+            if (candidate != null && candidate.isLoaded(bound.pos())
+                    && candidate.getBlockState(bound.pos()).getBlock() instanceof AtlasCoreBlock
+                    && (boundId == null || (candidate.getBlockEntity(bound.pos()) instanceof AtlasCoreBlockEntity c && boundId.equals(c.id())))) {
+                netLevel = candidate;
+                corePos = bound.pos();
+            }
         }
-        ServerLevel netLevel = sp.server.getLevel(bound.dimension());
-        if (netLevel == null || !netLevel.isLoaded(bound.pos())
-                || !(netLevel.getBlockState(bound.pos()).getBlock() instanceof AtlasCoreBlock)) {
+        if (netLevel == null || corePos == null) {
             sp.displayClientMessage(Component.translatable("message.golem_logix.chronometer.lost").withStyle(ChatFormatting.RED), true);
             return null;
         }
-        if (!inRange(tier, level, sp.position(), netLevel, bound.pos())) {
+        // trying to reach the core from another dimension is one of the secret recipe trials
+        if (level.dimension() != netLevel.dimension()) {
+            ModTriggers.CHRONOMETER_DIMENSION.get().trigger(sp);
+        }
+        if (tier < 2 && level.dimension() != netLevel.dimension()) {
+            sp.displayClientMessage(Component.translatable("message.golem_logix.chronometer.other_dimension").withStyle(ChatFormatting.RED), true);
+            return null;
+        }
+        if (!inRange(tier, sp, netLevel, corePos)) {
             sp.displayClientMessage(Component.translatable("message.golem_logix.chronometer.out_of_range").withStyle(ChatFormatting.RED), true);
             return null;
         }
-        return new TargetCore(netLevel, bound.pos());
+        return new TargetCore(netLevel, corePos);
     }
 
     private static boolean hasTerminalAccess(GolemNetwork net, ServerPlayer player) {

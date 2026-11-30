@@ -1,24 +1,8 @@
 {
   "neoforge:conditions": [
     {
-      "type": "neoforge:or",
-      "values": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "neovitae"
-        },
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "thaumaturge"
-        },
-        {
-          "type": "neoforge:not",
-          "value": {
-            "type": "neoforge:mod_loaded",
-            "modid": "ars_nouveau"
-          }
-        }
-      ]
+      "type": "golem_logix:source_provider",
+      "provider": "cryo_source_jar"
     }
   ],
   "type": "minecraft:crafting_shaped",

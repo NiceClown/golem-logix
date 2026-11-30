@@ -5,6 +5,7 @@ import com.golemlogix.recipe.AnvilCrushingRecipe;
 import com.golemlogix.recipe.ChronometerUpgradeRecipe;
 import com.golemlogix.recipe.NoCopperGolemCondition;
 import com.golemlogix.recipe.SaturatorRecipe;
+import com.golemlogix.recipe.SourceProviderCondition;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.Recipe;
@@ -27,6 +28,8 @@ public class ModRecipes {
 
     public static final Supplier<MapCodec<NoCopperGolemCondition>> NO_COPPER_GOLEM_CONDITION =
             CONDITION_CODECS.register("no_copper_golem", () -> NoCopperGolemCondition.CODEC);
+    public static final Supplier<MapCodec<SourceProviderCondition>> SOURCE_PROVIDER_CONDITION =
+            CONDITION_CODECS.register("source_provider", () -> SourceProviderCondition.CODEC);
 
     public static final Supplier<RecipeSerializer<ChronometerUpgradeRecipe>> CHRONOMETER_UPGRADE =
             SERIALIZERS.register("chronometer_upgrade", () -> new SimpleCraftingRecipeSerializer<>(ChronometerUpgradeRecipe::new));

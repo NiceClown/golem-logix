@@ -123,8 +123,7 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         float time = ((level.getGameTime() + Math.floorMod(pos.asLong(), 53L)) % 72000L) + partialTick;
         Meshes baked = meshes();
         RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        boolean showCrew = cam.distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5) < CREW_SIGHT_SQ;
+        boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.5f, 0.5f) < CREW_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, state.getValue(DistillationTowerBlock.FACING));

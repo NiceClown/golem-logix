@@ -16,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -38,7 +39,7 @@ import java.util.List;
  * Standalone Cryo-Pump block entity: draws water from its rear intake (or pipes/buckets) and consumes
  * snow/ice catalysts to supply Cryo-Source to adjacent and network-joined jars when no magic Source mod is present.
  */
-public class CryoPumpBlockEntity extends BlockEntity {
+public class CryoPumpBlockEntity extends BlockEntity implements Clearable {
     public static final int WATER_CAPACITY = 8000;
     public static final int DATA_COUNT = 6;
 
@@ -48,6 +49,7 @@ public class CryoPumpBlockEntity extends BlockEntity {
     public static final int STATUS_NO_JAR = 3;
     public static final int STATUS_REDSTONE = 4;
     public static final int STATUS_MAGIC_MOD_PRESENT = 5;
+    public static final int STATUS_DISABLED_BY_CONFIG = 6;
 
     private static final int PERIOD = 10;
 
@@ -212,6 +214,11 @@ public class CryoPumpBlockEntity extends BlockEntity {
     }
 
     @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(catalyst);
+    }
+
+    @Override
     public void setChanged() {
         dirty = true;
         super.setChanged();
@@ -220,7 +227,8 @@ public class CryoPumpBlockEntity extends BlockEntity {
     public void serverTick() {
         long now = level.getGameTime();
         if (!SourceHelper.cryoPumpEnabled()) {
-            setStatus(STATUS_MAGIC_MOD_PRESENT);
+            setStatus(SourceHelper.cryoPumpConfigMode() == com.golemlogix.system.SourceProviderPolicy.CryoPumpMode.NEVER
+                    ? STATUS_DISABLED_BY_CONFIG : STATUS_MAGIC_MOD_PRESENT);
             syncIfNeeded(now);
             return;
         }

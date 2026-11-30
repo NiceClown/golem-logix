@@ -89,7 +89,7 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
         int statusColor = switch (status) {
             case EssentiaCauldronBlockEntity.STATUS_WORKING -> GolemGui.GREEN;
             case EssentiaCauldronBlockEntity.STATUS_BOIL_OFF, EssentiaCauldronBlockEntity.STATUS_NO_ICE,
-                 EssentiaCauldronBlockEntity.STATUS_NO_THAUMATURGE -> GolemGui.RED;
+                 EssentiaCauldronBlockEntity.STATUS_NO_THAUMATURGE, EssentiaCauldronBlockEntity.STATUS_DISABLED_BY_CONFIG -> GolemGui.RED;
             default -> GolemGui.COPPER;
         };
         Component statusText = menu.boilOff()

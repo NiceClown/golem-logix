@@ -727,7 +727,7 @@ public class GolemGameTests {
         helper.runAfterDelay(5, () -> {
             var be = (com.golemlogix.blockentity.TelegraphBlockEntity) helper.getBlockEntity(rel);
             int write = com.golemlogix.blockentity.TelegraphBlockEntity.SLOT_WRITE, memory = com.golemlogix.blockentity.TelegraphBlockEntity.SLOT_MEMORY;
-            var mine = new com.golemlogix.items.TelegraphLinkCardItem.Link(be.globalPos(), be.seal());
+            var mine = new com.golemlogix.items.TelegraphLinkCardItem.Link(be.globalPos(), be.seal(), java.util.Optional.of(be.id()));
             var elsewhere = new com.golemlogix.items.TelegraphLinkCardItem.Link(
                     net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(9, 1, 9))), 42);
             ServerPlayer player = testPlayer(helper);
@@ -2287,7 +2287,7 @@ public class GolemGameTests {
                                     continue;
                                 }
                                 if ("no_source_mod".equals(mod)) {
-                                    if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()) {
+                                    if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
                                         items = true;
                                         break;
                                     }
@@ -2323,7 +2323,7 @@ public class GolemGameTests {
                             helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one", "no_source_mod", "no_copper_golem").contains(when),
                                     "entry " + id + ": bad page condition " + when);
                             boolean pageItems = items
-                                    && (!"no_source_mod".equals(when) || !com.golemlogix.system.SourceHelper.hasSourceProviderMod())
+                                    && (!"no_source_mod".equals(when) || com.golemlogix.system.SourceHelper.cryoPumpEnabled())
                                     && (!"no_copper_golem".equals(when) || !com.golemlogix.system.SourceHelper.hasCopperGolemMod());
                             sig.append(type).append(page.has("recipe") ? page.get("recipe").getAsString() : "")
                                     .append(page.has("texture") ? page.get("texture").getAsString() : "")

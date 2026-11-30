@@ -295,7 +295,7 @@ public class ManaSaturatorBlock extends Block implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
-            if (!level.isClientSide()) {
+            if (!level.isClientSide() && !isMoving) {
                 if (state.getValue(FORMED)) {
                     SaturatorStructure.disassemble(level, pos, state.getValue(FACING), null);
                 }

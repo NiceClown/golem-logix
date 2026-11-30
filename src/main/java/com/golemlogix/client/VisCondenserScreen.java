@@ -119,7 +119,8 @@ public class VisCondenserScreen extends GolemScreen<VisCondenserMenu> {
         int status = menu.status();
         int statusColor = switch (status) {
             case VisCondenserBlockEntity.STATUS_WORKING -> GolemGui.GREEN;
-            case VisCondenserBlockEntity.STATUS_LOW_VIS_WORKING, VisCondenserBlockEntity.STATUS_NO_THAUMATURGE -> GolemGui.RED;
+            case VisCondenserBlockEntity.STATUS_LOW_VIS_WORKING, VisCondenserBlockEntity.STATUS_NO_THAUMATURGE,
+                 VisCondenserBlockEntity.STATUS_DISABLED_BY_CONFIG -> GolemGui.RED;
             default -> GolemGui.COPPER;
         };
         Component statusComp = menu.lowVisWarning() && status == VisCondenserBlockEntity.STATUS_LOW_VIS_WORKING

@@ -16,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -28,7 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Copper Drive Cabinet (2x2 multiblock): 10 slots (2 columns x 5 rows) for magnetic item and fluid storage disks.
  * Lives in the bottom-left master cell; syncs slot occupancy, fill levels, and door open state to tracking clients.
  */
-public class CopperDriveBayBlockEntity extends BlockEntity {
+public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable {
     public static final int SLOTS = 10;
     public static final int EVENT_VIEWERS = ViewerTracker.EVENT_VIEWERS;
     /** Monotonic server counter bumped on physical disk insert, remove, or swap in any cabinet. */
@@ -117,6 +118,12 @@ public class CopperDriveBayBlockEntity extends BlockEntity {
 
     public Container getContainer() {
         return container;
+    }
+
+    @Override
+    public void clearContent() {
+        // Clears only the bay's ItemStack slots; never deletes DiskStore server data
+        BlockEntities.clearContainers(container);
     }
 
     public NonNullList<ItemStack> getDisks() {

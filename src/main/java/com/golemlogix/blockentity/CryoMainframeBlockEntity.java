@@ -25,6 +25,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Container;
 import net.minecraft.world.Containers;
 import net.minecraft.world.inventory.ContainerData;
@@ -45,7 +46,7 @@ import java.util.Map;
  * processors, one job per core), and every Compressed Co-Processor scales up all cores at once. In the network the
  * whole cabinet counts as one device on one channel.
  */
-public class CryoMainframeBlockEntity extends BlockEntity {
+public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     public static final int CALC_SLOTS = 12;
     public static final int EVENT_VIEWERS = ViewerTracker.EVENT_VIEWERS;
     private static final int BOOST_HOLD = 60;
@@ -354,6 +355,15 @@ public class CryoMainframeBlockEntity extends BlockEntity {
         dropContainer(calculators, x, y, z);
         dropContainer(upgrades, x, y, z);
         cores.clear();
+    }
+
+    @Override
+    public void clearContent() {
+        for (Core c : cores) {
+            c.job = null;
+        }
+        cores.clear();
+        BlockEntities.clearContainers(calculators, upgrades);
     }
 
     private void dropContainer(Container container, double x, double y, double z) {

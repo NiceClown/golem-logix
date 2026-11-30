@@ -265,8 +265,7 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
         RenderType cutout = RenderType.cutout();
         PoseStack.Pose current = pose.last();
         BlockPos pos = be.getBlockPos();
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        boolean nearDecor = cam.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < WAREHOUSE_DECOR_SIGHT_SQ;
+        boolean nearDecor = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < WAREHOUSE_DECOR_SIGHT_SQ;
         for (int i = 0; i < DIRS.length; i++) {
             if ((mask & (1 << i)) == 0) {
                 continue;

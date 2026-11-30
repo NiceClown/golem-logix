@@ -1,5 +1,6 @@
 package com.golemlogix.blocks;
 
+import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
 import com.golemlogix.system.MainframeStructure;
 import net.minecraft.core.BlockPos;
@@ -12,7 +13,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -43,6 +46,16 @@ public class MainframePartBlock extends Block implements GolemNode {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, CELL);
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override
@@ -91,8 +104,12 @@ public class MainframePartBlock extends Block implements GolemNode {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
-            if (!level.isClientSide() && !MainframeStructure.isRestoring()) {
-                MainframeStructure.disassemble(level, controllerOf(pos, state), state.getValue(FACING), pos);
+            if (!level.isClientSide()) {
+                if (!movedByPiston && !MainframeStructure.isRestoring()) {
+                    MainframeStructure.disassemble(level, controllerOf(pos, state), state.getValue(FACING), pos);
+                } else if (movedByPiston) {
+                    GolemNetwork.nodesChanged(level, pos);
+                }
             }
             super.onRemove(state, level, pos, newState, movedByPiston);
         }

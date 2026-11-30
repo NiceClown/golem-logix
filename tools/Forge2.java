@@ -330,15 +330,22 @@ public final class Forge2 {
     }
 
     static Paint iceTex() {
-        Paint p = new Paint(4, 4, K);
-        p.fill(0, 0, 4, 4, (u, v) -> argb(205, Paint.ramp(FROST, 0.45 + 0.4 * (1 - Math.abs(u - 2) / 2) - 0.1 * v / 4) & 0xFFFFFF));
-        p.rect(0.6, 0, 1.1, 4, argb(235, 0xFFFFFF));
+        Paint p = new Paint(16, 16, K);
+        p.fill(0, 0, 16, 16, (u, v) -> {
+            double ridge = 0.5 + 0.5 * Math.cos(u * Math.PI / 2.0);
+            double wave = 0.06 * Math.sin(u * Math.PI / 4.0 + v * Math.PI / 4.0);
+            return argb(205, Paint.ramp(FROST, 0.46 + 0.36 * ridge + wave) & 0xFFFFFF);
+        });
+        for (double ox = 0; ox < 16; ox += 4.0) {
+            p.rect(ox + 0.6, 0, ox + 1.05, 16, argb(235, 0xFFFFFF));
+            p.rect(ox + 2.8, 0, ox + 3.05, 16, argb(185, 0xD8F2FF));
+        }
         return p;
     }
 
     static Paint flat(int c) {
-        Paint p = new Paint(4, 4, K);
-        p.rect(0, 0, 4, 4, rgb(c));
+        Paint p = new Paint(16, 16, K);
+        p.rect(0, 0, 16, 16, rgb(c));
         return p;
     }
 

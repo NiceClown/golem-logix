@@ -8,6 +8,7 @@ import com.golemlogix.system.SourceHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -36,7 +37,7 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
         super(ModBlockEntities.CRYO_JAR.get(), pos, state);
     }
 
-    private boolean isLower() {
+    public boolean isLower() {
         BlockState s = getBlockState();
         return !s.hasProperty(CryoJarBlock.HALF) || s.getValue(CryoJarBlock.HALF) == DoubleBlockHalf.LOWER;
     }
@@ -169,6 +170,9 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
                         || us.getValue(CryoJarBlock.FORM) != f
                         || !(sl.getBlockEntity(cell) instanceof CryoJarBlockEntity jar)
                         || !worldPosition.equals(jar.controller())) {
+                    if (JarMerge.tryRebindRotated(sl, worldPosition, f)) {
+                        return true;
+                    }
                     JarMerge.apart(sl, worldPosition, null);
                     return true;
                 }
@@ -176,6 +180,9 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
             return false;
         }
         if (controller == null) {
+            if (JarMerge.tryRebindRotated(sl, worldPosition, f)) {
+                return true;
+            }
             JarMerge.resetSingle(sl, worldPosition, this);
             return true;
         }
@@ -193,6 +200,9 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
                 && sl.getBlockEntity(controller) instanceof CryoJarBlockEntity c
                 && c.isController();
         if (!valid) {
+            if (JarMerge.tryRebindRotated(sl, worldPosition, f)) {
+                return true;
+            }
             JarMerge.resetSingle(sl, worldPosition, this);
             return true;
         }
@@ -228,14 +238,36 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
         return clientSource;
     }
 
+    private void writeControllerOffset(CompoundTag tag) {
+        if (controller != null) {
+            // Relative IntArray[3] offset survives contraption/ship relocation and matches 26.1.2 world-upgrade format.
+            tag.putIntArray("ControllerOffset", new int[]{
+                    controller.getX() - worldPosition.getX(),
+                    controller.getY() - worldPosition.getY(),
+                    controller.getZ() - worldPosition.getZ()
+            });
+        }
+    }
+
+    @Nullable
+    private BlockPos readControllerOffset(CompoundTag tag) {
+        if (tag.contains("ControllerOffset", Tag.TAG_INT_ARRAY)) {
+            int[] off = tag.getIntArray("ControllerOffset");
+            if (off.length == 3) {
+                return worldPosition.offset(off[0], off[1], off[2]);
+            }
+        } else if (tag.contains("ControllerOffset", Tag.TAG_LONG)) {
+            return worldPosition.offset(BlockPos.of(tag.getLong("ControllerOffset")));
+        }
+        return tag.contains("Controller") ? BlockPos.of(tag.getLong("Controller")) : null;
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (isLower()) {
             tag.putInt("Source", source);
-            if (controller != null) {
-                tag.putLong("Controller", controller.asLong());
-            }
+            writeControllerOffset(tag);
         }
     }
 
@@ -243,23 +275,21 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         source = tag.getInt("Source");
-        controller = tag.contains("Controller") ? BlockPos.of(tag.getLong("Controller")) : null;
+        controller = readControllerOffset(tag);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Source", source);
-        if (controller != null) {
-            tag.putLong("Controller", controller.asLong());
-        }
+        writeControllerOffset(tag);
         return tag;
     }
 
     @Override
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         clientSource = tag.getInt("Source");
-        controller = tag.contains("Controller") ? BlockPos.of(tag.getLong("Controller")) : null;
+        controller = readControllerOffset(tag);
         if (fill == 0f && fillPrev == 0f) {
             fill = fillPrev = Math.min(1f, clientSource / (float) Math.max(1, capacity()));
         }

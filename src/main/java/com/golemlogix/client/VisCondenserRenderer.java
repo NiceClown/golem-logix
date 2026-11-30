@@ -141,8 +141,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         renderJarPipes(vc, pose.last(), level, pos, lightTop);
 
         Direction facing = state.getValue(VisCondenserBlock.FACING);
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        boolean showCrew = cam.distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5) < CREW_SIGHT_SQ;
+        boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.4f, 0.5f) < CREW_SIGHT_SQ;
         float golemTurn = showCrew ? balconyTurn(level, pos, facing) : 0f;
 
         pose.pushPose();

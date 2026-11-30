@@ -19,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -35,13 +36,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Cryo-Source Telegraph: holds range, Write, and Memory linkage cards plus a unique seal. Links distant
  * network segments via {@link TelegraphLinks}; syncs only active state changes so clients drive the Morse animation locally.
  */
-public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
+public class TelegraphBlockEntity extends BlockEntity implements MenuProvider, Clearable {
     public static final int SLOT_RANGE = 0, SLOT_WRITE = 1, SLOT_MEMORY = 2;
     public static final int WRITE_STACK = 16;
 
@@ -69,6 +72,8 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
         }
     };
 
+    @Nullable
+    private UUID id;
     private int seal;
     private boolean active;
     private List<GolemNetwork.Node> lastEnds = new ArrayList<>();
@@ -126,6 +131,16 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
         return TelegraphRangeCardItem.tierOf(slots.getItem(SLOT_RANGE));
     }
 
+    public UUID id() {
+        if (id == null) {
+            id = UUID.randomUUID();
+            if (level != null && !level.isClientSide()) {
+                setChanged();
+            }
+        }
+        return id;
+    }
+
     public int seal() {
         if (seal == 0 && level != null && !level.isClientSide()) {
             seal = newSeal(0);
@@ -152,7 +167,7 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
         }
         ItemStack write = slots.getItem(SLOT_WRITE);
         if (TelegraphLinkCardItem.isCard(write)) {
-            TelegraphLinkCardItem.Link mine = new TelegraphLinkCardItem.Link(globalPos(), seal());
+            TelegraphLinkCardItem.Link mine = new TelegraphLinkCardItem.Link(globalPos(), seal(), Optional.of(id()));
             if (!mine.equals(TelegraphLinkCardItem.link(write))) {
                 write.set(ModDataComponents.TELEGRAPH_LINK.get(), mine);
             }
@@ -178,12 +193,9 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
         for (TelegraphLinks.Partner p : TelegraphLinks.partners(level, worldPosition)) {
             out.add(p.node());
         }
-        TelegraphLinkCardItem.Link link = TelegraphLinkCardItem.link(memoryCard());
-        if (link != null && level.getServer() != null) {
-            Level hostLevel = level.getServer().getLevel(link.target().dimension());
-            if (hostLevel != null) {
-                out.add(new GolemNetwork.Node(hostLevel, link.target().pos()));
-            }
+        GolemNetwork.Node target = TelegraphLinks.targetNode(this);
+        if (target != null) {
+            out.add(target);
         }
         return out;
     }
@@ -219,6 +231,11 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(slots);
+    }
+
     // ------------------------------------------------------------------ lifecycle
 
     @Override
@@ -232,20 +249,37 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public void setRemoved() {
-        if (level != null && !level.isClientSide()) {
-            List<GolemNetwork.Node> ends = new ArrayList<>(lastEnds);
-            for (TelegraphBlockEntity r : TelegraphLinks.receiversOf(this)) {
-                if (r.getLevel() != null) {
-                    ends.add(new GolemNetwork.Node(r.getLevel(), r.getBlockPos()));
-                }
-            }
+        detach();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        detach();
+        super.onChunkUnloaded();
+    }
+
+    private void detach() {
+        if (level == null) {
+            lastEnds.clear();
             TelegraphLinks.untrack(this);
-            GolemNetwork.nodesChanged(level, worldPosition);
-            for (GolemNetwork.Node n : ends) {
-                GolemNetwork.nodesChanged(n.level(), n.pos());
+            return;
+        }
+        if (level.isClientSide()) {
+            return;
+        }
+        List<GolemNetwork.Node> ends = new ArrayList<>(lastEnds);
+        lastEnds.clear();
+        for (TelegraphBlockEntity r : TelegraphLinks.receiversOf(this)) {
+            if (r.getLevel() != null) {
+                ends.add(new GolemNetwork.Node(r.getLevel(), r.getBlockPos()));
             }
         }
-        super.setRemoved();
+        TelegraphLinks.untrack(this);
+        GolemNetwork.nodesChanged(level, worldPosition);
+        for (GolemNetwork.Node n : ends) {
+            GolemNetwork.nodesChanged(n.level(), n.pos());
+        }
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, TelegraphBlockEntity be) {
@@ -353,6 +387,12 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (id == null && (level == null || !level.isClientSide())) {
+            id = UUID.randomUUID();
+        }
+        if (id != null) {
+            tag.putUUID("TelegraphId", id);
+        }
         tag.put("Slots", slots.createTag(registries));
         tag.putInt("Seal", seal);
         tag.putBoolean("Active", active);
@@ -361,10 +401,16 @@ public class TelegraphBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        if (tag.hasUUID("TelegraphId")) {
+            id = tag.getUUID("TelegraphId");
+        }
         slots.fromTag(tag.getList("Slots", Tag.TAG_COMPOUND), registries);
         seal = tag.getInt("Seal");
         active = tag.getBoolean("Active");
         clientActive = active;
+        if (level != null && !level.isClientSide() && !isRemoved()) {
+            TelegraphLinks.track(this);
+        }
     }
 
     @Override

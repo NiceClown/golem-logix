@@ -1,5 +1,6 @@
 package com.golemlogix.blockentity;
 
+import com.golemlogix.GolemLogixMod;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.init.ModSounds;
@@ -20,21 +21,138 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.fluids.FluidUtil;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Atlas Core: once a second validates its array structure, draws Source to power the network, refreshes pipe lights
  * on state changes, and periodically samples cargo items/fluids for client pipe-carrier visuals.
  */
+@EventBusSubscriber(modid = GolemLogixMod.MOD_ID)
 public class AtlasCoreBlockEntity extends BlockEntity {
     private static final int CARGO_SECONDS = 15, CARGO_ITEMS = 12, CARGO_FLUIDS = 4;
     private static final int VISUAL_RESYNC_SECONDS = 60;
+    /** Loaded server cores indexed by persistent UUID so bound Chronometers follow ship/sub-level moves. */
+    private static final LiveRegistry<AtlasCoreBlockEntity, Level> LIVE_CORES =
+            new LiveRegistry<>(AtlasCoreBlockEntity::isLive);
+
+    /** Pure-Java live core index: preserves first live instance against clones, supports ship relocation, and evicts on level unload. */
+    public static final class LiveRegistry<T, L> {
+        private final Predicate<T> isLive;
+        private final Map<UUID, List<T>> byId = new HashMap<>();
+        private final IdentityHashMap<T, UUID> idOf = new IdentityHashMap<>();
+        private final IdentityHashMap<T, L> levelOf = new IdentityHashMap<>();
+
+        public LiveRegistry(Predicate<T> isLive) {
+            this.isLive = isLive;
+        }
+
+        public void track(T core, L level, UUID coreId) {
+            levelOf.put(core, level);
+            UUID prevId = idOf.put(core, coreId);
+            if (prevId != null && !prevId.equals(coreId)) {
+                removeEntry(prevId, core);
+            }
+            List<T> list = byId.computeIfAbsent(coreId, k -> new ArrayList<>(1));
+            boolean present = false;
+            List<T> stale = null;
+            for (T existing : list) {
+                if (existing == core) {
+                    present = true;
+                } else if (!isLive.test(existing)) {
+                    if (stale == null) {
+                        stale = new ArrayList<>(1);
+                    }
+                    stale.add(existing);
+                }
+            }
+            if (stale != null) {
+                for (T dead : stale) {
+                    untrack(dead);
+                }
+                list = byId.computeIfAbsent(coreId, k -> new ArrayList<>(1));
+            }
+            if (!present) {
+                list.add(core);
+            }
+        }
+
+        public void untrack(T core) {
+            levelOf.remove(core);
+            UUID prevId = idOf.remove(core);
+            if (prevId != null) {
+                removeEntry(prevId, core);
+            }
+        }
+
+        public void evictLevel(@Nullable L unloaded) {
+            if (unloaded == null || levelOf.isEmpty()) {
+                return;
+            }
+            List<T> toRemove = null;
+            for (Map.Entry<T, L> entry : levelOf.entrySet()) {
+                if (entry.getValue() == unloaded) {
+                    if (toRemove == null) {
+                        toRemove = new ArrayList<>();
+                    }
+                    toRemove.add(entry.getKey());
+                }
+            }
+            if (toRemove != null) {
+                for (T core : toRemove) {
+                    untrack(core);
+                }
+            }
+        }
+
+        @Nullable
+        public T findLive(UUID coreId) {
+            List<T> list = byId.get(coreId);
+            if (list == null) {
+                return null;
+            }
+            for (T candidate : list) {
+                if (isLive.test(candidate)) {
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
+        public void clear() {
+            byId.clear();
+            idOf.clear();
+            levelOf.clear();
+        }
+
+        private void removeEntry(UUID coreId, T core) {
+            List<T> list = byId.get(coreId);
+            if (list == null) {
+                return;
+            }
+            list.removeIf(e -> e == core);
+            if (list.isEmpty()) {
+                byId.remove(coreId);
+            }
+        }
+    }
+
+    @Nullable
+    private UUID id;
 
     private boolean powered = false;
     private int channelsUsed = 0;
@@ -69,6 +187,64 @@ public class AtlasCoreBlockEntity extends BlockEntity {
 
     public AtlasCoreBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ATLAS_CORE.get(), pos, state);
+    }
+
+    public UUID id() {
+        if (id == null) {
+            id = UUID.randomUUID();
+            if (level != null && !level.isClientSide()) {
+                setChanged();
+            }
+        }
+        return id;
+    }
+
+    private static boolean isLive(@Nullable AtlasCoreBlockEntity core) {
+        Level l = core == null ? null : core.getLevel();
+        return l != null && !l.isClientSide() && !core.isRemoved() && l.isLoaded(core.getBlockPos());
+    }
+
+    @Nullable
+    public static AtlasCoreBlockEntity findLive(UUID coreId) {
+        return LIVE_CORES.findLive(coreId);
+    }
+
+    public static void clearLiveCores() {
+        LIVE_CORES.clear();
+    }
+
+    /** Evicts all tracked cores belonging to an unloaded level so closed dimensions/sub-levels never leak. */
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof Level unloaded && !unloaded.isClientSide()) {
+            LIVE_CORES.evictLevel(unloaded);
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide()) {
+            LIVE_CORES.track(this, level, id());
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        unregisterLive();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        unregisterLive();
+        super.onChunkUnloaded();
+    }
+
+    private void unregisterLive() {
+        if (level == null || !level.isClientSide()) {
+            LIVE_CORES.untrack(this);
+        }
     }
 
     public boolean isPowered() {
@@ -306,6 +482,12 @@ public class AtlasCoreBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (id == null && (level == null || !level.isClientSide())) {
+            id = UUID.randomUUID();
+        }
+        if (id != null) {
+            tag.putUUID("CoreId", id);
+        }
         tag.putBoolean("Powered", powered);
         tag.putBoolean("Formed", formed);
         tag.putInt("ChannelsUsed", channelsUsed);
@@ -326,6 +508,18 @@ public class AtlasCoreBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        if (tag.hasUUID("CoreId")) {
+            UUID loadedId = tag.getUUID("CoreId");
+            if (!loadedId.equals(id)) {
+                if (level == null || !level.isClientSide()) {
+                    LIVE_CORES.untrack(this);
+                }
+                id = loadedId;
+                if (level != null && !level.isClientSide() && !isRemoved()) {
+                    LIVE_CORES.track(this, level, id);
+                }
+            }
+        }
         powered = tag.getBoolean("Powered");
         formed = tag.getBoolean("Formed");
         channelsUsed = tag.getInt("ChannelsUsed");

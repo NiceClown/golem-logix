@@ -149,8 +149,7 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
         float time = ((level.getGameTime() + Math.floorMod(pos.asLong(), 61L)) % 72000L) + partialTick;
         boolean charged = be.clientSource() > 0;
         RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        boolean showCrew = cam.distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5) < CREW_SIGHT_SQ;
+        boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f) < CREW_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, state.getValue(CryoJarBlock.FACING));

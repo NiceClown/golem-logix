@@ -1,0 +1,51 @@
+{
+  "parent": "golem_logix:first_terminal",
+  "display": {
+    "icon": {
+      "id": "golem_logix:cryo_calculator"
+    },
+    "title": {
+      "translate": "advancements.golem_logix.autocrafting.title"
+    },
+    "description": {
+      "translate": "advancements.golem_logix.autocrafting.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has_calculator": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "golem_logix:cryo_calculator"
+            ]
+          }
+        ]
+      }
+    },
+    "has_provider": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "golem_logix:pattern_provider"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_calculator"
+    ],
+    [
+      "has_provider"
+    ]
+  ]
+}

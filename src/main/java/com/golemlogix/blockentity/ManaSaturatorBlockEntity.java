@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -47,7 +48,7 @@ import java.util.List;
  * and waits at the anvil, the taker walks to the anvil while the ritual runs and picks up the result right after the last
  * strike, so the smith is almost never idle.
  */
-public class ManaSaturatorBlockEntity extends BlockEntity {
+public class ManaSaturatorBlockEntity extends BlockEntity implements Clearable {
     /** Anvil: the blank under the hammer or the freshly forged result (the taker will pick it up). */
     private ItemStack heldItem = ItemStack.EMPTY;
     /** Left deck: queue of blanks (one kind, up to DECK_MAX). */
@@ -1083,6 +1084,11 @@ public class ManaSaturatorBlockEntity extends BlockEntity {
         taker.hands = ItemStack.EMPTY;
         redstoneModule = false;
         resetRodState();
+    }
+
+    @Override
+    public void clearContent() {
+        clearForRemoval();
     }
 
     // ------------------------------------------------------------------ persistence

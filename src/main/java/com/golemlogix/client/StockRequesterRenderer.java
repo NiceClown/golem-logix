@@ -96,6 +96,7 @@ public class StockRequesterRenderer implements BlockEntityRenderer<StockRequeste
         int tint = PixelMesh.scaledRgb(color, glow);
         int flowerLight = glow > 0.9f || !(status.missing || status.noPattern) ? LightTexture.FULL_BRIGHT : -1;
 
+        boolean showPages = pagesInSight(pose, facing);
         pose.pushPose();
         Quads.orient(pose, facing);
         int lit = MachineParts.frontLight(be.getLevel(), be.getBlockPos(), facing);
@@ -107,7 +108,7 @@ public class StockRequesterRenderer implements BlockEntityRenderer<StockRequeste
         if (turn >= 0f) {
             page(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(PAGE)), turn, lit);
         }
-        if (pagesInSight(be, facing)) {
+        if (showPages) {
             pageItems(be, pose, buffers, lit);
         }
         pose.popPose();
@@ -128,16 +129,13 @@ public class StockRequesterRenderer implements BlockEntityRenderer<StockRequeste
      * Whether the open pages can be seen from the camera: near enough to make out the pictures, and on the side the pages face (the
      * lectern's tilt turns them towards the back of the block).
      */
-    private static boolean pagesInSight(StockRequesterBlockEntity be, Direction facing) {
-        BlockPos pos = be.getBlockPos();
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        double dx = camera.x - (pos.getX() + 0.5), dy = camera.y - (pos.getY() + 12.6 / 16.0), dz = camera.z - (pos.getZ() + 0.5);
-        double dist2 = dx * dx + dy * dy + dz * dz;
-        if (dist2 > PAGE_SIGHT * PAGE_SIGHT) {
+    private static boolean pagesInSight(PoseStack pose, Direction facing) {
+        if (MachineParts.cameraDistSq(pose, 0.5f, 12.6f / 16f, 0.5f) > PAGE_SIGHT * PAGE_SIGHT) {
             return false;
         }
         Direction back = facing.getOpposite();
-        return dy * COS_225 + (dx * back.getStepX() + dz * back.getStepZ()) * SIN_225 > 0.0;
+        return MachineParts.isFaceVisible(pose, 0.5f, 12.6f / 16f, 0.5f,
+                (float) (back.getStepX() * SIN_225), (float) COS_225, (float) (back.getStepZ() * SIN_225), 0f);
     }
 
     /**

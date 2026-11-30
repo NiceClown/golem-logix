@@ -3,6 +3,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "neovitae"
+    },
+    {
+      "type": "golem_logix:source_provider",
+      "provider": "distillation"
     }
   ],
   "type": "minecraft:crafting_shaped",
