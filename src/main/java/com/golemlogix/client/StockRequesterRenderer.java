@@ -76,6 +76,7 @@ public class StockRequesterRenderer extends LegacyBer<StockRequesterBlockEntity>
         float inTurn = (time + seed * 7) % every;
         float turn = inTurn < PAGE_TICKS ? inTurn / PAGE_TICKS : -1f;
 
+        boolean showPages = pagesInSight(pose, facing);
         pose.pushPose();
         Quads.orient(pose, facing);
         int lit = MachineParts.frontLight(be.getLevel(), be.getBlockPos(), facing);
@@ -83,7 +84,7 @@ public class StockRequesterRenderer extends LegacyBer<StockRequesterBlockEntity>
         if (turn >= 0f) {
             renderTurningPage(pose, buffers.getBuffer(RenderTypes.entityCutout(PAGE)), turn, lit);
         }
-        if (pagesInSight(be, facing)) {
+        if (showPages) {
             renderPageItems(be, pose, buffers, lit);
         }
         pose.popPose();
@@ -128,14 +129,14 @@ public class StockRequesterRenderer extends LegacyBer<StockRequesterBlockEntity>
     }
 
     /** True when the camera is close enough and on the facing side of the tilted ledger pages. */
-    private static boolean pagesInSight(StockRequesterBlockEntity be, Direction facing) {
-        BlockPos pos = be.getBlockPos();
-        double dx = camera.x - (pos.getX() + 0.5), dy = camera.y - (pos.getY() + 12.6 / 16.0), dz = camera.z - (pos.getZ() + 0.5);
-        if (dx * dx + dy * dy + dz * dz > PAGE_SIGHT * PAGE_SIGHT) {
+    private static boolean pagesInSight(PoseStack pose, Direction facing) {
+        float py = 12.6f / 16f;
+        if (MachineParts.cameraDistSq(pose, 0.5f, py, 0.5f) > PAGE_SIGHT * PAGE_SIGHT) {
             return false;
         }
         Direction back = facing.getOpposite();
-        return dy * COS_225 + (dx * back.getStepX() + dz * back.getStepZ()) * SIN_225 > 0.0;
+        return MachineParts.isFaceVisible(pose, 0.5f, py, 0.5f,
+                (float) (back.getStepX() * SIN_225), (float) COS_225, (float) (back.getStepZ() * SIN_225), 0.0);
     }
 
     /** Tracked filter icons laid out flat across the left and right open pages of the tilted lectern book. */

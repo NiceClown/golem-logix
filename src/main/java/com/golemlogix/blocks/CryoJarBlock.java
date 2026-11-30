@@ -139,6 +139,15 @@ public class CryoJarBlock extends Block implements EntityBlock, RemovalAware {
         }
     }
 
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos,
+                                               boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        if (movedByPiston) {
+            com.golemlogix.system.GolemNetwork.nodesChanged(level, pos);
+        }
+    }
+
     /** One half without the other goes too. */
     @Override
     protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighbor, net.minecraft.util.RandomSource random) {

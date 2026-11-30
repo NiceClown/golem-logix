@@ -1,6 +1,6 @@
 # How Golem Logix Is Made
 
-Golem Logix is designed, directed, and maintained by **NiceClown**. AI coding assistants are used throughout development to help implement features, write automated tests, and draft documentation based on the author's specifications, reviews, and in-game testing.
+Golem Logix is designed, directed, and maintained by **NiceClown**. AI coding assistants are used throughout development to help implement features, write automated tests, and draft documentation based on the author's specifications, reviews, and in-game testing. **No AI-generated artwork, textures, models, icons, screenshots, or audio are shipped in the mod.**
 
 ## Author's Role
 

@@ -181,11 +181,11 @@ final class Terminals {
 
     static Paint termLed(boolean green) {
         int[] ramp = green ? GREEN : AMBER;
-        Paint p = new Paint(8, 8, K);
-        p.slab(0, 0, 8, 8, SLATE, 1.5, 1);
-        p.glowRect(1.5, 1.5, 6.5, 6.5, 0.5, at(ramp, 4.6), 210);
-        p.rect(2.0, 2.0, 6.0, 6.0, at(ramp, 5.4));
-        p.rect(2.5, 2.5, 4.2, 4.2, at(ramp, 6.0));
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, SLATE, 1.5, 1);
+        p.glowRect(3.0, 3.0, 13.0, 13.0, 1.0, at(ramp, 4.6), 210);
+        p.rect(4.0, 4.0, 12.0, 12.0, at(ramp, 5.4));
+        p.rect(5.0, 5.0, 8.4, 8.4, at(ramp, 6.0));
         return p;
     }
 

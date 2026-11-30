@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * so their channels do not mix) and the running snowmen. Plugs are stored here and not in the block state: six
  * flags would multiply the number of pipe states by 64.
  */
-public class PipeBlockEntity extends BlockEntity {
+public class PipeBlockEntity extends BlockEntity implements Clearable {
     private int plugs;
 
     public PipeBlockEntity(BlockPos pos, BlockState state) {
@@ -32,6 +33,11 @@ public class PipeBlockEntity extends BlockEntity {
 
     public int plugCount() {
         return Integer.bitCount(plugs);
+    }
+
+    @Override
+    public void clearContent() {
+        plugs = 0;
     }
 
     public void setPlugged(Direction dir, boolean on) {

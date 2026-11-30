@@ -32,7 +32,9 @@ public enum CryoPumpProvider implements IBlockComponentProvider {
             t.putInt("waterCap", CryoPumpBlockEntity.WATER_CAPACITY);
             t.putInt("charge", be.catalystCharge());
             t.putInt("chargeMax", be.catalystMax());
-            t.putInt("rate", be.status() == CryoPumpBlockEntity.STATUS_MAGIC_MOD_PRESENT ? 0 : be.ratePerSecond());
+            boolean disabled = be.status() == CryoPumpBlockEntity.STATUS_MAGIC_MOD_PRESENT
+                    || be.status() == CryoPumpBlockEntity.STATUS_DISABLED_BY_CONFIG;
+            t.putInt("rate", disabled ? 0 : be.ratePerSecond());
             t.putInt("status", be.status());
             data.put(TAG, t);
         }
@@ -64,7 +66,7 @@ public enum CryoPumpProvider implements IBlockComponentProvider {
                 .withStyle(ChatFormatting.AQUA));
         ChatFormatting statusColor = switch (status) {
             case CryoPumpBlockEntity.STATUS_WORKING -> ChatFormatting.GREEN;
-            case CryoPumpBlockEntity.STATUS_MAGIC_MOD_PRESENT -> ChatFormatting.RED;
+            case CryoPumpBlockEntity.STATUS_MAGIC_MOD_PRESENT, CryoPumpBlockEntity.STATUS_DISABLED_BY_CONFIG -> ChatFormatting.RED;
             default -> ChatFormatting.GOLD;
         };
         tooltip.add(Component.translatable("gui.golem_logix.cryo_pump.status." + status).withStyle(statusColor));

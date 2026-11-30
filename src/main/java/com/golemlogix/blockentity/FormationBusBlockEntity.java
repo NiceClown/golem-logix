@@ -20,6 +20,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -40,7 +41,7 @@ import java.util.Set;
  * in front over one bus interval (at least 2 ticks). Supports in-order, round-robin, and random slot ordering, plus speed,
  * autocraft, redstone, and fuzzy upgrades.
  */
-public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBlock.Waking {
+public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBlock.Waking, Clearable {
     public static final int FILTER_SLOTS = 9;
     /** Filter slot traversal modes shared with {@link BusBlockEntity}. */
     public static final int IN_ORDER = 0, ROUND_ROBIN = 1, RANDOM = 2;
@@ -329,6 +330,12 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
         }
         giveBack(level);
         BlockEntities.dropContainers(level, worldPosition, upgrades);
+    }
+
+    @Override
+    public void clearContent() {
+        carrying = ItemStack.EMPTY;
+        BlockEntities.clearContainers(upgrades);
     }
 
     private void sync() {

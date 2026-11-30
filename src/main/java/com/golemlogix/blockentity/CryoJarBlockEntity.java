@@ -163,6 +163,9 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
                 }
                 if (!(sl.getBlockEntity(cell) instanceof CryoJarBlockEntity jar) || jar.isRemoved()
                         || !jar.isLower() || jar.form() != f || !worldPosition.equals(jar.controller())) {
+                    if (JarMerge.tryRebindRotated(sl, worldPosition, f)) {
+                        return true;
+                    }
                     JarMerge.apart(sl, worldPosition, null);
                     return true;
                 }
@@ -170,12 +173,22 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
             return false;
         }
         if (controller == null) {
+            if (JarMerge.tryRebindRotated(sl, worldPosition, f)) {
+                return true;
+            }
             JarMerge.detach(sl, worldPosition);
             return true;
         }
         if (sl.isLoaded(controller)) {
+            int dx = worldPosition.getX() - controller.getX();
+            int dz = worldPosition.getZ() - controller.getZ();
             if (!(sl.getBlockEntity(controller) instanceof CryoJarBlockEntity c) || c.isRemoved()
-                    || !c.isLower() || !c.isController() || c.form() != f) {
+                    || !c.isLower() || !c.isController() || c.form() != f
+                    || worldPosition.getY() != controller.getY()
+                    || dx < 0 || dx >= f.width() || dz < 0 || dz >= f.width()) {
+                if (JarMerge.tryRebindRotated(sl, worldPosition, f)) {
+                    return true;
+                }
                 JarMerge.detach(sl, worldPosition);
                 return true;
             }
@@ -212,33 +225,52 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
         return clientSource;
     }
 
+    private void writeControllerOffset(CompoundTag tag) {
+        if (controller != null) {
+            // Relative IntArray[3] offset survives ship/sub-level relocation and matches 1.21.1 world-upgrade format.
+            tag.putIntArray("ControllerOffset", new int[]{
+                    controller.getX() - worldPosition.getX(),
+                    controller.getY() - worldPosition.getY(),
+                    controller.getZ() - worldPosition.getZ()
+            });
+        }
+    }
+
+    @Nullable
+    private BlockPos readControllerOffset(CompoundTag tag) {
+        int[] off = tag.getIntArray("ControllerOffset").orElse(null);
+        if (off != null && off.length == 3) {
+            return worldPosition.offset(off[0], off[1], off[2]);
+        }
+        // Fallback for old dev saves that wrote ControllerOffset as packed Long, then legacy absolute Controller.
+        return tag.getLong("ControllerOffset")
+                .map(l -> worldPosition.offset(BlockPos.of(l)))
+                .orElseGet(() -> tag.getLong("Controller").map(BlockPos::of).orElse(null));
+    }
+
     protected void saveTag(CompoundTag tag, HolderLookup.Provider registries) {
         if (isLower()) {
             tag.putInt("Source", source);
-            if (controller != null) {
-                tag.putLong("Controller", controller.asLong());
-            }
+            writeControllerOffset(tag);
         }
     }
 
     protected void loadTag(CompoundTag tag, HolderLookup.Provider registries) {
         source = tag.getIntOr("Source", 0);
-        controller = tag.getLong("Controller").map(BlockPos::of).orElse(null);
+        controller = readControllerOffset(tag);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Source", source);
-        if (controller != null) {
-            tag.putLong("Controller", controller.asLong());
-        }
+        writeControllerOffset(tag);
         return tag;
     }
 
     public void readUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         clientSource = tag.getIntOr("Source", 0);
-        controller = tag.getLong("Controller").map(BlockPos::of).orElse(null);
+        controller = readControllerOffset(tag);
         if (fill == 0f && fillPrev == 0f) {
             fill = fillPrev = Math.min(1f, clientSource / (float) Math.max(1, capacity()));
         }

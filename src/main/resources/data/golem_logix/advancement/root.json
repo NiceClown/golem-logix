@@ -21,6 +21,8 @@
         "items": [
           {
             "items": [
+              "minecraft:copper_ingot",
+              "minecraft:iron_ingot",
               "golem_logix:guide_book",
               "golem_logix:flattened_iron_core",
               "golem_logix:flattened_copper_matrix",

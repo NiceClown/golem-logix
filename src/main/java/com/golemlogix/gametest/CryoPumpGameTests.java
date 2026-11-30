@@ -155,6 +155,47 @@ public final class CryoPumpGameTests {
         copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
         helper.assertTrue(copy.waterAmount() == 2000 && copy.getCatalyst().getItem(0).is(Items.SNOWBALL)
                 && copy.getCatalyst().getItem(0).getCount() == 4, "Cryo-Pump save/load preserves water and catalyst");
+
+        // Synchronous live [source_providers] config toggle verification (restored immediately in finally)
+        com.golemlogix.system.SourceProviderPolicy.CryoPumpMode oldPumpMode = GolemConfig.SOURCE_CRYO_PUMP.get();
+        boolean oldArs = GolemConfig.SOURCE_ARS_NOUVEAU.get();
+        boolean oldDistill = GolemConfig.SOURCE_DISTILLATION.get();
+        boolean oldThaum = GolemConfig.SOURCE_THAUMATURGE.get();
+        try {
+            var emptyCtx = net.neoforged.neoforge.common.conditions.ICondition.IContext.EMPTY;
+            GolemConfig.SOURCE_CRYO_PUMP.set(com.golemlogix.system.SourceProviderPolicy.CryoPumpMode.NEVER);
+            capBe.serverTick();
+            helper.assertTrue(capBe.status() == CryoPumpBlockEntity.STATUS_DISABLED_BY_CONFIG && !capBe.isWorking(),
+                    "cryoPump=NEVER sets STATUS_DISABLED_BY_CONFIG, got " + capBe.status());
+            helper.assertTrue(!new com.golemlogix.recipe.SourceProviderCondition("cryo_pump").test(emptyCtx),
+                    "cryo_pump recipe condition must be false when cryoPump=NEVER");
+
+            GolemConfig.SOURCE_CRYO_PUMP.set(com.golemlogix.system.SourceProviderPolicy.CryoPumpMode.ALWAYS);
+            helper.assertTrue(SourceHelper.cryoPumpEnabled()
+                            && new com.golemlogix.recipe.SourceProviderCondition("cryo_pump").test(emptyCtx)
+                            && new com.golemlogix.recipe.SourceProviderCondition("cryo_source_jar").test(emptyCtx),
+                    "cryoPump=ALWAYS enables Cryo-Pump and Cryo-Source Jar conditions");
+
+            GolemConfig.SOURCE_DISTILLATION.set(false);
+            var scratchTower = new com.golemlogix.blockentity.DistillationTowerBlockEntity(absCap, ModBlocks.CRYO_DISTILLATION_TOWER.get().defaultBlockState());
+            helper.assertTrue(scratchTower.status() == com.golemlogix.blockentity.DistillationTowerBlockEntity.STATUS_DISABLED_BY_CONFIG
+                            && !new com.golemlogix.recipe.SourceProviderCondition("distillation").test(emptyCtx),
+                    "distillation=false disables Distillation Tower and its recipe condition");
+
+            GolemConfig.SOURCE_THAUMATURGE.set(false);
+            helper.assertTrue(!SourceHelper.thaumaturgeSourceEnabled()
+                            && !new com.golemlogix.recipe.SourceProviderCondition("thaumaturge").test(emptyCtx),
+                    "thaumaturge=false disables Thaumaturge Source generators and recipe condition");
+
+            GolemConfig.SOURCE_ARS_NOUVEAU.set(false);
+            helper.assertTrue(!SourceHelper.arsNouveauEnabled(),
+                    "arsNouveau=false disables Ars Nouveau Source integration");
+        } finally {
+            GolemConfig.SOURCE_CRYO_PUMP.set(oldPumpMode);
+            GolemConfig.SOURCE_ARS_NOUVEAU.set(oldArs);
+            GolemConfig.SOURCE_DISTILLATION.set(oldDistill);
+            GolemConfig.SOURCE_THAUMATURGE.set(oldThaum);
+        }
         helper.setBlock(capPos, Blocks.AIR);
 
         // --- Branch A: Magic mod installed (Cryo-Pump completely disabled) ---

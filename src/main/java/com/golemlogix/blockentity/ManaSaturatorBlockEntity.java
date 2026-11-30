@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -57,7 +58,7 @@ import java.util.Objects;
  * with it; the taker waits on its corner while the ritual runs and hops in for the result right after the last strike - so the
  * smith is almost never idle and the golems no longer crowd round the anvil on a long order.
  */
-public class ManaSaturatorBlockEntity extends BlockEntity {
+public class ManaSaturatorBlockEntity extends BlockEntity implements Clearable {
     /** Anvil: the blank under the hammer or the freshly forged result (the taker will pick it up). */
     private ItemStack heldItem = ItemStack.EMPTY;
     /** Left deck: queue of blanks (one kind, up to DECK_MAX). */
@@ -1275,18 +1276,23 @@ public class ManaSaturatorBlockEntity extends BlockEntity {
     }
 
     @Override
+    public void clearContent() {
+        inDeck = ItemStack.EMPTY;
+        heldItem = ItemStack.EMPTY;
+        outDeck = ItemStack.EMPTY;
+        bringer.hands = ItemStack.EMPTY;
+        taker.hands = ItemStack.EMPTY;
+        resetRodState();
+        redstoneModule = false;
+    }
+
+    @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         BlockEntities.onPreRemove(this, pos, state);
         if (level != null && !level.isClientSide()) {
             // clear dropped items so nothing can be re-dropped if preRemoveSideEffects or removal runs twice
-            inDeck = ItemStack.EMPTY;
-            heldItem = ItemStack.EMPTY;
-            outDeck = ItemStack.EMPTY;
-            bringer.hands = ItemStack.EMPTY;
-            taker.hands = ItemStack.EMPTY;
-            resetRodState();
-            redstoneModule = false;
+            clearContent();
         }
     }
 }

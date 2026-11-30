@@ -1,0 +1,38 @@
+{
+  "parent": "golem_logix:occult_grimoire",
+  "display": {
+    "icon": {
+      "id": "golem_logix:flattened_iron_core"
+    },
+    "title": {
+      "translate": "advancements.golem_logix.first_plate.title"
+    },
+    "description": {
+      "translate": "advancements.golem_logix.first_plate.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has_plate": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "golem_logix:flattened_iron_core",
+              "golem_logix:flattened_copper_matrix",
+              "golem_logix:flattened_cryo_substrate"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_plate"
+    ]
+  ]
+}

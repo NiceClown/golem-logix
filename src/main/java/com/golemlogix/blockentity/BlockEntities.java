@@ -192,4 +192,13 @@ final class BlockEntities {
             Containers.dropContents(level, pos, container);
         }
     }
+
+    /** Clears each container silently (no {@code setChanged()} / sync callbacks during ship or contraption relocation). */
+    static void clearContainers(Container... containers) {
+        for (Container container : containers) {
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                container.removeItemNoUpdate(i);
+            }
+        }
+    }
 }

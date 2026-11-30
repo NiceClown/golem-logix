@@ -1268,7 +1268,7 @@ public class GolemGameTests {
         helper.runAfterDelay(5, () -> {
             var be = helper.getBlockEntity(rel, com.golemlogix.blockentity.TelegraphBlockEntity.class);
             int write = com.golemlogix.blockentity.TelegraphBlockEntity.SLOT_WRITE, memory = com.golemlogix.blockentity.TelegraphBlockEntity.SLOT_MEMORY;
-            var mine = new com.golemlogix.items.TelegraphLinkCardItem.Link(be.globalPos(), be.seal());
+            var mine = new com.golemlogix.items.TelegraphLinkCardItem.Link(be.globalPos(), be.seal(), java.util.Optional.of(be.id()));
             var elsewhere = new com.golemlogix.items.TelegraphLinkCardItem.Link(
                     net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(9, 1, 9))), 42);
             ServerPlayer player = testPlayer(helper);
@@ -2944,7 +2944,7 @@ public class GolemGameTests {
                         if (!items) {
                             for (String mod : requires.split("\\|")) {
                                 if ("no_source_mod".equals(mod)) {
-                                    if (!com.golemlogix.system.SourceHelper.hasSourceProviderMod()) {
+                                    if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
                                         items = true;
                                         break;
                                     }
@@ -2989,7 +2989,7 @@ public class GolemGameTests {
                                     sig.append(t.getAsJsonObject().get("id").getAsString()).append("+");
                                 }
                             }
-                            boolean pageItems = items && (!"no_source_mod".equals(when) || !com.golemlogix.system.SourceHelper.hasSourceProviderMod());
+                            boolean pageItems = items && (!"no_source_mod".equals(when) || com.golemlogix.system.SourceHelper.cryoPumpEnabled());
                             if (page.has("recipe") && pageItems) {
                                 Identifier rid = Identifier.parse(page.get("recipe").getAsString());
                                 helper.assertTrue(server.getRecipeManager().byKey(com.golemlogix.system.Recipes.key(rid)).isPresent(), "entry " + id + ": unknown recipe " + rid);

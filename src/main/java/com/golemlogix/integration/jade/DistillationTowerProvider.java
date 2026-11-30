@@ -35,8 +35,9 @@ public enum DistillationTowerProvider implements IBlockComponentProvider {
             CompoundTag t = new CompoundTag();
             t.putInt("blood", tower.blood().getAmount());
             t.putInt("cap", tower.capacity());
-            t.putInt("rate", tower.rate());
-            t.putInt("sourceTenths", (int) Math.round(tower.sourcePerSecond() * 10.0));
+            boolean disabled = tower.status() == DistillationTowerBlockEntity.STATUS_DISABLED_BY_CONFIG;
+            t.putInt("rate", disabled ? 0 : tower.rate());
+            t.putInt("sourceTenths", disabled ? 0 : (int) Math.round(tower.sourcePerSecond() * 10.0));
             t.putInt("status", tower.status());
             data.put(TAG, t);
         }
@@ -63,7 +64,10 @@ public enum DistillationTowerProvider implements IBlockComponentProvider {
         String sourceStr = String.format(Locale.ROOT,
                 sourcePerSec == Math.rint(sourcePerSec) ? "%.0f" : "%.1f", sourcePerSec);
         tooltip.add(Component.translatable("jade.golem_logix.tower.rate", sourceStr, rate).withStyle(ChatFormatting.AQUA));
-        ChatFormatting statusColor = status == 1 ? ChatFormatting.GREEN : status == 2 ? ChatFormatting.GOLD : ChatFormatting.GRAY;
+        ChatFormatting statusColor = status == 1 ? ChatFormatting.GREEN
+                : status == 2 ? ChatFormatting.GOLD
+                : status == DistillationTowerBlockEntity.STATUS_DISABLED_BY_CONFIG ? ChatFormatting.RED
+                : ChatFormatting.GRAY;
         tooltip.add(Component.translatable("gui.golem_logix.tower.status." + status).withStyle(statusColor));
     }
 

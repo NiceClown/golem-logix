@@ -642,9 +642,16 @@ public class TerminalMenu extends GolemMenu {
         }
         // the inventory, the offhand and the Curios slot: the one bound to this network, or else any
         List<ItemStack> carried = Chronometers.carried(player);
+        java.util.UUID anchorCoreId = netLevel != null && anchor != null && netLevel.isLoaded(anchor)
+                && netLevel.getBlockEntity(anchor) instanceof com.golemlogix.blockentity.AtlasCoreBlockEntity core
+                ? core.id() : null;
         for (ItemStack s : carried) {
+            var boundId = PortableChronometerItem.getBoundId(s);
+            if (anchorCoreId != null && anchorCoreId.equals(boundId)) {
+                return s;
+            }
             var bound = PortableChronometerItem.getBound(s);
-            if (anchor != null && bound != null && anchor.equals(bound.pos())) {
+            if (boundId == null && anchor != null && bound != null && anchor.equals(bound.pos())) {
                 return s;
             }
         }
@@ -892,7 +899,7 @@ public class TerminalMenu extends GolemMenu {
                 ? lockedSlot < player.getInventory().getContainerSize()
                         && player.getInventory().getItem(lockedSlot).getItem() instanceof PortableChronometerItem
                 : !Chronometers.carried(player).isEmpty();
-        return held && PortableChronometerItem.inRange(wirelessTier, player.level(), player.position(), netLevel, anchor);
+        return held && PortableChronometerItem.inRange(wirelessTier, player, netLevel, anchor);
     }
 
     private boolean stillValidWired(Player player) {

@@ -3,6 +3,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "thaumaturge"
+    },
+    {
+      "type": "golem_logix:source_provider",
+      "provider": "thaumaturge"
     }
   ],
   "type": "thaumaturge:crucible",

@@ -133,7 +133,7 @@ public class StockManometerRenderer extends LegacyBer<StockManometerBlockEntity>
         int steps = (int) Math.max(0, Math.min(3, now - be.bridgeTick));
         be.bridgeTick = now;
         int signal = be.getSignal();
-        boolean near = camera.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < TINY_SIGHT * TINY_SIGHT;
+        boolean near = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < TINY_SIGHT * TINY_SIGHT;
 
         if (renderBridgeDecks(be, level, pos, pose, buffers, light, steps, signal, near)) {
             renderBridgeGolems(be, level, partialTick, pose, buffers, light, now, signal);

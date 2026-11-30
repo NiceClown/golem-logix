@@ -131,7 +131,7 @@ public class DistillationTowerRenderer extends LegacyBer<DistillationTowerBlockE
         boolean piped = renderJarPipes(vc, pose.last(), level, pos, lightTop);
 
         Direction facing = state.getValue(DistillationTowerBlock.FACING);
-        boolean showCrew = LegacyBer.camera().distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5) < CREW_SIGHT_SQ;
+        boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.5f, 0.5f) < CREW_SIGHT_SQ;
         float golemTurn = showCrew ? MachineParts.golemTurn(level, pos, facing, 2) : 0f;
 
         pose.pushPose();

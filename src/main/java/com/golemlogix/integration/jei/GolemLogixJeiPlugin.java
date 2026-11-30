@@ -409,8 +409,8 @@ public class GolemLogixJeiPlugin implements IModPlugin {
 
     /** Cryo-distillation, standalone Cryo-Pump, and Thaumaturge Source condenser info pages shown when active. */
     private static void registerDistillationInfo(IRecipeRegistration registration) {
-        boolean distill = SourceHelper.distillationAvailable();
-        boolean thaum = SourceHelper.thaumaturgeLoaded();
+        boolean distill = SourceHelper.distillationEnabled();
+        boolean thaum = SourceHelper.thaumaturgeSourceEnabled();
         boolean cryoPump = SourceHelper.cryoPumpEnabled();
         if (distill) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_DISTILLATION_TOWER.get()),

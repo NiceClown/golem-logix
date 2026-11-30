@@ -4,7 +4,6 @@ import com.google.common.base.Suppliers;
 import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.BlockQuads;
-import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.client.render.Sprites;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.system.GolemNetwork;
@@ -178,7 +177,7 @@ final class PipeRunnerRenderer {
     /** Renders the network's snowman courier if it currently occupies {@code pos}. */
     static void renderRunner(Level level, BlockPos pos, BlockState state, float partialTick,
                              PoseStack pose, MultiBufferSource buffers, int light) {
-        if (LegacyBer.camera().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > RUNNER_SIGHT_SQ) {
+        if (MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) > RUNNER_SIGHT_SQ) {
             return;
         }
         float time = (level.getGameTime() % 24000L) + partialTick;

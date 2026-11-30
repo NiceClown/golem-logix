@@ -127,7 +127,7 @@ public class CryoPumpRenderer extends LegacyBer<CryoPumpBlockEntity> {
         float pistonDy = stroke * 0.72f;
         float leverRad = -(float) Math.atan2(pistonDy, PISTON_ARM);
 
-        boolean showCrew = LegacyBer.camera().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5) < CREW_SIGHT_SQ
+        boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 0.7f, 0.5f) < CREW_SIGHT_SQ
                 && sideClear(level, pos, facing.getCounterClockWise());
 
         Meshes baked = meshes();

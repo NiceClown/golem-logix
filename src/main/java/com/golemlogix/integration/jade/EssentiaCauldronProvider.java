@@ -78,7 +78,7 @@ public enum EssentiaCauldronProvider implements IBlockComponentProvider {
         ChatFormatting statusColor = switch (status) {
             case EssentiaCauldronBlockEntity.STATUS_WORKING -> ChatFormatting.GREEN;
             case EssentiaCauldronBlockEntity.STATUS_BOIL_OFF, EssentiaCauldronBlockEntity.STATUS_NO_ICE,
-                 EssentiaCauldronBlockEntity.STATUS_NO_THAUMATURGE -> ChatFormatting.RED;
+                 EssentiaCauldronBlockEntity.STATUS_NO_THAUMATURGE, EssentiaCauldronBlockEntity.STATUS_DISABLED_BY_CONFIG -> ChatFormatting.RED;
             default -> ChatFormatting.GOLD;
         };
         tooltip.add(Component.translatable(boilOff
