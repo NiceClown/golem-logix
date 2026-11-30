@@ -179,8 +179,7 @@ final class PipeRunnerRenderer {
     /** Renders the network's snowman courier if it currently occupies {@code pos}. */
     static void renderRunner(Level level, BlockPos pos, BlockState state, float partialTick,
                              PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        if (cam.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > RUNNER_SIGHT_SQ) {
+        if (MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) > RUNNER_SIGHT_SQ) {
             return;
         }
         float time = (level.getGameTime() % 24000L) + partialTick;

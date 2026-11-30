@@ -1,0 +1,36 @@
+{
+  "parent": "golem_logix:first_plate",
+  "display": {
+    "icon": {
+      "id": "golem_logix:atlas_core"
+    },
+    "title": {
+      "translate": "advancements.golem_logix.atlas_core.title"
+    },
+    "description": {
+      "translate": "advancements.golem_logix.atlas_core.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has_atlas_core": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "golem_logix:atlas_core"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_atlas_core"
+    ]
+  ]
+}

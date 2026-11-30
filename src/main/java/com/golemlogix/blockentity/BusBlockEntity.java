@@ -25,6 +25,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -52,7 +53,7 @@ import java.util.Set;
  * </ul>
  * Adaptive pacing slows idle or trickle buses to save server time while granting throughput credit for elapsed ticks.
  */
-public class BusBlockEntity extends BlockEntity {
+public class BusBlockEntity extends BlockEntity implements Clearable {
     public static final int FILTER_SLOTS = 9;
     /** How often a bus with an Autocraft Module may order a craft (ticks). */
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
@@ -127,6 +128,11 @@ public class BusBlockEntity extends BlockEntity {
 
     public UpgradeContainer getUpgrades() {
         return upgrades;
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(upgrades);
     }
 
     /** True when the last operation moved nothing and the bus is sleeping between runs. */

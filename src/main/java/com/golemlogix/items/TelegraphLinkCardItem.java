@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -15,19 +16,29 @@ import net.minecraft.world.item.TooltipFlag;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Aetherial Linkage card: in the Write slot of a Cryo-Source Telegraph it records that telegraph (its place and its current seal);
  * in the Memory slot of another telegraph it links that one to the recorded telegraph. A blank card records nothing.
  */
 public class TelegraphLinkCardItem extends Item {
-    /** What a written card holds: where the telegraph stands and its seal (a Reset gives the telegraph a new one). */
-    public record Link(GlobalPos target, int seal) {
+    /** What a written card holds: where the telegraph stood, its seal, and its persistent UUID (empty on legacy cards). */
+    public record Link(GlobalPos target, int seal, Optional<UUID> hostId) {
         public static final Codec<Link> CODEC = RecordCodecBuilder.create(i -> i.group(
                 GlobalPos.CODEC.fieldOf("target").forGetter(Link::target),
-                Codec.INT.fieldOf("seal").forGetter(Link::seal)).apply(i, Link::new));
+                Codec.INT.fieldOf("seal").forGetter(Link::seal),
+                UUIDUtil.CODEC.optionalFieldOf("host_id").forGetter(Link::hostId)).apply(i, Link::new));
         public static final StreamCodec<ByteBuf, Link> STREAM_CODEC = StreamCodec.composite(
-                GlobalPos.STREAM_CODEC, Link::target, ByteBufCodecs.INT, Link::seal, Link::new);
+                GlobalPos.STREAM_CODEC, Link::target,
+                ByteBufCodecs.INT, Link::seal,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Link::hostId,
+                Link::new);
+
+        public Link(GlobalPos target, int seal) {
+            this(target, seal, Optional.empty());
+        }
     }
 
     public TelegraphLinkCardItem(Properties properties) {

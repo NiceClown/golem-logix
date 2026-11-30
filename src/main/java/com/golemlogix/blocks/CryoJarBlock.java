@@ -135,10 +135,14 @@ public class CryoJarBlock extends Block implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
-            if (level instanceof net.minecraft.server.level.ServerLevel server && state.getValue(HALF) == DoubleBlockHalf.LOWER
-                    && state.getValue(FORM) != JarForm.SINGLE && level.getBlockEntity(pos) instanceof CryoJarBlockEntity jar
-                    && jar.controller() != null) {
-                com.golemlogix.system.JarMerge.apart(server, jar.controller(), pos);
+            if (!movedByPiston) {
+                if (level instanceof net.minecraft.server.level.ServerLevel server && state.getValue(HALF) == DoubleBlockHalf.LOWER
+                        && state.getValue(FORM) != JarForm.SINGLE && level.getBlockEntity(pos) instanceof CryoJarBlockEntity jar
+                        && jar.controller() != null) {
+                    com.golemlogix.system.JarMerge.apart(server, jar.controller(), pos);
+                }
+            } else if (!level.isClientSide()) {
+                com.golemlogix.system.GolemNetwork.nodesChanged(level, pos);
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

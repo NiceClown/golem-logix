@@ -18,6 +18,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +38,7 @@ import java.util.List;
  * Cryo-Mixer: freezes water and Liquid Cryo-Source into snow blocks (fast) or ice (slow) in its output tray.
  * Compressed Co-Processors scale speed; a Redstone Module gates work (one block per pulse).
  */
-public class CryoMixerBlockEntity extends BlockEntity {
+public class CryoMixerBlockEntity extends BlockEntity implements Clearable {
     public static final int WATER_TANK = 8000, CRYO_TANK = 4000;
     /** Status values shown in the GUI. */
     public static final int WORKING = 1, NO_WATER = 2, NO_CRYO = 3, TRAY_FULL = 4, PAUSED = 5;
@@ -381,6 +382,11 @@ public class CryoMixerBlockEntity extends BlockEntity {
 
     public void dropContents() {
         BlockEntities.dropContainers(level, worldPosition, output, upgrades);
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(output, upgrades);
     }
 
     // ----------------------------------------------------------------- client

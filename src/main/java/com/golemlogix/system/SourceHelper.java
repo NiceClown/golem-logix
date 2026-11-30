@@ -99,21 +99,100 @@ public class SourceHelper {
 
     /** Whether a blood mod for the Cryo-Distillation Tower is there: Neo Vitae, or any fluid a modpack put into the tag. */
     public static boolean distillationAvailable() {
+        return distillationAvailable(null);
+    }
+
+    /** Condition-aware check for blood distillation availability (reads {@link ICondition.IContext#getTag} during recipe loading). */
+    public static boolean distillationAvailable(@Nullable ICondition.IContext context) {
         if (ModList.get().isLoaded("neovitae")) {
+            return true;
+        }
+        if (context != null && !context.getTag(ModTags.CRYO_DISTILLABLE).isEmpty()) {
             return true;
         }
         return BuiltInRegistries.FLUID.getTag(ModTags.CRYO_DISTILLABLE)
                 .map(t -> t.size() > 0).orElse(false);
     }
 
-    /** Whether any Source-providing magic mod (Ars Nouveau, Neo Vitae / distillable blood, or Thaumaturge) is present. */
-    public static boolean hasSourceProviderMod() {
-        return arsNouveauLoaded() || distillationAvailable() || thaumaturgeLoaded();
+    public static boolean arsNouveauConfigEnabled() {
+        return !GolemConfig.SPEC.isLoaded() || GolemConfig.SOURCE_ARS_NOUVEAU.get();
     }
 
-    /** Whether the standalone Cryo-Pump is enabled (only when no Source-providing magic mod is installed). */
+    public static boolean distillationConfigEnabled() {
+        return !GolemConfig.SPEC.isLoaded() || GolemConfig.SOURCE_DISTILLATION.get();
+    }
+
+    public static boolean thaumaturgeConfigEnabled() {
+        return !GolemConfig.SPEC.isLoaded() || GolemConfig.SOURCE_THAUMATURGE.get();
+    }
+
+    public static SourceProviderPolicy.CryoPumpMode cryoPumpConfigMode() {
+        return GolemConfig.SPEC.isLoaded() ? GolemConfig.SOURCE_CRYO_PUMP.get() : SourceProviderPolicy.CryoPumpMode.AUTO;
+    }
+
+    /** Pure policy helper for Cryo-Pump activation under {@code [source_providers]}. */
+    public static boolean resolveCryoPumpEnabled(
+            SourceProviderPolicy.CryoPumpMode mode,
+            boolean arsEnabled,
+            boolean distillationEnabled,
+            boolean thaumaturgeEnabled) {
+        return SourceProviderPolicy.isCryoPumpEnabled(mode, arsEnabled, distillationEnabled, thaumaturgeEnabled);
+    }
+
+    /** Pure policy helper for Cryo-Source Jar recipe/info availability. */
+    public static boolean resolveCryoSourceJarEnabled(
+            boolean distillationEnabled,
+            boolean thaumaturgeEnabled,
+            boolean cryoPumpEnabled) {
+        return SourceProviderPolicy.isCryoSourceJarEnabled(distillationEnabled, thaumaturgeEnabled, cryoPumpEnabled);
+    }
+
+    /** Whether Ars Nouveau Source Jars / ISourceTile blocks are loaded and enabled in {@code [source_providers]}. */
+    public static boolean arsNouveauEnabled() {
+        return arsNouveauLoaded() && arsNouveauConfigEnabled();
+    }
+
+    /** Whether Thaumaturge Source generators (Vis Condenser and Essentia Cryo-Cauldron) are loaded and enabled in config. */
+    public static boolean thaumaturgeSourceEnabled() {
+        return thaumaturgeLoaded() && thaumaturgeConfigEnabled();
+    }
+
+    /** Whether Cryo-Distillation is available (Neo Vitae or distillable fluid tag) and enabled in config. */
+    public static boolean distillationEnabled() {
+        return distillationEnabled(null);
+    }
+
+    public static boolean distillationEnabled(@Nullable ICondition.IContext context) {
+        return distillationConfigEnabled() && distillationAvailable(context);
+    }
+
+    /** Whether any enabled Source-providing magic mod (Ars Nouveau, Cryo-Distillation, or Thaumaturge) is active. */
+    public static boolean hasSourceProviderMod() {
+        return hasSourceProviderMod(null);
+    }
+
+    public static boolean hasSourceProviderMod(@Nullable ICondition.IContext context) {
+        return arsNouveauEnabled() || distillationEnabled(context) || thaumaturgeSourceEnabled();
+    }
+
+    /** Whether the standalone Cryo-Pump is enabled under the current {@code [source_providers]} config and installed mods. */
     public static boolean cryoPumpEnabled() {
-        return !hasSourceProviderMod();
+        return cryoPumpEnabled(null);
+    }
+
+    public static boolean cryoPumpEnabled(@Nullable ICondition.IContext context) {
+        return resolveCryoPumpEnabled(cryoPumpConfigMode(),
+                arsNouveauEnabled(), distillationEnabled(context), thaumaturgeSourceEnabled());
+    }
+
+    /** Whether Cryo-Source Jars have at least one enabled producer (Cryo-Distillation, Thaumaturge, or Cryo-Pump). */
+    public static boolean cryoSourceJarEnabled() {
+        return cryoSourceJarEnabled(null);
+    }
+
+    public static boolean cryoSourceJarEnabled(@Nullable ICondition.IContext context) {
+        return resolveCryoSourceJarEnabled(
+                distillationEnabled(context), thaumaturgeSourceEnabled(), cryoPumpEnabled(context));
     }
 
     /** Whether any mod providing copper golems (Copper Age Backport, Friends & Foes, or a modpack entity/tag) is present. */
@@ -200,7 +279,7 @@ public class SourceHelper {
 
         @Override
         public int available() {
-            if (be.isRemoved()) {
+            if (!arsNouveauConfigEnabled() || be.isRemoved()) {
                 return 0;
             }
             try {
@@ -218,7 +297,7 @@ public class SourceHelper {
 
         @Override
         public int drain(int amount) {
-            if (be.isRemoved() || amount <= 0) {
+            if (!arsNouveauConfigEnabled() || be.isRemoved() || amount <= 0) {
                 return 0;
             }
             try {
@@ -266,9 +345,11 @@ public class SourceHelper {
         if (be instanceof EternalFrostResonatorBlockEntity) {
             return null;
         }
-        initArsNouveau();
-        if (sourceTileClass != null && sourceTileClass.isInstance(be)) {
-            return new ArsSupplier(be);
+        if (arsNouveauConfigEnabled()) {
+            initArsNouveau();
+            if (sourceTileClass != null && sourceTileClass.isInstance(be)) {
+                return new ArsSupplier(be);
+            }
         }
         return null;
     }
@@ -327,6 +408,9 @@ public class SourceHelper {
         BlockEntity be = level.getBlockEntity(p);
         if (be instanceof CryoJarBlockEntity jar) {
             return jar.fill(amount, simulate);
+        }
+        if (!arsNouveauConfigEnabled()) {
+            return 0;
         }
         initArsNouveau();
         if (be == null || sourceTileClass == null || !sourceTileClass.isInstance(be)) {

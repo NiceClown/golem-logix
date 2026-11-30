@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
@@ -52,7 +53,13 @@ public final class JarMerge {
     /** Looks for a whole this jar could join, the larger first. A jar in a Giga Jar can still go into a reactor; it does not leave one. */
     public static void scan(ServerLevel level, BlockPos lower) {
         JarForm now = form(level, lower);
-        if (now == null || now == JarForm.SUPER) {
+        if (now == null) {
+            return;
+        }
+        if (now != JarForm.SINGLE) {
+            tryRebindRotated(level, lower, now);
+        }
+        if (now == JarForm.SUPER) {
             return;
         }
         for (int dx = -2; dx <= 0; dx++) {
@@ -182,6 +189,139 @@ public final class JarMerge {
         }
         sync(level, stay);
         notifyNetwork(level, cells(corner, form.width()));
+    }
+
+    /**
+     * After a 90/180/270-degree rotated disassembly, the old controller lands at a non-(minX, minZ) corner while all
+     * {@code width x width} cells remain intact. Re-elects the new (minX, minZ) corner and transfers all Source without loss.
+     */
+    public static boolean tryRebindRotated(ServerLevel level, BlockPos pos, JarForm form) {
+        if (form == JarForm.SINGLE || !level.isLoaded(pos)) {
+            return false;
+        }
+        int width = form.width();
+        if (level.getBlockEntity(pos) instanceof CryoJarBlockEntity self && self.controller() != null
+                && isWithinSquare(pos, self.controller(), width) && isIntactWhole(level, self.controller(), form)) {
+            return false;
+        }
+        Rotation[] rotations = {Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90};
+        for (int dx = 1 - width; dx <= 0; dx++) {
+            for (int dz = 1 - width; dz <= 0; dz++) {
+                BlockPos origin = pos.offset(dx, 0, dz);
+                for (Rotation rot : rotations) {
+                    if (matchesRotatedSquare(level, origin, form, rot)) {
+                        rebindSquare(level, origin, form);
+                        return true;
+                    }
+                }
+            }
+        }
+        for (int dx = 1 - width; dx <= 0; dx++) {
+            for (int dz = 1 - width; dz <= 0; dz++) {
+                BlockPos origin = pos.offset(dx, 0, dz);
+                if (matchesDisplacedSquare(level, origin, form)) {
+                    rebindSquare(level, origin, form);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWithinSquare(BlockPos pos, BlockPos corner, int width) {
+        int dx = pos.getX() - corner.getX();
+        int dz = pos.getZ() - corner.getZ();
+        return pos.getY() == corner.getY() && dx >= 0 && dx < width && dz >= 0 && dz < width;
+    }
+
+    private static boolean isMergedCell(ServerLevel level, BlockPos lower, JarForm form) {
+        if (!level.isLoaded(lower) || !level.isLoaded(lower.above())) {
+            return false;
+        }
+        BlockState ls = level.getBlockState(lower);
+        BlockState us = level.getBlockState(lower.above());
+        return ls.getBlock() instanceof CryoJarBlock
+                && ls.getValue(CryoJarBlock.HALF) == DoubleBlockHalf.LOWER
+                && ls.getValue(CryoJarBlock.FORM) == form
+                && us.getBlock() instanceof CryoJarBlock
+                && us.getValue(CryoJarBlock.HALF) == DoubleBlockHalf.UPPER
+                && us.getValue(CryoJarBlock.FORM) == form;
+    }
+
+    private static boolean isIntactWhole(ServerLevel level, BlockPos corner, JarForm form) {
+        if (!level.isLoaded(corner) || !(level.getBlockEntity(corner) instanceof CryoJarBlockEntity c)
+                || c.isRemoved() || !c.isLower() || !c.isController() || c.form() != form) {
+            return false;
+        }
+        for (BlockPos cell : cells(corner, form.width())) {
+            if (!level.isLoaded(cell)) {
+                continue;
+            }
+            if (!isMergedCell(level, cell, form)
+                    || !(level.getBlockEntity(cell) instanceof CryoJarBlockEntity jar)
+                    || jar.isRemoved() || !corner.equals(jar.controller())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean matchesRotatedSquare(ServerLevel level, BlockPos origin, JarForm form, Rotation rot) {
+        int w = form.width();
+        BlockPos oldController = switch (rot) {
+            case CLOCKWISE_90 -> origin.offset(w - 1, 0, 0);
+            case CLOCKWISE_180 -> origin.offset(w - 1, 0, w - 1);
+            case COUNTERCLOCKWISE_90 -> origin.offset(0, 0, w - 1);
+            default -> origin;
+        };
+        for (BlockPos cell : cells(origin, w)) {
+            if (!isMergedCell(level, cell, form)
+                    || !(level.getBlockEntity(cell) instanceof CryoJarBlockEntity jar)
+                    || jar.isRemoved() || jar.controller() == null) {
+                return false;
+            }
+            BlockPos savedOffset = jar.controller().subtract(cell);
+            if (!savedOffset.rotate(rot).equals(oldController.subtract(cell))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean matchesDisplacedSquare(ServerLevel level, BlockPos origin, JarForm form) {
+        int w = form.width();
+        int controllers = 0;
+        for (BlockPos cell : cells(origin, w)) {
+            if (!isMergedCell(level, cell, form)
+                    || !(level.getBlockEntity(cell) instanceof CryoJarBlockEntity jar)
+                    || jar.isRemoved()) {
+                return false;
+            }
+            BlockPos ctrl = jar.controller();
+            if (ctrl != null && isWithinSquare(cell, ctrl, w) && isIntactWhole(level, ctrl, form)) {
+                return false;
+            }
+            if (jar.isController()) {
+                controllers++;
+            }
+        }
+        return controllers == 1;
+    }
+
+    private static void rebindSquare(ServerLevel level, BlockPos origin, JarForm form) {
+        List<BlockPos> square = cells(origin, form.width());
+        long total = 0;
+        for (BlockPos cell : square) {
+            if (level.getBlockEntity(cell) instanceof CryoJarBlockEntity jar) {
+                total += jar.takeAll();
+                jar.setController(origin);
+            }
+        }
+        if (level.getBlockEntity(origin) instanceof CryoJarBlockEntity whole) {
+            whole.putAll((int) Math.min(total, capacity(form)));
+        }
+        sync(level, square);
+        notifyNetwork(level, square);
     }
 
     /** Resets an orphaned non-controller jar back to SINGLE without force-loading chunks, then checks if it can re-merge. */

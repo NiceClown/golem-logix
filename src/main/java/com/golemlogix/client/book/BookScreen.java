@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -252,6 +253,12 @@ public class BookScreen extends Screen {
         syncSearchVisibility();
     }
 
+    private void openExternalLink(String url) {
+        if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
+            ConfirmLinkScreen.confirmLinkNow(this, url);
+        }
+    }
+
     private int spreads() {
         return Math.max(1, views.size() / 2);
     }
@@ -279,7 +286,7 @@ public class BookScreen extends Screen {
         if (openEntry == null) {
             mapView.drawMap(g, font, book, category(), categoryIndex, visited, searchQuery(), ox, oy, k, (int) bx, (int) by, partial);
         } else {
-            pageRenderer.drawArticle(g, font, views, spread, spreads(), (int) bx, (int) by, this::onClose);
+            pageRenderer.drawArticle(g, font, views, spread, spreads(), (int) bx, (int) by, this::onClose, this::openExternalLink);
         }
         drawCorners(g);
         g.pose().popPose();

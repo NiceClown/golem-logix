@@ -370,7 +370,9 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipeCategories(
                 new AnvilCrushCategory(guiHelper),
                 new ManaSaturatorCategory(guiHelper),
-                new EndRodRitualCategory(guiHelper)
+                new HandForgingCategory(guiHelper),
+                new EndRodRitualCategory(guiHelper),
+                new CryoMixerCategory(guiHelper)
         );
     }
 
@@ -378,9 +380,13 @@ public class GolemLogixJeiPlugin implements IModPlugin {
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(new ItemStack(Blocks.ANVIL), AnvilCrushCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MANA_SATURATOR.get()), ManaSaturatorCategory.TYPE);
+        // by hand: the hammer on the Saturator's anvil before the machine is assembled
+        registration.addRecipeCatalyst(new ItemStack(ModItems.FORGE_HAMMER.get()), HandForgingCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.MANA_SATURATOR.get()), HandForgingCategory.TYPE);
         // End Rod ritual on the unassembled Saturator anvil
         registration.addRecipeCatalyst(new ItemStack(ModItems.FORGE_HAMMER.get()), EndRodRitualCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MANA_SATURATOR.get()), EndRodRitualCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYO_MIXER.get()), CryoMixerCategory.TYPE);
         // the Crafting Terminal crafts from the network (and takes JEI's "+"), so it stands among the crafting tables
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRAFTING_TERMINAL.get()), RecipeTypes.CRAFTING);
     }
@@ -391,14 +397,15 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         RecipeManager manager = level == null ? null : level.getRecipeManager();
         registerDistillationInfo(registration);
         registerAnvilRecipes(registration, manager);
-        registerSaturatorRecipes(registration, level, manager);
+        registerSaturatorAndHandRecipes(registration, level, manager);
         registration.addRecipes(EndRodRitualCategory.TYPE, EndRodRitualCategory.recipes());
+        registration.addRecipes(CryoMixerCategory.TYPE, CryoMixerCategory.recipes());
     }
 
     /** Cryo-distillation, standalone Cryo-Pump, and Thaumaturge Source condenser info pages shown when active. */
     private static void registerDistillationInfo(IRecipeRegistration registration) {
-        boolean distill = SourceHelper.distillationAvailable();
-        boolean thaum = SourceHelper.thaumaturgeLoaded();
+        boolean distill = SourceHelper.distillationEnabled();
+        boolean thaum = SourceHelper.thaumaturgeSourceEnabled();
         boolean cryoPump = SourceHelper.cryoPumpEnabled();
         if (distill) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_DISTILLATION_TOWER.get()),
@@ -445,17 +452,22 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipes(AnvilCrushCategory.TYPE, anvilRecipes);
     }
 
-    /** Mana Saturator data-pack recipes and optional Ars Nouveau Imbuement recipes. */
-    private static void registerSaturatorRecipes(IRecipeRegistration registration, @Nullable Level level, @Nullable RecipeManager manager) {
+    /** Mana Saturator data-pack recipes, hand-forging recipes, and optional Ars Nouveau Imbuement recipes. */
+    private static void registerSaturatorAndHandRecipes(IRecipeRegistration registration, @Nullable Level level, @Nullable RecipeManager manager) {
         List<ManaSaturatorRecipe> saturatorRecipes = new ArrayList<>();
         List<ManaSaturatorRecipe> secret = new ArrayList<>();
+        List<HandForgingCategory.Recipe> byHand = new ArrayList<>();
         if (manager != null) {
             for (var holder : manager.getAllRecipesFor(ModRecipes.SATURATOR_TYPE.get())) {
                 SaturatorRecipe s = holder.value();
-                ManaSaturatorRecipe r = new ManaSaturatorRecipe(List.of(s.ingredient().getItems()), s.source(), s.result().copy(), s.ticks());
+                List<ItemStack> inputs = List.of(s.ingredient().getItems());
+                ManaSaturatorRecipe r = new ManaSaturatorRecipe(inputs, s.source(), s.result().copy(), s.ticks());
                 saturatorRecipes.add(r);
                 if (s.secret()) {
                     secret.add(r);
+                } else if (!s.handResult().isEmpty()) {
+                    // recipes with a "hand_result" can also be forged by hand with the Forge Hammer
+                    byHand.add(new HandForgingCategory.Recipe(inputs, s.handResult().copy()));
                 }
             }
         }
@@ -465,5 +477,6 @@ public class GolemLogixJeiPlugin implements IModPlugin {
             saturatorRecipes.add(new ManaSaturatorRecipe(List.of(gem.input().getItems()), gem.source(), gem.output(), gem.ticks()));
         }
         registration.addRecipes(ManaSaturatorCategory.TYPE, saturatorRecipes);
+        registration.addRecipes(HandForgingCategory.TYPE, byHand);
     }
 }

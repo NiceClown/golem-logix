@@ -139,6 +139,14 @@ dependencies {
     if (project.hasProperty('create')) {
         runtimeOnly 'maven.modrinth:create:UjX6dr61'               // 6.0.10 (1.21.1 neoforge, bundles Flywheel and Ponder)
     }
+    // Create Aeronautics + Sable live ship testing: gradle -Paeronautics runGameTestServer / runDevShots / runClient
+    if (project.hasProperty('aeronautics')) {
+        if (!project.hasProperty('create')) {
+            runtimeOnly 'maven.modrinth:create:UjX6dr61'           // 6.0.10 (1.21.1 neoforge, bundles Flywheel and Ponder)
+        }
+        runtimeOnly 'maven.modrinth:sable:fg9dTRz9'                // 2.0.6+mc1.21.1 neoforge (bundles sable-companion, veil, rapier)
+        runtimeOnly 'maven.modrinth:create-aeronautics:demX2roU'   // 1.3.3+mc1.21.1 neoforge
+    }
     // Neo Vitae (Essentia Vitae for the Cryo-Distillation Tower), without Ars Nouveau: gradle -Pvitae ...
     if (project.hasProperty('vitae')) {
         runtimeOnly 'maven.modrinth:neovitae:nt0gFkED'             // 1.21.1-1.1.44

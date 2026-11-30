@@ -26,6 +26,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +43,7 @@ import java.util.List;
  * Punch Card Catalog: storage for crafting-table punch cards. Capacity scales with installed Pattern Providers
  * ({@link #slotsPerProvider()} each, up to 64 providers); an optional Redstone Module gates pattern visibility.
  */
-public class CardCatalogBlockEntity extends BlockEntity {
+public class CardCatalogBlockEntity extends BlockEntity implements Clearable {
     public static final int MAX_PROVIDERS = 64, MAX_SLOTS = MAX_PROVIDERS * 27;
     public static final int EVENT_VIEWERS = ViewerTracker.EVENT_VIEWERS;
 
@@ -255,6 +256,11 @@ public class CardCatalogBlockEntity extends BlockEntity {
             }
         }
         BlockEntities.dropContainers(level, worldPosition, providers, upgrades);
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(cards, providers, upgrades);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CardCatalogBlockEntity be) {

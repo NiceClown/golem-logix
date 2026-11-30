@@ -3,6 +3,7 @@ package com.golemlogix.blocks;
 import com.golemlogix.blockentity.CryoMainframeBlockEntity;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.menu.MainframeMenu;
+import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
 import com.golemlogix.system.MainframeStructure;
 import com.mojang.serialization.MapCodec;
@@ -131,11 +132,15 @@ public class CryoMainframeBlock extends HorizontalDirectionalBlock implements En
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
             if (!level.isClientSide()) {
-                if (level.getBlockEntity(pos) instanceof CryoMainframeBlockEntity be) {
-                    be.dropContents();
-                }
-                if (state.getValue(FORMED)) {
-                    MainframeStructure.disassemble(level, pos, state.getValue(FACING), pos);
+                if (!isMoving) {
+                    if (level.getBlockEntity(pos) instanceof CryoMainframeBlockEntity be) {
+                        be.dropContents();
+                    }
+                    if (state.getValue(FORMED)) {
+                        MainframeStructure.disassemble(level, pos, state.getValue(FACING), pos);
+                    }
+                } else {
+                    GolemNetwork.nodesChanged(level, pos);
                 }
             }
             super.onRemove(state, level, pos, newState, isMoving);

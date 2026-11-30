@@ -1,5 +1,6 @@
 package com.golemlogix.system;
 
+import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.TelegraphBlockEntity;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.items.PortableChronometerItem;
@@ -10,16 +11,18 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
+import java.util.UUID;
 
 /**
  * Links between Cryo-Source Telegraphs (server). A telegraph with a written Aetherial Linkage card in its Memory slot is a
@@ -28,16 +31,15 @@ import java.util.TreeSet;
  * Core: the whole dimension, the Void-Glass Prism: any dimension). A host may have any number of receivers. The network walk asks
  * this registry for a telegraph's partners, so a link joins both sides into one network.
  * <p>
- * Only the receivers are registered (on load and on card changes): the host finds them here. Nothing is saved; the registry
- * fills again as the telegraphs load.
+ * Live endpoints are indexed in memory by persistent UUID (surviving ship/sub-level relocation), with a coordinate fallback for
+ * legacy link cards written before host UUIDs existed. Nothing is saved here; the registry fills again as telegraphs load.
  */
+@EventBusSubscriber(modid = GolemLogixMod.MOD_ID)
 public final class TelegraphLinks {
-    /** Receiver -> the host its card names (loaded receivers with a written card). */
-    private static final Map<GlobalPos, GlobalPos> HOST_OF = new HashMap<>();
-    /** Host -> its receivers, sorted (the walk order must not depend on the order the chunks loaded in). */
-    private static final Map<GlobalPos, Set<GlobalPos>> RECEIVERS = new HashMap<>();
     private static final Comparator<GlobalPos> ORDER = Comparator.<GlobalPos, String>comparing(g -> g.dimension().location().toString())
             .thenComparing(GlobalPos::pos);
+    private static final TelegraphLinkIndex<TelegraphBlockEntity, GlobalPos, Level> INDEX =
+            new TelegraphLinkIndex<>(ORDER, TelegraphLinks::isLive);
 
     /** What a telegraph's Memory slot amounts to. */
     public enum Status {
@@ -65,11 +67,23 @@ public final class TelegraphLinks {
     }
 
     public static void clear() {
-        HOST_OF.clear();
-        RECEIVERS.clear();
+        INDEX.clear();
     }
 
-    /** The telegraph loaded or its Memory card changed: (re)register it as a receiver. */
+    /** Evicts all tracked telegraphs belonging to an unloaded level so closed dimensions/sub-levels never leak. */
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof Level unloaded && !unloaded.isClientSide()) {
+            INDEX.evictLevel(unloaded);
+        }
+    }
+
+    private static boolean isLive(@Nullable TelegraphBlockEntity be) {
+        Level hl = be == null ? null : be.getLevel();
+        return hl != null && !hl.isClientSide() && !be.isRemoved() && hl.isLoaded(be.getBlockPos());
+    }
+
+    /** The telegraph loaded or its Memory card changed: (re)register it as a live host and (if holding a card) receiver. */
     public static void track(TelegraphBlockEntity t) {
         Level level = t.getLevel();
         if (level == null || level.isClientSide()) {
@@ -77,56 +91,62 @@ public final class TelegraphLinks {
         }
         GlobalPos self = GlobalPos.of(level.dimension(), t.getBlockPos());
         TelegraphLinkCardItem.Link link = TelegraphLinkCardItem.link(t.memoryCard());
-        GlobalPos host = link == null ? null : link.target();
-        GlobalPos old = HOST_OF.get(self);
-        if (Objects.equals(old, host)) {
-            return;
-        }
-        untrack(self);
-        if (host != null) {
-            HOST_OF.put(self, host);
-            RECEIVERS.computeIfAbsent(host, h -> new TreeSet<>(ORDER)).add(self);
-        }
+        UUID targetHostId = link == null ? null : link.hostId().orElse(null);
+        GlobalPos legacyTarget = link != null && targetHostId == null ? link.target() : null;
+        INDEX.track(t, level, t.id(), self, targetHostId, legacyTarget);
     }
 
     /** The telegraph unloaded or was removed. */
     public static void untrack(TelegraphBlockEntity t) {
-        if (t.getLevel() != null && !t.getLevel().isClientSide()) {
-            untrack(GlobalPos.of(t.getLevel().dimension(), t.getBlockPos()));
+        if (t.getLevel() == null || !t.getLevel().isClientSide()) {
+            INDEX.untrack(t);
         }
     }
 
-    private static void untrack(GlobalPos self) {
-        GlobalPos old = HOST_OF.remove(self);
-        if (old != null) {
-            Set<GlobalPos> set = RECEIVERS.get(old);
-            if (set != null) {
-                set.remove(self);
-                if (set.isEmpty()) {
-                    RECEIVERS.remove(old);
-                }
-            }
-        }
-    }
-
-    /** The loaded receivers that name this telegraph (whatever their status), sorted. */
+    /** The loaded receivers that name this telegraph (whatever their status), sorted deterministically. */
     public static List<TelegraphBlockEntity> receiversOf(TelegraphBlockEntity host) {
         Level level = host.getLevel();
-        if (!(level instanceof ServerLevel sl)) {
+        if (level == null || level.isClientSide()) {
             return List.of();
         }
-        Set<GlobalPos> set = RECEIVERS.get(GlobalPos.of(level.dimension(), host.getBlockPos()));
-        if (set == null) {
-            return List.of();
-        }
+        Set<TelegraphBlockEntity> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         List<TelegraphBlockEntity> out = new ArrayList<>();
-        for (GlobalPos r : set) {
-            ServerLevel rl = sl.getServer().getLevel(r.dimension());
-            if (rl != null && rl.isLoaded(r.pos()) && rl.getBlockEntity(r.pos()) instanceof TelegraphBlockEntity rt && !rt.isRemoved()) {
+        for (TelegraphBlockEntity rt : INDEX.uuidReceiversOf(host.id())) {
+            if (isLive(rt) && seen.add(rt)) {
                 out.add(rt);
             }
         }
+        MinecraftServer server = level.getServer();
+        if (server != null) {
+            for (GlobalPos r : INDEX.legacyReceiversOf(GlobalPos.of(level.dimension(), host.getBlockPos()))) {
+                ServerLevel rl = server.getLevel(r.dimension());
+                if (rl != null && rl.isLoaded(r.pos()) && rl.getBlockEntity(r.pos()) instanceof TelegraphBlockEntity rt
+                        && !rt.isRemoved() && seen.add(rt)) {
+                    out.add(rt);
+                }
+            }
+        }
+        out.sort((a, b) -> TelegraphLinkIndex.compareEndpoints(ORDER,
+                GlobalPos.of(a.getLevel().dimension(), a.getBlockPos()), a.id(),
+                GlobalPos.of(b.getLevel().dimension(), b.getBlockPos()), b.id()));
         return out;
+    }
+
+    /** Live network node of the host named by {@code t}'s Memory card (used to invalidate both sides on link changes). */
+    @Nullable
+    public static GolemNetwork.Node targetNode(TelegraphBlockEntity t) {
+        TelegraphLinkCardItem.Link link = TelegraphLinkCardItem.link(t.memoryCard());
+        Level level = t.getLevel();
+        if (link == null || level == null || level.isClientSide()) {
+            return null;
+        }
+        if (link.hostId().isPresent()) {
+            TelegraphBlockEntity host = INDEX.host(link.hostId().get());
+            return isLive(host) ? new GolemNetwork.Node(host.getLevel(), host.getBlockPos()) : null;
+        }
+        MinecraftServer server = level.getServer();
+        ServerLevel hostLevel = server == null ? null : server.getLevel(link.target().dimension());
+        return hostLevel == null ? null : new GolemNetwork.Node(hostLevel, link.target().pos());
     }
 
     /** What the receiver's Memory card amounts to right now. */
@@ -152,29 +172,60 @@ public final class TelegraphLinks {
         if (link == null) {
             return new Resolved(Status.BLANK, null);
         }
-        if (!(t.getLevel() instanceof ServerLevel level)) {
+        Level level = t.getLevel();
+        if (level == null || level.isClientSide()) {
             return new Resolved(Status.HOST_UNLOADED, null);
         }
         MinecraftServer server = level.getServer();
-        ServerLevel hostLevel = server.getLevel(link.target().dimension());
-        BlockPos hostPos = link.target().pos();
-        if (hostLevel == null) {
-            return new Resolved(Status.HOST_MISSING, null);
-        }
-        if (hostLevel == level && hostPos.equals(t.getBlockPos())) {
-            return new Resolved(Status.SELF, null);
-        }
-        if (!hostLevel.isLoaded(hostPos)) {
-            return new Resolved(Status.HOST_UNLOADED, null);
-        }
-        if (!(hostLevel.getBlockEntity(hostPos) instanceof TelegraphBlockEntity host) || host.isRemoved()) {
-            return new Resolved(Status.HOST_MISSING, null);
+        TelegraphBlockEntity host;
+        Level hostLevel;
+        BlockPos hostPos;
+        if (link.hostId().isPresent()) {
+            UUID hostId = link.hostId().get();
+            if (hostId.equals(t.id())) {
+                return new Resolved(Status.SELF, null);
+            }
+            host = INDEX.host(hostId);
+            if (!isLive(host)) {
+                ServerLevel targetLevel = server == null ? null : server.getLevel(link.target().dimension());
+                BlockPos targetPos = link.target().pos();
+                boolean targetLoaded = targetLevel != null && targetLevel.isLoaded(targetPos);
+                boolean liveHostAtTarget = targetLoaded
+                        && targetLevel.getBlockEntity(targetPos) instanceof TelegraphBlockEntity h
+                        && !h.isRemoved()
+                        && hostId.equals(h.id());
+                return new Resolved(TelegraphLinkIndex.missingOrUnloaded(targetLevel != null, targetLoaded, liveHostAtTarget), null);
+            }
+            if (host == t) {
+                return new Resolved(Status.SELF, null);
+            }
+            hostLevel = host.getLevel();
+            hostPos = host.getBlockPos();
+        } else {
+            // Legacy fallback for cards written before persistent TelegraphId existed
+            ServerLevel legacyLevel = server == null ? null : server.getLevel(link.target().dimension());
+            hostPos = link.target().pos();
+            if (legacyLevel == null) {
+                return new Resolved(Status.HOST_MISSING, null);
+            }
+            if (legacyLevel == level && hostPos.equals(t.getBlockPos())) {
+                return new Resolved(Status.SELF, null);
+            }
+            if (!legacyLevel.isLoaded(hostPos)) {
+                return new Resolved(Status.HOST_UNLOADED, null);
+            }
+            if (!(legacyLevel.getBlockEntity(hostPos) instanceof TelegraphBlockEntity legacyHost) || legacyHost.isRemoved()) {
+                return new Resolved(Status.HOST_MISSING, null);
+            }
+            host = legacyHost;
+            hostLevel = legacyLevel;
         }
         if (host.seal() != link.seal()) {
             return new Resolved(Status.OUTDATED, host);
         }
         int tier = Math.max(t.rangeTier(), host.rangeTier());
         BlockPos p = t.getBlockPos();
+        // shortcut: Tier 0 uses raw BlockPos distance across Sable plotgrid; use Tier 1 Aether Core or add sable-companion if cross-ship Tier 0 is requested
         if (!PortableChronometerItem.inRange(tier, level, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5),
                 hostLevel, hostPos, GolemConfig.LOCAL_TELEGRAPH_RANGE.get())) {
             return new Resolved(Status.OUT_OF_RANGE, host);
@@ -193,8 +244,9 @@ public final class TelegraphLinks {
         if (host != null) {
             // if two telegraphs point at each other, avoid duplicate links and count the pair only once
             boolean mutual = hostOf(host) == t;
-            boolean countLink = !mutual || ORDER.compare(GlobalPos.of(level.dimension(), pos),
-                    GlobalPos.of(host.getLevel().dimension(), host.getBlockPos())) < 0;
+            boolean countLink = !mutual || TelegraphLinkIndex.compareEndpoints(ORDER,
+                    GlobalPos.of(level.dimension(), pos), t.id(),
+                    GlobalPos.of(host.getLevel().dimension(), host.getBlockPos()), host.id()) < 0;
             out.add(new Partner(new GolemNetwork.Node(host.getLevel(), host.getBlockPos()), countLink));
         }
         for (TelegraphBlockEntity r : receiversOf(t)) {

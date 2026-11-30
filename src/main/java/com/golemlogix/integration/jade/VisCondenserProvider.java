@@ -69,7 +69,8 @@ public enum VisCondenserProvider implements IBlockComponentProvider, IServerData
                 .withStyle(ChatFormatting.AQUA));
         ChatFormatting statusColor = switch (status) {
             case VisCondenserBlockEntity.STATUS_WORKING -> ChatFormatting.GREEN;
-            case VisCondenserBlockEntity.STATUS_LOW_VIS_WORKING, VisCondenserBlockEntity.STATUS_NO_THAUMATURGE -> ChatFormatting.RED;
+            case VisCondenserBlockEntity.STATUS_LOW_VIS_WORKING, VisCondenserBlockEntity.STATUS_NO_THAUMATURGE,
+                 VisCondenserBlockEntity.STATUS_DISABLED_BY_CONFIG -> ChatFormatting.RED;
             default -> ChatFormatting.GOLD;
         };
         tooltip.add(Component.translatable("gui.golem_logix.vis_condenser.status." + status).withStyle(statusColor));

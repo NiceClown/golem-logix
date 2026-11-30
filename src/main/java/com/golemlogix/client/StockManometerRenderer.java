@@ -131,8 +131,7 @@ public class StockManometerRenderer implements BlockEntityRenderer<StockManomete
         int steps = (int) Math.max(0, Math.min(3, now - be.bridgeTick));
         be.bridgeTick = now;
         int signal = be.getSignal();
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        boolean near = camera.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < TINY_SIGHT * TINY_SIGHT;
+        boolean near = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < TINY_SIGHT * TINY_SIGHT;
 
         boolean anyNear = renderBridgeDecks(be, level, pos, steps, signal, near, pose, buffers, light);
         if (anyNear) {

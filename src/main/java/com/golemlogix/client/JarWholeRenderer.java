@@ -102,8 +102,7 @@ final class JarWholeRenderer {
         float fill = Math.min(1f, Mth.lerp(partialTick, be.fillPrev, be.fill));
         float time = (level.getGameTime() % 72000L) + partialTick;
         boolean charged = be.clientSource() > 0;
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        double distance = cam.distanceToSqr(pos.getX() + width / 2.0, pos.getY() + 2.0, pos.getZ() + width / 2.0);
+        double distance = MachineParts.cameraDistSq(pose, width / 2.0f, 2.0f, width / 2.0f);
         boolean crew = distance < CREW_SIGHT * CREW_SIGHT, detail = distance < DETAIL_SIGHT * DETAIL_SIGHT;
         // ambient dimming factor for emissive tank glass
         int skyNow = Math.max(0, LightTexture.sky(light) - level.getSkyDarken());

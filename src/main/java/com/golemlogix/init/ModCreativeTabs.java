@@ -54,9 +54,11 @@ public class ModCreativeTabs {
                         if (!com.golemlogix.system.SourceHelper.hasCopperGolemMod()) {
                             output.accept(ModBlocks.CHILLED_COPPER_GOLEM.get());
                         }
-                        output.accept(ModBlocks.VIS_CONDENSER.get());
-                        output.accept(ModItems.HOLLOW_GOLEM_HEAD.get());
-                        output.accept(ModBlocks.ESSENTIA_CAULDRON.get());
+                        if (com.golemlogix.system.SourceHelper.thaumaturgeSourceEnabled()) {
+                            output.accept(ModBlocks.VIS_CONDENSER.get());
+                            output.accept(ModItems.HOLLOW_GOLEM_HEAD.get());
+                            output.accept(ModBlocks.ESSENTIA_CAULDRON.get());
+                        }
                         output.accept(ModBlocks.MANA_SATURATOR.get());
                         output.accept(ModItems.FORGE_HAMMER.get());
 

@@ -21,6 +21,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -41,7 +42,7 @@ import java.util.List;
  * Pattern Provider: holds up to 9 encoded punch cards, dispatches ingredients atomically into adjacent machines,
  * and accepts machine item/fluid returns straight back into the network.
  */
-public class PatternProviderBlockEntity extends BlockEntity {
+public class PatternProviderBlockEntity extends BlockEntity implements Clearable {
     public static final int SLOTS = 9;
     public static final int RETURN_SLOTS = 3;
     public static final int RETURN_TANKS = 3, RETURN_TANK_MB = 16_000;
@@ -198,6 +199,11 @@ public class PatternProviderBlockEntity extends BlockEntity {
 
     public OwnedContainer getReturns() {
         return returns;
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(container, returns, upgrades);
     }
 
     public IFluidHandler fluidReturns() {

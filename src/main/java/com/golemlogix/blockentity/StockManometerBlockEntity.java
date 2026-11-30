@@ -20,6 +20,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
@@ -34,7 +35,7 @@ import java.util.Set;
  * Stock Manometer: monitors network stock of one item or fluid (with optional Fuzzy Card matching) and emits a
  * redstone signal in above/below (with hysteresis), analog, or active-autocraft mode.
  */
-public class StockManometerBlockEntity extends BlockEntity {
+public class StockManometerBlockEntity extends BlockEntity implements Clearable {
     public static final int BRIDGE_AUTO = 0, BRIDGE_ON = 1, BRIDGE_OFF = 2;
     public static final int MODE_ABOVE = 0, MODE_BELOW = 1, MODE_ANALOG = 2;
     /** menuData().set indices taking whole values rather than 16-bit slots. */
@@ -68,6 +69,11 @@ public class StockManometerBlockEntity extends BlockEntity {
 
     public UpgradeContainer getUpgrades() {
         return upgrades;
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(upgrades);
     }
 
     public int getSignal() {

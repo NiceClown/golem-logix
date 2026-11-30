@@ -151,4 +151,13 @@ final class BlockEntities {
             Containers.dropContents(level, pos, container);
         }
     }
+
+    /** Clears every slot of each container without notifying listeners (used by Clearable before ship/contraption removal). */
+    static void clearContainers(Container... containers) {
+        for (Container container : containers) {
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                container.removeItemNoUpdate(i);
+            }
+        }
+    }
 }

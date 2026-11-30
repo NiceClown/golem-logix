@@ -40,7 +40,7 @@ final class BookLayout {
     /** What the book's "&l" marks: a deep copper ink in place of Minecraft's bold, which smears dense (Cyrillic) letters together. */
     static final int INK_EMPHASIS = 0xFF8E2F12;
 
-    enum Kind {TEXT, CRAFTING, IMAGE, RITUAL, BLUEPRINT, TABLE, SPOTLIGHT, CHECKLIST, TASKS}
+    enum Kind {TEXT, CRAFTING, IMAGE, RITUAL, BLUEPRINT, TABLE, SPOTLIGHT, CHECKLIST, TASKS, LINKS}
 
     record Line(FormattedCharSequence seq, int x, int y, int color) {
     }
@@ -68,6 +68,12 @@ final class BookLayout {
     }
 
     record TasksData(List<TaskRow> rows, int totalHeight) {
+    }
+
+    record LinkButton(String label, String url) {
+    }
+
+    record LinksData(List<LinkButton> buttons, int totalHeight) {
     }
 
     record View(Kind kind, JsonObject data, List<FormattedCharSequence> headingLines, List<Line> lines, int hh, Object extra) {
@@ -182,6 +188,7 @@ final class BookLayout {
                 case TABLE -> extra = buildTable(font, p);
                 case CHECKLIST -> extra = buildChecklist(p);
                 case TASKS -> extra = buildTasks(font, p);
+                case LINKS -> extra = buildLinks(p);
                 default -> {
                 }
             }
@@ -214,6 +221,7 @@ final class BookLayout {
             case "spotlight" -> Kind.SPOTLIGHT;
             case "checklist" -> Kind.CHECKLIST;
             case "tasks" -> Kind.TASKS;
+            case "links" -> Kind.LINKS;
             default -> Kind.TEXT;
         };
     }
@@ -237,6 +245,7 @@ final class BookLayout {
                 yield hh + 4 + rows * 20 + 18 + 24 + 8;
             }
             case TASKS -> hh + 4 + ((TasksData) extra).totalHeight() + 6;
+            case LINKS -> hh + 6 + ((LinksData) extra).totalHeight() + 6;
         };
     }
 
@@ -405,6 +414,20 @@ final class BookLayout {
             }
         }
         return new TasksData(out, h);
+    }
+
+    private static LinksData buildLinks(JsonObject p) {
+        List<LinkButton> out = new ArrayList<>();
+        if (p.has("links")) {
+            for (JsonElement e : p.getAsJsonArray("links")) {
+                JsonObject obj = e.getAsJsonObject();
+                if (obj.has("label") && obj.has("url")) {
+                    out.add(new LinkButton(obj.get("label").getAsString(), obj.get("url").getAsString()));
+                }
+            }
+        }
+        int totalHeight = out.isEmpty() ? 0 : out.size() * 18 + (out.size() - 1) * 4;
+        return new LinksData(out, totalHeight);
     }
 
     // ----------------------------------------------------------------- layout audit

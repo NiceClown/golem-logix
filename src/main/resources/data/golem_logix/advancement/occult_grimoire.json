@@ -1,0 +1,36 @@
+{
+  "parent": "golem_logix:root",
+  "display": {
+    "icon": {
+      "id": "golem_logix:guide_book"
+    },
+    "title": {
+      "translate": "advancements.golem_logix.occult_grimoire.title"
+    },
+    "description": {
+      "translate": "advancements.golem_logix.occult_grimoire.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_grimoire": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "golem_logix:guide_book"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_grimoire"
+    ]
+  ]
+}

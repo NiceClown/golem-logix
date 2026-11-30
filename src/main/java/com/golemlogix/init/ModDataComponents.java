@@ -33,6 +33,10 @@ public class ModDataComponents {
     public static final Supplier<DataComponentType<GlobalPos>> BOUND_CORE = COMPONENTS.registerComponentType(
             "bound_core", b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
 
+    /** Persistent UUID of the bound Atlas Core so Chronometer bindings survive contraption/ship movement. */
+    public static final Supplier<DataComponentType<UUID>> BOUND_CORE_ID = COMPONENTS.registerComponentType(
+            "bound_core_id", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
+
     /** Chronometer range tier: 0 local, 1 within the dimension, 2 interdimensional. */
     public static final Supplier<DataComponentType<Integer>> WIRELESS_TIER = COMPONENTS.registerComponentType(
             "wireless_tier", b -> b.persistent(Codec.intRange(0, 2)).networkSynchronized(ByteBufCodecs.VAR_INT));

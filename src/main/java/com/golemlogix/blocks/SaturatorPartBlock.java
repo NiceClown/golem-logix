@@ -3,6 +3,7 @@ package com.golemlogix.blocks;
 import com.golemlogix.blockentity.SaturatorPartBlockEntity;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.init.ModBlocks;
+import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
 import com.golemlogix.system.SaturatorStructure;
 import net.minecraft.core.BlockPos;
@@ -22,6 +23,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -64,6 +67,16 @@ public class SaturatorPartBlock extends Block implements EntityBlock, GolemNode 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, CELL, COOLER);
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override
@@ -155,8 +168,12 @@ public class SaturatorPartBlock extends Block implements EntityBlock, GolemNode 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
-            if (!level.isClientSide() && !SaturatorStructure.isRestoring()) {
-                SaturatorStructure.disassemble(level, controllerOf(pos, state), state.getValue(FACING), pos);
+            if (!level.isClientSide()) {
+                if (!movedByPiston && !SaturatorStructure.isRestoring()) {
+                    SaturatorStructure.disassemble(level, controllerOf(pos, state), state.getValue(FACING), pos);
+                } else if (movedByPiston) {
+                    GolemNetwork.nodesChanged(level, pos);
+                }
             }
             super.onRemove(state, level, pos, newState, movedByPiston);
         }

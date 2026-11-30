@@ -2083,7 +2083,7 @@ A copper cube with an intake and a network socket on **every** side. An import a
 
 #### Fluids
 
-Put a bucket in a stock slot and the interface keeps **the fluid itself**: a bucket = 1000 mB, up to 64 buckets. Pipes drain it from any side.
+Put a bucket in a stock slot and the interface keeps **the fluid itself**: a bucket = 1000 mB, up to 256 buckets. Pipes drain it from any side.
 
 The switch under the slot: **drop** - fluid, **square** - the buckets themselves.
 
@@ -2740,7 +2740,7 @@ It also upgrades any held tool to **netherite harvest tier** with **+1 Fortune a
 
 **Any item in the slot benefits**: swords loot more, picks mine more, and modded weapons work identically without a weapon list.
 
-*Silk Touch and Looting stay mutually exclusive: Silk Touch tools do not gain Looting.*
+*Silk Touch and Fortune stay mutually exclusive: Silk Touch tools do not gain Fortune.*
 
 *A Fortune netherite pickaxe, tempered once, digs forever.*
 
@@ -2774,3 +2774,27 @@ The range card without limits: a Cryo-Source Telegraph with it links to its part
 An outpost in the Nether or the End joins your base network through a pair of telegraphs: its buses, terminals and cabinets work as if they stood at home.
 
 One prism on either end is enough. Both telegraphs must be loaded - keep the outpost's chunks loaded if it has to work while you are away.
+
+## Community
+<!-- {"id": "community", "icon": "minecraft:writable_book", "color": "38d9d6"} -->
+> feedback & ideas
+
+### Feedback & Balance
+<!-- {"id": "community_feedback", "icon": "minecraft:writable_book", "x": 0, "y": 0, "gold": true} -->
+
+#### Feedback & Balance
+
+Golem Logix grows from player feedback. If something feels clunky, unbalanced, or unclear - tell us. Honest criticism helps most.
+
+One player's comment brought full **Thaumaturge** support (Vis Condenser, Cryo-Cauldron, and altar stability) in about **48 hours**.
+
+Spotted lag? Run **/golemlogix_buses** (OP) and send us the numbers.
+
+#### Discord & GitHub
+<!-- {"type": "links", "links": [{"label": "Open Discord", "url": "https://discord.gg/qJ8fvNzFkA"}, {"label": "Open GitHub Issues", "url": "https://github.com/NiceClown/golem-logix/issues"}]} -->
+
+- **Discord** - ideas, balance talk, screenshots, and quick help.
+
+- **GitHub Issues** - bug reports, crash logs, and TPS numbers.
+
+*Every message is read. Your idea could be next.*

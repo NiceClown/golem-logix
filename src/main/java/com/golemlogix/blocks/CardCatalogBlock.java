@@ -4,6 +4,7 @@ import com.golemlogix.blockentity.CardCatalogBlockEntity;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.menu.CardCatalogMenu;
 import com.golemlogix.system.CatalogStructure;
+import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -128,11 +129,15 @@ public class CardCatalogBlock extends HorizontalDirectionalBlock implements Enti
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
             if (!level.isClientSide()) {
-                if (state.getValue(FORMED)) {
-                    CatalogStructure.disassemble(level, pos, state.getValue(FACING), pos);
-                }
-                if (level.getBlockEntity(pos) instanceof CardCatalogBlockEntity be) {
-                    be.dropContents();
+                if (!isMoving) {
+                    if (state.getValue(FORMED)) {
+                        CatalogStructure.disassemble(level, pos, state.getValue(FACING), pos);
+                    }
+                    if (level.getBlockEntity(pos) instanceof CardCatalogBlockEntity be) {
+                        be.dropContents();
+                    }
+                } else {
+                    GolemNetwork.nodesChanged(level, pos);
                 }
             }
             super.onRemove(state, level, pos, newState, isMoving);
