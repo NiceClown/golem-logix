@@ -25,7 +25,7 @@ Golem Logix gives you a full logistics network:
 - **Buses & automation:** import, export, periscope storage, Mason's Formation, Hewer's Annihilation, and Golem Interfaces.
 - **Terminals:** analog CRT terminals, crafting terminals, and wireless Portable Chronometers.
 - **Autocrafting:** punch-card patterns, Cryo-Calculators, Cryo-Mainframes, Order Ledgers, and Recipe Monitors.
-- **Source, Cryo-Distillation, Thaumaturge, Occultism & Standalone Cryo-Pump:** always powered by Source, with strongly recommended magic integrations for **Ars Nouveau** Source jars, **Neo Vitae** blood distilled into Cryo-Source Jars, Giga Jars, and Antigravity Reactors, **Thaumaturge** chunk Vis & Essentia condensed via the **Vis Condenser** and **Essentia Cryo-Cauldron** (with full item aspects, Crucible recipes, and Infusion Altar stabilization), and **Occultism** bound spirits in the **Prometheus Cage**, **Ouija Spirit Board** automation, and deduplicated Dimensional Storage / Wormhole Periscopes. Zero third-party mods are required: if no magic Source mod is installed, the built-in **Cryo-Pump** keeps your network running standalone.
+- **Source power:** runs on Source, with full integrations for **Ars Nouveau**, **Thaumaturge**, **Occultism**, and **Neo Vitae**. No other mod is required: the built-in **Cryo-Pump** powers your network standalone.
 
 Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, violet runes, nixie counters, and animated golems everywhere.
 
@@ -179,32 +179,35 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ### Occultism Integration
 
-- **Prometheus Cage & Spirit Gems:** a 1×2 frosted glass prison powered by four bound Spirit Gem tiers (`Foliot` 20/s, `Djinni` 50/s, `Afrit` 120/s, `Marid` 250/s; `100` Source per durability) bound via Occultism Craft Pentacle rituals. Features Active and Queue gem slots with seamless same-tick rollover on shatter, up to `28` Compressed Co-Processors scaling both output and durability drain, Unbreaking support (Mending and anvil repair blocked), and two copper golem guards channeling Cryo-Source into adjacent jars and networked Giga Jars / Reactors.
-- **Ouija Spirit Board & Cryo-Shackles:** a 1×1 ritual table tended by two goggled copper golems and a snow golem guiding a glowing planchette through blue Spirit Fire. Automates all Occultism `spirit_fire` recipes and three **Cryo-Shackles** (`Djinni`, `Afrit`, `Marid`) using an Igniter (`1` durability = `16` crafts), `Demon's Dream Fruit`, and `200` Source (`5 s` base, `1 s` with `4` Compressed Co-Processors), with Redstone control, built-in Auto-Output, JEI recipes, and Jade tooltips.
-- **Dimensional Storage Actuator & Stable Wormhole Periscopes:** attach Periscope Storage Buses to Actuators or Stable Wormholes (even across dimensions) with full deep-stack (`>64`) support and automatic shared-vault deduplication so items are never double-counted.
+- **Prometheus Cage & Spirit Gems:** a 1×2 frosted glass cage tended by two copper golem guards, powered by four Spirit Gem tiers bound in Occultism Craft Pentacle rituals (`Foliot` 20/s, `Djinni` 50/s, `Afrit` 120/s, `Marid` 250/s; `100` Source per durability). Supports an Active and Queue slot for seamless rollover on shatter, up to `28` Compressed Co-Processors scaling output and wear proportionally, Unbreaking (Mending and anvil repair blocked), and Source output into adjacent Cryo-Source Jars or directly through Frost Pipes into networked jars and reactors.
+- **Ouija Spirit Board & Cryo-Shackles:** a 1×1 ritual table where two goggled copper golems and a snow golem guide a planchette across blue Spirit Fire. Automates all Occultism Spirit Fire recipes plus three **Cryo-Shackles** (`Djinni`, `Afrit`, `Marid`) using `1` Demon's Dream Fruit per `16` crafts, an igniter (spending `1` durability per craft, respecting Unbreaking), and `200` Source from an adjacent Cryo-Source Jar or Frost Pipe network (`5 s` base, down to `1 s` with `4` Compressed Co-Processors). Includes built-in Auto-Output, Redstone control, JEI recipes, and Jade tooltips.
+
+![Ouija Spirit Board](https://media.forgecdn.net/attachments/description/1735911/description_174c89fe-37e2-4ea3-810d-a4dbcb39421c.gif)
+
+- **Dimensional Storage & Stable Wormhole Periscopes:** Periscope Storage Buses connect to Dimensional Storage Actuators and linked Stable Wormholes (including across dimensions) with full deep-stack (`>64`) support and automatic shared-vault deduplication so items are never double-counted.
 
 ### Mod Integrations & Guide Book
 
-- **Strongly Recommended Magic Power Integrations (not required):** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron Salis Mundus ritual, Mana Saturator & Ethical Crucible recipes, Infusion Altar stabilization, Cryo-Source Jars, and full item aspects), **Occultism** (Prometheus Cage Spirit Gem Source generation, Ouija Spirit Board Spirit Fire & Cryo-Shackle automation, and deduplicated Dimensional Storage Actuator / Stable Wormhole Periscopes), **Neo Vitae** (*Essentia Vitae* blood cryo-distillation via the Cryo-Distillation Tower), and **Ars Nouveau** (Source jars, Dispel rituals, Saturator Source Gems, and Blue Ice imbuement on 1.21.1; built-in and activates automatically once ported to 26.1.2). None are required: without any magic Source mod installed, Golem Logix still works completely standalone via the built-in **Cryo-Pump**, though pairing it with at least one magic mod gives the full intended occult-logistics progression.
-- **Strongly Recommended on 1.21.1 (not required):** **Copper Age Backport** `0.1.5+` adds real copper golems & statues (vanilla on 26.1.2); without it, the built-in **Chilled Copper Golem** fallback handles Copper Matrices automatically.
-- **Optional Integrations:** **Create** (Mixer, Press, and Sequential Assembly recipes on 1.21.1; built-in for 26.1.2 once ported), **Curios** (dedicated Portable Chronometer slot), **JEI** (EMI + JEI also works on 1.21.1), and **Jade**.
+- **Recommended Magic Mods (optional):** **Occultism** (Prometheus Cage, Ouija Spirit Board, and Dimensional Storage Periscopes), **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron, Infusion stabilization, and item aspects), **Neo Vitae** (blood cryo-distillation), and **Ars Nouveau** (Source jars, rituals, and imbuement on 1.21.1; activates automatically once ported to 26.1.2). None are required: without a magic mod, the built-in **Cryo-Pump** powers your network standalone.
+- **Recommended on 1.21.1 (optional):** **Copper Age Backport** `0.1.5+` adds real copper golems and statues (vanilla on 26.1.2); without it, the built-in **Chilled Copper Golem** statue handles Copper Matrices automatically.
+- **Other Optional Mods:** **Create** (Mixer, Press, and Sequential Assembly recipes on 1.21.1; activates automatically once ported to 26.1.2), **Curios** (Portable Chronometer slot), **JEI** (EMI + JEI also works on 1.21.1), and **Jade**.
 - **Occult Grimoire of Logistics:** built-in illustrated, searchable research map with multiblock checklists and ghost projections in **English and Russian**.
 
 ## Requirements
 
-Zero third-party mod dependencies are required on either Minecraft version.
+No third-party mods are required on either Minecraft version.
 
 ### Minecraft 1.21.1
 
-- **Required:** Minecraft `1.21.1`, NeoForge `21.1.x`, Java `21` (no required third-party mods).
-- **Strongly Recommended (not required):** at least one magic power mod (**Ars Nouveau**, **Thaumaturge**, **Occultism**, or **Neo Vitae**) AND **Copper Age Backport** `0.1.5+` (for real copper golems & statues). Without Copper Age Backport, the built-in **Chilled Copper Golem** fallback handles Copper Matrices automatically, and without any magic mod the built-in **Cryo-Pump** provides standalone Source, though installing them gives the full intended occult-logistics progression.
-- **Optional:** **Create** (Mixer, Press, and Sequential Assembly recipes), **Curios** (dedicated Portable Chronometer slot), **JEI** (EMI + JEI also works on 1.21.1), **Jade**.
+- **Required:** Minecraft `1.21.1`, NeoForge `21.1.x`, Java `21`.
+- **Recommended (optional):** at least one magic power mod (**Occultism**, **Ars Nouveau**, **Thaumaturge**, or **Neo Vitae**) and **Copper Age Backport** `0.1.5+` (for copper golems and statues). Without them, the built-in **Cryo-Pump** and **Chilled Copper Golem** keep everything playable standalone.
+- **Optional:** **Create**, **Curios**, **JEI** (EMI + JEI also works), **Jade**.
 
 ### Minecraft 26.1.2
 
-- **Required:** Minecraft `26.1.2`, NeoForge `26.1.2.x`, Java `25` (no required third-party mods; copper golems & statues are vanilla on 26.1.2).
-- **Strongly Recommended (not required; pick at least one magic power mod):** **Thaumaturge** (Vis Condenser, Essentia Cryo-Cauldron Salis Mundus ritual, Mana Saturator & Ethical Crucible recipes, Infusion Altar stabilization, and full item aspects), **Occultism** (Prometheus Cage Spirit Gem generator, Ouija Spirit Board automation, and deduplicated Dimensional Storage / Stable Wormhole Periscopes), or **Neo Vitae** (*Essentia Vitae* blood cryo-distillation). Without any of them, Golem Logix still works completely standalone via the built-in **Cryo-Pump**, but pairing it with a magic mod gives the full intended occult-logistics progression.
-- **Optional:** **Curios** (dedicated Portable Chronometer slot), **JEI**, **Jade**. *(Create and Ars Nouveau integrations are already built in and activate automatically once those mods are ported to 26.1.2.)*
+- **Required:** Minecraft `26.1.2`, NeoForge `26.1.2.x`, Java `25` (copper golems and statues are vanilla on 26.1.2).
+- **Recommended (optional):** at least one magic power mod (**Occultism**, **Thaumaturge**, or **Neo Vitae**). Without them, the built-in **Cryo-Pump** powers your network standalone.
+- **Optional:** **Curios**, **JEI**, **Jade**. *(Create and Ars Nouveau integrations are built in and activate automatically once ported to 26.1.2.)*
 
 Install on both client and server.
 
