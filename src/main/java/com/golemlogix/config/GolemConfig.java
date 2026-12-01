@@ -86,7 +86,7 @@ public final class GolemConfig {
     public static final ModConfigSpec.DoubleValue PROMETHEUS_COPROCESSOR_MULTIPLIER;
     public static final ModConfigSpec.IntValue OUIJA_BASE_TICKS;
     public static final ModConfigSpec.IntValue OUIJA_SOURCE_PER_CRAFT;
-    public static final ModConfigSpec.IntValue OUIJA_RECIPES_PER_IGNITER_USE;
+    public static final ModConfigSpec.IntValue OUIJA_RECIPES_PER_CATALYST;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -294,8 +294,8 @@ public final class GolemConfig {
                 .defineInRange("ouijaBaseTicks", 100, 1, 72000);
         OUIJA_SOURCE_PER_CRAFT = b.comment("Cryo-Source consumed per Spirit Fire craft in the Spirit-Fire Ouija Crucible.")
                 .defineInRange("ouijaSourcePerCraft", 200, 0, 100000);
-        OUIJA_RECIPES_PER_IGNITER_USE = b.comment("Spirit Fire crafts performed per 1 durability of the Eternal Soul Igniter.")
-                .defineInRange("ouijaRecipesPerIgniterUse", 16, 1, 1024);
+        OUIJA_RECIPES_PER_CATALYST = b.comment("Spirit Fire crafts charged into the fire bar per 1 Demon's Dream Fruit.")
+                .defineInRange("ouijaRecipesPerCatalyst", 16, 1, 1024);
         b.pop();
 
         SPEC = b.build();

@@ -9,11 +9,13 @@ import com.golemlogix.blockentity.TelegraphBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.OuijaBoardBlock;
 import com.golemlogix.blocks.PrometheusCageBlock;
+import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.blocks.TelegraphBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.integration.occultism.OccultismCompat;
+import com.golemlogix.items.PipePlugItem;
 import com.golemlogix.items.SpiritGemItem;
 import com.golemlogix.recipe.SourceProviderCondition;
 import com.golemlogix.system.GolemNetwork;
@@ -394,9 +396,11 @@ public final class OccultismGameTests {
         // 2. Drive exact 100-tick base craft synchronously:
         ouija.serverTick();
         helper.assertTrue(ouija.fireCharges() == 16 && ouija.progress() == 1,
-                "tick 1 reloads 16 Fire Bar charges and sets progress=1, got fire=" + ouija.fireCharges() + ", prog=" + ouija.progress());
-        helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 1,
-                "reloading 16 charges consumed 1 Flint & Steel durability");
+                "tick 1 consumes 1 datura -> 16 Fire Bar charges and sets progress=1, got fire=" + ouija.fireCharges() + ", prog=" + ouija.progress());
+        helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_CATALYST).getCount() == 5,
+                "reloading 16 charges consumed 1 datura (5 remain)");
+        helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 0,
+                "tick 1 igniter durability stays 0 until craft completes");
 
         for (int t = 2; t < 100; t++) {
             ouija.serverTick();
@@ -410,8 +414,10 @@ public final class OccultismGameTests {
         helper.assertTrue(out1.is(otherstone) && out1.getCount() == 1,
                 "tick 100 produces 1x occultism:otherstone, got " + out1);
         helper.assertTrue(ouija.fireCharges() == 15, "15 Fire Bar charges remain after 1st craft, got " + ouija.fireCharges());
+        helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 1,
+                "completing 1st craft consumed 1 Flint & Steel durability");
         helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_CATALYST).getCount() == 5,
-                "1 datura consumed (5 remain)");
+                "still 5 datura left after 1st craft");
         helper.assertTrue(jar.available() == 1800,
                 "200 Source drained from jar (1800 remain), got " + jar.available());
 
@@ -420,20 +426,21 @@ public final class OccultismGameTests {
         helper.assertTrue(pulledOut.is(otherstone) && pulledOut.getCount() == 1,
                 "extract from output slot 3 succeeds");
 
-        // 3. Add 4 Compressed Co-Processors -> 20 ticks per craft + verify all 3 Cryo-Shackle recipes
+        // 3. Add 4 Compressed Co-Processors -> 20 ticks per craft + crafts continue with empty catalyst while fireCharges > 0
         for (int s = 0; s < 4; s++) {
             ouija.getUpgrades().setItem(s, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get()));
         }
         helper.assertTrue(ouija.ticksPerCraft() == 20, "4 Compressed Co-Processors speed up Ouija to 20 ticks");
 
+        ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_CATALYST, ItemStack.EMPTY);
         for (int t = 0; t < 20; t++) {
             ouija.serverTick();
         }
         helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_OUTPUT).is(otherstone),
-                "2nd andesite finished in 20 ticks");
-        helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 1
+                "2nd andesite finished in 20 ticks with empty catalyst while fireCharges > 0");
+        helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 2
                         && ouija.fireCharges() == 14,
-                "2nd craft used Fire Bar charge without consuming igniter durability");
+                "2nd craft consumed 1 igniter durability (dmg=2) and 1 Fire Bar charge (14 remain)");
         ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
 
         // Test all 3 Cryo-Shackle recipes in 20 ticks each
@@ -444,6 +451,7 @@ public final class OccultismGameTests {
         );
         int expectedSource = 1600;
         int expectedCharges = 14;
+        int expectedDmg = 2;
         for (Item[] pair : shacklePairs) {
             ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_INPUT, new ItemStack(pair[0]));
             for (int t = 0; t < 20; t++) {
@@ -454,12 +462,15 @@ public final class OccultismGameTests {
                     "Ouija Cryo-Shackle recipe " + pair[0] + " -> " + pair[1] + ", got " + shackleOut);
             expectedSource -= 200;
             expectedCharges--;
-            helper.assertTrue(jar.available() == expectedSource && ouija.fireCharges() == expectedCharges,
-                    "each shackle craft drains 200 Source & 1 Fire Bar charge");
+            expectedDmg++;
+            helper.assertTrue(jar.available() == expectedSource
+                            && ouija.fireCharges() == expectedCharges
+                            && ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == expectedDmg,
+                    "each shackle craft drains 200 Source, 1 Fire Bar charge & 1 igniter durability");
             ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
         }
 
-        // Verify Fire Bar reloads again on 17th craft (after draining remaining 11 charges)
+        // Verify Fire Bar reloads again on 17th craft using 2nd datura (after draining remaining 11 charges)
         ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_CATALYST, new ItemStack(datura, 16));
         ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_INPUT, new ItemStack(Items.ANDESITE, 16));
         jar.fill(4000, false);
@@ -470,12 +481,14 @@ public final class OccultismGameTests {
             ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
         }
         helper.assertTrue(ouija.fireCharges() == 0
-                        && ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 1,
-                "after 16 crafts, fireCharges=0 and igniter damage still 1");
+                        && ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_CATALYST).getCount() == 16
+                        && ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 16,
+                "after 16 crafts, fireCharges=0, datura still 16, and igniter damage=16");
         ouija.serverTick(); // 17th craft tick 1 triggers reload
         helper.assertTrue(ouija.fireCharges() == 16
-                        && ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 2,
-                "17th craft reloads 16 charges and consumes 2nd igniter durability");
+                        && ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_CATALYST).getCount() == 15
+                        && ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_IGNITER).getDamageValue() == 16,
+                "17th craft reloads 16 charges from 2nd datura (15 remain)");
 
         helper.succeed();
     }
@@ -794,6 +807,123 @@ public final class OccultismGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    /**
+     * Unbreaking III on Flint & Steel + Snow Pipe network Source drain (Ouija) & push (Prometheus Cage)
+     * with Link.DEVICE sleeve attachment and pipe-plug isolation.
+     */
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void occultism_ouijaUnbreakingAndPipeSourceFlow(GameTestHelper helper) {
+        if (!OccultismCompat.isLoaded()) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        SnowPipeBlock pipeBlock = (SnowPipeBlock) ModBlocks.BASIC_SNOW_PIPE.get();
+
+        // 1. Ouija Board (west) -> 3 Snow Pipes -> Cryo-Source Jar (east), NO adjacent jar next to Ouija
+        BlockPos ouijaPos = new BlockPos(2, 1, 4);
+        BlockPos p1 = new BlockPos(3, 1, 4);
+        BlockPos p2 = new BlockPos(4, 1, 4);
+        BlockPos p3 = new BlockPos(5, 1, 4);
+        BlockPos ouijaJarPos = new BlockPos(6, 1, 4);
+
+        OuijaBoardBlock.place(level, helper.absolutePos(ouijaPos), Direction.SOUTH, ModBlocks.OUIJA_BOARD.get());
+        CryoJarBlock.place(level, helper.absolutePos(ouijaJarPos), Direction.SOUTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        for (BlockPos rel : List.of(p1, p2, p3)) {
+            BlockPos abs = helper.absolutePos(rel);
+            level.setBlock(abs, pipeBlock.relink(pipeBlock.defaultBlockState(), level, abs), 3);
+        }
+
+        helper.assertTrue(SnowPipeBlock.link(level.getBlockState(helper.absolutePos(p1)), Direction.WEST) == SnowPipeBlock.Link.DEVICE,
+                "Snow Pipe connects to Ouija Board with Link.DEVICE collar");
+        helper.assertTrue(SnowPipeBlock.link(level.getBlockState(helper.absolutePos(p3)), Direction.EAST) == SnowPipeBlock.Link.DEVICE,
+                "Snow Pipe connects to remote Cryo Jar with Link.DEVICE collar");
+
+        OuijaBoardBlockEntity ouija = be(helper, ouijaPos, OuijaBoardBlockEntity.class);
+        CryoJarBlockEntity ouijaJar = be(helper, ouijaJarPos, CryoJarBlockEntity.class);
+        ouijaJar.fill(6000, false);
+        for (int s = 0; s < 4; s++) {
+            ouija.getUpgrades().setItem(s, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get()));
+        }
+
+        Item datura = occultismItem("datura");
+        Item otherstone = occultismItem("otherstone");
+        ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_CATALYST, new ItemStack(datura, 4));
+        ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_INPUT, new ItemStack(Items.ANDESITE, 30));
+
+        // Missing igniter blocks start -> STATUS_NO_IGNITER
+        ouija.serverTick();
+        helper.assertTrue(ouija.status() == OuijaBoardBlockEntity.STATUS_NO_IGNITER && ouija.progress() == 0,
+                "missing igniter sets STATUS_NO_IGNITER, got " + ouija.status());
+
+        // Unbreaking III on Flint & Steel saves durability across 24 crafts while draining Source via Snow Pipes
+        var enchLookup = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        Holder<Enchantment> unbreaking = enchLookup.getOrThrow(Enchantments.UNBREAKING);
+        ItemStack unbFlint = new ItemStack(Items.FLINT_AND_STEEL);
+        unbFlint.enchant(unbreaking, 3);
+        ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_IGNITER, unbFlint);
+
+        for (int craft = 0; craft < 24; craft++) {
+            for (int t = 0; t < 20; t++) {
+                ouija.serverTick();
+            }
+            helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_OUTPUT).is(otherstone),
+                    "pipe-fed Ouija craft #" + (craft + 1) + " produced otherstone");
+            ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+        }
+        helper.assertTrue(ouijaJar.available() == 1200,
+                "24 crafts drained 4800 Source via Snow Pipes (1200 remain), got " + ouijaJar.available());
+        helper.assertTrue(unbFlint.getDamageValue() < 24,
+                "Unbreaking III must save Flint & Steel durability across 24 crafts (<24), got " + unbFlint.getDamageValue());
+
+        // Plugging pipe blocks Ouija's pipe drain
+        ouijaJar.fill(1000, false); // 2200
+        PipePlugItem.toggle(level, helper.absolutePos(p1), Direction.EAST, true);
+        for (int t = 0; t < 20; t++) {
+            ouija.serverTick();
+        }
+        helper.assertTrue(ouijaJar.available() == 2200 && ouija.status() == OuijaBoardBlockEntity.STATUS_NO_SOURCE,
+                "plugged Snow Pipe blocks Ouija pipe Source drain, jar=" + ouijaJar.available() + ", status=" + ouija.status());
+
+        // 2. Prometheus Cage (west) -> 3 Snow Pipes -> single Cryo-Source Jar (east), NO adjacent jar next to Cage
+        BlockPos cagePos = new BlockPos(2, 1, 7);
+        BlockPos cp1 = new BlockPos(3, 1, 7);
+        BlockPos cp2 = new BlockPos(4, 1, 7);
+        BlockPos cp3 = new BlockPos(5, 1, 7);
+        BlockPos cageJarPos = new BlockPos(6, 1, 7);
+
+        PrometheusCageBlock.place(level, helper.absolutePos(cagePos), Direction.SOUTH, ModBlocks.PROMETHEUS_CAGE.get());
+        CryoJarBlock.place(level, helper.absolutePos(cageJarPos), Direction.SOUTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        for (BlockPos rel : List.of(cp1, cp2, cp3)) {
+            BlockPos abs = helper.absolutePos(rel);
+            level.setBlock(abs, pipeBlock.relink(pipeBlock.defaultBlockState(), level, abs), 3);
+        }
+
+        helper.assertTrue(SnowPipeBlock.link(level.getBlockState(helper.absolutePos(cp1)), Direction.WEST) == SnowPipeBlock.Link.DEVICE,
+                "Snow Pipe connects to Prometheus Cage with Link.DEVICE collar");
+
+        PrometheusCageBlockEntity cage = be(helper, cagePos, PrometheusCageBlockEntity.class);
+        CryoJarBlockEntity cageJar = be(helper, cageJarPos, CryoJarBlockEntity.class);
+        cage.getGems().setItem(PrometheusCageBlockEntity.SLOT_ACTIVE, new ItemStack(ModItems.AFRIT_SPIRIT_GEM.get()));
+
+        for (int t = 0; t < 20; t++) { // 1 second of Afrit = 120 Source
+            cage.serverTick();
+        }
+        helper.assertTrue(cageJar.available() == 120,
+                "Prometheus Cage pushes 120 Source/s through 3 Snow Pipes to remote Cryo Jar, got " + cageJar.available());
+
+        // Plugging pipe blocks Prometheus Cage push
+        PipePlugItem.toggle(level, helper.absolutePos(cp1), Direction.EAST, true);
+        for (int t = 0; t < 20; t++) {
+            cage.serverTick();
+        }
+        helper.assertTrue(cageJar.available() == 120,
+                "plugged Snow Pipe blocks Prometheus Cage pipe Source push, got " + cageJar.available());
+
+        helper.succeed();
     }
 
     /**

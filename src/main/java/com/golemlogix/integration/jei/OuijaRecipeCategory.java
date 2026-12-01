@@ -103,11 +103,11 @@ public class OuijaRecipeCategory implements IRecipeCategory<OuijaRecipeCategory.
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, Recipe recipe, IFocusGroup focuses) {
-        int chargesPerUse = GolemConfig.SPEC.isLoaded() ? GolemConfig.OUIJA_RECIPES_PER_IGNITER_USE.get() : 16;
+        int chargesPerCatalyst = GolemConfig.SPEC.isLoaded() ? GolemConfig.OUIJA_RECIPES_PER_CATALYST.get() : 16;
         builder.addSlot(RecipeIngredientRole.RENDER_ONLY, IGNITER_X + 1, SLOT_Y + 1)
                 .addItemStack(new ItemStack(Items.FLINT_AND_STEEL))
                 .addRichTooltipCallback((view, tip) -> tip.add(
-                        Component.translatable("jei.golem_logix.ouija_board.igniter_tip", chargesPerUse)
+                        Component.translatable("jei.golem_logix.ouija_board.igniter_tip")
                                 .withStyle(ChatFormatting.AQUA)));
 
         ItemStack datura = daturaStack();
@@ -115,7 +115,7 @@ public class OuijaRecipeCategory implements IRecipeCategory<OuijaRecipeCategory.
             builder.addSlot(RecipeIngredientRole.INPUT, CATALYST_X + 1, SLOT_Y + 1)
                     .addItemStack(datura)
                     .addRichTooltipCallback((view, tip) -> tip.add(
-                            Component.translatable("jei.golem_logix.ouija_board.catalyst_tip")
+                            Component.translatable("jei.golem_logix.ouija_board.catalyst_tip", chargesPerCatalyst)
                                     .withStyle(ChatFormatting.LIGHT_PURPLE)));
         }
 
