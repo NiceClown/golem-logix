@@ -275,9 +275,11 @@ public class SnowPipeBlock extends Block implements RemovalAware, GolemNode, Ent
         if (neighborState.getBlock() instanceof EternalFrostResonatorBlock) {
             return Link.DEVICE;
         }
-        // Source jars are not nodes either, but the network draws Source from them through the pipe: it docks onto them
+        // Source jars & Source machines are not nodes either, but Snow Pipes dock onto them to carry Source
         if (neighborState.getBlock() instanceof CryoJarBlock || neighborState.getBlock() instanceof CreativeSourceJarBlock
-                || neighborState.getBlock() instanceof CryoDiodeBlock) {
+                || neighborState.getBlock() instanceof CryoDiodeBlock
+                || neighborState.getBlock() instanceof OuijaBoardBlock
+                || neighborState.getBlock() instanceof PrometheusCageBlock) {
             return Link.DEVICE;
         }
         if (neighborState.getBlock() instanceof SnowPipeBlock other) {
