@@ -264,7 +264,7 @@ public class OuijaBoardBlockEntity extends BlockEntity implements Clearable {
     }
 
     public int maxFireCharges() {
-        return GolemConfig.OUIJA_RECIPES_PER_IGNITER_USE.get();
+        return GolemConfig.OUIJA_RECIPES_PER_CATALYST.get();
     }
 
     public boolean sourceShortage() {
@@ -370,20 +370,20 @@ public class OuijaBoardBlockEntity extends BlockEntity implements Clearable {
             return;
         }
 
-        ItemStack catalyst = inventory.getItem(SLOT_CATALYST);
-        if (catalyst.isEmpty() || !isCatalyst(catalyst)) {
-            progress = 0;
-            sourceShortage = false;
-            redstoneDisabled = false;
-            setStatus(STATUS_NO_CATALYST, false);
-            return;
-        }
-
-        if (fireCharges <= 0 && !isIgniter(inventory.getItem(SLOT_IGNITER))) {
+        ItemStack igniter = inventory.getItem(SLOT_IGNITER);
+        if (igniter.isEmpty() || !isIgniter(igniter)) {
             progress = 0;
             sourceShortage = false;
             redstoneDisabled = false;
             setStatus(STATUS_NO_IGNITER, false);
+            return;
+        }
+
+        if (fireCharges <= 0 && !isCatalyst(inventory.getItem(SLOT_CATALYST))) {
+            progress = 0;
+            sourceShortage = false;
+            redstoneDisabled = false;
+            setStatus(STATUS_NO_CATALYST, false);
             return;
         }
 
@@ -400,7 +400,7 @@ public class OuijaBoardBlockEntity extends BlockEntity implements Clearable {
 
         int cost = SourceHelper.sourceRequired() ? GolemConfig.OUIJA_SOURCE_PER_CRAFT.get() : 0;
         if (sourceBuffer < cost) {
-            int pulled = SourceHelper.drainAround(level, List.of(worldPosition), cost - sourceBuffer);
+            int pulled = SourceHelper.drainAroundAndNetworks(level, List.of(worldPosition), cost - sourceBuffer);
             if (pulled > 0) {
                 sourceBuffer += pulled;
                 setChanged();
@@ -415,10 +415,13 @@ public class OuijaBoardBlockEntity extends BlockEntity implements Clearable {
 
         if (progress == 0) {
             if (fireCharges <= 0) {
-                if (!consumeIgniterDurability()) {
-                    setStatus(STATUS_NO_IGNITER, false);
+                ItemStack catalyst = inventory.getItem(SLOT_CATALYST);
+                if (!isCatalyst(catalyst)) {
+                    setStatus(STATUS_NO_CATALYST, false);
                     return;
                 }
+                catalyst.shrink(1);
+                inventory.setChanged();
                 fireCharges = maxFire;
             }
             redstone.allows(hasRedstone, powered, true);
@@ -432,7 +435,7 @@ public class OuijaBoardBlockEntity extends BlockEntity implements Clearable {
             sourceBuffer = Math.max(0, sourceBuffer - cost);
             fireCharges = Math.max(0, fireCharges - 1);
             input.shrink(1);
-            catalyst.shrink(1);
+            consumeIgniterDurability();
             insertOutput(result);
             inventory.setChanged();
             playCraftEffects();

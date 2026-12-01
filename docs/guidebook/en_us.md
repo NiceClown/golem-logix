@@ -247,11 +247,11 @@ The workshop left no names. Only its rules remain: do not cripple a golem withou
 
 #### Standalone Cryo-Source
 
-Active **only when no magic Source mod** (Ars Nouveau, Neo Vitae, Thaumaturge, Occultism) is installed; disabled otherwise.
+Active **only without magic Source mods** (Ars Nouveau, Neo Vitae, Thaumaturge, Occultism); off otherwise.
 
-Point its **rear intake** at water: a 1x3 or 2x2 infinite pool fills its 8 000 mB tank (pipes and buckets also work).
+Aim its **rear intake** at a 1x3 or 2x2 pool to fill its 8 000 mB tank (pipes or buckets also work).
 
-Uses **10 mB** water per Source, pouring up to **20 Source/s** into adjacent jars and networked Giga Jars or Reactors. Redstone pauses it.
+Uses **10 mB** water per Source (up to **20/s**). Place a **Cryo-Source Jar** beside it or link jars via pipes (pauses without a jar; Redstone pauses).
 
 #### Frost catalysts
 <!-- {"type": "table", "widths": [84, 64]} -->
@@ -363,7 +363,7 @@ A lone jar does not do this: a tower fills it only by standing against it.
 
 The **Vis Condenser** is the early Thaumaturge bridge into Golem Logix. Standing two blocks tall, its goggled copper golem sweeps a Vis antenna beneath spinning armillary rings, combing raw Vis out of the chunk aura into **Cryo-Source**.
 
-Every second it draws **6 Vis** from the chunk and condenses **15 Source**, pouring into adjacent Cryo-Source Jars (or Ars Nouveau jars) and any Giga Jar or Reactor on the network.
+Every second it draws **6 Vis** into **15 Source**. Place a **Cryo-Source Jar** (or Ars Nouveau jar) right against either block, or link jars, Giga Jars, or Reactors via network pipes (without a jar it waits).
 
 *Watch the brass manometer on the plinth: its needle tracks the chunk's Vis against its base level.*
 
@@ -410,7 +410,7 @@ Connect Thaumaturge Essentia tubes to the lower block's side nozzles (facing the
 
 - **Right nozzle**: pulls only Gelum (holds up to 64). Wrong aspects are ignored; right-clicking with filled **Essentia Phials** tops up either side too.
 
-Over ice, the Archmage brews **1 Auram + 2 Gelum** every 4 seconds into **160 Source** (**40 Source/s**) with no Flux, pouring into adjacent jars and networked Giga Jars or Reactors.
+Over ice, the Archmage brews **1 Auram + 2 Gelum** every 4 s into **160 Source** (**40 Source/s**) with no Flux. Place a **Cryo-Source Jar** (or Ars Nouveau jar) right beside it, or connect jars, Giga Jars, or Reactors by network pipes (without room in a jar it waits).
 
 Up to **28 Compressed Co-Processors** fit in its upgrade slot (+20 Source/s each, up to **600 Source/s**).
 
@@ -2828,11 +2828,11 @@ Behind frosted bars, the **Prometheus Cage** traps a bound spirit while two copp
 
 Its Foliot ritual costs no Source - your doorway to Occultism power.
 
-#### Active gem, backup & pace
+#### Active gem, jar & pace
 
-- **Active slot**: draws down the trapped spirit to fill adjacent jars and any Giga Jar or Reactor on the network.
+Place a **Cryo-Source Jar** (or Ars Nouveau jar) right next to the cage, or connect jars, Giga Jars, or Reactors with **Snow Pipes**: the cage holds no Source itself and pauses without a jar.
 
-- **Queue slot**: holds a spare gem ready and steps in the very instant the first shatters, with no gap in power; pipes cannot pull the active gem early.
+- **Active & queue slots**: the active gem produces Source; the spare in the queue replaces it the instant it shatters, with no gap in power (pipes cannot pull the active gem early).
 
 - **Co-Processors**: urge the guards on, boosting both Source flow and gem wear together (+100% each by default).
 
@@ -2873,16 +2873,16 @@ Active even with Spirit Gems off.
 
 #### Fire, fruit and pace
 
-- **Igniter slot**: takes **Flint & Steel** or any lighter; each spark wears 1 durability for 16 crafts.
+- **Igniter**: **Flint & Steel** (or another lighter) loses 1 durability per craft (Unbreaking applies).
 
-- **Catalyst slot**: burns 1 **Demon's Dream Fruit** per craft.
+- **Catalyst**: 1 **Demon's Dream Fruit** charges the Spirit-Fire bar for 16 crafts.
 
-- **Source & pace**: spends 200 Source over 5 s (1 s with 4 Co-Processors). Finished items **auto-output** to an adjacent Pattern Provider or chest (toggle on the left); a **Redstone Module** pauses work.
+- **Source & output**: pulls 200 Source from a nearby jar or Snow Pipes in 5 s (1 s with 4 Co-Processors). Auto-outputs to a Pattern Provider or chest; **Redstone** pauses.
 
 #### Cryo-Shackle recipes
 <!-- {"type": "ritual", "station": "golem_logix:ouija_board", "rows": [{"inputs": ["golem_logix:flattened_cryo_substrate"], "outputs": ["golem_logix:djinni_cryo_shackle"]}, {"inputs": ["golem_logix:aether_resonance_core"], "outputs": ["golem_logix:afrit_cryo_shackle"]}, {"inputs": ["golem_logix:compressed_coprocessor"], "outputs": ["golem_logix:marid_cryo_shackle"]}]} -->
 
-> 200 Source, 1 Demon's Dream Fruit, 1 fire charge.
+> 200 Source, 1 lighter use, 1 fire charge.
 
 - Cryo-Substrate -> **Djinni Cryo-Shackle**
 

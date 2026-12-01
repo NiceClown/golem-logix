@@ -194,7 +194,7 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
             g.renderComponentTooltip(font, List.of(
                     Component.translatable("gui.golem_logix.ouija_board.fire", menu.fireCharges(), menu.maxFireCharges())
                             .withStyle(ChatFormatting.AQUA),
-                    Component.translatable("gui.golem_logix.ouija_board.igniter_tip", menu.maxFireCharges())
+                    Component.translatable("gui.golem_logix.ouija_board.catalyst_tip", menu.maxFireCharges())
                             .withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
             return;
@@ -202,9 +202,9 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
         if (hoveredSlot != null && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
             Component tip = switch (hoveredSlot.index) {
                 case OuijaBoardBlockEntity.SLOT_IGNITER ->
-                        Component.translatable("gui.golem_logix.ouija_board.igniter_tip", menu.maxFireCharges());
+                        Component.translatable("gui.golem_logix.ouija_board.igniter_tip");
                 case OuijaBoardBlockEntity.SLOT_CATALYST ->
-                        Component.translatable("gui.golem_logix.ouija_board.catalyst_tip");
+                        Component.translatable("gui.golem_logix.ouija_board.catalyst_tip", menu.maxFireCharges());
                 case OuijaBoardBlockEntity.SLOT_INPUT ->
                         Component.translatable("gui.golem_logix.ouija_board.input_tip");
                 case OuijaBoardBlockEntity.SLOT_OUTPUT ->
