@@ -18,18 +18,20 @@ public final class SourceProviderPolicy {
             CryoPumpMode mode,
             boolean arsEnabled,
             boolean distillationEnabled,
-            boolean thaumaturgeEnabled) {
+            boolean thaumaturgeEnabled,
+            boolean occultismEnabled) {
         return switch (mode) {
             case ALWAYS -> true;
             case NEVER -> false;
-            case AUTO -> !(arsEnabled || distillationEnabled || thaumaturgeEnabled);
+            case AUTO -> !(arsEnabled || distillationEnabled || thaumaturgeEnabled || occultismEnabled);
         };
     }
 
     public static boolean isCryoSourceJarEnabled(
             boolean distillationEnabled,
             boolean thaumaturgeEnabled,
+            boolean occultismEnabled,
             boolean cryoPumpEnabled) {
-        return distillationEnabled || thaumaturgeEnabled || cryoPumpEnabled;
+        return distillationEnabled || thaumaturgeEnabled || occultismEnabled || cryoPumpEnabled;
     }
 }

@@ -1,5 +1,6 @@
 package com.golemlogix.system;
 
+import com.golemlogix.integration.occultism.OccultismCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -69,7 +70,13 @@ public final class TargetCaps {
 
     @Nullable
     public IItemHandler items() {
-        return level.isLoaded(pos) ? items.getCapability() : null;
+        if (!level.isLoaded(pos)) {
+            return null;
+        }
+        if (OccultismCompat.isStorageProxy(level, pos)) {
+            return level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
+        }
+        return items.getCapability();
     }
 
     @Nullable
@@ -83,6 +90,9 @@ public final class TargetCaps {
         if (!level.isLoaded(pos)) {
             return null;
         }
+        if (OccultismCompat.isStorageProxy(level, pos)) {
+            return liveAnySide(Capabilities.ItemHandler.BLOCK);
+        }
         IItemHandler h = items.getCapability();
         if (h != null) {
             return h;
@@ -91,6 +101,30 @@ public final class TargetCaps {
             itemsAny = anyCaches(Capabilities.ItemHandler.BLOCK);
         }
         return first(itemsAny);
+    }
+
+    @Nullable
+    private <T> T liveAnySide(BlockCapability<T, @Nullable Direction> cap) {
+        T h = level.getCapability(cap, pos, side);
+        if (h != null) {
+            return h;
+        }
+        if (side != null) {
+            h = level.getCapability(cap, pos, null);
+            if (h != null) {
+                return h;
+            }
+        }
+        for (Direction d : DIRECTIONS) {
+            if (d == side) {
+                continue;
+            }
+            h = level.getCapability(cap, pos, d);
+            if (h != null) {
+                return h;
+            }
+        }
+        return null;
     }
 
     /** The fluid handler on this side, or else the unsided one, or else the one on any side. */

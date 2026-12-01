@@ -229,16 +229,44 @@ final class BookPageRenderer {
         if (v.hh() > 0) {
             heading(g, font, v, x, y);
         }
-        int total = r.inputs().size() * 18 + (r.station().isEmpty() ? 0 : 26) + 24 + r.outputs().size() * 18;
-        int cx = x + (PAGE_W - total) / 2, cy = y + v.hh() + 8;
-        for (ItemStack in : r.inputs()) {
-            slotWithItem(g, font, in, cx + 1, cy, mx, my);
-            cx += 18;
+        int cy = y + v.hh() + 8;
+        for (BookLayout.RitualRow row : r.rows()) {
+            if (!BookLayout.ritualRowWraps(row)) {
+                int total = BookLayout.ritualRowWidth(row);
+                int cx = x + (PAGE_W - total) / 2;
+                for (ItemStack in : row.inputs()) {
+                    slotWithItem(g, font, in, cx + 1, cy, mx, my);
+                    cx += 18;
+                }
+                drawRitualTail(g, font, row, cx, cy, mx, my);
+                cy += 22;
+            } else {
+                int w1 = row.inputs().size() * 18;
+                int cx1 = x + (PAGE_W - w1) / 2;
+                for (ItemStack in : row.inputs()) {
+                    slotWithItem(g, font, in, cx1 + 1, cy, mx, my);
+                    cx1 += 18;
+                }
+                int w2 = (row.station().isEmpty() ? 0 : 30) + 24 + row.outputs().size() * 18;
+                int cx2 = x + (PAGE_W - w2) / 2;
+                drawRitualTail(g, font, row, cx2, cy + 22, mx, my);
+                cy += 44;
+            }
         }
-        if (!r.station().isEmpty()) {
+        if (!r.condition().isEmpty()) {
+            int yy = cy + 2;
+            for (FormattedCharSequence l : r.condition()) {
+                g.drawString(font, l, x + 8, yy, INK_DIM, false);
+                yy += LINE_H;
+            }
+        }
+    }
+
+    private void drawRitualTail(GuiGraphics g, Font font, BookLayout.RitualRow row, int cx, int cy, int mx, int my) {
+        if (!row.station().isEmpty()) {
             g.drawString(font, "+", cx + 3, cy + 4, INK_GOLD, false);
             cx += 12;
-            slotWithItem(g, font, r.station(), cx + 1, cy, mx, my);
+            slotWithItem(g, font, row.station(), cx + 1, cy, mx, my);
             cx += 18;
         }
         g.fill(cx + 4, cy + 6, cx + 16, cy + 9, INK_GOLD);
@@ -246,16 +274,9 @@ final class BookPageRenderer {
             g.fill(cx + 16 + i, cy + 3 + i, cx + 17 + i, cy + 12 - i, INK_GOLD);
         }
         cx += 24;
-        for (ItemStack out : r.outputs()) {
+        for (ItemStack out : row.outputs()) {
             slotWithItem(g, font, out, cx + 1, cy, mx, my);
             cx += 18;
-        }
-        if (!r.condition().isEmpty()) {
-            int yy = y + v.hh() + 8 + 22;
-            for (FormattedCharSequence l : r.condition()) {
-                g.drawString(font, l, x + 8, yy, INK_DIM, false);
-                yy += LINE_H;
-            }
         }
     }
 

@@ -24,6 +24,7 @@ import net.minecraft.world.item.crafting.ShapelessRecipe;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Guide book page geometry, text pagination, pre-built page view models, and layout auditor.
@@ -48,7 +49,26 @@ final class BookLayout {
     record Grid(ItemStack[][] cells, ItemStack result) {
     }
 
-    record RitualData(List<ItemStack> inputs, ItemStack station, List<ItemStack> outputs, List<FormattedCharSequence> condition) {
+    record RitualRow(List<ItemStack> inputs, ItemStack station, List<ItemStack> outputs) {
+    }
+
+    record RitualData(List<RitualRow> rows, List<FormattedCharSequence> condition) {
+    }
+
+    static int ritualRowWidth(RitualRow row) {
+        return row.inputs().size() * 18 + (row.station().isEmpty() ? 0 : 30) + 24 + row.outputs().size() * 18;
+    }
+
+    static boolean ritualRowWraps(RitualRow row) {
+        return ritualRowWidth(row) > PAGE_W - 12;
+    }
+
+    static int ritualBlockHeight(RitualData r) {
+        int h = 0;
+        for (RitualRow row : r.rows()) {
+            h += ritualRowWraps(row) ? 44 : 22;
+        }
+        return Math.max(20, h - 2);
     }
 
     record ImageData(ResourceLocation texture, int size) {
@@ -79,7 +99,14 @@ final class BookLayout {
     record View(Kind kind, JsonObject data, List<FormattedCharSequence> headingLines, List<Line> lines, int hh, Object extra) {
     }
 
+    private static final Pattern AMPERSAND_CODE = Pattern.compile("(?i)&([0-9a-fk-or])");
+
     private BookLayout() {
+    }
+
+    /** Converts only legacy "&<code>" formatting prefixes to "§<code>", leaving literal "&" (e.g. "Flint & Steel") intact. */
+    private static String translateCodes(String s) {
+        return AMPERSAND_CODE.matcher(s).replaceAll("§$1");
     }
 
     static ResourceLocation tex(String name) {
@@ -125,7 +152,7 @@ final class BookLayout {
         int y = startY;
         int limit = firstLimitY;
         for (String raw : paras) {
-            String para = raw.replace('&', '§');
+            String para = translateCodes(raw);
             int indent = 0;
             int color = INK;
             String lead = null;
@@ -233,8 +260,9 @@ final class BookLayout {
             case CRAFTING -> hh + 6 + 54 + 12;
             case IMAGE -> (hh > 0 ? hh + 4 : 8) + ((ImageData) extra).size() + 8;
             case RITUAL -> {
-                int condLines = ((RitualData) extra).condition().size();
-                yield hh + 8 + 20 + (condLines > 0 ? condLines * LINE_H + 6 : 0) + 6;
+                RitualData r = (RitualData) extra;
+                int condLines = r.condition().size();
+                yield hh + 8 + ritualBlockHeight(r) + (condLines > 0 ? condLines * LINE_H + 6 : 0) + 6;
             }
             case BLUEPRINT -> hh + 14 + 72 + 10;
             case TABLE -> hh + 4 + ((TableData) extra).totalHeight() + 8;
@@ -307,19 +335,32 @@ final class BookLayout {
     }
 
     private static RitualData buildRitual(Font font, JsonObject d) {
+        ItemStack defaultStation = d.has("station") ? parseStack(d.get("station").getAsString()) : ItemStack.EMPTY;
+        List<RitualRow> rows = new ArrayList<>();
+        if (d.has("rows")) {
+            for (JsonElement re : d.getAsJsonArray("rows")) {
+                rows.add(buildRitualRow(re.getAsJsonObject(), defaultStation));
+            }
+        } else {
+            rows.add(buildRitualRow(d, defaultStation));
+        }
+        List<FormattedCharSequence> cond = d.has("condition")
+                ? font.split(styled("§o" + translateCodes(d.get("condition").getAsString())), PAGE_W - 16)
+                : List.of();
+        return new RitualData(rows, cond);
+    }
+
+    private static RitualRow buildRitualRow(JsonObject d, ItemStack defaultStation) {
         List<ItemStack> inputs = new ArrayList<>();
         for (String in : BookModel.strings(d, "inputs")) {
             inputs.add(parseStack(in));
         }
-        ItemStack station = d.has("station") ? parseStack(d.get("station").getAsString()) : ItemStack.EMPTY;
+        ItemStack station = d.has("station") ? parseStack(d.get("station").getAsString()) : defaultStation;
         List<ItemStack> outputs = new ArrayList<>();
         for (String out : BookModel.strings(d, "outputs")) {
             outputs.add(parseStack(out));
         }
-        List<FormattedCharSequence> cond = d.has("condition")
-                ? font.split(styled("§o" + d.get("condition").getAsString().replace('&', '§')), PAGE_W - 16)
-                : List.of();
-        return new RitualData(inputs, station, outputs, cond);
+        return new RitualRow(inputs, station, outputs);
     }
 
     private static TableData buildTable(Font font, JsonObject d) {
@@ -356,7 +397,7 @@ final class BookLayout {
 
     /** Table cell text wrapped to the column width (the header in the emphasis ink). */
     private static List<FormattedCharSequence> cellLines(Font font, String text, int width, boolean bold) {
-        MutableComponent c = styled(text.replace('&', '§'));
+        MutableComponent c = styled(translateCodes(text));
         if (bold) {
             c = Component.empty().withStyle(s -> s.withColor(INK_EMPHASIS)).append(c);
         }
@@ -406,7 +447,7 @@ final class BookLayout {
         if (p.has("tasks")) {
             for (JsonElement t : p.getAsJsonArray("tasks")) {
                 JsonObject task = t.getAsJsonObject();
-                String raw = task.get("text").getAsString().replace('&', '§');
+                String raw = translateCodes(task.get("text").getAsString());
                 List<FormattedCharSequence> pending = font.split(styled(raw), PAGE_W - 30);
                 List<FormattedCharSequence> done = font.split(styled("§m" + raw), PAGE_W - 30);
                 out.add(new TaskRow(task.get("id").getAsString(), pending, done));
@@ -450,6 +491,9 @@ final class BookLayout {
                         String which = auditName(v.data());
                         if (!continuation && v.kind() == Kind.TABLE) {
                             out.addAll(auditTable(font, e.id, v.data(), v.hh()));
+                        }
+                        if (!continuation && v.kind() == Kind.RITUAL) {
+                            out.addAll(auditRitual(e.id, i + 1, (RitualData) v.extra()));
                         }
                         if (continuation && v.lines().size() <= 2) {
                             out.add(e.id + " page " + (i + 1) + " " + which + ": only " + v.lines().size() + " line(s) carried over");
@@ -501,12 +545,29 @@ final class BookLayout {
         }
         for (String[] cell : cells) {
             int w = widths[Integer.parseInt(cell[2])] - 3;
-            for (String word : cell[0].replace('&', '§').split("\\s+")) {
+            for (String word : translateCodes(cell[0]).split("\\s+")) {
                 MutableComponent wc = styled(word);
                 int ww = font.width(wc);
                 if (ww > w) {
                     out.add(id + " table word \"" + word + "\" (" + ww + " px) is wider than its column (" + w + " px)");
                 }
+            }
+        }
+        return out;
+    }
+
+    private static List<String> auditRitual(String id, int pageNo, RitualData r) {
+        List<String> out = new ArrayList<>();
+        int maxW = PAGE_W - 12;
+        for (int idx = 0; idx < r.rows().size(); idx++) {
+            RitualRow row = r.rows().get(idx);
+            if (!ritualRowWraps(row)) {
+                continue;
+            }
+            int w1 = row.inputs().size() * 18;
+            int w2 = (row.station().isEmpty() ? 0 : 30) + 24 + row.outputs().size() * 18;
+            if (w1 > maxW || w2 > maxW) {
+                out.add(id + " page " + pageNo + " ritual row " + (idx + 1) + ": wrapped width (" + w1 + "/" + w2 + ") exceeds " + maxW);
             }
         }
         return out;

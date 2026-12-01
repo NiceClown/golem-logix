@@ -59,6 +59,19 @@ public class ModCreativeTabs {
                             output.accept(ModItems.HOLLOW_GOLEM_HEAD.get());
                             output.accept(ModBlocks.ESSENTIA_CAULDRON.get());
                         }
+                        if (com.golemlogix.integration.occultism.OccultismCompat.isLoaded()) {
+                            output.accept(ModBlocks.OUIJA_BOARD.get());
+                            output.accept(ModItems.DJINNI_CRYO_SHACKLE.get());
+                            output.accept(ModItems.AFRIT_CRYO_SHACKLE.get());
+                            output.accept(ModItems.MARID_CRYO_SHACKLE.get());
+                        }
+                        if (com.golemlogix.system.SourceHelper.occultismSourceEnabled()) {
+                            output.accept(ModBlocks.PROMETHEUS_CAGE.get());
+                            output.accept(ModItems.FOLIOT_SPIRIT_GEM.get());
+                            output.accept(ModItems.DJINNI_SPIRIT_GEM.get());
+                            output.accept(ModItems.AFRIT_SPIRIT_GEM.get());
+                            output.accept(ModItems.MARID_SPIRIT_GEM.get());
+                        }
                         output.accept(ModBlocks.MANA_SATURATOR.get());
                         output.accept(ModItems.FORGE_HAMMER.get());
 

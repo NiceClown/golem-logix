@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoMixerBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.config.GolemConfig;
+import com.golemlogix.integration.occultism.OccultismCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -594,6 +595,10 @@ final class NetworkStorage {
     }
 
     static GlobalPos canonicalStorageKey(Level level, BlockPos pos) {
+        GlobalPos occ = OccultismCompat.canonicalStorageTarget(level, pos);
+        if (occ != null) {
+            return occ;
+        }
         return GlobalPos.of(level.dimension(), canonicalStoragePos(level, pos));
     }
 
@@ -610,12 +615,9 @@ final class NetworkStorage {
         if (n == 2) {
             GolemNetwork.External a = externals.get(0);
             GolemNetwork.External b = externals.get(1);
-            if (a.level() != b.level()) {
-                return null;
-            }
-            BlockPos pa = canonicalStoragePos(a.level(), a.target());
-            BlockPos pb = canonicalStoragePos(b.level(), b.target());
-            return pa.equals(pb) ? Set.of(GlobalPos.of(a.level().dimension(), pa)) : null;
+            GlobalPos ca = canonicalStorageKey(a.level(), a.target());
+            GlobalPos cb = canonicalStorageKey(b.level(), b.target());
+            return ca.equals(cb) ? Set.of(ca) : null;
         }
         Set<GlobalPos> seen = new HashSet<>(n * 2);
         Set<GlobalPos> dups = null;
@@ -1016,11 +1018,15 @@ final class NetworkStorage {
             GlobalPos storageKey = sharedCanonical(shared, ex);
             int[] faceSlots = storageKey != null ? worldlySlots(ex, h) : null;
             Object slotOwner = storageKey != null ? identitySlotOwner(ex, h, faceSlots) : null;
+            boolean wholeStorage = OccultismCompat.isStorageTarget(ex.level(), ex.target());
             for (int i = 0; i < h.getSlots() && !remaining.isEmpty(); i++) {
                 Object slotKey = null;
                 if (storageKey != null) {
                     slotKey = itemSlotKey(storageKey, faceSlots, slotOwner, i);
                     if (simInsertedSlots.contains(slotKey)) {
+                        if (wholeStorage) {
+                            break;
+                        }
                         continue;
                     }
                 }
@@ -1028,6 +1034,9 @@ final class NetworkStorage {
                 remaining = h.insertItem(i, remaining, simulate);
                 if (storageKey != null && remaining.getCount() < before) {
                     simInsertedSlots.add(slotKey);
+                }
+                if (wholeStorage) {
+                    break;
                 }
             }
         }

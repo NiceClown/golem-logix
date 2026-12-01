@@ -203,6 +203,14 @@ public class ModBlocks {
             "tooltip.golem_logix.essentia_cryo_cauldron",
             () -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.createCauldronBlock(BlockBehaviour.Properties.of()));
 
+    // Occultism integration: Spirit-Fire Ouija Crucible and Prometheus Cage
+    public static final DeferredBlock<OuijaBoardBlock> OUIJA_BOARD = registerBlock("ouija_board",
+            "tooltip.golem_logix.ouija_board",
+            () -> new OuijaBoardBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredBlock<PrometheusCageBlock> PROMETHEUS_CAGE = registerBlock("prometheus_cage",
+            "tooltip.golem_logix.prometheus_cage",
+            () -> new PrometheusCageBlock(BlockBehaviour.Properties.of()));
+
     public static final DeferredBlock<StockManometerBlock> STOCK_MANOMETER = registerBlock("stock_manometer",
             "tooltip.golem_logix.stock_manometer",
             () -> new StockManometerBlock(BlockBehaviour.Properties.of()));

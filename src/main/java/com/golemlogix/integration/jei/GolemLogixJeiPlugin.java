@@ -1,6 +1,7 @@
 package com.golemlogix.integration.jei;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.blockentity.OuijaBoardBlockEntity;
 import com.golemlogix.client.AnnihilationBusScreen;
 import com.golemlogix.client.BusScreen;
 import com.golemlogix.client.ClientHooks;
@@ -16,6 +17,7 @@ import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.init.ModRecipes;
 import com.golemlogix.integration.ars.ArsImbuement;
+import com.golemlogix.integration.occultism.OccultismCompat;
 import com.golemlogix.recipe.AnvilCrushingRecipe;
 import com.golemlogix.recipe.SaturatorRecipe;
 import com.golemlogix.system.SourceHelper;
@@ -372,7 +374,8 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                 new ManaSaturatorCategory(guiHelper),
                 new HandForgingCategory(guiHelper),
                 new EndRodRitualCategory(guiHelper),
-                new CryoMixerCategory(guiHelper)
+                new CryoMixerCategory(guiHelper),
+                new OuijaRecipeCategory(guiHelper)
         );
     }
 
@@ -387,6 +390,9 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModItems.FORGE_HAMMER.get()), EndRodRitualCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MANA_SATURATOR.get()), EndRodRitualCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYO_MIXER.get()), CryoMixerCategory.TYPE);
+        if (OccultismCompat.isLoaded()) {
+            registration.addRecipeCatalyst(new ItemStack(ModBlocks.OUIJA_BOARD.get()), OuijaRecipeCategory.TYPE);
+        }
         // the Crafting Terminal crafts from the network (and takes JEI's "+"), so it stands among the crafting tables
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRAFTING_TERMINAL.get()), RecipeTypes.CRAFTING);
     }
@@ -400,18 +406,20 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registerSaturatorAndHandRecipes(registration, level, manager);
         registration.addRecipes(EndRodRitualCategory.TYPE, EndRodRitualCategory.recipes());
         registration.addRecipes(CryoMixerCategory.TYPE, CryoMixerCategory.recipes());
+        registerOuijaRecipes(registration, level);
     }
 
-    /** Cryo-distillation, standalone Cryo-Pump, and Thaumaturge Source condenser info pages shown when active. */
+    /** Cryo-distillation, standalone Cryo-Pump, Thaumaturge, and Occultism info pages shown when active. */
     private static void registerDistillationInfo(IRecipeRegistration registration) {
         boolean distill = SourceHelper.distillationEnabled();
         boolean thaum = SourceHelper.thaumaturgeSourceEnabled();
+        boolean occultism = SourceHelper.occultismSourceEnabled();
         boolean cryoPump = SourceHelper.cryoPumpEnabled();
         if (distill) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_DISTILLATION_TOWER.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.distillation_tower"));
         }
-        if (distill || thaum || cryoPump) {
+        if (distill || thaum || occultism || cryoPump) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_SOURCE_JAR.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.cryo_jar"));
         }
@@ -426,6 +434,46 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.essentia_cryo_cauldron"));
             registration.addIngredientInfo(new ItemStack(ModItems.HOLLOW_GOLEM_HEAD.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.hollow_golem_head"));
+        }
+        if (OccultismCompat.isLoaded()) {
+            registration.addIngredientInfo(new ItemStack(ModBlocks.OUIJA_BOARD.get()),
+                    VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.ouija_board"));
+        }
+        if (occultism) {
+            registration.addIngredientInfo(new ItemStack(ModBlocks.PROMETHEUS_CAGE.get()),
+                    VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.prometheus_cage"));
+            for (ItemStack gem : List.of(
+                    new ItemStack(ModItems.FOLIOT_SPIRIT_GEM.get()),
+                    new ItemStack(ModItems.DJINNI_SPIRIT_GEM.get()),
+                    new ItemStack(ModItems.AFRIT_SPIRIT_GEM.get()),
+                    new ItemStack(ModItems.MARID_SPIRIT_GEM.get()))) {
+                registration.addIngredientInfo(gem, VanillaTypes.ITEM_STACK,
+                        Component.translatable("jei.golem_logix.info.spirit_gems"));
+            }
+        }
+    }
+
+    private static void registerOuijaRecipes(IRecipeRegistration registration, @Nullable Level level) {
+        if (!OccultismCompat.isLoaded()) {
+            return;
+        }
+        int cost = OuijaRecipeCategory.configuredSourceCost();
+        int ticks = OuijaRecipeCategory.configuredBaseTicks();
+        List<OuijaRecipeCategory.Recipe> recipes = new ArrayList<>();
+        for (OuijaBoardBlockEntity.OuijaRecipe shackle : OuijaBoardBlockEntity.cryoShackleRecipes()) {
+            List<ItemStack> inputs = List.of(shackle.input().getItems());
+            if (!inputs.isEmpty() && !shackle.output().isEmpty()) {
+                recipes.add(new OuijaRecipeCategory.Recipe(inputs, shackle.output().copy(), cost, ticks));
+            }
+        }
+        for (OccultismCompat.SpiritFireEntry spiritFire : OccultismCompat.allSpiritFireRecipes(level)) {
+            List<ItemStack> inputs = List.of(spiritFire.input().getItems());
+            if (!inputs.isEmpty() && !spiritFire.output().isEmpty()) {
+                recipes.add(new OuijaRecipeCategory.Recipe(inputs, spiritFire.output().copy(), cost, ticks));
+            }
+        }
+        if (!recipes.isEmpty()) {
+            registration.addRecipes(OuijaRecipeCategory.TYPE, recipes);
         }
     }
 

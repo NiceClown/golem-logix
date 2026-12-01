@@ -106,6 +106,9 @@ dependencies {
     compileOnly('curse.maven:thaumaturge-1628024:9815157') {        // thaumaturge-1.21.1-NeoForge-1.1.1.jar
         transitive = false
     }
+    // Occultism: Dimensional Storage / Wormhole / Spirit Fire / Rituals (integration/occultism, used only when Occultism is loaded)
+    compileOnly 'maven.modrinth:occultism:SFDVXWYt'                // 1.21.1-neoforge-1.227.0
+    compileOnly 'maven.modrinth:modonomicon:RKRESrQl'              // API types referenced by Occultism
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.2'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
@@ -121,14 +124,23 @@ dependencies {
     // gradle -PnoArs runs the same tests without it.
     if (!project.hasProperty('noArs')) {
         runtimeOnly 'maven.modrinth:ars-nouveau:ALmdjtiq'          // 5.13.5
-        runtimeOnly 'maven.modrinth:geckolib:Grwn5rUB'             // 4.9.3 neoforge, required by Ars Nouveau
-        runtimeOnly 'maven.modrinth:curios:yohfFbgD'               // 9.5.1+1.21.1, mandatory for Ars Nouveau
+    }
+    // Shared runtime dependencies deduplicated across Ars Nouveau, Neo Vitae, Thaumaturge, Occultism, and testMods.
+    if (project.hasProperty('testMods') || !project.hasProperty('noArs') || !project.hasProperty('noThaumaturge') || !project.hasProperty('noOccultism')) {
+        runtimeOnly 'maven.modrinth:curios:yohfFbgD'               // 9.5.1+1.21.1, required by Ars Nouveau, Thaumaturge, Occultism
+    }
+    if (!project.hasProperty('noArs') || project.hasProperty('vitae') || !project.hasProperty('noOccultism')) {
+        runtimeOnly 'maven.modrinth:geckolib:k7D9pAsm'             // required by Ars Nouveau, Neo Vitae, Occultism
+    }
+    if (project.hasProperty('vitae') || !project.hasProperty('noOccultism')) {
+        runtimeOnly 'maven.modrinth:modonomicon:RKRESrQl'          // required by Neo Vitae and Occultism
+    }
+    if (project.hasProperty('testMods') || project.hasProperty('vitae')) {
+        runtimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.44.0.403'
     }
     // testing with the rest of the real mods in dev runs: gradle -PtestMods runClient / runDevShots / runGameTestServer
     // (JEI, Jade, Curios). They do not go into the release jar.
     if (project.hasProperty('testMods')) {
-        runtimeOnly 'maven.modrinth:curios:yohfFbgD'               // 9.5.1+1.21.1
-        runtimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.44.0.403'
         runtimeOnly 'maven.modrinth:jade:15.10.6+neoforge'
     }
     // compatibility with fluids of big mods: gradle -Pmekanism ... (Mekanism buckets and tanks in the Interface)
@@ -150,11 +162,6 @@ dependencies {
     // Neo Vitae (Essentia Vitae for the Cryo-Distillation Tower), without Ars Nouveau: gradle -Pvitae ...
     if (project.hasProperty('vitae')) {
         runtimeOnly 'maven.modrinth:neovitae:nt0gFkED'             // 1.21.1-1.1.44
-        runtimeOnly 'maven.modrinth:modonomicon:fbS7CiY6'          // 1.21.1-1.120.7, required by Neo Vitae
-        if (!project.hasProperty('testMods')) {
-            runtimeOnly 'maven.modrinth:geckolib:Grwn5rUB'         // 4.9.3 neoforge
-            runtimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.44.0.403'
-        }
     }
     // side by side with Applied Energistics 2 in dev runs: gradle -Pae2 ...
     if (project.hasProperty('ae2')) {
@@ -168,9 +175,12 @@ dependencies {
             transitive = false
         }
         runtimeOnly 'maven.modrinth:lithostitched:1.8.0-neoforge-21.1'
-        if (!project.hasProperty('testMods') && project.hasProperty('noArs')) {
-            runtimeOnly 'maven.modrinth:curios:yohfFbgD'           // 9.5.1+1.21.1, required by Thaumaturge
-        }
+    }
+    // Occultism (Dimensional Storage / Wormhole / Spirit Fire / Rituals): on in dev and test runs by default.
+    // gradle -PnoOccultism runs the same tests without it.
+    if (!project.hasProperty('noOccultism')) {
+        runtimeOnly 'maven.modrinth:occultism:SFDVXWYt'            // 1.21.1-neoforge-1.227.0
+        runtimeOnly 'maven.modrinth:smartbrainlib:O5EpeqI3'        // 1.16.11, required by Occultism
     }
 }
 

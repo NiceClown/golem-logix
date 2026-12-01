@@ -97,6 +97,11 @@ public class SourceHelper {
         return ModList.get().isLoaded("thaumaturge");
     }
 
+    /** Whether Occultism is loaded (enables Prometheus Engine as a Source producer). */
+    public static boolean occultismLoaded() {
+        return ModList.get().isLoaded("occultism");
+    }
+
     /** Whether a blood mod for the Cryo-Distillation Tower is there: Neo Vitae, or any fluid a modpack put into the tag. */
     public static boolean distillationAvailable() {
         return distillationAvailable(null);
@@ -126,6 +131,10 @@ public class SourceHelper {
         return !GolemConfig.SPEC.isLoaded() || GolemConfig.SOURCE_THAUMATURGE.get();
     }
 
+    public static boolean occultismConfigEnabled() {
+        return !GolemConfig.SPEC.isLoaded() || GolemConfig.SOURCE_OCCULTISM.get();
+    }
+
     public static SourceProviderPolicy.CryoPumpMode cryoPumpConfigMode() {
         return GolemConfig.SPEC.isLoaded() ? GolemConfig.SOURCE_CRYO_PUMP.get() : SourceProviderPolicy.CryoPumpMode.AUTO;
     }
@@ -135,16 +144,20 @@ public class SourceHelper {
             SourceProviderPolicy.CryoPumpMode mode,
             boolean arsEnabled,
             boolean distillationEnabled,
-            boolean thaumaturgeEnabled) {
-        return SourceProviderPolicy.isCryoPumpEnabled(mode, arsEnabled, distillationEnabled, thaumaturgeEnabled);
+            boolean thaumaturgeEnabled,
+            boolean occultismEnabled) {
+        return SourceProviderPolicy.isCryoPumpEnabled(
+                mode, arsEnabled, distillationEnabled, thaumaturgeEnabled, occultismEnabled);
     }
 
     /** Pure policy helper for Cryo-Source Jar recipe/info availability. */
     public static boolean resolveCryoSourceJarEnabled(
             boolean distillationEnabled,
             boolean thaumaturgeEnabled,
+            boolean occultismEnabled,
             boolean cryoPumpEnabled) {
-        return SourceProviderPolicy.isCryoSourceJarEnabled(distillationEnabled, thaumaturgeEnabled, cryoPumpEnabled);
+        return SourceProviderPolicy.isCryoSourceJarEnabled(
+                distillationEnabled, thaumaturgeEnabled, occultismEnabled, cryoPumpEnabled);
     }
 
     /** Whether Ars Nouveau Source Jars / ISourceTile blocks are loaded and enabled in {@code [source_providers]}. */
@@ -157,6 +170,11 @@ public class SourceHelper {
         return thaumaturgeLoaded() && thaumaturgeConfigEnabled();
     }
 
+    /** Whether Occultism Source generators (Prometheus Engine) are loaded and enabled in config. */
+    public static boolean occultismSourceEnabled() {
+        return occultismLoaded() && occultismConfigEnabled();
+    }
+
     /** Whether Cryo-Distillation is available (Neo Vitae or distillable fluid tag) and enabled in config. */
     public static boolean distillationEnabled() {
         return distillationEnabled(null);
@@ -166,13 +184,13 @@ public class SourceHelper {
         return distillationConfigEnabled() && distillationAvailable(context);
     }
 
-    /** Whether any enabled Source-providing magic mod (Ars Nouveau, Cryo-Distillation, or Thaumaturge) is active. */
+    /** Whether any enabled Source-providing magic mod (Ars Nouveau, Cryo-Distillation, Thaumaturge, or Occultism) is active. */
     public static boolean hasSourceProviderMod() {
         return hasSourceProviderMod(null);
     }
 
     public static boolean hasSourceProviderMod(@Nullable ICondition.IContext context) {
-        return arsNouveauEnabled() || distillationEnabled(context) || thaumaturgeSourceEnabled();
+        return arsNouveauEnabled() || distillationEnabled(context) || thaumaturgeSourceEnabled() || occultismSourceEnabled();
     }
 
     /** Whether the standalone Cryo-Pump is enabled under the current {@code [source_providers]} config and installed mods. */
@@ -182,17 +200,17 @@ public class SourceHelper {
 
     public static boolean cryoPumpEnabled(@Nullable ICondition.IContext context) {
         return resolveCryoPumpEnabled(cryoPumpConfigMode(),
-                arsNouveauEnabled(), distillationEnabled(context), thaumaturgeSourceEnabled());
+                arsNouveauEnabled(), distillationEnabled(context), thaumaturgeSourceEnabled(), occultismSourceEnabled());
     }
 
-    /** Whether Cryo-Source Jars have at least one enabled producer (Cryo-Distillation, Thaumaturge, or Cryo-Pump). */
+    /** Whether Cryo-Source Jars have at least one enabled producer (Cryo-Distillation, Thaumaturge, Occultism, or Cryo-Pump). */
     public static boolean cryoSourceJarEnabled() {
         return cryoSourceJarEnabled(null);
     }
 
     public static boolean cryoSourceJarEnabled(@Nullable ICondition.IContext context) {
         return resolveCryoSourceJarEnabled(
-                distillationEnabled(context), thaumaturgeSourceEnabled(), cryoPumpEnabled(context));
+                distillationEnabled(context), thaumaturgeSourceEnabled(), occultismSourceEnabled(), cryoPumpEnabled(context));
     }
 
     /** Whether any mod providing copper golems (Copper Age Backport, Friends & Foes, or a modpack entity/tag) is present. */

@@ -74,4 +74,10 @@ public class ModMenus {
 
     public static final Supplier<MenuType<EssentiaCauldronMenu>> ESSENTIA_CAULDRON =
             MENUS.register("essentia_cryo_cauldron", () -> IMenuTypeExtension.create(EssentiaCauldronMenu::fromNetwork));
+
+    public static final Supplier<MenuType<PrometheusCageMenu>> PROMETHEUS_CAGE =
+            MENUS.register("prometheus_cage", () -> IMenuTypeExtension.create(PrometheusCageMenu::fromNetwork));
+
+    public static final Supplier<MenuType<OuijaBoardMenu>> OUIJA_BOARD =
+            MENUS.register("ouija_board", () -> IMenuTypeExtension.create(OuijaBoardMenu::fromNetwork));
 }
