@@ -192,6 +192,66 @@ final class DevScenes {
                 }
                 log.accept("thaumshowcase built at " + o);
             }
+            case "occultismshowcase" -> {
+                // occultismshowcase x y z: Foliot + Marid Prometheus Cages & active Ouija Board with Cryo-Source Jars
+                BlockPos o = pos(a, 0);
+                net.minecraft.core.Direction facing = net.minecraft.core.Direction.NORTH;
+                for (int dx = -3; dx <= 11; dx++) {
+                    for (int dz = -3; dz <= 5; dz++) {
+                        level.setBlock(o.offset(dx, -1, dz), Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+                        for (int dy = 0; dy <= 5; dy++) {
+                            level.setBlock(o.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+                // 1. Foliot Prometheus Cage at o+(0,0,0) with Jar behind at o+(0,0,1)
+                com.golemlogix.blocks.PrometheusCageBlock.place(level, o, facing, ModBlocks.PROMETHEUS_CAGE.get());
+                com.golemlogix.blocks.CryoJarBlock.place(level, o.offset(0, 0, 1), facing, ModBlocks.CRYO_SOURCE_JAR.get());
+                if (level.getBlockEntity(o.offset(0, 0, 1)) instanceof com.golemlogix.blockentity.CryoJarBlockEntity je) {
+                    je.fill(2400, false);
+                }
+                if (level.getBlockEntity(o) instanceof com.golemlogix.blockentity.PrometheusCageBlockEntity cage) {
+                    ItemStack foliot = new ItemStack(ModItems.FOLIOT_SPIRIT_GEM.get());
+                    foliot.setDamageValue(35);
+                    cage.getGems().setItem(com.golemlogix.blockentity.PrometheusCageBlockEntity.SLOT_ACTIVE, foliot);
+                    cage.getGems().setItem(com.golemlogix.blockentity.PrometheusCageBlockEntity.SLOT_QUEUE,
+                            new ItemStack(ModItems.DJINNI_SPIRIT_GEM.get()));
+                    cage.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 2));
+                }
+
+                // 2. Marid Prometheus Cage at o+(3,0,0) with Jar behind at o+(3,0,1)
+                BlockPos mp = o.offset(3, 0, 0);
+                com.golemlogix.blocks.PrometheusCageBlock.place(level, mp, facing, ModBlocks.PROMETHEUS_CAGE.get());
+                com.golemlogix.blocks.CryoJarBlock.place(level, mp.offset(0, 0, 1), facing, ModBlocks.CRYO_SOURCE_JAR.get());
+                if (level.getBlockEntity(mp.offset(0, 0, 1)) instanceof com.golemlogix.blockentity.CryoJarBlockEntity je) {
+                    je.fill(3200, false);
+                }
+                if (level.getBlockEntity(mp) instanceof com.golemlogix.blockentity.PrometheusCageBlockEntity cage) {
+                    ItemStack marid = new ItemStack(ModItems.MARID_SPIRIT_GEM.get());
+                    marid.setDamageValue(450);
+                    cage.getGems().setItem(com.golemlogix.blockentity.PrometheusCageBlockEntity.SLOT_ACTIVE, marid);
+                    cage.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 4));
+                }
+
+                // 3. Actively working Ouija Board at o+(7,0,0) with Jar behind at o+(7,0,1)
+                BlockPos op = o.offset(7, 0, 0);
+                com.golemlogix.blocks.OuijaBoardBlock.place(level, op, facing, ModBlocks.OUIJA_BOARD.get());
+                com.golemlogix.blocks.CryoJarBlock.place(level, op.offset(0, 0, 1), facing, ModBlocks.CRYO_SOURCE_JAR.get());
+                if (level.getBlockEntity(op.offset(0, 0, 1)) instanceof com.golemlogix.blockentity.CryoJarBlockEntity je) {
+                    je.fill(18000, false);
+                }
+                if (level.getBlockEntity(op) instanceof com.golemlogix.blockentity.OuijaBoardBlockEntity ouija) {
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_IGNITER,
+                            new ItemStack(Items.FLINT_AND_STEEL));
+                    Item datura = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                            net.minecraft.resources.Identifier.parse("occultism:datura"));
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_CATALYST,
+                            new ItemStack(datura, 32));
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_INPUT,
+                            new ItemStack(Items.ANDESITE, 32));
+                }
+                log.accept("occultismshowcase built at " + o);
+            }
             case "manometer" -> {
                 // manometer x y z facing item threshold
                 BlockPos at = pos(a, 0);
@@ -1079,6 +1139,279 @@ final class DevScenes {
                     throw new RuntimeException(e);
                 }
                 log.accept("map written: " + out.toAbsolutePath());
+            }
+            case "occpentacle" -> {
+                // occpentacle x y z: builds the Occultism Djinni Craft Pentacle (13x13) + 5 bowls stocked for Djinni Spirit Gem
+                BlockPos o = pos(a, 0);
+                String[] pat = {
+                        "_____________",
+                        "__XLXLXLXLX__",
+                        "_XL_2___2_LX_",
+                        "_L__WXXXW__L_",
+                        "_X2WS1_1SW2X_",
+                        "_L_X1S_S1X_L_",
+                        "_X_X__0__X_X_",
+                        "_L_X1S_S1X_L_",
+                        "_X2WS1_1SW2X_",
+                        "_L__WXXXW__L_",
+                        "_XL_2___2_LX_",
+                        "__XLXLXLXLX__",
+                        "_____________"
+                };
+                Block otherstone = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:otherstone"));
+                Block otherrock = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:otherrock"));
+                Block goldenBowl = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:golden_sacrificial_bowl"));
+                Block bowl = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:sacrificial_bowl"));
+                Block glyphW = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:chalk_glyph_white"));
+                Block glyphS = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:chalk_glyph_light_gray"));
+                Block glyphX = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:chalk_glyph_purple"));
+                Block glyphL = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                        net.minecraft.resources.Identifier.parse("occultism:chalk_glyph_lime"));
+                var signProp = glyphW.getStateDefinition().getProperty("sign") instanceof net.minecraft.world.level.block.state.properties.IntegerProperty ip ? ip : null;
+                var facingProp = glyphW.getStateDefinition().getProperty("facing") instanceof net.minecraft.world.level.block.state.properties.EnumProperty<?> ep ? ep : null;
+                BlockState candleLit = Blocks.PURPLE_CANDLE.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.CandleBlock.LIT, true);
+
+                for (int dx = -10; dx <= 10; dx++) {
+                    for (int dz = -10; dz <= 10; dz++) {
+                        boolean inFloor = Math.abs(dx) <= 6 && Math.abs(dz) <= 6;
+                        Block floor = inFloor ? (((dx + dz) & 1) == 0 ? otherstone : otherrock) : Blocks.DEEPSLATE_TILES;
+                        level.setBlock(o.offset(dx, -1, dz), floor.defaultBlockState(), 2);
+                        for (int dy = 0; dy <= 6; dy++) {
+                            level.setBlock(o.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+                for (int row = 0; row < 13; row++) {
+                    int dz = row - 6;
+                    for (int col = 0; col < 13; col++) {
+                        int dx = col - 6;
+                        char ch = pat[row].charAt(col);
+                        BlockPos p = o.offset(dx, 0, dz);
+                        // Occultism chalk signs 1..14 are flat chalk runes; sign=0 is the 3D Modonomicon "!" preview marker!
+                        int glyphIdx = 1 + Math.floorMod(row * 5 + col * 3, 14);
+                        BlockState bs = switch (ch) {
+                            case '0' -> goldenBowl.defaultBlockState();
+                            case '1' -> candleLit;
+                            case '2' -> Blocks.SKELETON_SKULL.defaultBlockState();
+                            case 'W' -> glyphW.defaultBlockState();
+                            case 'S' -> glyphS.defaultBlockState();
+                            case 'X' -> glyphX.defaultBlockState();
+                            case 'L' -> glyphL.defaultBlockState();
+                            default -> null;
+                        };
+                        if (bs != null && signProp != null && bs.hasProperty(signProp)) {
+                            bs = bs.setValue(signProp, glyphIdx);
+                        }
+                        if (bs != null && facingProp != null && bs.hasProperty(facingProp)) {
+                            @SuppressWarnings("unchecked")
+                            var dirProp = (net.minecraft.world.level.block.state.properties.EnumProperty<net.minecraft.core.Direction>) facingProp;
+                            bs = bs.setValue(dirProp, net.minecraft.core.Direction.Plane.HORIZONTAL.stream()
+                                    .skip(Math.floorMod(row + col, 4)).findFirst().orElse(net.minecraft.core.Direction.NORTH));
+                        }
+                        if (bs != null) {
+                            level.setBlock(p, bs, 3);
+                        }
+                    }
+                }
+                // Place 5 sacrificial bowls on empty cells with exact Djinni Spirit Gem ingredients
+                int[][] bowlOffsets = {{0, -2}, {-2, 0}, {2, 0}, {0, 2}, {0, -1}};
+                Item[] bowlItems = {
+                        ModItems.DJINNI_CRYO_SHACKLE.get(),
+                        net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                                net.minecraft.resources.Identifier.parse("occultism:spirit_attuned_gem")),
+                        net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                                net.minecraft.resources.Identifier.parse("occultism:spirit_attuned_gem")),
+                        Items.PACKED_ICE,
+                        Items.GOLD_INGOT
+                };
+                for (int i = 0; i < bowlOffsets.length; i++) {
+                    BlockPos bp = o.offset(bowlOffsets[i][0], 0, bowlOffsets[i][1]);
+                    level.setBlock(bp, bowl.defaultBlockState(), 3);
+                    var h = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                            bp, net.minecraft.core.Direction.UP);
+                    if (h != null) {
+                        com.golemlogix.system.Transfers.insertItem(h, new ItemStack(bowlItems[i]), false, false);
+                    }
+                    BlockEntity bowlBe = level.getBlockEntity(bp);
+                    if (bowlBe != null) {
+                        bowlBe.setChanged();
+                        try {
+                            bowlBe.getClass().getMethod("markNetworkDirty").invoke(bowlBe);
+                        } catch (ReflectiveOperationException ignored) {
+                        }
+                        BlockState bowlState = level.getBlockState(bp);
+                        level.sendBlockUpdated(bp, bowlState, bowlState, 3);
+                    }
+                }
+                log.accept("occpentacle built at " + o);
+            }
+            case "occpentacle_status" -> {
+                // occpentacle_status x y z [setTime]
+                BlockPos o = pos(a, 0);
+                BlockEntity be = level.getBlockEntity(o);
+                if (be == null) {
+                    log.accept("occpentacle_status: no BE at " + o);
+                    break;
+                }
+                try {
+                    Class<?> cls = be.getClass();
+                    boolean active = cls.getField("ritualActive").getBoolean(be);
+                    int time = cls.getField("currentTime").getInt(be);
+                    Object rem = cls.getField("remainingAdditionalIngredients").get(be);
+                    int remSize = rem instanceof java.util.List<?> l ? l.size() : -1;
+                    if (a.length > 3) {
+                        int nextTime = Integer.parseInt(a[3]);
+                        cls.getField("currentTime").setInt(be, nextTime);
+                        be.setChanged();
+                        try {
+                            cls.getMethod("markNetworkDirty").invoke(be);
+                        } catch (ReflectiveOperationException ignored) {
+                        }
+                        BlockState st = level.getBlockState(o);
+                        level.sendBlockUpdated(o, st, st, 3);
+                        time = nextTime;
+                    }
+                    log.accept("occpentacle_status active=" + active + " time=" + time + " rem=" + remSize);
+                } catch (ReflectiveOperationException e) {
+                    log.accept("occpentacle_status ERR: " + e.getMessage());
+                }
+            }
+            case "occpentacle_flash" -> {
+                // occpentacle_flash x y z [ignite|finish]: emits dramatic ritual particles on the center bowl and lifts forged gem into view
+                BlockPos o = pos(a, 0);
+                String mode = a.length > 3 ? a[3] : "ignite";
+                double cx = o.getX() + 0.5, cy = o.getY() + 0.65, cz = o.getZ() + 0.5;
+                if ("finish".equals(mode)) {
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME, cx, cy + 0.15, cz, 28, 0.25, 0.25, 0.25, 0.04);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, cx, cy + 0.25, cz, 20, 0.20, 0.30, 0.20, 0.05);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION, cx, cy + 0.2, cz, 2, 0.05, 0.05, 0.05, 0.0);
+                    for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(o).inflate(6.0),
+                            e -> e.getItem().is(ModItems.DJINNI_SPIRIT_GEM.get()))) {
+                        item.teleportTo(cx, o.getY() + 0.90, cz);
+                        item.setDeltaMovement(0.0, 0.18, 0.0);
+                        item.setPickUpDelay(300);
+                        item.hurtMarked = true;
+                    }
+                } else {
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME, cx, cy, cz, 20, 0.18, 0.16, 0.18, 0.03);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, cx, cy + 0.05, cz, 12, 0.16, 0.12, 0.16, 0.02);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL, cx, cy + 0.2, cz, 24, 0.35, 0.25, 0.35, 0.15);
+                }
+            }
+            case "occfilmsetup" -> {
+                // occfilmsetup x y z: sets up 4 active Prometheus Cages (27..36) + active Ouija Board (56)
+                net.minecraft.core.Direction facing = net.minecraft.core.Direction.NORTH;
+                for (int dx = 22; dx <= 42; dx++) {
+                    for (int dz = -10; dz <= 10; dz++) {
+                        level.setBlock(new BlockPos(dx, -61, dz), Blocks.DEEPSLATE_TILES.defaultBlockState(), 2);
+                        for (int dy = -60; dy <= -55; dy++) {
+                            level.setBlock(new BlockPos(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+                int[] cageXs = {27, 30, 33, 36};
+                Item[] cageGems = {
+                        ModItems.FOLIOT_SPIRIT_GEM.get(),
+                        ModItems.DJINNI_SPIRIT_GEM.get(),
+                        ModItems.AFRIT_SPIRIT_GEM.get(),
+                        ModItems.MARID_SPIRIT_GEM.get()
+                };
+                int[] cageCoproc = {2, 2, 2, 4};
+                for (int i = 0; i < cageXs.length; i++) {
+                    BlockPos cp = new BlockPos(cageXs[i], -60, 0);
+                    BlockPos jp = new BlockPos(cageXs[i], -60, 1);
+                    com.golemlogix.blocks.PrometheusCageBlock.place(level, cp, facing, ModBlocks.PROMETHEUS_CAGE.get());
+                    com.golemlogix.blocks.CryoJarBlock.place(level, jp, facing, ModBlocks.CRYO_SOURCE_JAR.get());
+                    if (level.getBlockEntity(jp) instanceof com.golemlogix.blockentity.CryoJarBlockEntity je) {
+                        je.fill(1000, false);
+                        level.sendBlockUpdated(jp, level.getBlockState(jp), level.getBlockState(jp), 3);
+                    }
+                    if (level.getBlockEntity(cp) instanceof com.golemlogix.blockentity.PrometheusCageBlockEntity cage) {
+                        cage.getGems().setItem(com.golemlogix.blockentity.PrometheusCageBlockEntity.SLOT_ACTIVE,
+                                new ItemStack(cageGems[i]));
+                        cage.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), cageCoproc[i]));
+                        cage.setChanged();
+                        level.sendBlockUpdated(cp, level.getBlockState(cp), level.getBlockState(cp), 3);
+                    }
+                }
+                for (int dx = 50; dx <= 64; dx++) {
+                    for (int dz = -10; dz <= 10; dz++) {
+                        level.setBlock(new BlockPos(dx, -61, dz), Blocks.DEEPSLATE_TILES.defaultBlockState(), 2);
+                        for (int dy = -60; dy <= -55; dy++) {
+                            level.setBlock(new BlockPos(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+                BlockPos op = new BlockPos(56, -60, 0);
+                com.golemlogix.blocks.OuijaBoardBlock.place(level, op, facing, ModBlocks.OUIJA_BOARD.get());
+                com.golemlogix.blocks.CryoJarBlock.place(level, new BlockPos(56, -60, 1), facing, ModBlocks.CRYO_SOURCE_JAR.get());
+                level.setBlock(new BlockPos(56, -60, 2), ModBlocks.CREATIVE_SOURCE_JAR.get().defaultBlockState(), 3);
+                if (level.getBlockEntity(new BlockPos(56, -60, 1)) instanceof com.golemlogix.blockentity.CryoJarBlockEntity je) {
+                    je.fill(18000, false);
+                    level.sendBlockUpdated(new BlockPos(56, -60, 1), level.getBlockState(new BlockPos(56, -60, 1)), level.getBlockState(new BlockPos(56, -60, 1)), 3);
+                }
+                if (level.getBlockEntity(op) instanceof com.golemlogix.blockentity.OuijaBoardBlockEntity ouija) {
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_IGNITER,
+                            new ItemStack(Items.FLINT_AND_STEEL));
+                    Item datura = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                            net.minecraft.resources.Identifier.parse("occultism:datura"));
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_CATALYST,
+                            new ItemStack(datura, 64));
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_INPUT,
+                            new ItemStack(ModItems.FLATTENED_CRYO_SUBSTRATE.get(), 64));
+                    ouija.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 2));
+                    ouija.setChanged();
+                    level.sendBlockUpdated(op, level.getBlockState(op), level.getBlockState(op), 3);
+                }
+                log.accept("occfilmsetup complete");
+            }
+            case "occguirollover" -> {
+                // occguirollover x y z: sets near-shatter Foliot + Unbreaking Djinni queue in Cage 1 & restocks Ouija w/ 3 Co-Processors
+                BlockPos j1 = new BlockPos(27, -60, 1);
+                com.golemlogix.blocks.CryoJarBlock.place(level, j1, net.minecraft.core.Direction.NORTH, ModBlocks.CRYO_SOURCE_JAR.get());
+                if (level.getBlockEntity(j1) instanceof com.golemlogix.blockentity.CryoJarBlockEntity je) {
+                    je.fill(500, false);
+                    level.sendBlockUpdated(j1, level.getBlockState(j1), level.getBlockState(j1), 3);
+                }
+                BlockPos c1 = new BlockPos(27, -60, 0);
+                if (level.getBlockEntity(c1) instanceof com.golemlogix.blockentity.PrometheusCageBlockEntity cage) {
+                    ItemStack foliot = new ItemStack(ModItems.FOLIOT_SPIRIT_GEM.get());
+                    foliot.setDamageValue(146);
+                    ItemStack djinni = new ItemStack(ModItems.DJINNI_SPIRIT_GEM.get());
+                    var enchReg = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                    djinni.enchant(enchReg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 3);
+                    cage.getGems().setItem(com.golemlogix.blockentity.PrometheusCageBlockEntity.SLOT_ACTIVE, foliot);
+                    cage.getGems().setItem(com.golemlogix.blockentity.PrometheusCageBlockEntity.SLOT_QUEUE, djinni);
+                    cage.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 4));
+                    cage.setChanged();
+                    level.sendBlockUpdated(c1, level.getBlockState(c1), level.getBlockState(c1), 3);
+                }
+                BlockPos op = new BlockPos(56, -60, 0);
+                if (level.getBlockEntity(op) instanceof com.golemlogix.blockentity.OuijaBoardBlockEntity ouija) {
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_IGNITER,
+                            new ItemStack(Items.FLINT_AND_STEEL));
+                    Item datura = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                            net.minecraft.resources.Identifier.parse("occultism:datura"));
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_CATALYST,
+                            new ItemStack(datura, 64));
+                    ouija.getInventory().setItem(com.golemlogix.blockentity.OuijaBoardBlockEntity.SLOT_INPUT,
+                            new ItemStack(ModItems.FLATTENED_CRYO_SUBSTRATE.get(), 32));
+                    for (int s = 0; s < 3; s++) {
+                        ouija.getUpgrades().setItem(s, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get()));
+                    }
+                    ouija.setChanged();
+                    level.sendBlockUpdated(op, level.getBlockState(op), level.getBlockState(op), 3);
+                }
+                log.accept("occguirollover complete");
             }
             case "surface" -> {
                 // surface x z [x z ...]: the height and the block on top

@@ -52,6 +52,14 @@ public class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("essentia_cryo_cauldron", () ->
                     new BlockEntityType<>(EssentiaCauldronBlockEntity::new, ModBlocks.ESSENTIA_CAULDRON.get()));
 
+    public static final Supplier<BlockEntityType<PrometheusCageBlockEntity>> PROMETHEUS_CAGE =
+            BLOCK_ENTITY_TYPES.register("prometheus_cage", () ->
+                    new BlockEntityType<>(PrometheusCageBlockEntity::new, ModBlocks.PROMETHEUS_CAGE.get()));
+
+    public static final Supplier<BlockEntityType<OuijaBoardBlockEntity>> OUIJA_BOARD =
+            BLOCK_ENTITY_TYPES.register("ouija_board", () ->
+                    new BlockEntityType<>(OuijaBoardBlockEntity::new, ModBlocks.OUIJA_BOARD.get()));
+
     public static final Supplier<BlockEntityType<com.golemlogix.blockentity.TelegraphBlockEntity>> TELEGRAPH =
             BLOCK_ENTITY_TYPES.register("cryo_source_telegraph", () ->
                     new BlockEntityType<>(com.golemlogix.blockentity.TelegraphBlockEntity::new, ModBlocks.CRYO_SOURCE_TELEGRAPH.get()));

@@ -8,7 +8,7 @@ import net.neoforged.neoforge.common.conditions.ICondition;
 
 /**
  * NeoForge recipe condition gated by the {@code [source_providers]} config and installed Source provider mods.
- * Supported {@code provider} values: {@code cryo_pump}, {@code cryo_source_jar}, {@code distillation}, {@code thaumaturge}.
+ * Supported {@code provider} values: {@code cryo_pump}, {@code cryo_source_jar}, {@code distillation}, {@code thaumaturge}, {@code occultism}.
  */
 public record SourceProviderCondition(String provider) implements ICondition {
     public static final MapCodec<SourceProviderCondition> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
@@ -22,6 +22,7 @@ public record SourceProviderCondition(String provider) implements ICondition {
             case "cryo_source_jar" -> SourceHelper.cryoSourceJarEnabled(context);
             case "distillation" -> SourceHelper.distillationEnabled(context);
             case "thaumaturge" -> SourceHelper.thaumaturgeSourceEnabled();
+            case "occultism" -> SourceHelper.occultismSourceEnabled();
             default -> false;
         };
     }

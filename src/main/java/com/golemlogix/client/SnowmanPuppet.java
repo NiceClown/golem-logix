@@ -93,6 +93,14 @@ public final class SnowmanPuppet {
      */
     public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, float yawDeg, float scale, Head head,
                               Pose p, @Nullable Consumer<PoseStack> held) {
+        render(pose, buffers, light, pos, yawDeg, scale, head, p, held, null);
+    }
+
+    /**
+     * Draws the snowman with an optional {@code onHead} callback invoked in {@code headPart}'s model frame (Y down, face to -Z).
+     */
+    public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, float yawDeg, float scale, Head head,
+                              Pose p, @Nullable Consumer<PoseStack> held, @Nullable Consumer<PoseStack> onHead) {
         ensureModel();
         pose.pushPose();
         pose.translate(pos.x, pos.y, pos.z);
@@ -135,6 +143,12 @@ public final class SnowmanPuppet {
                 pose.translate(-0.5f, -9.5f / 16f, -6f / 16f);
                 StandaloneModels.render(pose.last(), buffers.getBuffer(Sheets.cutoutBlockSheet()), AtlantHeadRenderer.HEAD, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY);
             }
+            pose.popPose();
+        }
+        if (onHead != null) {
+            pose.pushPose();
+            headPart.translateAndRotate(pose);
+            onHead.accept(pose);
             pose.popPose();
         }
         pose.popPose();

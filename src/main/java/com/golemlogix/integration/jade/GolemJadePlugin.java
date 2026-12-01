@@ -11,6 +11,8 @@ import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.blocks.EssentiaCauldronBlock;
 import com.golemlogix.blocks.MainframePartBlock;
 import com.golemlogix.blocks.ManaSaturatorBlock;
+import com.golemlogix.blocks.OuijaBoardBlock;
+import com.golemlogix.blocks.PrometheusCageBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.blocks.VisCondenserBlock;
 import net.minecraft.world.level.block.Block;
@@ -33,6 +35,8 @@ public class GolemJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(VisCondenserProvider.Server.INSTANCE, VisCondenserBlock.class);
         registration.registerBlockDataProvider(EssentiaCauldronProvider.Server.INSTANCE, EssentiaCauldronBlock.class);
         registration.registerBlockDataProvider(CryoPumpProvider.Server.INSTANCE, CryoPumpBlock.class);
+        registration.registerBlockDataProvider(PrometheusCageProvider.Server.INSTANCE, PrometheusCageBlock.class);
+        registration.registerBlockDataProvider(OuijaBoardProvider.Server.INSTANCE, OuijaBoardBlock.class);
         registration.registerBlockDataProvider(ChannelCounterProvider.Server.INSTANCE, ChannelCounterBlock.class);
     }
 
@@ -44,6 +48,8 @@ public class GolemJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
         registration.registerBlockComponent(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
         registration.registerBlockComponent(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
+        registration.registerBlockComponent(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
+        registration.registerBlockComponent(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
         registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
         registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
         registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);

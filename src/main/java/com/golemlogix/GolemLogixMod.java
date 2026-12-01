@@ -132,6 +132,14 @@ public class GolemLogixMod {
             com.golemlogix.blockentity.AtlasCoreBlockEntity.clearLiveCores();
         }
 
+        /** Blocks merging Spirit Gems or applying Mending to a Spirit Gem in the Anvil. */
+        @SubscribeEvent
+        public static void onAnvilUpdate(net.neoforged.neoforge.event.AnvilUpdateEvent event) {
+            if (com.golemlogix.items.SpiritGemItem.shouldCancelAnvilUpdate(event.getLeft(), event.getRight())) {
+                event.setCanceled(true);
+            }
+        }
+
         /** After /reload the golem_logix:not_gear tag may have changed: keep disk used-space counters in step with it. */
         @SubscribeEvent
         public static void onTagsReloaded(net.neoforged.neoforge.event.TagsUpdatedEvent.ServerDataLoad event) {

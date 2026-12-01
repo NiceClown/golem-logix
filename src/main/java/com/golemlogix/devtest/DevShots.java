@@ -84,6 +84,10 @@ public final class DevShots {
 
     private static String pendingShot;
     private static boolean shotTaken;
+    private static volatile net.minecraft.core.BlockPos occBowlMirrorCenter;
+    private static volatile java.util.Map<net.minecraft.core.BlockPos, ItemStack> occBowlSnapshot = java.util.Map.of();
+    private static final java.util.concurrent.atomic.AtomicBoolean occMirrorBusy = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final int[][] OCC_BOWL_OFFSETS = {{0, 0}, {0, -2}, {-2, 0}, {2, 0}, {0, 2}, {0, -1}};
 
     private DevShots() {
     }
@@ -110,6 +114,7 @@ public final class DevShots {
         Minecraft mc = Minecraft.getInstance();
         tick++;
         DevFilm.clientTick(mc);
+        mirrorOccultismBowls(mc);
         if (!optionsApplied) {
             applyOptions(mc);
         }
@@ -413,6 +418,76 @@ public final class DevShots {
         steps = null;
         scriptFile = null;
         logFile = null;
+        occBowlMirrorCenter = null;
+        occBowlSnapshot = java.util.Map.of();
+    }
+
+    private static void mirrorOccultismBowls(Minecraft mc) {
+        net.minecraft.core.BlockPos center = occBowlMirrorCenter;
+        if (center == null || mc.level == null || mc.getSingleplayerServer() == null) {
+            return;
+        }
+        var snap = occBowlSnapshot;
+        if (!snap.isEmpty()) {
+            long gameTime = mc.level.getGameTime();
+            for (var entry : snap.entrySet()) {
+                var cliBe = mc.level.getBlockEntity(entry.getKey());
+                if (cliBe == null) {
+                    continue;
+                }
+                try {
+                    var hf = cliBe.getClass().getField("itemStackHandler");
+                    if (hf.get(cliBe) instanceof net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler cliH) {
+                        ItemStack stack = entry.getValue();
+                        var res = stack.isEmpty()
+                                ? net.neoforged.neoforge.transfer.item.ItemResource.EMPTY
+                                : net.neoforged.neoforge.transfer.item.ItemResource.of(stack);
+                        int amt = stack.isEmpty() ? 0 : stack.getCount();
+                        if (!res.equals(cliH.getResource(0)) || amt != cliH.getAmountAsInt(0)) {
+                            cliH.set(0, res, amt);
+                            try {
+                                cliBe.getClass().getField("lastChangeTime").setLong(cliBe, gameTime);
+                            } catch (ReflectiveOperationException ignored) {
+                            }
+                        }
+                    }
+                } catch (ReflectiveOperationException e) {
+                    log("occbowlsync client err: " + e.getMessage());
+                }
+            }
+        }
+        if (occMirrorBusy.compareAndSet(false, true)) {
+            mc.getSingleplayerServer().execute(() -> {
+                try {
+                    net.minecraft.core.BlockPos c = occBowlMirrorCenter;
+                    if (c == null) {
+                        occBowlSnapshot = java.util.Map.of();
+                        return;
+                    }
+                    var srv = mc.getSingleplayerServer().overworld();
+                    java.util.Map<net.minecraft.core.BlockPos, ItemStack> next = new java.util.HashMap<>();
+                    for (int[] off : OCC_BOWL_OFFSETS) {
+                        net.minecraft.core.BlockPos p = c.offset(off[0], 0, off[1]);
+                        var srvBe = srv.getBlockEntity(p);
+                        if (srvBe == null) {
+                            continue;
+                        }
+                        try {
+                            var hf = srvBe.getClass().getField("itemStackHandler");
+                            if (hf.get(srvBe) instanceof net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler srvH) {
+                                int amt = srvH.getAmountAsInt(0);
+                                ItemStack st = amt > 0 ? srvH.getResource(0).toStack(amt) : ItemStack.EMPTY;
+                                next.put(p, st);
+                            }
+                        } catch (ReflectiveOperationException ignored) {
+                        }
+                    }
+                    occBowlSnapshot = next;
+                } finally {
+                    occMirrorBusy.set(false);
+                }
+            });
+        }
     }
 
     private static Step waitTicks(int n) {
@@ -1150,6 +1225,20 @@ public final class DevShots {
                     return remoteCommand("golemlogix_dev hook " + rest);
                 }
                 return onServer((server, level, player) -> DevScenes.run(name, args, level, player, DevShots::log));
+            }
+            case "occbowlsync": {
+                if (t.length > 1 && "off".equalsIgnoreCase(t[1])) {
+                    return mc -> {
+                        occBowlMirrorCenter = null;
+                        occBowlSnapshot = java.util.Map.of();
+                        return true;
+                    };
+                }
+                var center = new net.minecraft.core.BlockPos(Integer.parseInt(t[1]), Integer.parseInt(t[2]), Integer.parseInt(t[3]));
+                return mc -> {
+                    occBowlMirrorCenter = center;
+                    return true;
+                };
             }
             case "campath":
                 return mc -> {

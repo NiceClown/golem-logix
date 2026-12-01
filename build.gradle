@@ -41,7 +41,7 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
-    version = '26.1.2.122'
+    version = '26.1.2.126'
 
     runs {
         client {
@@ -77,6 +77,7 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             systemProperty 'neoforge.enabledGameTestNamespaces', 'golem_logix'
+            programArguments.addAll '--tests', 'golem_logix:*'
         }
     }
 
@@ -89,7 +90,7 @@ neoForge {
 
 dependencies {
     // optional integrations: compiled against their APIs, picked up in game only when installed
-    compileOnly 'mezz.jei:jei-26.1.2-neoforge-api:29.47.0.111'
+    compileOnly 'mezz.jei:jei-26.1.2-neoforge-api:29.53.0.115'
     compileOnly 'maven.modrinth:jade:Pr1h4azo'                      // 26.1.12+neoforge
     // Curios: the Portable Chronometer's own slot (integration/curios, used only when Curios is loaded)
     compileOnly 'maven.modrinth:curios:dRnRThvD'                    // 15.0.0+26.1.2
@@ -97,6 +98,9 @@ dependencies {
     compileOnly('com.leclowndu93150:thaumaturge-26.1.2-neoforge:1.0.0') {
         transitive = false
     }
+    // Occultism: Dimensional Storage / Wormhole / Spirit Fire / Rituals (integration/occultism, used only when Occultism is loaded)
+    compileOnly 'maven.modrinth:occultism:saSMjOo0'                // 26.1.2-neoforge-1.266.3
+    compileOnly 'maven.modrinth:modonomicon:dqsWCzdY'              // 26.1.2-2.23.1 (API types referenced by Occultism)
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.2'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
@@ -106,19 +110,22 @@ dependencies {
     // (JEI, Jade, Curios). They do not go into the release jar. Ars Nouveau and Create have no 26.1.2 builds yet:
     // their integrations stay in the code (reflection, conditional recipes) and wake up when they are ported.
     if (project.hasProperty('testMods')) {
-        runtimeOnly 'mezz.jei:jei-26.1.2-neoforge:29.47.0.111'
         runtimeOnly 'maven.modrinth:jade:Pr1h4azo'
-        runtimeOnly 'maven.modrinth:curios:dRnRThvD'
+    }
+    if (project.hasProperty('testMods') || !project.hasProperty('noVitae')) {
+        runtimeOnly 'mezz.jei:jei-26.1.2-neoforge:29.53.0.115'
+    }
+    if (project.hasProperty('testMods') || !project.hasProperty('noThaumaturge') || !project.hasProperty('noOccultism')) {
+        runtimeOnly 'maven.modrinth:curios:dRnRThvD'               // 15.0.0+26.1.2, required by Thaumaturge and Occultism
+    }
+    if (!project.hasProperty('noVitae') || !project.hasProperty('noOccultism')) {
+        runtimeOnly 'maven.modrinth:modonomicon:dqsWCzdY'          // 26.1.2-2.23.1, required by Neo Vitae and Occultism
+        runtimeOnly 'maven.modrinth:geckolib:1MNDO4Vd'             // 5.5.3, required by Neo Vitae and Occultism
     }
     // Neo Vitae (Essentia Vitae for the Cryo-Distillation Tower): on in dev and test runs by default, so the integration is
     // really exercised. gradle -PnoVitae runs the same tests without it (and -Pvitae is accepted for the old habit).
     if (!project.hasProperty('noVitae')) {
         runtimeOnly 'maven.modrinth:neovitae:nNG1ZJad'             // 26.1.2-1.1.53
-        runtimeOnly 'maven.modrinth:modonomicon:PA41YCS1'          // 26.1.2-2.20.1, required by Neo Vitae
-        runtimeOnly 'maven.modrinth:geckolib:xfVfPcoC'             // 5.5.2, required by Neo Vitae
-        if (!project.hasProperty('testMods')) {
-            runtimeOnly 'mezz.jei:jei-26.1.2-neoforge:29.47.0.111'
-        }
     }
     // Thaumaturge (Vis Condenser and Essentia Cryo-Cauldron): on in dev and test runs by default, so the integration is
     // really exercised. gradle -PnoThaumaturge runs the same tests without it.
@@ -127,9 +134,11 @@ dependencies {
             transitive = false
         }
         runtimeOnly 'maven.modrinth:XaDC71GB:84kuUpr4'             // Lithostitched, required by Thaumaturge
-        if (!project.hasProperty('testMods')) {
-            runtimeOnly 'maven.modrinth:curios:dRnRThvD'           // Curios, required by Thaumaturge
-        }
+    }
+    // Occultism (Dimensional Storage / Wormhole / Spirit Fire / Rituals): on in dev and test runs by default.
+    // gradle -PnoOccultism runs the same tests without it.
+    if (!project.hasProperty('noOccultism')) {
+        runtimeOnly 'maven.modrinth:occultism:saSMjOo0'            // 26.1.2-neoforge-1.266.3
     }
 }
 

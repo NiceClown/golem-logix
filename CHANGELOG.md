@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.4.0 (26.1.2) - Occultism Integration
+
+- **Prometheus Cage (Spirit-Powered Source Generator):**
+  - **Four Spirit Tiers:** binds Foliot (`20 Source/s`, `150` durability / `15,000` Source), Djinni (`50 Source/s`, `500` durability / `50,000` Source), Afrit (`120 Source/s`, `1,500` durability / `150,000` Source), and Marid (`250 Source/s`, `5,000` durability / `500,000` Source) Spirit Gems behind frosted bars (`100` Source per durability by default), with two animated Copper Golem guards channeling Cryo-Source into adjacent Cryo-Source Jars and networked Giga Jars or Antigravity Reactors.
+  - **Seamless Queue Rollover & Upgrades:** dedicated Active and Queue gem slots promote the queued gem on the exact shatter tick with zero Source flicker and no empty leftover item (pipes cannot pull the active gem early). Accepts up to `28` Compressed Co-Processors to scale both Source output and durability drain, honors **Unbreaking** to extend gem lifespan while blocking Mending, anvil repair, and grindstones, and displays full live status in Jade.
+- **Ouija Spirit Board (Spirit Fire & Cryo-Shackle Automation):**
+  - **Automated Spirit Fire Crafting:** 1x1 ritual table tended by two goggled Copper Golems and a Snow Golem guiding a glowing planchette through blue Spirit Fire. Automates all Occultism `spirit_fire` recipes as well as the three Cryo-Shackle transmutations.
+  - **Strict Slots, Speedup & Auto-Output:** consumes an Igniter (`Flint & Steel` or `#c:tools/igniter`, `1` durability = `16` crafts), `1` Demon's Dream Fruit catalyst, and `200` Source over `5 s` per craft (down to `1 s` with up to `4` Compressed Co-Processors). Includes Redstone Module control, a built-in Auto-Output toggle matching the Cryo-Mixer (prioritizing adjacent Pattern Providers before neighboring inventories), plus a dedicated JEI recipe category and Jade tooltips.
+- **Spirit Gems, Cryo-Shackles & Pentacle Rituals:**
+  - Added `4` tiered **Spirit Gems** (`Foliot`, `Djinni`, `Afrit`, `Marid`) and `3` **Cryo-Shackles** (`Djinni`, `Afrit`, `Marid`) wired into Occultism Craft Pentacle rituals. Both the Prometheus Cage and the Foliot Spirit Gem bind for `0` Source as the entry point, while higher tiers temper Cryo-Shackles on the Ouija Spirit Board before ritual binding.
+- **Occultism Storage & Periscope Integration:**
+  - **Zero Item Doubling:** Periscope Storage Buses connect directly to Occultism **Dimensional Storage Actuators** and **Stable Wormholes** (including cross-dimension Wormholes and deep stacks above `64`), deduplicating shared vaults automatically so attaching multiple Periscopes across an Actuator and its Wormholes never double-counts items in terminals or autocrafting.
+- **Occult Logistics Grimoire & Config Gating:**
+  - **New Occultism Lore & Chapters:** added Occultism lore and conditional Guide Book chapters covering Storage Actuators & Periscopes, Prometheus Cage, Spirit Gems, and Ouija Spirit Board in English and Russian, alongside full-book layout and formatting cleanup (wrapping multi-row ritual diagrams and preserving literal `&` characters).
+  - **Configurable Gating (`[source_providers].occultism` & `[occultism]`):** added the `[source_providers].occultism` toggle (working with `cryoPump` `AUTO` / `ALWAYS` / `NEVER` gating) and full `[occultism]` balance settings in `golem_logix-common.toml`. Disabling Occultism Source cleanly pauses the Prometheus Cage while keeping the Ouija Spirit Board and Periscope integration active.
+
 ## 2.3.4 (26.1.2) - Configurable Source Providers, Onboarding, Physics Stability & Texture Polish
 
 - **Configurable Source Providers:**
