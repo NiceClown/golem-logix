@@ -76,17 +76,17 @@ class OccultismMachinesTest {
         assertEquals(20, OccultismMachineMath.ouijaTicksForCraft(100, 4));
         assertEquals(1, OccultismMachineMath.ouijaTicksForCraft(1, 4));
 
-        // Fire Bar 16-charge reload math: 1 igniter durability -> 16 charges -> reloads before craft #1 and #17
+        // Fire Bar 16-charge reload math: 1 Demon's Dream Fruit -> 16 charges -> reloads before craft #1 and #17
         int charges = 0;
-        int igniterUses = 0;
+        int fruitUses = 0;
         for (int craft = 1; craft <= 32; craft++) {
             if (charges <= 0) {
-                igniterUses++;
+                fruitUses++;
                 charges = 16;
             }
             charges--;
         }
-        assertEquals(2, igniterUses, "32 crafts consume exactly 2 igniter durability (16 charges each)");
+        assertEquals(2, fruitUses, "32 crafts consume exactly 2 Demon's Dream Fruits (16 charges each)");
         assertEquals(0, charges, "32nd craft leaves Fire Bar at 0 charges");
 
         assertEquals(1, UpgradeSpec.PROMETHEUS_CAGE.slots());

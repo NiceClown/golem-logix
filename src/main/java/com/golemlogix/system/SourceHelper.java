@@ -3,6 +3,8 @@ package com.golemlogix.system;
 import com.golemlogix.blockentity.CreativeSourceJarBlockEntity;
 import com.golemlogix.blockentity.CryoJarBlockEntity;
 import com.golemlogix.blockentity.EternalFrostResonatorBlockEntity;
+import com.golemlogix.blockentity.PipeBlockEntity;
+import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.ModTags;
 import net.minecraft.core.BlockPos;
@@ -10,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.conditions.ICondition;
 
@@ -20,6 +23,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -226,6 +230,11 @@ public class SourceHelper {
         /** Takes up to amount, returns what was taken. */
         int drain(int amount);
 
+        /** Pours up to amount Source into this supplier if it accepts Source (jars). */
+        default int fill(int amount, boolean simulate) {
+            return 0;
+        }
+
         /** Collects the underlying physical leaf suppliers reachable through this supplier. */
         default void collectLeafSuppliers(Set<Supplier> out) {
             out.add(this);
@@ -309,6 +318,14 @@ public class SourceHelper {
             } catch (Throwable t) {
                 return 0;
             }
+        }
+
+        @Override
+        public int fill(int amount, boolean simulate) {
+            if (amount <= 0 || be.isRemoved() || be.getLevel() == null) {
+                return 0;
+            }
+            return fillAt(be.getLevel(), be.getBlockPos(), amount, simulate);
         }
 
         @Override
@@ -461,8 +478,47 @@ public class SourceHelper {
     }
 
     /**
-     * Pours up to amount Source into jars touching region AND joined jars (Giga Jars / Antigravity Reactors) on every
-     * network touching region (including unpowered networks so they can recover). Each jar owner is filled at most once.
+     * Takes up to amount Source from suppliers touching region OR connected through open Snow Pipes / networks.
+     * Drains adjacent jars first, then applies active Giga Jar network discount when draining a powered network,
+     * falling back to direct network Source suppliers so unpowered pipe runs work without an Atlas Core.
+     */
+    public static int drainAroundAndNetworks(Level level, Collection<BlockPos> region, int amount) {
+        if (amount <= 0) {
+            return 0;
+        }
+        int taken = drainAround(level, region, amount);
+        if (taken >= amount) {
+            return taken;
+        }
+        Set<GolemNetwork> nets = adjacentNetworks(level, region);
+        if (nets.isEmpty()) {
+            return taken;
+        }
+        Set<Supplier> visited = new LinkedHashSet<>();
+        for (GolemNetwork net : nets) {
+            if (taken >= amount) {
+                return taken;
+            }
+            if (net.hasInfiniteSource()) {
+                return amount;
+            }
+            if (net.hasCore() && net.isOnline() && net.sourceDiscountPercent() > 0 && net.consumeSource(amount - taken)) {
+                return amount;
+            }
+            for (Supplier s : net.sources()) {
+                if (taken >= amount) {
+                    return taken;
+                }
+                taken += s.drainUnique(amount - taken, visited);
+            }
+        }
+        return taken;
+    }
+
+    /**
+     * Pours up to amount Source into jars touching region AND networked jars (joined multiblock jars first,
+     * then single Cryo-Source Jars and Ars Nouveau jars) on every open Snow Pipe / network touching region.
+     * Each jar owner is filled at most once.
      */
     public static int fillAroundAndNetworks(Level level, Collection<BlockPos> region, int amount, boolean simulate) {
         if (amount <= 0) {
@@ -472,52 +528,74 @@ public class SourceHelper {
         if (put >= amount) {
             return put;
         }
+        Set<GolemNetwork> nets = adjacentNetworks(level, region);
+        if (nets.isEmpty()) {
+            return put;
+        }
         Set<BlockPos> inside = region.size() <= 1 ? null : new HashSet<>(region);
-        Set<GolemNetwork> seenNets = null;
-        Set<Object> nearOwners = null;
-        List<CryoJarBlockEntity> farJars = null;
-        Set<Object> seenFar = null;
+        Set<Object> nearOwners = collectAdjacentOwners(level, region, inside);
+        List<Supplier> joinedTargets = null;
+        List<Supplier> otherTargets = null;
+        Set<Object> seenFar = new HashSet<>();
+        for (GolemNetwork net : nets) {
+            for (CryoJarBlockEntity jar : net.joinedJars()) {
+                CryoJarBlockEntity owner = jar.owner();
+                if (owner != null && !nearOwners.contains(owner) && seenFar.add(owner)) {
+                    if (joinedTargets == null) {
+                        joinedTargets = new ArrayList<>();
+                    }
+                    joinedTargets.add(owner);
+                }
+            }
+            for (Supplier s : net.sources()) {
+                Object key = s instanceof BlockEntity be ? owner(be) : s;
+                if (!nearOwners.contains(key) && seenFar.add(key)) {
+                    if (otherTargets == null) {
+                        otherTargets = new ArrayList<>();
+                    }
+                    otherTargets.add(s);
+                }
+            }
+        }
+        put += fillTargets(joinedTargets, amount - put, simulate);
+        put += fillTargets(otherTargets, amount - put, simulate);
+        return put;
+    }
+
+    private static int fillTargets(@Nullable List<Supplier> targets, int left, boolean simulate) {
+        if (targets == null || left <= 0) {
+            return 0;
+        }
+        int put = 0;
+        for (Supplier target : targets) {
+            if (put >= left) {
+                break;
+            }
+            put += target.fill(left - put, simulate);
+        }
+        return put;
+    }
+
+    private static Set<GolemNetwork> adjacentNetworks(Level level, Collection<BlockPos> region) {
+        Set<BlockPos> inside = region.size() <= 1 ? null : new HashSet<>(region);
+        Set<GolemNetwork> nets = Collections.newSetFromMap(new IdentityHashMap<>());
         for (BlockPos cell : region) {
             for (Direction d : DIRECTIONS) {
                 BlockPos p = cell.relative(d);
                 if ((inside != null && inside.contains(p)) || !level.isLoaded(p)) {
                     continue;
                 }
-                if (level.getBlockState(p).getBlock() instanceof GolemNode) {
-                    GolemNetwork net = GolemNetwork.get(level, p);
-                    if (seenNets == null) {
-                        seenNets = Collections.newSetFromMap(new IdentityHashMap<>());
-                    }
-                    if (seenNets.add(net)) {
-                        List<CryoJarBlockEntity> joined = net.joinedJars();
-                        if (!joined.isEmpty()) {
-                            if (nearOwners == null) {
-                                nearOwners = collectAdjacentOwners(level, region, inside);
-                            }
-                            if (farJars == null) {
-                                farJars = new ArrayList<>();
-                                seenFar = new HashSet<>();
-                            }
-                            for (CryoJarBlockEntity jar : joined) {
-                                CryoJarBlockEntity owner = jar.owner();
-                                if (owner != null && !nearOwners.contains(owner) && seenFar.add(owner)) {
-                                    farJars.add(owner);
-                                }
-                            }
-                        }
-                    }
+                BlockState state = level.getBlockState(p);
+                if (!(state.getBlock() instanceof GolemNode)) {
+                    continue;
                 }
+                if (state.getBlock() instanceof SnowPipeBlock && PipeBlockEntity.plugged(level, p, d.getOpposite())) {
+                    continue;
+                }
+                nets.add(GolemNetwork.get(level, p));
             }
         }
-        if (farJars != null) {
-            for (CryoJarBlockEntity jar : farJars) {
-                if (put >= amount) {
-                    break;
-                }
-                put += jar.fill(amount - put, simulate);
-            }
-        }
-        return put;
+        return nets;
     }
 
     private static Set<Object> collectAdjacentOwners(Level level, Collection<BlockPos> region, Set<BlockPos> inside) {

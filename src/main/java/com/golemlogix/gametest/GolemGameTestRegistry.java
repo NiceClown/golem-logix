@@ -342,6 +342,7 @@ public final class GolemGameTestRegistry {
             new Test("occultismperiscopededupandcrossdim", OccultismGameTests::occultismPeriscopeDedupAndCrossDim, 160, 0),
             new Test("occultismouijaslotroutingandrecipes", OccultismGameTests::occultismOuijaSlotRoutingAndRecipes, 100, 0),
             new Test("occultismouijaautooutput", OccultismGameTests::occultismOuijaAutoOutput, 220, 0),
+            new Test("occultismouijaunbreakingandpipesourceflow", OccultismGameTests::occultismOuijaUnbreakingAndPipeSourceFlow, 120, 0),
             new Test("occultismprometheusplacementandtiers", OccultismGameTests::occultismPrometheusPlacementAndTiers, 100, 0),
             new Test("occultismprometheusupgradesenchantsandconfig", OccultismGameTests::occultismPrometheusUpgradesEnchantsAndConfig, 100, 0)
     );
