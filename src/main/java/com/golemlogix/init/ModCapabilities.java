@@ -61,5 +61,14 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.CRYO_PUMP.get(), (be, side) -> be.fluidHandler());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.CRYO_PUMP.get(), (be, side) -> be.itemHandler());
         com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.registerCapabilities(event);
+        // Occultism machines: Prometheus Cage (both halves insert-only Spirit Gems) & Ouija Board (strict input/output routing)
+        event.registerBlock(Capabilities.ItemHandler.BLOCK,
+                (level, pos, state, be, side) -> {
+                    var cage = com.golemlogix.blocks.PrometheusCageBlock.entityOf(level, pos, state);
+                    return cage == null ? null : cage.itemHandler(side);
+                },
+                ModBlocks.PROMETHEUS_CAGE.get());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.OUIJA_BOARD.get(),
+                (be, side) -> be.itemHandler());
     }
 }

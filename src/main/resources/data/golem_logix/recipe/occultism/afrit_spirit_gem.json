@@ -1,0 +1,44 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "occultism"
+    },
+    {
+      "type": "golem_logix:source_provider",
+      "provider": "occultism"
+    }
+  ],
+  "type": "occultism:ritual",
+  "ritual_type": "occultism:craft",
+  "pentacle_id": "occultism:craft_afrit",
+  "activation_item": {
+    "item": "occultism:book_of_binding_bound_afrit"
+  },
+  "duration": 180,
+  "ingredients": [
+    {
+      "item": "golem_logix:afrit_cryo_shackle"
+    },
+    {
+      "item": "occultism:spirit_attuned_crystal"
+    },
+    {
+      "item": "occultism:afrit_essence"
+    },
+    {
+      "item": "minecraft:blue_ice"
+    },
+    {
+      "item": "occultism:iesnium_ingot"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "golem_logix:afrit_spirit_gem"
+  },
+  "ritual_dummy": {
+    "count": 1,
+    "id": "golem_logix:afrit_spirit_gem"
+  }
+}

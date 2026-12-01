@@ -50,6 +50,23 @@ public class ModItems {
     public static final DeferredItem<ModItemWithTooltip> INTERDIMENSIONAL_OCCULT_MATRIX = ITEMS.register("interdimensional_occult_matrix",
             () -> new ModItemWithTooltip("tooltip.golem_logix.interdimensional_occult_matrix", new Item.Properties().stacksTo(16)));
 
+    // Occultism integration: Spirit Gems and Cryo-Shackles
+    public static final DeferredItem<SpiritGemItem> FOLIOT_SPIRIT_GEM = ITEMS.register("foliot_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.FOLIOT, new Item.Properties()));
+    public static final DeferredItem<SpiritGemItem> DJINNI_SPIRIT_GEM = ITEMS.register("djinni_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.DJINNI, new Item.Properties()));
+    public static final DeferredItem<SpiritGemItem> AFRIT_SPIRIT_GEM = ITEMS.register("afrit_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.AFRIT, new Item.Properties()));
+    public static final DeferredItem<SpiritGemItem> MARID_SPIRIT_GEM = ITEMS.register("marid_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.MARID, new Item.Properties()));
+
+    public static final DeferredItem<ModItemWithTooltip> DJINNI_CRYO_SHACKLE = ITEMS.register("djinni_cryo_shackle",
+            () -> new ModItemWithTooltip("tooltip.golem_logix.djinni_cryo_shackle", new Item.Properties().stacksTo(64)));
+    public static final DeferredItem<ModItemWithTooltip> AFRIT_CRYO_SHACKLE = ITEMS.register("afrit_cryo_shackle",
+            () -> new ModItemWithTooltip("tooltip.golem_logix.afrit_cryo_shackle", new Item.Properties().stacksTo(64)));
+    public static final DeferredItem<ModItemWithTooltip> MARID_CRYO_SHACKLE = ITEMS.register("marid_cryo_shackle",
+            () -> new ModItemWithTooltip("tooltip.golem_logix.marid_cryo_shackle", new Item.Properties().stacksTo(64)));
+
     /** Thaumaturge Crucible craft: placeable hollowed Iron Golem skull used to assemble the Essentia Cryo-Cauldron. */
     public static final DeferredItem<ModBlockItem> HOLLOW_GOLEM_HEAD = ITEMS.register("hollow_golem_head",
             () -> new ModBlockItem(ModBlocks.HOLLOW_GOLEM_HEAD.get(), "tooltip.golem_logix.hollow_golem_head",

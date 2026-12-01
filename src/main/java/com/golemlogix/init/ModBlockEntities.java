@@ -154,4 +154,12 @@ public class ModBlockEntities {
     public static final Supplier<BlockEntityType<EssentiaCauldronBlockEntity>> ESSENTIA_CAULDRON =
             BLOCK_ENTITY_TYPES.register("essentia_cryo_cauldron", () ->
                     BlockEntityType.Builder.of(EssentiaCauldronBlockEntity::new, ModBlocks.ESSENTIA_CAULDRON.get()).build(null));
+
+    public static final Supplier<BlockEntityType<PrometheusCageBlockEntity>> PROMETHEUS_CAGE =
+            BLOCK_ENTITY_TYPES.register("prometheus_cage", () ->
+                    BlockEntityType.Builder.of(PrometheusCageBlockEntity::new, ModBlocks.PROMETHEUS_CAGE.get()).build(null));
+
+    public static final Supplier<BlockEntityType<OuijaBoardBlockEntity>> OUIJA_BOARD =
+            BLOCK_ENTITY_TYPES.register("ouija_board", () ->
+                    BlockEntityType.Builder.of(OuijaBoardBlockEntity::new, ModBlocks.OUIJA_BOARD.get()).build(null));
 }
