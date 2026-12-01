@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "occultism"
+    },
+    {
+      "type": "golem_logix:source_provider",
+      "provider": "occultism"
+    }
+  ],
+  "type": "occultism:ritual",
+  "ritual_type": "occultism:craft",
+  "pentacle_id": "occultism:craft_marid",
+  "activation_item": "occultism:book_of_binding_bound_marid",
+  "duration": 240,
+  "ingredients": [
+    "golem_logix:marid_cryo_shackle",
+    "occultism:spirit_attuned_crystal",
+    "occultism:spirit_attuned_crystal",
+    "occultism:marid_essence",
+    "occultism:iesnium_ingot",
+    "occultism:iesnium_ingot"
+  ],
+  "result": {
+    "id": "golem_logix:marid_spirit_gem"
+  },
+  "ritual_dummy": {
+    "id": "golem_logix:marid_spirit_gem"
+  }
+}

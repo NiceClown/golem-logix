@@ -45,6 +45,8 @@
     "golem_logix:vis_condenser",
     "golem_logix:essentia_cryo_cauldron",
     "golem_logix:hollow_golem_head",
-    "golem_logix:cryo_pump"
+    "golem_logix:cryo_pump",
+    "golem_logix:prometheus_cage",
+    "golem_logix:ouija_board"
   ]
 }

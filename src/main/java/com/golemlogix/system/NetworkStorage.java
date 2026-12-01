@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoMixerBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.config.GolemConfig;
+import com.golemlogix.integration.occultism.OccultismCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -767,7 +768,11 @@ final class NetworkStorage {
     }
 
     static GlobalPos canonicalTarget(Level level, BlockPos target) {
-        return GlobalPos.of(level.dimension(), canonicalTargetPos(level, target));
+        GlobalPos occ = OccultismCompat.canonicalStorageTarget(level, target);
+        if (occ != null) {
+            return occ;
+        }
+        return GlobalPos.of(level.dimension(), canonicalTargetPos(level, target).immutable());
     }
 
     /**
@@ -783,12 +788,9 @@ final class NetworkStorage {
         if (n == 2) {
             GolemNetwork.External a = externals.get(0);
             GolemNetwork.External b = externals.get(1);
-            if (a.level() != b.level()) {
-                return null;
-            }
-            BlockPos pa = canonicalTargetPos(a.level(), a.target());
-            BlockPos pb = canonicalTargetPos(b.level(), b.target());
-            return pa.equals(pb) ? Set.of(GlobalPos.of(a.level().dimension(), pa)) : null;
+            GlobalPos ca = canonicalTarget(a.level(), a.target());
+            GlobalPos cb = canonicalTarget(b.level(), b.target());
+            return ca.equals(cb) ? Set.of(ca) : null;
         }
         Set<GlobalPos> seen = new HashSet<>(n * 2);
         Set<GlobalPos> dups = null;
@@ -1391,19 +1393,13 @@ final class NetworkStorage {
                     if (h == null) {
                         continue;
                     }
-                    for (int i = 0; i < h.size() && left > 0; i++) {
-                        ItemResource r = h.getResource(i);
-                        int amt = h.getAmountAsInt(i);
-                        if (amt > 0 && r.equals(want)) {
-                            if (tx == null) {
-                                tx = Transaction.openRoot();
-                            }
-                            int got = h.extract(i, r, Math.min(left, amt), tx);
-                            if (got > 0) {
-                                left -= got;
-                                txModified = true;
-                            }
-                        }
+                    if (tx == null) {
+                        tx = Transaction.openRoot();
+                    }
+                    int got = h.extract(want, left, tx);
+                    if (got > 0) {
+                        left -= got;
+                        txModified = true;
                     }
                 }
             }

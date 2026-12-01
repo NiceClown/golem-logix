@@ -61,5 +61,14 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CRYO_PUMP.get(), (be, side) -> be.itemResources());
         // Thaumaturge Essentia capabilities for the Essentia Cryo-Cauldron (only when Thaumaturge is loaded)
         com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.registerCapabilities(event);
+        // Occultism machines: Prometheus Cage (both halves insert-only Spirit Gems) & Ouija Board (strict input/output routing)
+        event.registerBlock(Capabilities.Item.BLOCK,
+                (level, pos, state, be, side) -> {
+                    var cage = com.golemlogix.blocks.PrometheusCageBlock.entityOf(level, pos, state);
+                    return cage == null ? null : cage.itemResources(side);
+                },
+                ModBlocks.PROMETHEUS_CAGE.get());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.OUIJA_BOARD.get(),
+                (be, side) -> be.itemResources());
     }
 }

@@ -336,7 +336,14 @@ public final class GolemGameTestRegistry {
             new Test("auditcryomixerandsharedtankdedup", AuditRegressionTests::auditCryoMixerAndSharedTankDedup, 100, 0),
             new Test("auditsharedprovidermulticpureturndoesnotunlockother", AuditRegressionTests::auditSharedProviderMultiCpuReturnDoesNotUnlockOther, 260, 0),
             new Test("auditsidedfluidtankdedup", com.golemlogix.system.NetworkStorageGameTests::auditSidedFluidTankDedup, 40, 0),
-            new Test("auditsideditemandinsertonlyfluiddedup", com.golemlogix.system.NetworkStorageGameTests::auditSidedItemAndInsertOnlyFluidDedup, 40, 0)
+            new Test("auditsideditemandinsertonlyfluiddedup", com.golemlogix.system.NetworkStorageGameTests::auditSidedItemAndInsertOnlyFluidDedup, 40, 0),
+            // Occultism integration (dual-mode: WITH and WITHOUT Occultism)
+            new Test("occultismrecipesandconditions", OccultismGameTests::occultismRecipesAndConditions, 60, 0),
+            new Test("occultismperiscopededupandcrossdim", OccultismGameTests::occultismPeriscopeDedupAndCrossDim, 160, 0),
+            new Test("occultismouijaslotroutingandrecipes", OccultismGameTests::occultismOuijaSlotRoutingAndRecipes, 100, 0),
+            new Test("occultismouijaautooutput", OccultismGameTests::occultismOuijaAutoOutput, 220, 0),
+            new Test("occultismprometheusplacementandtiers", OccultismGameTests::occultismPrometheusPlacementAndTiers, 100, 0),
+            new Test("occultismprometheusupgradesenchantsandconfig", OccultismGameTests::occultismPrometheusUpgradesEnchantsAndConfig, 100, 0)
     );
 
     private GolemGameTestRegistry() {

@@ -55,6 +55,23 @@ public class ModItems {
     public static final DeferredItem<ModItemWithTooltip> INTERDIMENSIONAL_OCCULT_MATRIX = item("interdimensional_occult_matrix",
             () -> new ModItemWithTooltip("tooltip.golem_logix.interdimensional_occult_matrix", props().stacksTo(16)));
 
+    // Occultism integration: Spirit Gems and Cryo-Shackles
+    public static final DeferredItem<SpiritGemItem> FOLIOT_SPIRIT_GEM = item("foliot_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.FOLIOT, props()));
+    public static final DeferredItem<SpiritGemItem> DJINNI_SPIRIT_GEM = item("djinni_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.DJINNI, props()));
+    public static final DeferredItem<SpiritGemItem> AFRIT_SPIRIT_GEM = item("afrit_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.AFRIT, props()));
+    public static final DeferredItem<SpiritGemItem> MARID_SPIRIT_GEM = item("marid_spirit_gem",
+            () -> new SpiritGemItem(SpiritGemItem.SpiritTier.MARID, props()));
+
+    public static final DeferredItem<ModItemWithTooltip> DJINNI_CRYO_SHACKLE = item("djinni_cryo_shackle",
+            () -> new ModItemWithTooltip("tooltip.golem_logix.djinni_cryo_shackle", props().stacksTo(64)));
+    public static final DeferredItem<ModItemWithTooltip> AFRIT_CRYO_SHACKLE = item("afrit_cryo_shackle",
+            () -> new ModItemWithTooltip("tooltip.golem_logix.afrit_cryo_shackle", props().stacksTo(64)));
+    public static final DeferredItem<ModItemWithTooltip> MARID_CRYO_SHACKLE = item("marid_cryo_shackle",
+            () -> new ModItemWithTooltip("tooltip.golem_logix.marid_cryo_shackle", props().stacksTo(64)));
+
     /** Thaumaturge Crucible craft: placeable hollowed Iron Golem skull used to assemble the Essentia Cryo-Cauldron. */
     public static final DeferredItem<ModBlockItem> HOLLOW_GOLEM_HEAD = item("hollow_golem_head",
             () -> new ModBlockItem(ModBlocks.HOLLOW_GOLEM_HEAD.get(), "tooltip.golem_logix.hollow_golem_head",
