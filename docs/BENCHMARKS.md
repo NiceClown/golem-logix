@@ -13,7 +13,19 @@ Both benchmark suites run **Scenario S3 (10-Player Server Stress)** under an aut
 - **Scale:** `5,000,000` total items across `1,000` distinct item types split evenly across **10 independent player bases** (`500,000` items per base).
 - **Live Automation Load:** `360` active item transport lanes running continuously across the 10 bases (`160` native import/export buses or hoppers + `200` Create funnel/belt lanes).
 - **Fixed Capture Sequence (`28.3 s` timed window):** `12 s` warmup -> `8 s` Idle camera -> `4 s` Open Terminal -> `5 s` Search & Scroll -> `3 s` Extract Items -> `2x` Terminal Reopen -> `10 s` integrated-server stack profile (`2 ms` sampling interval).
-- **Shared Client/JVM Settings:** `1920x1080`, Render Distance `12`, Simulation Distance `12`, GUI Scale `3`, VSync `Off`, Max FPS `Unlimited` (`260`), HUD `Off`, JVM `-Xms4096m -Xmx10240m`.
+
+### Test Machine & Software Environment
+
+| Component | Specification |
+| :--- | :--- |
+| **CPU** | AMD Ryzen 7 5700X3D (8 cores / 16 threads) |
+| **GPU** | NVIDIA GeForce RTX 4070 (12 GB VRAM, driver `610.88`) |
+| **System RAM** | 48 GB DDR4 @ 2933 MT/s (2x16 GB + 2x8 GB) |
+| **Allocated Minecraft RAM** | **10 GB max / 4 GB initial** (`-Xms4096m -Xmx10240m`, default Java 21 G1GC) |
+| **Java Runtime** | Microsoft OpenJDK `21.0.7` (64-bit) |
+| **OS** | Windows 11 Pro 64-bit (Build `26200`) |
+| **Minecraft / Loader** | Minecraft `1.21.1`, NeoForge `21.1.267`, LWJGL `3.3.3` |
+| **Video & World Settings** | `1920x1080`, Render Distance `12`, Simulation Distance `12`, Graphics `Fancy`, GUI Scale `3`, VSync `Off`, Max FPS `Unlimited` (`260`), HUD `Off`, no shaders, no video capture during measurement passes |
 
 ---
 
