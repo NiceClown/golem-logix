@@ -174,6 +174,9 @@ public class AtlasCoreBlockEntity extends BlockEntity {
     private boolean initialized = false;
     /** Client electron animation phase. */
     public float orbit = 0;
+    /** Client-side per-tick cached light coordinate of the open cell above this core. */
+    public transient long clientLightTick = Long.MIN_VALUE;
+    public transient int clientAboveLight;
     /** Sampled items and fluid buckets synced to clients for pipe-carrier crates. */
     private List<ItemStack> cargoItems = List.of(), cargoFluids = List.of();
     private int secondsSinceCargo = CARGO_SECONDS;

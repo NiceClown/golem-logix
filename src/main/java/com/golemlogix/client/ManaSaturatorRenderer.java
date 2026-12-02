@@ -5,8 +5,10 @@ import com.golemlogix.blockentity.ManaSaturatorBlockEntity;
 import com.golemlogix.blocks.ManaSaturatorBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.client.render.BerBuffers;
+import com.golemlogix.client.render.BlockQuads;
 import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.system.EndRodRitual;
 import com.golemlogix.system.SaturatorStructure;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -16,9 +18,11 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -59,6 +63,24 @@ public class ManaSaturatorRenderer extends LegacyBer<ManaSaturatorBlockEntity> {
     private static ItemStack orbitTear;
     private static ItemStack orbitNetherite;
     private static BerBuffers.Baked fanMesh;
+    private static TextureAtlasSprite poppyAtlasMark;
+    private static BerBuffers.Baked poppyMesh;
+
+    private static BerBuffers.Baked poppyMesh() {
+        TextureAtlasSprite mark = Sprites.block(MachineParts.BRASS);
+        if (poppyMesh == null || poppyAtlasMark != mark) {
+            poppyAtlasMark = mark;
+            BlockState poppy = Blocks.POPPY.defaultBlockState();
+            poppyMesh = BerBuffers.bake((vc, p) -> BlockQuads.draw(p.last(), vc, poppy, 0, OverlayTexture.NO_OVERLAY));
+        }
+        return poppyMesh;
+    }
+
+    public static void clearBaked() {
+        fanMesh = null;
+        poppyAtlasMark = null;
+        poppyMesh = null;
+    }
 
     private static BerBuffers.Baked fanMesh() {
         if (fanMesh == null) {
@@ -241,7 +263,7 @@ public class ManaSaturatorRenderer extends LegacyBer<ManaSaturatorBlockEntity> {
             pose.scale(0.5f, 0.5f, 0.5f);
             pose.mulPose(Axis.XP.rotationDegrees(-90f));
             pose.translate(-0.5f, -0.5f, -0.5f);
-            BerBuffers.block(buffers, Blocks.POPPY.defaultBlockState(), pose, light);
+            poppyMesh().draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), light, 0);
             pose.popPose();
         }
         pose.popPose();

@@ -112,7 +112,7 @@ final class GigaJarRenderer {
         box(vc, p, 1.8f, 28.4f, 1.8f, 30.2f, 30.8f, 30.2f, BRICK, BRICK_TINT, light);
         box(vc, p, 1.2f, 30.8f, 1.2f, 30.8f, 31.6f, 30.8f, BRICK, 0xFFE0B8A8, light);
         for (float[] s : DECK_SNOW) {
-            box(vc, p, s[0], 31.6f, s[1], s[2], 32.2f, s[3], SNOW, WHITE, light);
+            box(vc, p, s[0], 31.62f, s[1], s[2], 32.12f, s[3], SNOW, WHITE, light);
         }
         if (detail) {
             for (float[] i : DECK_ICICLES) {
@@ -159,8 +159,8 @@ final class GigaJarRenderer {
         box(vc, p, 0.6f, 31.6f, 14f, 4.6f, 33.2f, 18f, BRASS, DIM_BRASS, light);
         if (detail) {
             // valve stand at deck front left and gauge stand for the second golem
-            box(vc, p, 3.6f, 31.6f, 3f, 4.8f, 36.6f, 4.2f, COPPER, WHITE, light);
-            box(vc, p, 2.8f, 31.6f, 2.2f, 5.6f, 32.2f, 5f, BRASS, DIM_BRASS, light);
+            box(vc, p, 3.6f, 32.35f, 3f, 4.8f, 36.6f, 4.2f, COPPER, WHITE, light);
+            box(vc, p, 2.8f, 31.61f, 2.2f, 5.6f, 32.35f, 5f, BRASS, DIM_BRASS, light);
             box(vc, p, 21.6f, 31.6f, 8f, 27.4f, 38f, 9f, FRAME, WHITE, light);
             fitWall(vc, p, 22.2f, 32.6f, 26.8f, 37.2f, 7.7f, GAUGE, WHITE, light);
         }

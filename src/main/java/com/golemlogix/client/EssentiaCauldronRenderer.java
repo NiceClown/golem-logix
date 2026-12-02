@@ -564,10 +564,10 @@ public class EssentiaCauldronRenderer extends LegacyBer<EssentiaCauldronBlockEnt
             if (!(s.getBlock() instanceof CryoJarBlock) || s.getValue(CryoJarBlock.HALF) != DoubleBlockHalf.LOWER) {
                 continue;
             }
-            // Rises cleanly from cauldron brass rim edge -> up past open top -> across with ice collar -> down into jar vent
-            pipeRun(vc, p, d, 5.6f, 7.6f, 0.95f, 17.6f, 34.0f, BRASS, WHITE, light);
+            // Rises cleanly from cauldron brass rim edge -> stops strictly under horizontal elbow (zero Z-fighting)
+            pipeRun(vc, p, d, 5.6f, 7.6f, 0.95f, 17.6f, 32.2f, BRASS, WHITE, light);
             pipeRun(vc, p, d, 5.4f, 7.8f, 1.2f, 24.5f, 25.7f, ICE, WHITE, light);
-            pipeRun(vc, p, d, 5.6f, 17.4f, 1.0f, 32.2f, 34.0f, BRASS, 0xFFE8C878, light);
+            pipeRun(vc, p, d, 5.6f, 17.0f, 1.0f, 32.2f, 34.0f, BRASS, 0xFFE8C878, light);
             pipeRun(vc, p, d, 10.6f, 12.2f, 1.3f, 31.9f, 34.3f, ICE, WHITE, light);
             pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 31.4f, 33.8f, BRASS, WHITE, light);
         }

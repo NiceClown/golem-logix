@@ -3,6 +3,7 @@ package com.golemlogix.client;
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.AtlasCoreBlockEntity;
 import com.golemlogix.client.render.BerBuffers;
+import com.golemlogix.client.render.BlockQuads;
 import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.client.render.PixelMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -10,9 +11,12 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
@@ -52,6 +56,39 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
     private static final int[][] SIDE_CELLS = {{-1, 0}, {0, 0}, {1, 0}};
     private static final int[][] TOP_CELLS = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
     private static final float GLYPH_MOVE = 40f, GLYPH_STAY = 30f, GLYPH_HALF = 0.17f;
+    private static final double GOLEM_SIGHT_SQ = 32.0 * 32.0;
+    private static final double BARREL_SIGHT_SQ = 40.0 * 40.0;
+    private static final Direction[] GLYPH_FACES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP};
+
+    private static TextureAtlasSprite cornerBarrelsAtlasMark;
+    private static BerBuffers.Baked cornerBarrelsMesh;
+
+    private static BerBuffers.Baked cornerBarrels() {
+        TextureAtlasSprite mark = PixelMesh.sprite(MachineParts.BRASS);
+        if (cornerBarrelsMesh == null || cornerBarrelsAtlasMark != mark) {
+            cornerBarrelsAtlasMark = mark;
+            BlockState barrel = Blocks.BARREL.defaultBlockState();
+            cornerBarrelsMesh = BerBuffers.bake((vc, p) -> {
+                for (float[] c : CORNERS) {
+                    for (int k = 0; k < 2; k++) {
+                        p.pushPose();
+                        p.translate(0.5f + (c[0] - 0.5f) * 0.97f, RING_Y + 0.09f + k * 0.18f, 0.5f + (c[1] - 0.5f) * 0.97f);
+                        p.mulPose(Axis.YP.rotationDegrees(k * 23f + c[0] * 40f));
+                        p.scale(0.18f, 0.18f, 0.18f);
+                        p.translate(-0.5, -0.5, -0.5);
+                        BlockQuads.draw(p.last(), vc, barrel, 0, OverlayTexture.NO_OVERLAY);
+                        p.popPose();
+                    }
+                }
+            });
+        }
+        return cornerBarrelsMesh;
+    }
+
+    public static void clearBaked() {
+        cornerBarrelsAtlasMark = null;
+        cornerBarrelsMesh = null;
+    }
 
     private static final Vector3f[] ORBIT_U = new Vector3f[ORBITS];
     private static final Vector3f[] ORBIT_V = new Vector3f[ORBITS];
@@ -76,6 +113,11 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
     }
 
     @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(AtlasCoreBlockEntity be) {
         return new AABB(be.getBlockPos()).inflate(2.2, 2.4, 2.2);
     }
@@ -88,15 +130,27 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
         }
         long gameTime = be.getLevel().getGameTime();
         float time = (gameTime % 72000L) + partialTick;
-        // core block sits surrounded by casings: take max light with the open cell above it
-        int above = LevelRenderer.getLightCoords(be.getLevel(), be.getBlockPos().above());
+        // core block sits surrounded by casings: take max light with the open cell above it (cached per gameTime tick)
+        if (be.clientLightTick != gameTime) {
+            be.clientLightTick = gameTime;
+            be.clientAboveLight = LevelRenderer.getLightCoords(be.getLevel(), be.getBlockPos().above());
+        }
+        int above = be.clientAboveLight;
         light = LightCoordsUtil.pack(
                 Math.max(LightCoordsUtil.block(light), LightCoordsUtil.block(above)),
                 Math.max(LightCoordsUtil.sky(light), LightCoordsUtil.sky(above)));
-        renderOrbits(be, time, pose, buffers, light);
+        double distSq = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f);
+        boolean showGolems = distSq < GOLEM_SIGHT_SQ;
+        if (showGolems) {
+            renderOrbits(be, time, pose, buffers, light);
+        }
         if (be.isFormed()) {
-            renderCornerCrates(pose, buffers, light);
-            renderRingGolems(gameTime, partialTick, pose, buffers, light);
+            if (distSq < BARREL_SIGHT_SQ) {
+                cornerBarrels().draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), light, 0);
+            }
+            if (showGolems) {
+                renderRingGolems(gameTime, partialTick, pose, buffers, light);
+            }
             renderGlyphs(gameTime, partialTick, time, pose, buffers);
         }
     }
@@ -115,23 +169,7 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
             // walk along the sphere surface around the crystal (head points radially outward)
             float arc = angle * ORBIT_RADIUS;
             CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, SCRATCH_FWD, SCRATCH_RADIAL, ORBIT_GOLEM_SCALE,
-                    new CopperGolemPuppet.Anim(arc * 14f, true, false, 0f), i);
-        }
-    }
-
-    /** Twin stacked barrel crates resting on each of the four corner casings of the formed array. */
-    private static void renderCornerCrates(PoseStack pose, MultiBufferSource buffers, int light) {
-        BlockState barrel = Blocks.BARREL.defaultBlockState();
-        for (float[] c : CORNERS) {
-            for (int k = 0; k < 2; k++) {
-                pose.pushPose();
-                pose.translate(0.5f + (c[0] - 0.5f) * 0.97f, RING_Y + 0.09f + k * 0.18f, 0.5f + (c[1] - 0.5f) * 0.97f);
-                pose.mulPose(Axis.YP.rotationDegrees(k * 23f + c[0] * 40f));
-                pose.scale(0.18f, 0.18f, 0.18f);
-                pose.translate(-0.5, -0.5, -0.5);
-                BerBuffers.block(buffers, barrel, pose, light);
-                pose.popPose();
-            }
+                    arc * 14f, true, false, 0f, i);
         }
     }
 
@@ -168,18 +206,27 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
             SCRATCH_POS.set(px, RING_Y + 0.005f, pz);
             SCRATCH_FWD.set(sx, 0f, sz);
             CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, SCRATCH_FWD, UP, RING_GOLEM_SCALE,
-                    new CopperGolemPuppet.Anim((leg * 0.5f) + s, walking, carrying, bow), s);
+                    (leg * 0.5f) + s, walking, carrying, bow, s);
         }
     }
 
     /** Drifting purple glyphs on the four upper side faces and top face of the formed array. */
     private static void renderGlyphs(long gameTime, float partialTick, float pulseTime, PoseStack pose, MultiBufferSource buffers) {
-        VertexConsumer vc = buffers.getBuffer(RenderTypes.eyes(GLYPH));
+        VertexConsumer vc = null;
         PoseStack.Pose p = pose.last();
         double cycle = GLYPH_MOVE + GLYPH_STAY;
         double fullTime = gameTime + (double) partialTick;
         float e = 0.004f, es = 0.135f;
         for (int face = 0; face < 5; face++) {
+            float fx = face == 2 ? -1f - es : face == 3 ? 2f + es : 0.5f;
+            float fy = face == 4 ? 1f + e : 0.5f;
+            float fz = face == 0 ? -1f - es : face == 1 ? 2f + es : 0.5f;
+            if (!MachineParts.isFaceVisible(pose, fx, fy, fz, GLYPH_FACES[face], -0.15)) {
+                continue;
+            }
+            if (vc == null) {
+                vc = buffers.getBuffer(RenderTypes.eyes(GLYPH));
+            }
             double local = fullTime + face * 17.0;
             long step = (long) Math.floor(local / cycle);
             float k = PixelMesh.smoothstep(Mth.clamp((float) ((local - step * cycle) / GLYPH_MOVE), 0f, 1f));

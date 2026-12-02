@@ -168,8 +168,18 @@ final class NetworkStorage {
             return true;
         }
 
+        long diskItemEpochSum() {
+            long sum = 0;
+            for (DiskEntry d : itemDisks) {
+                if (d.data != null) {
+                    sum += d.data.itemEpoch;
+                }
+            }
+            return sum;
+        }
+
         Map<ItemKey, Object> itemLocations() {
-            long epoch = DiskStorage.itemMutationEpoch();
+            long epoch = diskItemEpochSum();
             if (itemLocations == null || itemLocationsEpoch != epoch) {
                 Map<ItemKey, Object> map = new HashMap<>();
                 for (Tier tier : tiersHigh) {
@@ -267,7 +277,7 @@ final class NetworkStorage {
         }
 
         long itemsStored() {
-            long epoch = DiskStorage.itemMutationEpoch();
+            long epoch = diskItemEpochSum();
             if (cachedItemsStoredEpoch != epoch) {
                 long sum = 0;
                 for (DiskEntry d : itemDisks) {
@@ -1136,7 +1146,7 @@ final class NetworkStorage {
     private static Set<CopperDriveBayBlockEntity> insertIntoDisk(@Nullable DiskStore st, DiskIndex idx, DiskEntry d,
                                                                  ItemKey key, int cost, ItemStack remaining,
                                                                  @Nullable Set<CopperDriveBayBlockEntity> touched) {
-        long prevEpoch = DiskStorage.itemMutationEpoch();
+        long prevEpoch = idx.diskItemEpochSum();
         long prevStored = d.data == null ? 0L : d.data.storedItems;
         int n = DiskStorage.insertItemDirect(st, d.disk, d.data, d.capacity, key, cost, remaining.getCount(), false);
         if (n > 0) {
@@ -1146,7 +1156,7 @@ final class NetworkStorage {
             }
             touched.add(d.bay);
             if (idx.diskAllocEpoch == DiskStorage.diskAllocEpoch()) {
-                long newEpoch = DiskStorage.itemMutationEpoch();
+                long newEpoch = idx.diskItemEpochSum();
                 if (idx.itemLocationsEpoch == prevEpoch) {
                     idx.recordPresent(key, d);
                     idx.itemLocationsEpoch = newEpoch;
@@ -1262,7 +1272,7 @@ final class NetworkStorage {
         // Fast path when no external periscopes exist: extract directly from the 1+ disks holding key
         if (net.externals.isEmpty()) {
             if (loc instanceof DiskEntry d) {
-                long prevEpoch = DiskStorage.itemMutationEpoch();
+                long prevEpoch = idx.diskItemEpochSum();
                 long prevStored = d.data == null ? 0L : d.data.storedItems;
                 int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
                 if (n > 0) {
@@ -1278,7 +1288,7 @@ final class NetworkStorage {
                 if (idx.tiersLow.size() == 1) {
                     for (int i = 0; i < holders.size() && left > 0; i++) {
                         DiskEntry d = holders.get(i);
-                        long prevEpoch = DiskStorage.itemMutationEpoch();
+                        long prevEpoch = idx.diskItemEpochSum();
                         long prevStored = d.data == null ? 0L : d.data.storedItems;
                         int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
                         if (n > 0) {
@@ -1304,7 +1314,7 @@ final class NetworkStorage {
                             if (d.tierIndexHigh != tier.indexHigh) {
                                 continue;
                             }
-                            long prevEpoch = DiskStorage.itemMutationEpoch();
+                            long prevEpoch = idx.diskItemEpochSum();
                             long prevStored = d.data == null ? 0L : d.data.storedItems;
                             int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
                             if (n > 0) {
@@ -1344,7 +1354,7 @@ final class NetworkStorage {
                 }
                 if (loc instanceof DiskEntry d) {
                     if (d.tierIndexHigh == tier.indexHigh) {
-                        long prevEpoch = DiskStorage.itemMutationEpoch();
+                        long prevEpoch = idx.diskItemEpochSum();
                         long prevStored = d.data == null ? 0L : d.data.storedItems;
                         int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
                         if (n > 0) {
@@ -1365,7 +1375,7 @@ final class NetworkStorage {
                         if (d.tierIndexHigh != tier.indexHigh) {
                             continue;
                         }
-                        long prevEpoch = DiskStorage.itemMutationEpoch();
+                        long prevEpoch = idx.diskItemEpochSum();
                         long prevStored = d.data == null ? 0L : d.data.storedItems;
                         int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
                         if (n > 0) {
@@ -1423,7 +1433,7 @@ final class NetworkStorage {
 
     /** Returns true if d was removed from a multi-disk holders list (so callers iterating by index adjust their cursor). */
     private static boolean updateIndexAfterExtract(DiskIndex idx, DiskEntry d, ItemKey key, long prevEpoch, long prevStored) {
-        long newEpoch = DiskStorage.itemMutationEpoch();
+        long newEpoch = idx.diskItemEpochSum();
         boolean removedFromList = false;
         if (idx.itemLocationsEpoch == prevEpoch) {
             if (d.data == null || !d.data.items.containsKey(key)) {

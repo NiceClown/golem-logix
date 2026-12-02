@@ -44,9 +44,29 @@ public class DiskStore extends SavedData {
         public long storedFluids;
         /** Distinct equipment pieces on this disk: lets small disks check for equipment in O(1). */
         public int gearItems;
+        public long itemEpoch;
 
         public boolean isEmpty() {
             return items.isEmpty() && fluids.isEmpty();
+        }
+
+        static void recountAll(Iterable<Disk> disks) {
+            for (Disk disk : disks) {
+                long sum = 0;
+                int gear = 0;
+                for (Map.Entry<ItemKey, Integer> e : disk.items.entrySet()) {
+                    int c = e.getValue();
+                    int cost = Gear.cost(e.getKey().stack());
+                    sum += (long) c * cost;
+                    if (cost > 1) {
+                        gear += c;
+                    }
+                }
+                disk.storedItems = sum;
+                disk.gearItems = gear;
+                disk.itemEpoch++;
+            }
+            DiskStorage.markItemsMutated();
         }
     }
 
@@ -118,21 +138,7 @@ public class DiskStore extends SavedData {
 
     /** Recomputes used space and equipment counts after a /reload, in case the golem_logix:not_gear tag changed. */
     public void recount() {
-        for (Disk disk : disks.values()) {
-            long sum = 0;
-            int gear = 0;
-            for (Map.Entry<ItemKey, Integer> e : disk.items.entrySet()) {
-                int c = e.getValue();
-                int cost = Gear.cost(e.getKey().stack());
-                sum += (long) c * cost;
-                if (cost > 1) {
-                    gear += c;
-                }
-            }
-            disk.storedItems = sum;
-            disk.gearItems = gear;
-        }
-        DiskStorage.markItemsMutated();
+        Disk.recountAll(disks.values());
     }
 
     // ------------------------------------------------------------------ NBT

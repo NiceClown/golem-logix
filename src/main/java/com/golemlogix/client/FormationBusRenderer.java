@@ -38,6 +38,11 @@ public class FormationBusRenderer extends LegacyBer<FormationBusBlockEntity> {
     }
 
     @Override
+    public int getViewDistance() {
+        return 32;
+    }
+
+    @Override
     public void render(FormationBusBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (be.getLevel() == null || !be.getBlockState().hasProperty(DirectionalBlock.FACING)) {
             return;

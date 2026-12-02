@@ -34,6 +34,11 @@ public class PeriscopeEyeRenderer extends LegacyBer<PeriscopeBlockEntity> {
     }
 
     @Override
+    public int getViewDistance() {
+        return 36;
+    }
+
+    @Override
     public void render(PeriscopeBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (be.getLevel() == null || !be.getBlockState().hasProperty(DirectionalBlock.FACING)) {
             return;

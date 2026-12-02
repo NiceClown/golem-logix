@@ -564,8 +564,8 @@ public final class GolemNetwork {
     public Map<ItemKey, Long> listItemsShared() {
         long now = level.getServer() != null ? level.getServer().getTickCount() : level.getGameTime();
         long epoch = NetworkCache.storageEpoch();
-        long diskEpoch = DiskStorage.itemMutationEpoch();
         NetworkStorage.DiskIndex curIndex = NetworkStorage.currentIndex(this);
+        long diskEpoch = curIndex.diskItemEpochSum();
         if (sharedList == null || sharedListTick != now || sharedListEpoch != epoch
                 || sharedListDiskEpoch != diskEpoch || sharedListIndex != curIndex) {
             sharedList = NetworkStorage.listItems(this, curIndex);
