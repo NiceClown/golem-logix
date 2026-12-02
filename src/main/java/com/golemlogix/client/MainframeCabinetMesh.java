@@ -1,12 +1,12 @@
 package com.golemlogix.client;
 
+import com.golemlogix.client.render.BlockQuads;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -96,19 +96,34 @@ final class MainframeCabinetMesh {
         pose.popPose();
     }
 
-    /** Vanilla block props inside the cabinet: barrels, potted orchid, and four hanging lanterns. */
-    static void furnishBlocks(PoseStack pose, MultiBufferSource buffers, int light) {
+    /** Bakes ambient vanilla block props inside the cabinet (barrels and potted orchid). */
+    static void bakeFurnishAmbient(VertexConsumer vc, PoseStack pose) {
         BlockState barrel = Blocks.BARREL.defaultBlockState();
-        MachineParts.scaledBlock(pose, buffers, barrel, 26.5f, SHELF_0_FLOOR, 14.5f, 0.3f, 15f, light);
-        MachineParts.scaledBlock(pose, buffers, barrel, 26.5f, 8f, 14.5f, 0.3f, -20f, light);
-        MachineParts.scaledBlock(pose, buffers, Blocks.POTTED_BLUE_ORCHID.defaultBlockState(), 27.8f, 10.6f, 11.5f, 0.45f, 0f, light);
-        MachineParts.scaledBlock(pose, buffers, barrel, 21.8f, SHELF_1_FLOOR, 4.2f, 0.28f, 40f, light);
+        bakeScaledBlock(vc, pose, barrel, 26.5f, SHELF_0_FLOOR, 14.5f, 0.3f, 15f);
+        bakeScaledBlock(vc, pose, barrel, 26.5f, 8f, 14.5f, 0.3f, -20f);
+        bakeScaledBlock(vc, pose, Blocks.POTTED_BLUE_ORCHID.defaultBlockState(), 27.8f, 10.6f, 11.5f, 0.45f, 0f);
+        bakeScaledBlock(vc, pose, barrel, 21.8f, SHELF_1_FLOOR, 4.2f, 0.28f, 40f);
+    }
+
+    /** Bakes the four full-bright hanging lanterns inside the cabinet. */
+    static void bakeFurnishLanterns(VertexConsumer vc, PoseStack pose) {
         BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
         float lanternDrop = 0.35f * 16f;
-        MachineParts.scaledBlock(pose, buffers, lantern, 0f, 15f - lanternDrop, 11f, 0.35f, 0f, LightCoordsUtil.FULL_BRIGHT);
-        MachineParts.scaledBlock(pose, buffers, lantern, 19f, 15f - lanternDrop, 11f, 0.35f, 0f, LightCoordsUtil.FULL_BRIGHT);
-        MachineParts.scaledBlock(pose, buffers, lantern, 0f, 28.9f - lanternDrop, 11f, 0.35f, 0f, LightCoordsUtil.FULL_BRIGHT);
-        MachineParts.scaledBlock(pose, buffers, lantern, 19f, 28.9f - lanternDrop, 11f, 0.35f, 0f, LightCoordsUtil.FULL_BRIGHT);
+        bakeScaledBlock(vc, pose, lantern, 0f, 15f - lanternDrop, 11f, 0.35f, 0f);
+        bakeScaledBlock(vc, pose, lantern, 19f, 15f - lanternDrop, 11f, 0.35f, 0f);
+        bakeScaledBlock(vc, pose, lantern, 0f, 28.9f - lanternDrop, 11f, 0.35f, 0f);
+        bakeScaledBlock(vc, pose, lantern, 19f, 28.9f - lanternDrop, 11f, 0.35f, 0f);
+    }
+
+    private static void bakeScaledBlock(VertexConsumer vc, PoseStack pose, BlockState state,
+                                        float x, float y, float z, float scale, float yaw) {
+        pose.pushPose();
+        pose.translate(x * PIXEL, y * PIXEL, z * PIXEL);
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.scale(scale, scale, scale);
+        pose.translate(-0.5f, 0f, -0.5f);
+        BlockQuads.draw(pose.last(), vc, state, 0, OverlayTexture.NO_OVERLAY);
+        pose.popPose();
     }
 
     private static void bakeHullAndFrame(VertexConsumer vc, PoseStack.Pose p, int light) {
@@ -129,8 +144,8 @@ final class MainframeCabinetMesh {
         box(vc, p, -13.95f, 15, 3, 29.95f, 16, 28.95f, BRASS, WHITE, light);
         box(vc, p, -13.95f, 3, 3, 29.95f, SHELF_0_FLOOR, 28.95f, BRONZE, WHITE, light);
         box(vc, p, -13.95f, 16, 3, 29.95f, SHELF_1_FLOOR, 28.95f, BRONZE, WHITE, light);
-        shelfFloor(vc, p, SHELF_0_FLOOR + 0.02f, light);
-        shelfFloor(vc, p, SHELF_1_FLOOR + 0.02f, light);
+        shelfFloor(vc, p, SHELF_0_FLOOR + 0.12f, light);
+        shelfFloor(vc, p, SHELF_1_FLOOR + 0.12f, light);
     }
 
     /** Floor picture of a shelf over its whole top (x -13.95..29.95, z 3..28.95 pixels): 44 x 26 units of the 48 x 32 texture. */
@@ -143,12 +158,12 @@ final class MainframeCabinetMesh {
     /** Static workshop props inside the cabinet: snowdrifts, snowball crate, bookshelf, notice board, cot, ice painting, hooks, garlands. */
     private static void bakeFurniture(VertexConsumer vc, PoseStack.Pose p, int light) {
         for (float base : SHELF_FLOORS) {
-            float floor = base + 0.03f;
+            float floor = base + 0.14f;
             box(vc, p, -13.9f, floor, 3.05f, -10.5f, floor + 0.8f, 5.5f, SNOW, WHITE, light);
             box(vc, p, -13, floor + 0.8f, 3.05f, -11.5f, floor + 1.4f, 4.5f, SNOW, WHITE, light);
         }
         // downstairs: snowball crate
-        box(vc, p, 23.5f, SHELF_0_FLOOR + 0.03f, 3.5f, 29.5f, 6, 8.5f, STRIPPED, WHITE, light);
+        box(vc, p, 23.5f, SHELF_0_FLOOR + 0.14f, 3.5f, 29.5f, 6, 8.5f, STRIPPED, WHITE, light);
         box(vc, p, 24, 6, 4, 29, 6.3f, 8, SNOW, WHITE, light);
         for (float[] b : SNOWBALL_OFFSETS) {
             box(vc, p, b[0], 6.3f, b[1], b[0] + 1.3f, 7.5f, b[1] + 1.3f, SNOW, WHITE, light);
@@ -167,11 +182,11 @@ final class MainframeCabinetMesh {
         box(vc, p, -13.4f, 7, 12, -13.1f, 7.8f, 14, PAPER, WHITE, light);
         box(vc, p, -13.2f, 9.2f, 9, -12.8f, 9.6f, 9.4f, RED, WHITE, light);
         // upstairs: cot, pillow, blanket and framed ice picture
-        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.03f, 4, 29.5f, 17.6f, 13.5f, STRIPPED, WHITE, light);
+        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.14f, 4, 29.5f, 17.6f, 13.5f, STRIPPED, WHITE, light);
         box(vc, p, 24, 17.6f, 4.5f, 29, 18.6f, 13.4f, WOOL, WHITE, light);
         box(vc, p, 24.5f, 18.6f, 4.8f, 28.5f, 19.4f, 6.8f, WOOL, WHITE, light);
         box(vc, p, 23.8f, 18.91f, 7.5f, 29.2f, 19.2f, 13.45f, BLANKET, WHITE, light);
-        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.03f, 13.5f, 29.5f, 20.5f, 14.2f, STRIPPED, WHITE, light);
+        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.14f, 13.5f, 29.5f, 20.5f, 14.2f, STRIPPED, WHITE, light);
         box(vc, p, 29.4f, 21, 5.5f, 29.95f, 25.5f, 12, STRIPPED, WHITE, light);
         box(vc, p, 29.2f, 21.6f, 6.1f, 29.4f, 24.9f, 11.4f, BLUE_ICE, WHITE, light);
         // upstairs left wall wrench rail and two copper wrenches

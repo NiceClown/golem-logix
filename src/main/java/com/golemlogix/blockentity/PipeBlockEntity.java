@@ -1,6 +1,8 @@
 package com.golemlogix.blockentity;
 
+import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.init.ModBlockEntities;
+import com.golemlogix.system.ClientRenderMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -17,7 +19,21 @@ import net.minecraft.world.level.block.state.BlockState;
  * flags would multiply the number of pipe states by 64.
  */
 public class PipeBlockEntity extends BlockEntity implements Clearable {
+    public static int clientTopologyEpoch() {
+        return ClientRenderMath.pipeTopologyEpoch();
+    }
+
+    public static void bumpClientTopology() {
+        ClientRenderMath.bumpPipeTopology();
+    }
+
     private int plugs;
+    private transient BlockState cachedState;
+    private transient int cachedPlugs = -1;
+    private transient int cachedTerminalMask;
+    private transient boolean cachedHasLamp;
+    private transient boolean cachedDense;
+    private transient boolean cachedLampAxisX;
 
     public PipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SNOW_PIPE.get(), pos, state);
@@ -92,9 +108,123 @@ public class PipeBlockEntity extends BlockEntity implements Clearable {
     }
 
     public void readUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        int beforePlugs = plugs;
         plugs = tag.getByteOr("Plugs", (byte) 0) & 63;
         lampLoad = tag.getIntOr("LampLoad", 0);
         lampCapacity = tag.getIntOr("LampCapacity", 0);
+        if (level != null && level.isClientSide() && plugs != beforePlugs) {
+            bumpClientTopology();
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && level.isClientSide()) {
+            bumpClientTopology();
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null && level.isClientSide()) {
+            bumpClientTopology();
+        }
+        super.setRemoved();
+    }
+
+    @Override
+    public void setBlockState(BlockState state) {
+        BlockState old = getBlockState();
+        super.setBlockState(state);
+        if (level != null && level.isClientSide() && linksChanged(old, state)) {
+            bumpClientTopology();
+        }
+    }
+
+    private static boolean linksChanged(BlockState old, BlockState state) {
+        if (old.getBlock() != state.getBlock()) {
+            return true;
+        }
+        if (!(state.getBlock() instanceof SnowPipeBlock)) {
+            return false;
+        }
+        for (var prop : SnowPipeBlock.LINKS.values()) {
+            if (old.getValue(prop) != state.getValue(prop)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public int cachedTerminalMask(BlockState state) {
+        ensureClientRenderCache(state);
+        return cachedTerminalMask;
+    }
+
+    public boolean cachedHasLamp(BlockState state) {
+        ensureClientRenderCache(state);
+        return cachedHasLamp;
+    }
+
+    public boolean cachedDense(BlockState state) {
+        ensureClientRenderCache(state);
+        return cachedDense;
+    }
+
+    public boolean cachedLampAxisX(BlockState state) {
+        ensureClientRenderCache(state);
+        return cachedLampAxisX;
+    }
+
+    private void ensureClientRenderCache(BlockState state) {
+        if (cachedState == state && cachedPlugs == plugs) {
+            return;
+        }
+        cachedState = state;
+        cachedPlugs = plugs;
+        cachedDense = state.getBlock() instanceof SnowPipeBlock p && p.isDense();
+        cachedHasLamp = SnowPipeBlock.hasLamp(state, worldPosition);
+        cachedLampAxisX = cachedHasLamp && SnowPipeBlock.straightAxis(state) == Direction.Axis.X;
+        cachedTerminalMask = computeTerminalMask(state);
+    }
+
+    private int computeTerminalMask(BlockState state) {
+        if (!(state.getBlock() instanceof SnowPipeBlock)) {
+            return 0;
+        }
+        int mask = 0;
+        int pipeLinks = 0;
+        Direction singlePipeDir = null;
+        int anyLinks = 0;
+        Direction onlyLinkDir = null;
+        for (int i = 0; i < BlockEntities.DIRECTIONS.length; i++) {
+            Direction d = BlockEntities.DIRECTIONS[i];
+            if (isPlugged(d)) {
+                mask |= 1 << i;
+            }
+            SnowPipeBlock.Link link = SnowPipeBlock.link(state, d);
+            if (link == SnowPipeBlock.Link.PIPE) {
+                pipeLinks++;
+                singlePipeDir = d;
+            }
+            if (link != SnowPipeBlock.Link.NONE) {
+                anyLinks++;
+                onlyLinkDir = d;
+            }
+        }
+        if (pipeLinks == 1) {
+            Direction deadEnd = singlePipeDir.getOpposite();
+            if (SnowPipeBlock.link(state, deadEnd) == SnowPipeBlock.Link.NONE) {
+                mask |= 1 << deadEnd.ordinal();
+            }
+        } else if (pipeLinks == 0 && anyLinks == 1) {
+            Direction deadEnd = onlyLinkDir.getOpposite();
+            if (SnowPipeBlock.link(state, deadEnd) == SnowPipeBlock.Link.NONE) {
+                mask |= 1 << deadEnd.ordinal();
+            }
+        }
+        return mask;
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.golemlogix.blockentity;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.items.MagneticDiskItem;
 import com.golemlogix.menu.Priority;
+import com.golemlogix.system.ClientRenderMath;
 import com.golemlogix.system.DiskStorage;
 import com.golemlogix.system.GolemNetwork;
 import net.minecraft.core.BlockPos;
@@ -26,6 +27,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+
+import java.util.Arrays;
 
 /**
  * Copper Drive Cabinet (2x2 multiblock): 10 slots (2 columns x 5 rows) for magnetic item and fluid storage disks.
@@ -83,6 +86,18 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     private int visualSig = 0;
     /** Higher-priority cabinets fill earlier and empty later. */
     private int priority = 0;
+
+    /** Client-only slot visual cache and baked cassette mesh cache (rebuilt on load/update/refreshVisuals). */
+    public final transient byte[] clientTier = new byte[SLOTS];
+    public final transient boolean[] clientFluid = new boolean[SLOTS];
+    public final transient byte[] clientLit = new byte[SLOTS];
+    public final transient float[] clientFill = new float[SLOTS];
+    public transient int clientCacheEpoch = 1;
+    public transient Object clientBakedCache;
+
+    {
+        Arrays.fill(clientTier, (byte) -1);
+    }
 
     public CopperDriveBayBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.COPPER_DRIVE_BAY.get(), pos, state);
@@ -150,6 +165,9 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
                 sig = sig * 31 + (i + 1) * 8 + level + 977 * BuiltInRegistries.ITEM.getId(d.getItem());
             }
         }
+        if (level != null && level.isClientSide()) {
+            rebuildClientSlotCache();
+        }
         if (m != mask || sig != visualSig) {
             mask = m;
             visualSig = sig;
@@ -157,10 +175,32 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         }
     }
 
+    public void rebuildClientSlotCache() {
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack disk = container.getItem(i);
+            if (disk.isEmpty()) {
+                clientTier[i] = -1;
+                clientFluid[i] = false;
+                clientLit[i] = 0;
+                clientFill[i] = 0f;
+            } else {
+                int cap = Math.max(1, DiskStorage.capacity(disk));
+                long stored = MagneticDiskItem.getStoredCount(disk);
+                clientTier[i] = ClientRenderMath.driveBayTier(cap);
+                clientFluid[i] = disk.getItem() instanceof MagneticDiskItem d && d.isFluid();
+                clientLit[i] = ClientRenderMath.driveBayLit(stored, cap);
+                clientFill[i] = ClientRenderMath.driveBayFill(stored, cap);
+            }
+        }
+        clientCacheEpoch++;
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level != null && !level.isClientSide()) {
+        if (level != null && level.isClientSide()) {
+            rebuildClientSlotCache();
+        } else if (level != null && !level.isClientSide()) {
             boolean changed = false;
             for (int i = 0; i < container.getContainerSize(); i++) {
                 changed |= DiskStorage.syncStored(container.getItem(i));
@@ -183,6 +223,9 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         container.fromTag(tag.getListOrEmpty("Disks"), registries);
         priority = tag.getIntOr("Priority", 0);
         refreshVisuals();
+        if (level == null || level.isClientSide()) {
+            rebuildClientSlotCache();
+        }
     }
 
     @Override
@@ -198,6 +241,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         mask = tag.getIntOr("Mask", 0);
         viewerTracker.setClientOpen(tag.getBooleanOr("Open", false));
         container.fromTag(tag.getListOrEmpty("Disks"), lookupProvider);
+        rebuildClientSlotCache();
     }
 
     @Override

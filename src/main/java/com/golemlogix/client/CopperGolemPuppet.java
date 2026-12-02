@@ -179,27 +179,42 @@ public final class CopperGolemPuppet {
 
     public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, Vector3f forward, Vector3f up,
                               float scale, Anim anim, int variant) {
-        render(pose, buffers, light, pos, forward, up, scale, anim, variant, null);
+        render(pose, buffers, light, pos, forward, up, scale, anim.phase(), anim.walking(), anim.carrying(), anim.bow(),
+                variant, null, null, null);
     }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, Vector3f forward, Vector3f up,
                               float scale, Anim anim, int variant, @Nullable Consumer<PoseStack> held) {
-        render(pose, buffers, light, pos, forward, up, scale, anim, variant, held, null);
+        render(pose, buffers, light, pos, forward, up, scale, anim.phase(), anim.walking(), anim.carrying(), anim.bow(),
+                variant, held, null, null);
     }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, Vector3f forward, Vector3f up,
                               float scale, Anim anim, int variant, @Nullable Consumer<PoseStack> held, @Nullable Arms arms) {
-        render(pose, buffers, light, pos, forward, up, scale, anim, variant, held, arms, null);
+        render(pose, buffers, light, pos, forward, up, scale, anim.phase(), anim.walking(), anim.carrying(), anim.bow(),
+                variant, held, arms, null);
+    }
+
+    public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, Vector3f forward, Vector3f up,
+                              float scale, Anim anim, int variant, @Nullable Consumer<PoseStack> held,
+                              @Nullable Arms arms, @Nullable Consumer<PoseStack> onHead) {
+        render(pose, buffers, light, pos, forward, up, scale, anim.phase(), anim.walking(), anim.carrying(), anim.bow(),
+                variant, held, arms, onHead);
+    }
+
+    public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, Vector3f forward, Vector3f up,
+                              float scale, float phase, boolean walking, boolean carrying, float bow, int variant) {
+        render(pose, buffers, light, pos, forward, up, scale, phase, walking, carrying, bow, variant, null, null, null);
     }
 
     /**
      * Draws the golem at {@code pos} facing {@code forward} with head toward {@code up}, oxidation {@code variant} (0..3),
-     * optional chest-carried prop {@code held} (defaults to a barrel when {@code anim.carrying}), optional {@code arms}
+     * optional chest-carried prop {@code held} (defaults to a barrel when {@code carrying}), optional {@code arms}
      * override, and optional {@code onHead} callback in the head's model frame (Y down, face to -Z).
      */
     public static void render(PoseStack pose, MultiBufferSource buffers, int light, Vector3f pos, Vector3f forward, Vector3f up,
-                              float scale, Anim anim, int variant, @Nullable Consumer<PoseStack> held,
-                              @Nullable Arms arms, @Nullable Consumer<PoseStack> onHead) {
+                              float scale, float phase, boolean walking, boolean carrying, float bow, int variant,
+                              @Nullable Consumer<PoseStack> held, @Nullable Arms arms, @Nullable Consumer<PoseStack> onHead) {
         ensureBaked();
         Quaternionf q = buildBasisRotation(forward, up);
 
@@ -207,21 +222,21 @@ public final class CopperGolemPuppet {
         BASE_MAT.set(caller.pose()).translate(pos.x, pos.y, pos.z).rotate(q).scale(scale);
         BASE_NORM.set(caller.normal()).rotate(q);
 
-        if (anim.carrying && held == null) {
-            float lift = Mth.sin(anim.phase * 2f) * 0.01f;
+        if (carrying && held == null) {
+            float lift = Mth.sin(phase * 2f) * 0.01f;
             PoseStack.Pose bp = BARREL_POSE.last();
-            bp.pose().set(BASE_MAT).translate(0f, 0.64f - anim.bow * 0.14f + lift, 0.38f + anim.bow * 0.06f);
+            bp.pose().set(BASE_MAT).translate(0f, 0.64f - bow * 0.14f + lift, 0.38f + bow * 0.06f);
             bp.normal().set(BASE_NORM);
             carriedBarrel().draw(buffers, RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS), bp, light, 0);
         }
 
         // Compute joint angles (matching ModelPart conventions)
-        float swing = anim.walking ? Mth.sin(anim.phase) * 0.9f : 0f;
+        float swing = walking ? Mth.sin(phase) * 0.9f : 0f;
         float rightLegX = swing;
         float leftLegX = -swing;
         float rightArmX, rightArmZ, leftArmX, leftArmZ;
-        if (anim.carrying) {
-            float raise = -1.25f + Mth.sin(anim.phase * 2f) * 0.03f;
+        if (carrying) {
+            float raise = -1.25f + Mth.sin(phase * 2f) * 0.03f;
             rightArmX = raise;
             leftArmX = raise;
             rightArmZ = 0.14f;
@@ -232,9 +247,9 @@ public final class CopperGolemPuppet {
             rightArmZ = 0f;
             leftArmZ = 0f;
         }
-        float bodyY = -5f - (anim.walking ? Math.abs(Mth.sin(anim.phase)) * 0.6f : 0f);
-        float bodyX = anim.bow * 0.35f;
-        float headX = anim.bow * 0.5f + (anim.walking ? 0f : Mth.sin(anim.phase * 0.7f) * 0.05f);
+        float bodyY = -5f - (walking ? Math.abs(Mth.sin(phase)) * 0.6f : 0f);
+        float bodyX = bow * 0.35f;
+        float headX = bow * 0.5f + (walking ? 0f : Mth.sin(phase * 0.7f) * 0.05f);
         float headYaw = 0f;
         if (arms != null) {
             rightArmX = arms.rightX();
@@ -285,7 +300,7 @@ public final class CopperGolemPuppet {
         VertexConsumer eyes = buffers.getBuffer(RenderTypes.eyes(EYES[v]));
         eyesMesh.emit(eyes, PART_MAT, PART_NORM, LightCoordsUtil.FULL_BRIGHT);
 
-        boolean hasHeldCallback = anim.carrying && held != null;
+        boolean hasHeldCallback = carrying && held != null;
         boolean hasAttachmentCallbacks = onHead != null
                 || (arms != null && (arms.heldRight() != null || arms.heldLeft() != null));
         if (hasHeldCallback || hasAttachmentCallbacks) {
@@ -294,9 +309,9 @@ public final class CopperGolemPuppet {
             pose.mulPose(q);
             pose.scale(scale, scale, scale);
             if (hasHeldCallback) {
-                float lift = Mth.sin(anim.phase * 2f) * 0.01f;
+                float lift = Mth.sin(phase * 2f) * 0.01f;
                 pose.pushPose();
-                pose.translate(0f, 0.64f - anim.bow * 0.14f + lift, 0.38f + anim.bow * 0.06f);
+                pose.translate(0f, 0.64f - bow * 0.14f + lift, 0.38f + bow * 0.06f);
                 held.accept(pose);
                 pose.popPose();
             }

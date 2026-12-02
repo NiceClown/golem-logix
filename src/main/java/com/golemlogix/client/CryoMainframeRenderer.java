@@ -4,6 +4,7 @@ import com.golemlogix.blockentity.CryoMainframeBlockEntity;
 import com.golemlogix.blocks.CryoMainframeBlock;
 import com.golemlogix.blocks.GolemProperties;
 import com.golemlogix.client.render.BerBuffers;
+import com.golemlogix.client.render.BlockQuads;
 import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.system.MainframeStructure;
@@ -12,9 +13,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -60,7 +63,9 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
 
     private static final Vector3f SCRATCH_PROJ = new Vector3f();
 
-    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked cabinet, BerBuffers.Baked valveWheel) {
+    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked cabinet, BerBuffers.Baked valveWheel,
+                          BerBuffers.Baked calcOff, BerBuffers.Baked calcOn,
+                          BerBuffers.Baked furnishAmbient, BerBuffers.Baked furnishLanterns) {
     }
 
     private static Meshes meshes;
@@ -68,11 +73,24 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
     private static Meshes meshes() {
         TextureAtlasSprite mark = sprite(BRASS);
         if (meshes == null || meshes.atlasMark() != mark) {
+            BlockState baseCalc = ModBlocks.CRYO_CALCULATOR.get().defaultBlockState();
             meshes = new Meshes(mark,
                     BerBuffers.bake(MainframeCabinetMesh::bakeCabinet),
-                    BerBuffers.bake(MainframeCabinetMesh::bakeValveWheel));
+                    BerBuffers.bake(MainframeCabinetMesh::bakeValveWheel),
+                    bakeUnitBlock(baseCalc.setValue(GolemProperties.ACTIVE, false)),
+                    bakeUnitBlock(baseCalc.setValue(GolemProperties.ACTIVE, true)),
+                    BerBuffers.bake(MainframeCabinetMesh::bakeFurnishAmbient),
+                    BerBuffers.bake(MainframeCabinetMesh::bakeFurnishLanterns));
         }
         return meshes;
+    }
+
+    private static BerBuffers.Baked bakeUnitBlock(BlockState state) {
+        return BerBuffers.bake((vc, p) -> BlockQuads.draw(p.last(), vc, state, 0, OverlayTexture.NO_OVERLAY));
+    }
+
+    public static void clearBaked() {
+        meshes = null;
     }
 
     public CryoMainframeRenderer(BlockEntityRendererProvider.Context context) {
@@ -128,10 +146,12 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
         renderExteriorGlows(vc, p, time, spin);
 
         // vanilla blocks inside the cabinet (barrels, potted orchid, hanging lanterns)
-        MainframeCabinetMesh.furnishBlocks(pose, buffers, light);
+        RenderType cutout = Sheets.cutoutBlockSheet();
+        baked.furnishAmbient().draw(buffers, cutout, p, light, 0);
+        baked.furnishLanterns().draw(buffers, cutout, p, LightCoordsUtil.FULL_BRIGHT, 0);
 
         // inserted calculators and snowman assembler crews on both shelves
-        renderCalculators(be, pose, buffers, light, spin);
+        renderCalculators(be, pose, buffers, baked, cutout, light, spin);
         renderSnowCrews(be, level, pose, buffers, light, time, spin, foreman);
 
         // shelf copper golems and animated side atlants
@@ -151,16 +171,17 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
     }
 
     /** Calculators standing along the back of both shelves (up to 6 per shelf). */
-    private static void renderCalculators(CryoMainframeBlockEntity be, PoseStack pose, MultiBufferSource buffers, int light, float spin) {
+    private static void renderCalculators(CryoMainframeBlockEntity be, PoseStack pose, MultiBufferSource buffers,
+                                          Meshes baked, RenderType cutout, int light, float spin) {
         int calcs = be.clientCalcs();
-        BlockState calc = ModBlocks.CRYO_CALCULATOR.get().defaultBlockState().setValue(GolemProperties.ACTIVE, spin > 0.5f);
+        BerBuffers.Baked calcMesh = spin > 0.5f ? baked.calcOn() : baked.calcOff();
         for (int k = 0; k < Math.min(calcs, CryoMainframeBlockEntity.CALC_SLOTS); k++) {
             int shelf = k / 6, slot = k % 6;
             float shelfFloor = shelf == 0 ? SHELF_0_FLOOR : SHELF_1_FLOOR;
             pose.pushPose();
             pose.translate((-12.5f + slot * 7.2f) * PIXEL, shelfFloor * PIXEL, 22.5f * PIXEL);
             pose.scale(5.5f * PIXEL, 5.5f * PIXEL, 5.5f * PIXEL);
-            BerBuffers.block(buffers, calc, pose, light);
+            calcMesh.draw(buffers, cutout, pose.last(), light, 0);
             pose.popPose();
         }
     }
@@ -176,7 +197,7 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
             pose.translate(0f, 0f, 5f * PIXEL);
             SCRATCH_PROJ.set(0.5f, floor * PIXEL + 0.5f + Mth.sin(time * 0.1f + shelf) * 0.02f, 0.45f);
             float shelfWork = (shelf == 0 || be.clientBusy() > 1 || !be.clientDisplayItem(shelf).isEmpty()) ? spin : 0f;
-            SnowCrew.render(pose, buffers, light, time, seed + shelf * 7919L, floor * PIXEL, shelfWork,
+            SnowCrew.render(pose, buffers, light, time, seed + shelf * 7919L, (floor + 0.14f) * PIXEL, shelfWork,
                     shelf == 0 ? foreman : 0f, SCRATCH_PROJ);
             ItemStack current = be.clientDisplayItem(shelf);
             if (!current.isEmpty() && appear > 0.005f) {

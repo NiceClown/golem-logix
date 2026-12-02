@@ -85,23 +85,23 @@ final class MainframeCrew {
                                              int light, float pt, int k, float time, float spin) {
         boolean right = k == 1;
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
-        // torso adjoining the cabinet wall (X <= -16), belt and shoulder plates
+        // torso adjoining the cabinet wall (X <= -16.06), strictly disjoint in Y/X from belt, collar & outer shoulder
         float breathe = 0.25f * Mth.sin(time * 0.05f + k * 2f);
-        mbox(vc, pose, right, -26, 12, 2.5f, -16f, 26 + breathe, 13.5f, ATLANT_BODY, WHITE, light);
-        mbox(vc, pose, right, -26.5f, 11.5f, 2, -16f, 13.5f, 14, ATLANT_BELT, WHITE, light);
-        mbox(vc, pose, right, -29, 22 + breathe, 1.5f, -24.5f, 27 + breathe, 14.5f, ATLANT_BELT, WHITE, light);
-        mbox(vc, pose, right, -26.5f, 25.5f + breathe, 2.5f, -16f, 27.5f + breathe, 13.5f, ATLANT_BELT, WHITE, light);
+        mbox(vc, pose, right, -26.0f, 13.52f, 2.5f, -16.06f, 25.48f + breathe, 13.5f, ATLANT_BODY, WHITE, light);
+        mbox(vc, pose, right, -26.5f, 11.5f, 2.0f, -16.06f, 13.48f, 14.0f, ATLANT_BELT, WHITE, light);
+        mbox(vc, pose, right, -29.0f, 21.8f + breathe, 1.6f, -26.35f, 27.2f + breathe, 14.4f, ATLANT_BELT, WHITE, light);
+        mbox(vc, pose, right, -26.32f, 25.52f + breathe, 2.25f, -16.06f, 27.5f + breathe, 13.75f, ATLANT_BELT, WHITE, light);
         // outer arm: shoulder -> elbow at front corner -> palm gripping the front post
         float grip = spin > 0.01f ? 0.4f * Mth.sin(time * 0.3f + k) : 0f;
         float sx1 = mirrorX(right, -27.5f), ex1 = mirrorX(right, -28.5f), hx1 = mirrorX(right, -17.5f);
         limb(vc, pose, sx1, 24.5f + breathe, 6f, ex1, 16f, -1.5f, 4.2f, ATLANT_LIMB, light);
         limb(vc, pose, ex1, 16f, -1.5f, hx1, 17.5f + grip, -1.8f, 3.6f, ATLANT_LIMB, light);
-        mbox(vc, pose, right, -18.5f, 15.5f + grip, -3.0f, -16.0f, 20 + grip, -0.6f, ATLANT_BELT, WHITE, light);
+        mbox(vc, pose, right, -18.5f, 15.5f + grip, -3.0f, -16.06f, 20 + grip, -0.6f, ATLANT_BELT, WHITE, light);
         // inner arm: raised with palm supporting the roof cornice
         float sx2 = mirrorX(right, -22f), ex2 = mirrorX(right, -23.5f), hx2 = mirrorX(right, -16.8f);
         limb(vc, pose, sx2, 26f + breathe, 12f, ex2, 33.5f, 11f, 3.8f, ATLANT_LIMB, light);
         limb(vc, pose, ex2, 33.5f, 11f, hx2, 37.2f, 8f, 3.4f, ATLANT_LIMB, light);
-        mbox(vc, pose, right, -18.0f, 36.8f, 5.6f, -16.0f, 38.2f, 10.4f, ATLANT_BELT, WHITE, light);
+        mbox(vc, pose, right, -18.0f, 36.8f, 5.6f, -16.06f, 38.2f, 10.4f, ATLANT_BELT, WHITE, light);
         // enlarged atlant head at the upper corner turning toward the nearest player
         float yaw = be.headsPrev[k][0] + Mth.wrapDegrees(be.heads[k][0] - be.headsPrev[k][0]) * pt;
         float pitch = Mth.lerp(pt, be.headsPrev[k][1], be.heads[k][1]);

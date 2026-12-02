@@ -48,6 +48,17 @@ public class GolemLogixClientEvents {
         BookModel.invalidate();
         CopperGolemPuppet.invalidate();
         SnowmanPuppet.invalidate();
+        InterfaceRenderer.clearBaked();
+        SnowPipeRenderer.clearBaked();
+        AtlasCoreRenderer.clearBaked();
+        DriveBayRenderer.clearBaked();
+        AtlantHeadRenderer.clearBaked();
+        CoolingCoprocessorRenderer.clearBaked();
+        CryoDiodeRenderer.clearBaked();
+        CryoMainframeRenderer.clearBaked();
+        ManaSaturatorRenderer.clearBaked();
+        HoistTerminalRenderer.clearBaked();
+        ForgeTerminalRenderer.clearBaked();
     }
 
     @SubscribeEvent

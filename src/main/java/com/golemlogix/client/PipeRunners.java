@@ -1,6 +1,8 @@
 package com.golemlogix.client;
 
+import com.golemlogix.blockentity.PipeBlockEntity;
 import com.golemlogix.blocks.SnowPipeBlock;
+import com.golemlogix.system.ClientRenderMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -29,7 +31,7 @@ import java.util.Set;
  */
 public final class PipeRunners {
     private static final int MAX_PIPES = 192;
-    private static final int LIFETIME = 60;
+    private static final int LIFETIME = 400;
     private static final int MAX_CACHE_ENTRIES = 4096;
     /** Ticks per block of path (integer so route lap length in ticks is exact). */
     private static final int TICKS_PER_BLOCK = 26;
@@ -40,6 +42,7 @@ public final class PipeRunners {
 
     private static final Map<BlockPos, Component> CACHE = new HashMap<>();
     private static WeakReference<Level> cachedLevel = new WeakReference<>(null);
+    private static int lastTopologyEpoch = -1;
 
     private PipeRunners() {
     }
@@ -70,6 +73,7 @@ public final class PipeRunners {
     public static void clear() {
         CACHE.clear();
         cachedLevel = new WeakReference<>(null);
+        lastTopologyEpoch = -1;
     }
 
     /** Distance from block centre to the dead-end turnaround station in direction {@code d}. */
@@ -82,9 +86,11 @@ public final class PipeRunners {
     }
 
     private static Component getOrBuild(Level level, BlockPos pos) {
-        if (cachedLevel.get() != level) {
+        int epoch = PipeBlockEntity.clientTopologyEpoch();
+        if (cachedLevel.get() != level || lastTopologyEpoch != epoch) {
             CACHE.clear();
             cachedLevel = new WeakReference<>(level);
+            lastTopologyEpoch = epoch;
         }
         long now = level.getGameTime();
         Component comp = CACHE.get(pos);
@@ -93,7 +99,7 @@ public final class PipeRunners {
                 CACHE.clear();
             }
             comp = build(level, pos);
-            comp.expires = now + LIFETIME;
+            comp.expires = ClientRenderMath.staggeredRunnerExpiry(now, LIFETIME, pos.hashCode());
             for (BlockPos member : comp.tour) {
                 CACHE.put(member, comp);
             }

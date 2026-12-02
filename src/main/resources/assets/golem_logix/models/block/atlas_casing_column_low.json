@@ -6,10 +6,7 @@
     "side": "golem_logix:block/atlas_casing",
     "top": "golem_logix:block/atlas_casing_top",
     "ice": "golem_logix:block/atlas_ice_column",
-    "cap": "golem_logix:block/brass_plate",
-    "brass": "golem_logix:block/brass_plate",
-    "wood": "minecraft:block/spruce_planks",
-    "icicle": "minecraft:block/packed_ice"
+    "cap": "golem_logix:block/brass_plate"
   },
   "elements": [
     {

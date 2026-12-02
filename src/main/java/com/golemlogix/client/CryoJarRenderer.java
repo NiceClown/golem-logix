@@ -104,6 +104,11 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
     }
 
     @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(CryoJarBlockEntity be) {
         BlockPos p = be.getBlockPos();
         return switch (be.form()) {

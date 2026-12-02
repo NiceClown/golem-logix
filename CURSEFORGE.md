@@ -23,7 +23,7 @@ Golem Logix gives you a full logistics network:
 - **Storage:** cassette cabinets hold item and cryo-fluid disks, backed up by server-side storage.
 - **Network:** frosted glass pipes carry resonant logistical channels; a tiny snowman runs inside them.
 - **Buses & automation:** import, export, periscope storage, Mason's Formation, Hewer's Annihilation, and Golem Interfaces.
-- **Terminals:** analog CRT terminals, crafting terminals, and wireless Portable Chronometers.
+- **Terminals:** Mine Hoist storage terminals, Cryo-Forge crafting terminals, and wireless Portable Chronometers.
 - **Autocrafting:** punch-card patterns, Cryo-Calculators, Cryo-Mainframes, Order Ledgers, and Recipe Monitors.
 - **Source power:** runs on Source, with full integrations for **Ars Nouveau**, **Thaumaturge**, **Occultism**, and **Neo Vitae**. No other mod is required: the built-in **Cryo-Pump** powers your network standalone.
 
@@ -99,9 +99,9 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ### Terminals & Wireless
 
-- **Analog CRT Terminal & Crafting Terminal:** unified searchable item + fluid list (`@mod`, `#tooltip`), sorting, fluid bucket filling/pouring, resizable window heights, JEI `R`/`U`/`+` recipe transfer, and **Ctrl + "+"** precrafting.
+- **Mine Hoist Storage Access & Cryo-Forge Crafting Terminal:** copper, walnut, and brass terminals operated by miniature golem crews (`Mine Hoist` with a rising cable cage and 3 recent-item windows; `Cryo-Forge` with a hammering smith, vise, and sloped 3×3 recipe plate). Includes a unified searchable item + fluid list (`@mod`, `#tooltip`), sorting, fluid bucket filling/pouring, resizable window heights, JEI `R`/`U`/`+` recipe transfer, and **Ctrl + "+"** precrafting.
 
-![Analog CRT and Crafting Terminals](https://media.forgecdn.net/attachments/description/1735911/description_d84694c9-b4b9-4a9f-a5d4-8b7afe67accb.gif)
+![Mine Hoist Storage Access and Cryo-Forge Crafting Terminal](https://media.forgecdn.net/attachments/description/1735911/description_c810f3a5-5801-4b45-afd8-78a169aa5e00.gif)
 
 - **Portable Chronometer:** wireless crafting terminal in three range tiers (up to cross-dimension), **Ctrl+E** hotkey, Curios slot support, and a tiny animated Wither on its CRT screen. Recharged automatically through the **Eternal Frost Resonator**.
 

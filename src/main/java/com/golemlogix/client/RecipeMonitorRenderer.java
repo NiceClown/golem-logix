@@ -28,6 +28,11 @@ public class RecipeMonitorRenderer extends LegacyBer<RecipeMonitorBlockEntity> {
     public RecipeMonitorRenderer(BlockEntityRendererProvider.Context context) {
     }
 
+    @Override
+    public int getViewDistance() {
+        return 32;
+    }
+
     /** The lamplighter golem stands on top of the monitor (y > 1), so expand upward to avoid frustum culling. */
     @Override
     public AABB getRenderBoundingBox(RecipeMonitorBlockEntity be) {

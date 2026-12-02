@@ -51,6 +51,10 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
     private static final Quaternionf ROT_LAMP_X = Axis.YP.rotationDegrees(-90f);
     private static final PoseStack LAMP_DIGIT_POSE = new PoseStack();
     private static final double WAREHOUSE_DECOR_SIGHT_SQ = 28.0 * 28.0;
+    private static final double LAMP_NIXIE_SIGHT_SQ = 28.0 * 28.0;
+    private static final double LAMP_GLASS_SIGHT_SQ = 32.0 * 32.0;
+    private static final double RUNNER_SIGHT_SQ = 32.0 * 32.0;
+    private static final double VIEW_SIGHT_SQ = 48.0 * 48.0;
 
     /** Pre-baked directional plugs, warehouse docks/interiors, and heat-lamp housings (rebuilt on resource reload). */
     private record PipeMeshes(TextureAtlasSprite atlasMark, List<BakedQuad> modelMark,
@@ -128,25 +132,33 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
 
     @Override
     public int getViewDistance() {
-        return 64;
+        return 48;
     }
 
     @Override
     public boolean shouldRender(PipeBlockEntity be, Vec3 cameraPosition) {
-        if (!super.shouldRender(be, cameraPosition)) {
-            return false;
-        }
         Level level = be.getLevel();
         if (level == null) {
             return false;
         }
+        BlockPos pos = be.getBlockPos();
+        double distSq = cameraPosition.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        if (distSq > VIEW_SIGHT_SQ) {
+            return false;
+        }
         BlockState state = be.getBlockState();
-        if (terminalMask(be, state) != 0 || SnowPipeBlock.hasLamp(state, be.getBlockPos())) {
+        if (be.cachedTerminalMask(state) != 0 || be.cachedHasLamp(state)) {
             return true;
         }
-        return state.hasProperty(GolemProperties.ACTIVE)
-                && state.getValue(GolemProperties.ACTIVE)
-                && PipeRunners.mayVisit(level, be.getBlockPos(), level.getGameTime());
+        if (distSq > RUNNER_SIGHT_SQ || !state.hasProperty(GolemProperties.ACTIVE) || !state.getValue(GolemProperties.ACTIVE)) {
+            return false;
+        }
+        return PipeRunners.mayVisit(level, pos, level.getGameTime());
+    }
+
+    /** Clears static baked pipe meshes on resource reload. */
+    public static void clearBaked() {
+        pipeMeshes = null;
     }
 
     /** Clears static client-side pipe caches (warehouse election and cargo samples) on world/dimension unload. */
@@ -155,44 +167,9 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
         PipeRunnerRenderer.clearCache();
     }
 
-    /** Bitmask of terminal directions ({@code 1 << dir.ordinal()}); avoids list/array allocations per pipe. */
+    /** Bitmask of terminal directions ({@code 1 << dir.ordinal()}); cached on {@link PipeBlockEntity}. */
     static int terminalMask(PipeBlockEntity be, BlockState state) {
-        if (!(state.getBlock() instanceof SnowPipeBlock)) {
-            return 0;
-        }
-        int mask = 0;
-        int pipeLinks = 0;
-        Direction singlePipeDir = null;
-        int anyLinks = 0;
-        Direction onlyLinkDir = null;
-        for (int i = 0; i < DIRS.length; i++) {
-            Direction d = DIRS[i];
-            if (be.isPlugged(d)) {
-                mask |= 1 << i;
-            }
-            SnowPipeBlock.Link link = SnowPipeBlock.link(state, d);
-            if (link == SnowPipeBlock.Link.PIPE) {
-                pipeLinks++;
-                singlePipeDir = d;
-            }
-            if (link != SnowPipeBlock.Link.NONE) {
-                anyLinks++;
-                onlyLinkDir = d;
-            }
-        }
-        if (pipeLinks == 1) {
-            Direction deadEnd = singlePipeDir.getOpposite();
-            if (SnowPipeBlock.link(state, deadEnd) == SnowPipeBlock.Link.NONE) {
-                mask |= 1 << deadEnd.ordinal();
-            }
-        } else if (pipeLinks == 0 && anyLinks == 1) {
-            // a single pipe: a plug only on the blind end, if it has one exit (otherwise it would close off a device)
-            Direction deadEnd = onlyLinkDir.getOpposite();
-            if (SnowPipeBlock.link(state, deadEnd) == SnowPipeBlock.Link.NONE) {
-                mask |= 1 << deadEnd.ordinal();
-            }
-        }
-        return mask;
+        return be.cachedTerminalMask(state);
     }
 
     /**
@@ -226,28 +203,30 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
             return;
         }
         BlockState state = be.getBlockState();
-        renderPlugsAndWarehouses(be, state, pose, buffers, light);
-        if (SnowPipeBlock.hasLamp(state, be.getBlockPos())) {
-            renderHeatLamp(be, state, pose, buffers, light);
+        double distSq = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f);
+        renderPlugsAndWarehouses(be, state, pose, buffers, light, distSq);
+        if (be.cachedHasLamp(state)) {
+            renderHeatLamp(be, state, pose, buffers, light, distSq);
         }
-        if (!state.hasProperty(GolemProperties.ACTIVE) || !state.getValue(GolemProperties.ACTIVE)) {
+        if (distSq > RUNNER_SIGHT_SQ || !state.hasProperty(GolemProperties.ACTIVE) || !state.getValue(GolemProperties.ACTIVE)) {
             return;
         }
         PipeRunnerRenderer.renderRunner(level, be.getBlockPos(), state, partialTick, pose, buffers, light);
     }
 
     /** Plugs and warehouse docks on closed sides and dead ends (pre-baked per orientation to avoid per-frame quad transforms). */
-    private static void renderPlugsAndWarehouses(PipeBlockEntity be, BlockState state, PoseStack pose, MultiBufferSource buffers, int light) {
-        int mask = terminalMask(be, state);
+    private static void renderPlugsAndWarehouses(PipeBlockEntity be, BlockState state, PoseStack pose, MultiBufferSource buffers,
+                                                 int light, double distSq) {
+        int mask = be.cachedTerminalMask(state);
         if (mask == 0) {
             return;
         }
-        int dIdx = (state.getBlock() instanceof SnowPipeBlock p && p.isDense()) ? 1 : 0;
+        int dIdx = be.cachedDense(state) ? 1 : 0;
         PipeMeshes meshes = pipeMeshes();
         RenderType cutout = Sheets.cutoutBlockSheet();
         PoseStack.Pose current = pose.last();
         BlockPos pos = be.getBlockPos();
-        boolean nearDecor = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < WAREHOUSE_DECOR_SIGHT_SQ;
+        boolean nearDecor = distSq < WAREHOUSE_DECOR_SIGHT_SQ;
         for (int i = 0; i < DIRS.length; i++) {
             if ((mask & (1 << i)) == 0) {
                 continue;
@@ -270,35 +249,39 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
      * Heat lamp on a straight horizontal pipe (every sixth block, see {@link SnowPipeBlock#hasLamp}): two nixie tubes on a walnut
      * base showing channel load (cyan -> amber -> red). Mounted on the east side of N-S runs, south side of E-W runs.
      */
-    private static void renderHeatLamp(PipeBlockEntity be, BlockState state, PoseStack pose, MultiBufferSource buffers, int light) {
-        boolean dense = state.getBlock() instanceof SnowPipeBlock p && p.isDense();
+    private static void renderHeatLamp(PipeBlockEntity be, BlockState state, PoseStack pose, MultiBufferSource buffers,
+                                       int light, double distSq) {
+        boolean dense = be.cachedDense(state);
         int dIdx = dense ? 1 : 0;
-        boolean axisX = SnowPipeBlock.straightAxis(state) == Direction.Axis.X;
+        boolean axisX = be.cachedLampAxisX(state);
         int axIdx = axisX ? 1 : 0;
         PipeMeshes meshes = pipeMeshes();
         PoseStack.Pose basePose = pose.last();
 
         meshes.lamps()[dIdx][axIdx].draw(buffers, Sheets.cutoutBlockSheet(), basePose, light, 0);
 
-        PoseStack.Pose digitPose = basePose;
-        if (axisX) {
-            digitPose = LAMP_DIGIT_POSE.last();
-            digitPose.set(basePose);
-            digitPose.pose().translate(0.5f, 0.5f, 0.5f).rotate(ROT_LAMP_X).translate(-0.5f, -0.5f, -0.5f);
-            digitPose.normal().rotate(ROT_LAMP_X);
-        }
+        if (distSq < LAMP_NIXIE_SIGHT_SQ
+                && MachineParts.isFaceVisible(pose, 0.5f, 0.5f, 0.5f, axisX ? Direction.SOUTH : Direction.EAST, -0.35)) {
+            PoseStack.Pose digitPose = basePose;
+            if (axisX) {
+                digitPose = LAMP_DIGIT_POSE.last();
+                digitPose.set(basePose);
+                digitPose.pose().translate(0.5f, 0.5f, 0.5f).rotate(ROT_LAMP_X).translate(-0.5f, -0.5f, -0.5f);
+                digitPose.normal().rotate(ROT_LAMP_X);
+            }
 
-        // the digits face east, in front of the tubes' mesh planes; seen from there the tens tube is on the left (south)
-        int load = Math.min(99, be.lampLoad());
-        int color = NixieDigits.loadColor(load, be.lampCapacity());
-        float x = (dense ? 14.7f : 12.6f) + 2.62f;
-        VertexConsumer nixie = NixieDigits.buffer(buffers);
-        if (load >= 10) {
-            NixieDigits.digit(digitPose, nixie, load / 10, x, 8f, 9.35f, 2.2f, 4.4f, 0f, 0f, -1f, 0f, 1f, 0f, color);
+            // the digits face east, in front of the tubes' mesh planes; seen from there the tens tube is on the left (south)
+            int load = Math.min(99, be.lampLoad());
+            int color = NixieDigits.loadColor(load, be.lampCapacity());
+            float x = (dense ? 14.7f : 12.6f) + 2.62f;
+            VertexConsumer nixie = NixieDigits.buffer(buffers);
+            if (load >= 10) {
+                NixieDigits.digit(digitPose, nixie, load / 10, x, 8f, 9.35f, 2.2f, 4.4f, 0f, 0f, -1f, 0f, 1f, 0f, color);
+            }
+            NixieDigits.digit(digitPose, nixie, load % 10, x, 8f, 6.65f, 2.2f, 4.4f, 0f, 0f, -1f, 0f, 1f, 0f, color);
         }
-        NixieDigits.digit(digitPose, nixie, load % 10, x, 8f, 6.65f, 2.2f, 4.4f, 0f, 0f, -1f, 0f, 1f, 0f, color);
         // under Iris/Sodium the glass is drawn before the digits and hides them (and cuts through the pipe's own glass): omit glass
-        if (!GlowTypes.shaderSafe()) {
+        if (distSq < LAMP_GLASS_SIGHT_SQ && !GlowTypes.shaderSafe()) {
             meshes.lampGlass()[dIdx][axIdx].draw(buffers, Sheets.translucentBlockSheet(), basePose, light, 0);
         }
     }

@@ -129,6 +129,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     private int fluidSlotMask = 0;
     private boolean configCacheDirty = true;
 
+    // shortcut: keep inbox buffering in 26.1.2 ResourceHandler so aborted transactions never mutate DiskStore; upgrade if DiskStore becomes transactional
     private final ResourceHandler<ItemResource> itemResources = new CombinedResourceHandler<>(
             Transfers.extractOnly(VanillaContainerWrapper.of(stock)),
             Transfers.insertOnly(VanillaContainerWrapper.of(inbox)));
@@ -545,28 +546,14 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             if (in.isEmpty()) {
                 continue;
             }
-            ItemStack sim = in.copyWithCount(Math.min(budget, in.getCount()));
-            int wanted = Math.min(sim.getCount(), net.machineWants(sim));
-            ItemStack restSim = net.insertItem(sim.copyWithCount(sim.getCount() - wanted), true);
-            int accepted = wanted + (sim.getCount() - wanted - restSim.getCount());
-            if (accepted <= 0) {
-                continue;
-            }
-            ItemStack real = in.split(accepted);
-            int realCount = real.getCount();
-            ItemStack leftover = net.insertFromMachine(real);
-            if (!leftover.isEmpty()) {
-                if (in.isEmpty()) {
-                    inbox.setItem(i, leftover);
-                } else {
-                    in.grow(leftover.getCount());
-                }
-            }
-            int stored = realCount - leftover.getCount();
-            moved += stored;
-            budget -= realCount;
+            int send = Math.min(budget, in.getCount());
+            ItemStack leftover = net.insertFromMachine(in.copyWithCount(send));
+            int stored = send - leftover.getCount();
             if (stored > 0) {
+                in.shrink(stored);
                 inbox.setChanged();
+                moved += stored;
+                budget -= stored;
             }
         }
         return moved;

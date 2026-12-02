@@ -4,14 +4,14 @@ import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.CopperDriveBayBlockEntity;
 import com.golemlogix.blocks.CopperDriveBayBlock;
 import com.golemlogix.blocks.GolemProperties;
+import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.client.render.Sprites;
-import com.golemlogix.items.MagneticDiskItem;
-import com.golemlogix.system.DiskStorage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -21,7 +21,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix3f;
@@ -80,6 +79,38 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     /** Distance within which sub-pixel spinning reels, swinging saloon doors, and 0.115-scale internal archivists animate. */
     private static final double DETAIL_SIGHT_SQ = 22.0 * 22.0;
 
+    private record StaticMeshes(int epoch, boolean detail, TextureAtlasSprite atlasMark,
+                                BerBuffers.Baked fronts, BerBuffers.Baked bodiesAndOffLeds, BerBuffers.Baked litLeds) {
+    }
+
+    private record DoorMeshes(TextureAtlasSprite atlasMark, BerBuffers.Baked brass, BerBuffers.Baked glass) {
+    }
+
+    private static DoorMeshes doorMeshes;
+
+    private static DoorMeshes closedDoorMeshes() {
+        TextureAtlasSprite mark = Sprites.block(SAT_BRASS);
+        if (doorMeshes == null || doorMeshes.atlasMark() != mark) {
+            BerBuffers.Baked brass = BerBuffers.bake((vc, pose) -> {
+                PoseStack.Pose p = pose.last();
+                doorBrass(vc, p, 7.5f, 16f, 1f, mark, 0f, 0);
+                doorBrass(vc, p, 29.5f, 4f, -1f, mark, 0f, 0);
+            });
+            BerBuffers.Baked glass = BerBuffers.bake((vc, pose) -> {
+                PoseStack.Pose p = pose.last();
+                var atlas = Sprites.blocks();
+                doorGlass(vc, p, 7.5f, 16f, 1f, atlas.getSprite(GLASS_DISPLAY), 0f, 0);
+                doorGlass(vc, p, 29.5f, 4f, -1f, atlas.getSprite(GLASS_GAUGE), 0f, 0);
+            });
+            doorMeshes = new DoorMeshes(mark, brass, glass);
+        }
+        return doorMeshes;
+    }
+
+    public static void clearBaked() {
+        doorMeshes = null;
+    }
+
     public DriveBayRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -101,11 +132,6 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
         }
         Direction right = CopperDriveBayBlock.rightOf(state.getValue(CopperDriveBayBlock.FACING));
         return new AABB(p).minmax(new AABB(p.relative(right).above())).inflate(0.25);
-    }
-
-    private static int diskTier(ItemStack disk) {
-        int cap = DiskStorage.capacity(disk);
-        return cap >= 256000 ? 4 : cap >= 64000 ? 3 : cap >= 16000 ? 2 : cap >= 4000 ? 1 : 0;
     }
 
     private static float shelfBottomY(int row) {
@@ -163,18 +189,88 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
         }
         // hinged display and gauge glass doors (drawn after interior glow so BerBuffers preserves blended order)
         float ease = smoothstep(Mth.lerp(partialTick, be.doorPrev, be.door));
-        renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, GLASS_DISPLAY, ease * 105f);
-        renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, GLASS_GAUGE, ease * 100f);
+        if (ease <= 0.001f) {
+            DoorMeshes closed = closedDoorMeshes();
+            closed.brass().draw(buffers, RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS), p, light, 0);
+            closed.glass().draw(buffers, RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS), p, light, 0);
+        } else {
+            renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, GLASS_DISPLAY, ease * 105f);
+            renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, GLASS_GAUGE, ease * 100f);
+        }
         pose.popPose();
     }
 
-    // ------------------------------------------------------------------------------------- cassettes (batched by texture)
+    // ------------------------------------------------------------------------------------- cassettes (cached per BE + animated passes)
 
-    /** Draws all installed cassettes in five texture-batched passes to minimise render-type switches. */
+    private static StaticMeshes staticMeshes(CopperDriveBayBlockEntity be, boolean detail) {
+        TextureAtlasSprite mark = Sprites.block(SAT_BRASS);
+        int epoch = be.clientCacheEpoch;
+        if (be.clientBakedCache instanceof StaticMeshes m
+                && m.epoch() == epoch && m.detail() == detail && m.atlasMark() == mark) {
+            return m;
+        }
+        BerBuffers.Baked fronts = BerBuffers.bake((vc, pose) -> {
+            PoseStack.Pose p = pose.last();
+            for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
+                if (be.clientTier[slot] < 0) {
+                    continue;
+                }
+                float x0 = slotX(slot), x1 = x0 + CASSETTE_W;
+                float y0 = shelfBottomY(slot / 2), y1 = y0 + CASSETTE_H;
+                front(vc, p, x0, y0, x1, y1, Z_FRONT, 0f, 0f, 1f, 1f, 0xFFFFFFFF, 0);
+            }
+        });
+        BerBuffers.Baked bodiesAndOffLeds = BerBuffers.bake((vc, pose) -> {
+            PoseStack.Pose p = pose.last();
+            for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
+                int tier = be.clientTier[slot];
+                if (tier < 0) {
+                    continue;
+                }
+                float x0 = slotX(slot), x1 = x0 + CASSETTE_W;
+                float y0 = shelfBottomY(slot / 2), y1 = y0 + CASSETTE_H;
+                int label = (be.clientFluid[slot] ? FLUID_LABEL : ITEM_LABEL)[tier];
+                if (detail) {
+                    sides(vc, p, x0, y0, x1, y1, Z_FRONT, Z_BACK, CASSETTE_SIDE_TINT, 0);
+                }
+                front(vc, p, x0 + 0.5f, y1 - 0.75f, x1 - 0.5f, y1 - 0.15f, Z_FRONT - 0.02f, 0.5f, 0.5f, 0.5f, 0.5f, label, 0);
+                int lit = be.clientLit[slot];
+                for (int i = lit; i < 4; i++) {
+                    float lx = x1 - 2.05f + i * 0.4f;
+                    front(vc, p, lx, y1 - 0.68f, lx + 0.28f, y1 - 0.22f, Z_FRONT - 0.04f, 0.5f, 0.5f, 0.5f, 0.5f,
+                            LED_OFF, 0);
+                }
+            }
+        });
+        BerBuffers.Baked litLeds = BerBuffers.bake((vc, pose) -> {
+            PoseStack.Pose p = pose.last();
+            for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
+                if (be.clientTier[slot] < 0) {
+                    continue;
+                }
+                float x0 = slotX(slot), x1 = x0 + CASSETTE_W;
+                float y0 = shelfBottomY(slot / 2), y1 = y0 + CASSETTE_H;
+                int lit = be.clientLit[slot];
+                for (int i = 0; i < lit; i++) {
+                    float lx = x1 - 2.05f + i * 0.4f;
+                    front(vc, p, lx, y1 - 0.68f, lx + 0.28f, y1 - 0.22f, Z_FRONT - 0.04f, 0.5f, 0.5f, 0.5f, 0.5f,
+                            LED[i], LightCoordsUtil.FULL_BRIGHT);
+                }
+            }
+        });
+        StaticMeshes m = new StaticMeshes(epoch, detail, mark, fronts, bodiesAndOffLeds, litLeds);
+        be.clientBakedCache = m;
+        return m;
+    }
+
+    /** Draws all installed cassettes using cached static meshes plus animated reels/windings when close. */
     private static void renderCassettes(CopperDriveBayBlockEntity be, PoseStack.Pose p, MultiBufferSource buffers,
                                         int light, boolean active, boolean detail, float time) {
-        renderCassetteFronts(be, p, buffers.getBuffer(RenderTypes.entityCutout(CASSETTE)), light);
-        renderCassetteBodiesAndLeds(be, p, buffers.getBuffer(RenderTypes.entityCutout(WHITE)), light, detail);
+        StaticMeshes meshes = staticMeshes(be, detail);
+        meshes.fronts().draw(buffers, RenderTypes.entityCutout(CASSETTE), p, light, 0);
+        RenderType whiteType = RenderTypes.entityCutout(WHITE);
+        meshes.bodiesAndOffLeds().draw(buffers, whiteType, p, light, 0);
+        meshes.litLeds().draw(buffers, whiteType, p, LightCoordsUtil.FULL_BRIGHT, 0);
         if (detail) {
             renderTapeWindings(be, p, buffers.getBuffer(RenderTypes.entityCutout(TAPE)), light, active, time);
             if (active) {
@@ -184,54 +280,15 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
         }
     }
 
-    private static void renderCassetteFronts(CopperDriveBayBlockEntity be, PoseStack.Pose p, VertexConsumer body, int light) {
-        for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
-            if (be.getDisks().get(slot).isEmpty()) {
-                continue;
-            }
-            float x0 = slotX(slot), x1 = x0 + CASSETTE_W;
-            float y0 = shelfBottomY(slot / 2), y1 = y0 + CASSETTE_H;
-            front(body, p, x0, y0, x1, y1, Z_FRONT, 0f, 0f, 1f, 1f, 0xFFFFFFFF, light);
-        }
-    }
-
-    private static void renderCassetteBodiesAndLeds(CopperDriveBayBlockEntity be, PoseStack.Pose p, VertexConsumer solid, int light,
-                                                    boolean detail) {
-        for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
-            ItemStack disk = be.getDisks().get(slot);
-            if (disk.isEmpty()) {
-                continue;
-            }
-            float x0 = slotX(slot), x1 = x0 + CASSETTE_W;
-            float y0 = shelfBottomY(slot / 2), y1 = y0 + CASSETTE_H;
-            boolean fluid = disk.getItem() instanceof MagneticDiskItem d && d.isFluid();
-            int label = (fluid ? FLUID_LABEL : ITEM_LABEL)[diskTier(disk)];
-            if (detail) {
-                sides(solid, p, x0, y0, x1, y1, Z_FRONT, Z_BACK, CASSETTE_SIDE_TINT, light);
-            }
-            front(solid, p, x0 + 0.5f, y1 - 0.75f, x1 - 0.5f, y1 - 0.15f, Z_FRONT - 0.02f, 0.5f, 0.5f, 0.5f, 0.5f, label, light);
-
-            long stored = MagneticDiskItem.getStoredCount(disk);
-            long cap = Math.max(1, DiskStorage.capacity(disk));
-            int lit = stored <= 0 ? 0 : (int) Math.min(4, 1 + stored * 4 / (cap + 1));
-            for (int i = 0; i < 4; i++) {
-                float lx = x1 - 2.05f + i * 0.4f;
-                front(solid, p, lx, y1 - 0.68f, lx + 0.28f, y1 - 0.22f, Z_FRONT - 0.04f, 0.5f, 0.5f, 0.5f, 0.5f,
-                        i < lit ? LED[i] : LED_OFF, i < lit ? LightCoordsUtil.FULL_BRIGHT : light);
-            }
-        }
-    }
-
     private static void renderTapeWindings(CopperDriveBayBlockEntity be, PoseStack.Pose p, VertexConsumer tape,
                                            int light, boolean active, float time) {
         for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
-            ItemStack disk = be.getDisks().get(slot);
-            if (disk.isEmpty()) {
+            if (be.clientTier[slot] < 0) {
                 continue;
             }
             float x0 = slotX(slot);
             float cy = shelfBottomY(slot / 2) + CASSETTE_H - REEL_DY;
-            float fill = Mth.clamp((float) MagneticDiskItem.getStoredCount(disk) / Math.max(1, DiskStorage.capacity(disk)), 0f, 1f);
+            float fill = be.clientFill[slot];
             float spin = active ? time * 7f + slot * 29f : slot * 29f;
             spun(tape, p, x0 + REEL_X0, cy, 0.55f + 0.7f * fill, Z_FRONT - 0.05f, spin, 0xFFFFFFFF, light);
             spun(tape, p, x0 + REEL_X1, cy, 1.25f - 0.7f * fill, Z_FRONT - 0.05f, -spin, 0xFFFFFFFF, light);
@@ -240,13 +297,12 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
 
     private static void renderTapeGlow(CopperDriveBayBlockEntity be, PoseStack.Pose p, VertexConsumer glow, float time) {
         for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
-            ItemStack disk = be.getDisks().get(slot);
-            if (disk.isEmpty()) {
+            if (be.clientTier[slot] < 0) {
                 continue;
             }
             float x0 = slotX(slot);
             float cy = shelfBottomY(slot / 2) + CASSETTE_H - REEL_DY;
-            float fill = Mth.clamp((float) MagneticDiskItem.getStoredCount(disk) / Math.max(1, DiskStorage.capacity(disk)), 0f, 1f);
+            float fill = be.clientFill[slot];
             float spin = time * 7f + slot * 29f;
             spun(glow, p, x0 + REEL_X0, cy, 0.55f + 0.7f * fill, Z_FRONT - 0.06f, spin, 0xFFFFFFFF, LightCoordsUtil.FULL_BRIGHT);
             spun(glow, p, x0 + REEL_X1, cy, 1.25f - 0.7f * fill, Z_FRONT - 0.06f, -spin, 0xFFFFFFFF, LightCoordsUtil.FULL_BRIGHT);
@@ -256,7 +312,7 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     private static void renderReels(CopperDriveBayBlockEntity be, PoseStack.Pose p, VertexConsumer reel,
                                     int light, boolean active, float time) {
         for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
-            if (be.getDisks().get(slot).isEmpty()) {
+            if (be.clientTier[slot] < 0) {
                 continue;
             }
             float x0 = slotX(slot);
@@ -315,8 +371,8 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
             float x = golemX(i, time);
             float y = shelfBottomY(GOLEM_ROWS[i]);
             GOLEM_AT.set((16f - x) * PIXEL, y * PIXEL, 3.6f * PIXEL);
-            CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(time * 0.42f + i * 2f, true, toRight, 0f);
-            CopperGolemPuppet.render(pose, buffers, light, GOLEM_AT, toRight ? FWD_RIGHT : FWD_LEFT, UP, 0.115f, anim, i);
+            CopperGolemPuppet.render(pose, buffers, light, GOLEM_AT, toRight ? FWD_RIGHT : FWD_LEFT, UP, 0.115f,
+                    time * 0.42f + i * 2f, true, toRight, 0f, i);
         }
     }
 
@@ -326,12 +382,16 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     private static void renderGlassDoor(PoseStack.Pose p, MultiBufferSource buffers, int light, float hinge, float width, float dir,
                                         Identifier glassTex, float angle) {
         var atlas = Sprites.blocks();
-        TextureAtlasSprite glass = atlas.getSprite(glassTex);
-        TextureAtlasSprite brass = atlas.getSprite(SAT_BRASS);
+        doorBrass(buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS)), p,
+                hinge, width, dir, atlas.getSprite(SAT_BRASS), angle, light);
+        doorGlass(buffers.getBuffer(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS)), p,
+                hinge, width, dir, atlas.getSprite(glassTex), angle, light);
+    }
+
+    private static void doorBrass(VertexConsumer vc, PoseStack.Pose p, float hinge, float width, float dir,
+                                  TextureAtlasSprite brass, float angle, int light) {
         float c = Mth.cos(angle * Mth.DEG_TO_RAD), s = Mth.sin(angle * Mth.DEG_TO_RAD);
         float f = Math.min(0.7f, width * 0.15f);
-
-        VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
         for (int side = -1; side <= 1; side += 2) {
             float t = side * 0.12f;
             doorStrip(vc, p, hinge, dir, c, s, 0f, width, GLASS_Y1 - f, GLASS_Y1, t, brass, light);
@@ -344,9 +404,12 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
         doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 18f, -0.9f, brass, light);
         doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 18f, -0.5f, brass, light);
         doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 14.5f, -0.7f, brass, light);
+    }
 
-        // translucent glass pane
-        VertexConsumer gv = buffers.getBuffer(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS));
+    private static void doorGlass(VertexConsumer gv, PoseStack.Pose p, float hinge, float width, float dir,
+                                  TextureAtlasSprite glass, float angle, int light) {
+        float c = Mth.cos(angle * Mth.DEG_TO_RAD), s = Mth.sin(angle * Mth.DEG_TO_RAD);
+        float f = Math.min(0.7f, width * 0.15f);
         float d1 = width - f;
         float ax = hinge + dir * (f * c), az = GLASS_Z - f * s;
         float bx = hinge + dir * (d1 * c), bz = GLASS_Z - d1 * s;

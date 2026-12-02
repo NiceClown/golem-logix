@@ -2,6 +2,7 @@ package com.golemlogix.client;
 
 import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.client.render.BerBuffers;
+import com.golemlogix.system.ClientRenderMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -59,6 +60,10 @@ final class MachineParts {
         return (double) vx * vx + (double) vy * vy + (double) vz * vz;
     }
 
+    static boolean isFaceVisible(PoseStack pose, float lx, float ly, float lz, Direction face, double minFront) {
+        return isFaceVisible(pose, lx, ly, lz, face.getStepX(), face.getStepY(), face.getStepZ(), minFront);
+    }
+
     /**
      * Returns true when the camera lies in front of the plane at block-local {@code (lx, ly, lz)} with outward normal
      * {@code (nx, ny, nz)} by more than {@code minFront}, evaluated through {@code pose} for rotated sub-levels.
@@ -73,7 +78,7 @@ final class MachineParts {
         float tnx = nm.m00() * nx + nm.m10() * ny + nm.m20() * nz;
         float tny = nm.m01() * nx + nm.m11() * ny + nm.m21() * nz;
         float tnz = nm.m02() * nx + nm.m12() * ny + nm.m22() * nz;
-        return -((double) vx * tnx + (double) vy * tny + (double) vz * tnz) > minFront;
+        return ClientRenderMath.isScalarFaceVisible(vx, vy, vz, tnx, tny, tnz, minFront);
     }
 
     /**

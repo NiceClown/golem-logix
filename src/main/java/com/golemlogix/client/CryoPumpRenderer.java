@@ -101,6 +101,11 @@ public class CryoPumpRenderer extends LegacyBer<CryoPumpBlockEntity> {
     }
 
     @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(CryoPumpBlockEntity be) {
         BlockPos p = be.getBlockPos();
         return new AABB(p.getX() - 1.1, p.getY(), p.getZ() - 1.1, p.getX() + 2.1, p.getY() + 2.3, p.getZ() + 2.1);
@@ -329,23 +334,23 @@ public class CryoPumpRenderer extends LegacyBer<CryoPumpBlockEntity> {
             }
             if (!any) {
                 any = true;
-                box(vc, p, ox - 0.95f, 16.0f, oz - 0.95f, ox + 0.95f, 34.0f, oz + 0.95f, BRASS, WHITE, light);
+                box(vc, p, ox - 0.95f, 16.0f, oz - 0.95f, ox + 0.95f, 32.1f, oz + 0.95f, BRASS, WHITE, light);
                 box(vc, p, ox - 1.25f, 23.8f, oz - 1.25f, ox + 1.25f, 25.0f, oz + 1.25f, ICE, WHITE, light);
                 box(vc, p, ox - 1.20f, 32.1f, oz - 1.20f, ox + 1.20f, 34.3f, oz + 1.20f, BRASS, 0xFFE8C878, light);
             }
             float tx = 8f + d.getStepX() * 16f, tz = 8f + d.getStepZ() * 16f;
             if (d.getAxis() == Direction.Axis.X) {
-                box(vc, p, ox - 0.95f, 32.3f, Math.min(oz, 8f) - 0.95f, ox + 0.95f, 34.1f, Math.max(oz, 8f) + 0.95f, BRASS, 0xFFE8C878, light);
+                box(vc, p, ox - 0.90f, 32.35f, Math.min(oz, 8f) - 0.90f, ox + 0.90f, 34.05f, Math.max(oz, 8f) + 0.90f, BRASS, 0xFFE8C878, light);
                 box(vc, p, Math.min(ox, tx) - 0.95f, 32.3f, 8f - 0.95f, Math.max(ox, tx) + 0.95f, 34.1f, 8f + 0.95f, BRASS, 0xFFE8C878, light);
                 float cx = 8f + d.getStepX() * 11.4f;
                 box(vc, p, cx - 0.8f, 32.0f, 8f - 1.3f, cx + 0.8f, 34.4f, 8f + 1.3f, ICE, WHITE, light);
             } else {
-                box(vc, p, Math.min(ox, 8f) - 0.95f, 32.3f, oz - 0.95f, Math.max(ox, 8f) + 0.95f, 34.1f, oz + 0.95f, BRASS, 0xFFE8C878, light);
+                box(vc, p, Math.min(ox, 8f) - 0.90f, 32.35f, oz - 0.90f, Math.max(ox, 8f) + 0.90f, 34.05f, oz + 0.90f, BRASS, 0xFFE8C878, light);
                 box(vc, p, 8f - 0.95f, 32.3f, Math.min(oz, tz) - 0.95f, 8f + 0.95f, 34.1f, Math.max(oz, tz) + 0.95f, BRASS, 0xFFE8C878, light);
                 float cz = 8f + d.getStepZ() * 11.4f;
                 box(vc, p, 8f - 1.3f, 32.0f, cz - 0.8f, 8f + 1.3f, 34.4f, cz + 0.8f, ICE, WHITE, light);
             }
-            box(vc, p, tx - 1.2f, 31.4f, tz - 1.2f, tx + 1.2f, 34.0f, tz + 1.2f, BRASS, WHITE, light);
+            box(vc, p, tx - 1.2f, 31.4f, tz - 1.2f, tx + 1.2f, 34.2f, tz + 1.2f, BRASS, WHITE, light);
         }
         return any;
     }

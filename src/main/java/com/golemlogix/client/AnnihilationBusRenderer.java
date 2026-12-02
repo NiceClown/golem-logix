@@ -53,6 +53,11 @@ public class AnnihilationBusRenderer extends LegacyBer<AnnihilationBusBlockEntit
         this.leftLeg = golem.getChild("left_leg");
     }
 
+    @Override
+    public int getViewDistance() {
+        return 32;
+    }
+
     /** A box in model units (pixels of the model, divided here), every face showing the texture region u0..u1, v0..v1. */
     private static void box(VertexConsumer vc, PoseStack.Pose p, float x0, float y0, float z0, float x1, float y1, float z1,
                             float u0, float v0, float u1, float v1, int light) {

@@ -4645,6 +4645,9 @@ public class GolemGameTests {
             var player = testPlayer(helper);
             player.setShiftKeyDown(true);
             BlockPos p = satCell(helper, ctl, Direction.NORTH, vents[2]);
+            var itemRes = level.getBlockState(p).useItemOn(ItemStack.EMPTY, level, player, net.minecraft.world.InteractionHand.MAIN_HAND, hitTop(p));
+            helper.assertTrue(itemRes == net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND,
+                    "empty-hand Shift+click delegates to useWithoutItem");
             level.getBlockState(p).useWithoutItem(level, player, hitTop(p));
             helper.assertTrue(!level.getBlockState(p).getValue(com.golemlogix.blocks.SaturatorPartBlock.COOLER), "Shift+click takes a cooler off");
             helper.assertTrue(player.getInventory().countItem(ModBlocks.COOLING_COPROCESSOR.get().asItem()) == 1, "and gives it back");

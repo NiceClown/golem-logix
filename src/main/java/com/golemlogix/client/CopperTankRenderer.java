@@ -30,6 +30,11 @@ public class CopperTankRenderer extends LegacyBer<CopperTankBlockEntity> {
     public CopperTankRenderer(BlockEntityRendererProvider.Context context) {
     }
 
+    @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
     /** Needles on both north and south dials: from empty (lower left) around top to full (lower right). */
     private static void needle(PoseStack.Pose p, MultiBufferSource buffers, float fill, int light) {
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(WHITE));

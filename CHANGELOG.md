@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4.1 (26.1.2) - Mine Hoist & Cryo-Forge Terminals, Performance & Fixes
+
+- **Redesigned Terminals (Drop-In Compatible):**
+  - **Mine Hoist Storage Access (`analog_terminal`):** copper, dark walnut, and brass hoist cabinet featuring a miniature golem operator, a rising and lowering cable cage, a spinning brass pulley and winch, a Cryo-Source conduit, 3 recent-item display windows, and winch-hatch roof and inspection side panels. Keeps the same block and item ID so existing worlds upgrade seamlessly.
+  - **Cryo-Forge Crafting Terminal (`crafting_terminal`):** copper-and-brass smithy workbench with a miniature golem smith hammering an anvil with cryo-sparks, a mechanical vise holding the crafted output, a sloped 3x3 brass-inlaid grid displaying the active recipe facing the player, a raised 3x3 skylight roof with a central amethyst crystal, and furnace-louver and tool-rack side panels.
+- **Client & Server Performance:**
+  - Cached static cassette meshes, closed cabinet doors, pipe topology and heat lamp state, and Atlas Array corner barrels per block entity with distance culling to reduce per-frame rendering allocations in large bases.
+  - Switched storage disk mutation tracking to per-disk epochs so unrelated networks do not invalidate each other's storage caches, and streamlined Golem Interface inbox transfers.
+- **Fixes & Quality of Life:**
+  - Fixed Z-fighting on terminal gears and dials, Essentia Cryo-Cauldron and Cryo-Pump jar pipes, Giga Jar snowdrifts and valve plates, and Cryo-Mainframe Atlants and interior shelf floors.
+  - Fixed the Mana Saturator anvil item icon overflowing inventory slots (now scaled cleanly to `0.625` in GUIs).
+  - Fixed Shift+right-click removal of roof Cooling Co-Processors on assembled Mana Saturators (works with an empty main hand even while holding an offhand item, with an updated roof cooler hitbox).
+  - Made inline `[text](entry_id)` links inside the Guide Book clickable with hover highlights and target article tooltips.
+
 ## 2.4.0 (26.1.2) - Occultism Integration
 
 - **Prometheus Cage (Spirit-Powered Source Generator):**

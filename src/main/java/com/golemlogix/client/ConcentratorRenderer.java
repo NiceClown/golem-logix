@@ -31,6 +31,11 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
     }
 
     @Override
+    public int getViewDistance() {
+        return 40;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(SchematicConcentratorBlockEntity be) {
         return new AABB(be.getBlockPos()).inflate(0.6);
     }
