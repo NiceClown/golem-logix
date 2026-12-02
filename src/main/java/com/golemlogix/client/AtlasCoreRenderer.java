@@ -2,19 +2,20 @@ package com.golemlogix.client;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.AtlasCoreBlockEntity;
+import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
@@ -53,6 +54,8 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
     private static final int[][] SIDE_CELLS = {{0, -2}, {0, -1}, {-1, 0}, {0, 0}, {1, 0}};
     private static final int[][] TOP_CELLS = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
     private static final float GLYPH_MOVE = 40f, GLYPH_STAY = 30f, GLYPH_HALF = 0.17f;
+    private static final double GOLEM_SIGHT_SQ = 32.0 * 32.0;
+    private static final double BARREL_SIGHT_SQ = 40.0 * 40.0;
 
     private static final Vector3f[] ORBIT_U = new Vector3f[ORBITS];
     private static final Vector3f[] ORBIT_V = new Vector3f[ORBITS];
@@ -73,7 +76,43 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
     private static final float[] GLYPH_A = new float[2];
     private static final float[] GLYPH_B = new float[2];
 
+    private static TextureAtlasSprite cornerBarrelAtlasMark;
+    private static Baked cornerBarrelsMesh;
+
     public AtlasCoreRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    /** Clears the pre-baked corner-barrel mesh on client resource reload. */
+    public static void clearBaked() {
+        cornerBarrelAtlasMark = null;
+        cornerBarrelsMesh = null;
+    }
+
+    private static Baked cornerBarrels() {
+        TextureAtlasSprite mark = PixelMesh.sprite(MachineParts.BRASS);
+        if (cornerBarrelsMesh == null || cornerBarrelAtlasMark != mark) {
+            cornerBarrelAtlasMark = mark;
+            BlockState barrel = Blocks.BARREL.defaultBlockState();
+            cornerBarrelsMesh = Baked.bake((vc, p) -> {
+                for (float[] c : CORNERS) {
+                    for (int k = 0; k < 2; k++) {
+                        p.pushPose();
+                        p.translate(0.5f + (c[0] - 0.5f) * 0.97f, RING_Y + 0.09f + k * 0.18f, 0.5f + (c[1] - 0.5f) * 0.97f);
+                        p.mulPose(Axis.YP.rotationDegrees(k * 23f + c[0] * 40f));
+                        p.scale(0.18f, 0.18f, 0.18f);
+                        p.translate(-0.5, -0.5, -0.5);
+                        Baked.drawBlock(p.last(), vc, barrel);
+                        p.popPose();
+                    }
+                }
+            });
+        }
+        return cornerBarrelsMesh;
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 48;
     }
 
     @Override
@@ -90,14 +129,25 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
         long gameTime = be.getLevel().getGameTime();
         float time = (gameTime % 72000L) + partialTick;
         // Core is wedged between casings: everything drawn above it inherits at least the cell above the core
-        int above = LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos().above());
+        if (be.clientLightTick != gameTime) {
+            be.clientLightTick = gameTime;
+            be.clientAboveLight = LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos().above());
+        }
+        int above = be.clientAboveLight;
         light = LightTexture.pack(
                 Math.max(LightTexture.block(light), LightTexture.block(above)),
                 Math.max(LightTexture.sky(light), LightTexture.sky(above)));
-        renderOrbits(be, time, pose, buffers, light);
+        double distSq = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f);
+        if (distSq < GOLEM_SIGHT_SQ) {
+            renderOrbits(be, time, pose, buffers, light);
+        }
         if (be.isFormed()) {
-            renderCornerBarrels(pose, buffers, light);
-            renderRingGolems(gameTime, partialTick, pose, buffers, light);
+            if (distSq < BARREL_SIGHT_SQ) {
+                cornerBarrels().draw(buffers, RenderType.cutout(), pose.last(), light, 0);
+            }
+            if (distSq < GOLEM_SIGHT_SQ) {
+                renderRingGolems(gameTime, partialTick, pose, buffers, light);
+            }
             renderGlyphs(gameTime, partialTick, time, pose, buffers);
         }
     }
@@ -116,24 +166,7 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
             // walk on a sphere around the crystal: head points radially outward
             float arc = angle * ORBIT_RADIUS;
             CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, SCRATCH_FWD, SCRATCH_RADIAL, ORBIT_GOLEM_SCALE,
-                    new CopperGolemPuppet.Anim(arc * 14f, true, false, 0f), i);
-        }
-    }
-
-    /** Stacks of two mini barrels at each of the four corners of the top ring. */
-    private static void renderCornerBarrels(PoseStack pose, MultiBufferSource buffers, int light) {
-        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        BlockState barrel = Blocks.BARREL.defaultBlockState();
-        for (float[] c : CORNERS) {
-            for (int k = 0; k < 2; k++) {
-                pose.pushPose();
-                pose.translate(0.5f + (c[0] - 0.5f) * 0.97f, RING_Y + 0.09f + k * 0.18f, 0.5f + (c[1] - 0.5f) * 0.97f);
-                pose.mulPose(Axis.YP.rotationDegrees(k * 23f + c[0] * 40f));
-                pose.scale(0.18f, 0.18f, 0.18f);
-                pose.translate(-0.5, -0.5, -0.5);
-                dispatcher.renderSingleBlock(barrel, pose, buffers, light, OverlayTexture.NO_OVERLAY);
-                pose.popPose();
-            }
+                    arc * 14f, true, false, 0f, i);
         }
     }
 
@@ -170,7 +203,7 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
             SCRATCH_FWD.set(sx, 0f, sz);
             float phase = (leg * 0.5f) + s;
             CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, SCRATCH_FWD, UP, RING_GOLEM_SCALE,
-                    new CopperGolemPuppet.Anim(phase, walking, carrying, bow), s);
+                    phase, walking, carrying, bow, s);
         }
     }
 
@@ -182,6 +215,16 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
         double fullTime = gameTime + (double) partialTick;
         float e = 0.004f, es = 0.135f;
         for (int face = 0; face < 5; face++) {
+            boolean visible = switch (face) {
+                case 0 -> MachineParts.isFaceVisible(pose, 0.5f, 0f, -1f - es, Direction.NORTH, -0.15f);
+                case 1 -> MachineParts.isFaceVisible(pose, 0.5f, 0f, 2f + es, Direction.SOUTH, -0.15f);
+                case 2 -> MachineParts.isFaceVisible(pose, -1f - es, 0f, 0.5f, Direction.WEST, -0.15f);
+                case 3 -> MachineParts.isFaceVisible(pose, 2f + es, 0f, 0.5f, Direction.EAST, -0.15f);
+                default -> MachineParts.isFaceVisible(pose, 0.5f, 1f + e, 0.5f, Direction.UP, -0.15f);
+            };
+            if (!visible) {
+                continue;
+            }
             double local = fullTime + face * 17.0;
             long step = (long) Math.floor(local / cycle);
             float k = PixelMesh.smoothstep(Mth.clamp((float) ((local - step * cycle) / GLYPH_MOVE), 0f, 1f));

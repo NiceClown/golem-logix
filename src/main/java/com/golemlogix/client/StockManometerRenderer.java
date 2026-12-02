@@ -82,6 +82,11 @@ public class StockManometerRenderer implements BlockEntityRenderer<StockManomete
     }
 
     @Override
+    public int getViewDistance() {
+        return 32;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(StockManometerBlockEntity be) {
         return new AABB(be.getBlockPos()).inflate(1.0);
     }

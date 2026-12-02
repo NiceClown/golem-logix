@@ -12,6 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
@@ -21,8 +23,10 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.UnaryOperator;
 
 import static com.golemlogix.client.book.BookLayout.INK;
 import static com.golemlogix.client.book.BookLayout.INK_DIM;
@@ -74,7 +78,8 @@ final class BookPageRenderer {
     }
 
     void drawArticle(GuiGraphics g, Font font, List<BookLayout.View> views, int spread, int spreads,
-                     int mx, int my, Runnable closeBook, Consumer<String> openUrl) {
+                     int mx, int my, Runnable closeBook, Consumer<String> openUrl,
+                     Consumer<String> openEntry, UnaryOperator<String> entryTitle) {
         clickables.clear();
         // spine and pages
         g.fill(LEFT_PAGE_X - 2, PAGES_Y - 2, RIGHT_PAGE_X + PAGE_W + 2, PAGES_Y + PAGE_H + 2, 0xFF1A0F08);
@@ -89,10 +94,10 @@ final class BookPageRenderer {
 
         int li = spread * 2;
         if (li < views.size()) {
-            drawView(g, font, views.get(li), LEFT_PAGE_X, PAGES_Y, mx, my, li + 1, closeBook, openUrl);
+            drawView(g, font, views.get(li), LEFT_PAGE_X, PAGES_Y, mx, my, li + 1, closeBook, openUrl, openEntry, entryTitle);
         }
         if (li + 1 < views.size()) {
-            drawView(g, font, views.get(li + 1), RIGHT_PAGE_X, PAGES_Y, mx, my, li + 2, closeBook, openUrl);
+            drawView(g, font, views.get(li + 1), RIGHT_PAGE_X, PAGES_Y, mx, my, li + 2, closeBook, openUrl, openEntry, entryTitle);
         }
 
         // navigation
@@ -143,7 +148,8 @@ final class BookPageRenderer {
     }
 
     private void drawView(GuiGraphics g, Font font, BookLayout.View v, int x, int y, int mx, int my,
-                          int pageNo, Runnable closeBook, Consumer<String> openUrl) {
+                          int pageNo, Runnable closeBook, Consumer<String> openUrl,
+                          Consumer<String> openEntry, UnaryOperator<String> entryTitle) {
         switch (v.kind()) {
             case TEXT -> {
                 if (v.hh() > 0) {
@@ -161,10 +167,75 @@ final class BookPageRenderer {
             case LINKS -> drawLinks(g, font, v, x, y, mx, my, openUrl);
         }
         for (BookLayout.Line l : v.lines()) {
-            g.drawString(font, l.seq(), x + l.x(), y + l.y(), l.color(), false);
+            int lx = x + l.x();
+            int ly = y + l.y();
+            drawInlineLinks(g, font, l.seq(), lx, ly, mx, my, openEntry, entryTitle);
+            g.drawString(font, l.seq(), lx, ly, l.color(), false);
         }
         String no = Integer.toString(pageNo);
         g.drawString(font, no, x + (pageNo % 2 == 1 ? 8 : PAGE_W - 8 - font.width(no)), y + PAGE_H - 11, INK_DIM, false);
+    }
+
+    private void drawInlineLinks(GuiGraphics g, Font font, FormattedCharSequence seq, int lx, int ly,
+                                 int mx, int my, Consumer<String> openEntry, UnaryOperator<String> entryTitle) {
+        boolean[] hasLink = {false};
+        seq.accept((idx, st, cp) -> {
+            if (st.getInsertion() != null) {
+                hasLink[0] = true;
+                return false;
+            }
+            return true;
+        });
+        if (!hasLink[0]) {
+            return;
+        }
+        MutableComponent acc = Component.empty();
+        StringBuilder span = new StringBuilder();
+        Style[] spanStyle = {Style.EMPTY};
+        String[] activeTarget = {null};
+        int[] runStartX = {0};
+        seq.accept((idx, st, cp) -> {
+            String target = st.getInsertion();
+            if (!Objects.equals(activeTarget[0], target) || !Objects.equals(spanStyle[0], st)) {
+                if (span.length() > 0) {
+                    acc.append(Component.literal(span.toString()).withStyle(spanStyle[0]));
+                    span.setLength(0);
+                }
+                spanStyle[0] = st;
+            }
+            if (!Objects.equals(activeTarget[0], target)) {
+                if (activeTarget[0] != null) {
+                    int w = font.width(acc) - runStartX[0];
+                    registerInlineLink(g, lx + runStartX[0], ly, w, mx, my, activeTarget[0], openEntry, entryTitle);
+                }
+                activeTarget[0] = target;
+                if (target != null) {
+                    runStartX[0] = font.width(acc);
+                }
+            }
+            span.appendCodePoint(cp);
+            return true;
+        });
+        if (span.length() > 0) {
+            acc.append(Component.literal(span.toString()).withStyle(spanStyle[0]));
+        }
+        if (activeTarget[0] != null) {
+            int w = font.width(acc) - runStartX[0];
+            registerInlineLink(g, lx + runStartX[0], ly, w, mx, my, activeTarget[0], openEntry, entryTitle);
+        }
+    }
+
+    private void registerInlineLink(GuiGraphics g, int rx, int ry, int rw, int mx, int my, String target,
+                                    Consumer<String> openEntry, UnaryOperator<String> entryTitle) {
+        if (rw <= 0) {
+            return;
+        }
+        if (mx >= rx && mx < rx + rw && my >= ry && my < ry + LINE_H) {
+            g.fill(rx - 1, ry - 1, rx + rw + 1, ry + LINE_H - 1, 0x2E188898);
+            String title = entryTitle.apply(target);
+            hoverText = Component.literal(title != null && !title.isEmpty() ? title : target).withStyle(ChatFormatting.AQUA);
+        }
+        clickables.add(new Clickable(rx, ry, rw, LINE_H, () -> openEntry.accept(target)));
     }
 
     private static void heading(GuiGraphics g, Font font, BookLayout.View v, int x, int y) {

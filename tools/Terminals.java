@@ -96,8 +96,8 @@ final class Terminals {
         p.glowRect(x, y, x + 3 * cell, y + 5 * cell, cell * 1.2, halo, 60);
     }
 
-    // ------------------------------------------------------------------------------- analog terminal (CRT)
-    /** Deepslate-iron framed panel variant used for upgraded Analog & Crafting Terminals (preserves {@link #plate} for Pattern Encoder). */
+    // ------------------------------------------------------------------------------- analog terminal (Mine Hoist Storage Access)
+    /** Deepslate-iron framed panel variant used for upgraded Crafting Terminal (preserves {@link #plate} for Pattern Encoder). */
     static Paint slatePlate(long seed, int[] ramp, double mid) {
         Paint p = new Paint(16, 16, K);
         p.slab(0, 0, 16, 16, SLATE, 1.9, 1);
@@ -203,80 +203,309 @@ final class Terminals {
         return p;
     }
 
-    static Paint analogFront() {
-        Paint p = slatePlate(601, BRONZE, 2.7);
-        p.slab(1.6, 1.5, 14.4, 14.5, SLATE, 1.1, 1);
-        p.grain(1.6, 1.5, 14.4, 14.5, 0.07, 603);
-        // the CRT glass center (TerminalRenderer draws active sprites across x=4.5..11.5, y=4.5..11.5 flush on this plane)
-        p.disc(8, 8, 4.5, at(SLATE, 0.4));
-        p.discFn(8, 8, 3.65, (u, v) -> {
-            double dx = (u - 8) / 3.65, dy = (v - 8) / 3.65, d = Math.hypot(dx, dy);
-            return Paint.ramp(GREEN, 0.05 + 0.1 * (1 - d) + 0.08 * Math.max(0, -dx * 0.5 - dy * 0.6));
-        });
-        p.line(5.9, 5.3, 8.5, 4.7, 0.3, argb(80, 0xFFFFFF));
-        // upper ventilation slots strictly above the 3D bezel (lower region is covered by the physical 3D control deck)
-        slateVent(p, 4.2, 2.0, 11.8, 3.1, 2);
-        return p;
-    }
-
-    /** CRT side: a cooling grate and a carrying handle; the front (u = 16) is the edge at the screen. */
-    static Paint analogSide() {
-        Paint p = slatePlate(611, BRONZE, 2.6);
-        slateVent(p, 4.4, 3.2, 12.4, 12.4, 7);
-        p.slab(13.3, 4.0, 14.3, 12.0, BRASS, 2.8, 1);
-        p.rect(13.5, 5.0, 14.1, 11.0, at(BRASS, 1.0));
-        Carve.filigree(p, 4.0, 0.9, 15.1, 15.1, 2.0, at(BRASS, 3.2), at(BRASS, 4.8));
-        Carve.runeRow(p, 4.4, 12.4, 12.8, 1.1, 613, at(BRONZE, 0.4), at(GREEN, 2.2));
-        tag(p, 4.4, 1.6, 3.6, 1.4, 12, GREEN);
-        return p;
-    }
-
-    /** CRT back: the picture tube itself sticks out in the middle, around it sockets, cables and a plate. */
-    static Paint analogBack() {
-        Paint p = slatePlate(621, SLATE, 1.8);
-        p.slab(1.0, 1.0, 15.0, 15.0, SLATE, 1.7, 1);
-        p.grain(1.0, 1.0, 15.0, 15.0, 0.07, 622);
-        for (double[] c : new double[][]{{2.0, 2.0}, {14.0, 2.0}, {2.0, 14.0}, {14.0, 14.0}}) {
-            p.rivet(c[0], c[1], 0.38, BRASS);
-        }
-        for (double x : new double[]{3.6, 12.4}) {
-            p.slab(x - 1.4, 12.2, x + 1.4, 14.2, BRASS, 2.8, 1);
-            p.disc(x, 13.2, 0.65, rgb(0x06080b));
-        }
-        tag(p, 5.5, 1.7, 5.0, 1.5, 4, GREEN);
-        p.slab(1.6, 6.5, 2.8, 9.6, BRASS, 2.4, 1);
-        p.slab(13.2, 6.5, 14.4, 9.6, BRASS, 2.4, 1);
-        p.line(3.6, 14.2, 3.6, 15.4, 0.5, at(COPPER, 3.0));
-        p.line(12.4, 14.2, 12.4, 15.4, 0.5, at(COPPER, 3.0));
-        return p;
-    }
-
-    /** CRT roof: a vent grate centered over the 12.25-deep housing, four screws, subtle carved trim. */
-    static Paint analogTop() {
-        Paint p = slatePlate(631, BRONZE, 2.5);
-        slateVent(p, 4.5, 2.8, 11.5, 9.2, 5);
-        for (double[] c : new double[][]{{2.5, 2.2}, {13.5, 2.2}, {2.5, 10.2}, {13.5, 10.2}}) {
-            p.screw(c[0], c[1], 0.65, BRASS, c[0]);
-        }
-        Carve.runeRow(p, 4.4, 11.6, 1.3, 1.1, 633, at(BRONZE, 0.4), at(BRONZE, 3.4));
-        Carve.runeRow(p, 4.4, 11.6, 9.8, 1.1, 634, at(BRONZE, 0.4), at(BRONZE, 3.4));
-        return p;
-    }
-
-    /** Picture tube (the bump at the back): deepslate-iron neck with brass bands and green phosphor veins. */
-    static Paint crt() {
+    /** Warm riveted copper framing for the Mine Hoist, with patina flecks and restrained corner hoarfrost. */
+    static Paint hoistCopper() {
         Paint p = new Paint(16, 16, K);
-        p.slab(0, 0, 16, 16, SLATE, 2.4, 1);
-        p.grain(0, 0, 16, 16, 0.07, 641);
-        for (double y : new double[]{1.0, 7.4, 13.0}) {
-            p.slab(0, y, 16, y + 2.0, BRASS, 2.8, 1);
-            for (double x = 1.5; x < 16; x += 3.5) {
-                p.rivet(x, y + 1.0, 0.3, BRASS);
+        for (int j = 0; j < p.h; j++) {
+            for (int i = 0; i < p.w; i++) {
+                double n = Atlant.hash(i / 2, j / 2, 661) * 0.45 + Atlant.noise(i, j, 9, 662) * 0.55;
+                p.px(i, j, rgb(COPPER_W[Math.max(1, Math.min(6, (int) Math.round(n * 5) + 1))]));
             }
         }
-        for (double x : new double[]{4.0, 8.0, 12.0}) {
-            p.rect(x, 3.2, x + 0.3, 7.2, at(GREEN, 4.2));
-            p.glowRect(x, 3.2, x + 0.3, 7.2, 0.5, at(GREEN, 3.2), 70);
+        p.frame(0, 0, 16, 16, 0.5, rgb(COPPER_W[0]));
+        p.rect(0.5, 0.5, 15.5, 1.0, rgb(COPPER_W[7]));
+        p.rect(0.5, 7.5, 15.5, 8.0, rgb(COPPER_W[1]));
+        p.rect(0.5, 8.0, 15.5, 8.5, rgb(COPPER_W[5]));
+        for (double[] r : new double[][]{{2.0, 2.0}, {8.0, 2.0}, {14.0, 2.0}, {2.0, 14.0}, {8.0, 14.0}, {14.0, 14.0}}) {
+            p.rivet(r[0], r[1], 0.45, COPPER);
+        }
+        for (int j = 0; j < p.h; j++) {
+            for (int i = 0; i < p.w; i++) {
+                if (Atlant.hash(i / 2, j / 2, 663) > 0.92) {
+                    p.px(i, j, rgb(PATINA[1 + (int) (Atlant.hash(i, j, 664) * 4)]));
+                }
+            }
+        }
+        // Restrained pale-blue hoarfrost tucked strictly at corners & upper seam
+        for (int j = 0; j < p.h; j++) {
+            for (int i = 0; i < p.w; i++) {
+                double u = (i + 0.5) / p.k, v = (j + 0.5) / p.k;
+                double d = Math.min(Math.min(Math.hypot(u, v), Math.hypot(16 - u, v)),
+                        Math.min(Math.hypot(u, 16 - v), Math.hypot(16 - u, 16 - v)));
+                if (d < 1.8 && Atlant.hash(i, j, 665) < 0.52) {
+                    p.px(i, j, rgb(FROST[d < 0.9 ? 6 : 4]));
+                }
+            }
+        }
+        p.frostLine(0.5, 15.5, 0.0, 0.55, 666);
+        return p;
+    }
+
+    /** Clean borderless/unfrosted warm copper for BER moving parts (cage struts, winch flanges). */
+    static Paint hoistCopperClean() {
+        Paint p = new Paint(16, 16, K);
+        for (int j = 0; j < p.h; j++) {
+            for (int i = 0; i < p.w; i++) {
+                double n = Atlant.hash(i / 2, j / 2, 661) * 0.45 + Atlant.noise(i, j, 9, 662) * 0.55;
+                p.px(i, j, rgb(COPPER_W[Math.max(1, Math.min(6, (int) Math.round(n * 5) + 1))]));
+            }
+        }
+        return p;
+    }
+
+    /** Rich dark walnut planking for hoist roof, panels, crate, operator deck, and unloading ramp. */
+    static Paint hoistWalnut() {
+        Paint p = new Paint(16, 16, K);
+        int[] tones = {0x2b190d, 0x372112, 0x432a17, 0x51341d, 0x5e3e24};
+        for (int j = 0; j < p.h; j++) {
+            for (int i = 0; i < p.w; i++) {
+                double v = (j + 0.5) / K;
+                int plank = (int) (v / 4);
+                double t = Atlant.hash(plank, i / 4, 667) * 0.55 + Atlant.noise(i, j, 5, 668) * 0.45;
+                p.px(i, j, rgb(tones[(int) Math.min(4, t * 5)]));
+            }
+        }
+        for (double y = 4; y < 16; y += 4) {
+            p.rect(0, y - 0.5, 16, y, rgb(0x1b0f07));
+        }
+        p.frame(0, 0, 16, 16, 0.35, rgb(0x1f1108));
+        return p;
+    }
+
+    /** Warm golden brass for corner caps, guide rails, pulley, winch gear, console trim, and cross medallion. */
+    static Paint hoistBrass() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, BRASS, 3.1, 1);
+        p.streaks(0.5, 0.5, 15.5, 15.5, 0.07, 671, true);
+        p.frame(0, 0, 16, 16, 0.5, rgb(BRASS[1]));
+        p.rect(0.5, 0.5, 15.5, 1.0, rgb(BRASS[5]));
+        for (double[] r : new double[][]{{2.0, 2.0}, {14.0, 2.0}, {2.0, 14.0}, {14.0, 14.0}}) {
+            p.rivet(r[0], r[1], 0.35, BRASS);
+        }
+        // Restrained corner frost accent (keeps >=80% brass warm & unmistakable)
+        for (int j = 0; j < p.h; j++) {
+            for (int i = 0; i < p.w; i++) {
+                double u = (i + 0.5) / p.k, v = (j + 0.5) / p.k;
+                double d = Math.min(Math.min(Math.hypot(u, v), Math.hypot(16 - u, v)),
+                        Math.min(Math.hypot(u, 16 - v), Math.hypot(16 - u, 16 - v)));
+                if (d < 1.25 && Atlant.hash(i, j, 672) < 0.45) {
+                    p.px(i, j, rgb(FROST[d < 0.65 ? 6 : 5]));
+                }
+            }
+        }
+        return p;
+    }
+
+    /** Clean borderless/unfrosted golden brass for BER gears, pulley spokes, dial, and lever. */
+    static Paint hoistBrassClean() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, BRASS, 3.3, 0);
+        p.streaks(0.0, 0.0, 16.0, 16.0, 0.06, 671, true);
+        return p;
+    }
+
+    /** Deep cast iron for hoist shaft interior ribs, axle mounts, and recessed console display wells. */
+    static Paint hoistIron() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, IRON, 1.8, 1);
+        p.grain(0, 0, 16, 16, 0.06, 673);
+        for (double x = 4; x < 16; x += 4) {
+            p.rect(x - 0.3, 0, x, 16, rgb(IRON[0]));
+            p.rect(x, 0, x + 0.3, 16, rgb(IRON[3]));
+        }
+        p.frame(0, 0, 16, 16, 0.5, rgb(IRON[0]));
+        return p;
+    }
+
+    /** Pale-blue pixel-art icicle facets. */
+    static Paint hoistIcicle() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, FROST, 3.6, 1);
+        p.grain(0, 0, 16, 16, 0.06, 674);
+        p.rect(0, 0, 6, 16, at(FROST, 5.4));
+        p.rect(11, 0, 16, 16, at(FROST, 2.4));
+        return p;
+    }
+
+    /** Animated frosted-glass Cryo-Source conduit tube filled with swirling cyan + amethyst-violet energy. */
+    static Paint hoistCryoTube() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, FROST, 2.0, 1);
+        p.rect(1.0, 0, 15.0, 16, rgb(0x101c2a));
+        p.animFrames = 24;
+        p.frameTime = 2;
+        p.interpolate = false;
+        p.animate(1.0, 0.0, 15.0, 16.0, (q, t) -> {
+            for (int j = 0; j < q.h; j++) {
+                double v = (j + 0.5) / q.k;
+                for (int i = (int) (1.0 * q.k); i < (int) (15.0 * q.k); i++) {
+                    double u = (i + 0.5) / q.k;
+                    double swirlA = Math.sin((v * 0.55 + t * 2.0 * Math.PI) + u * 0.45);
+                    double swirlB = Math.cos((v * 0.55 - t * 2.0 * Math.PI) * 1.1 - u * 0.5);
+                    int col;
+                    if (swirlA > 0.25) {
+                        col = Paint.ramp(CYAN, 0.55 + 0.42 * swirlA);
+                    } else if (swirlB > 0.2) {
+                        col = Paint.ramp(VIOLET, 0.5 + 0.45 * swirlB);
+                    } else {
+                        col = Paint.mix(rgb(0x0b2234), at(FROST, 2.8), 0.25);
+                    }
+                    if (u < 2.3) {
+                        col = Paint.mix(col, at(FROST, 5.8), 0.55);
+                    } else if (u > 13.7) {
+                        col = Paint.mix(col, at(FROST, 4.4), 0.4);
+                    }
+                    q.px(i, j, col);
+                }
+            }
+        });
+        return p;
+    }
+
+    /** Dark walnut hoist back panel: riveted iron winch inspection hatch & brass service plaque. */
+    static Paint hoistBackPanel() {
+        Paint p = hoistWalnut();
+        p.slab(1.2, 1.6, 2.3, 14.4, IRON, 1.5, 1);
+        p.slab(13.7, 1.6, 14.8, 14.4, IRON, 1.5, 1);
+        p.slab(3.6, 2.8, 12.4, 13.0, IRON, 1.8, 1);
+        p.frame(4.2, 3.4, 11.8, 12.4, 0.4, at(BRASS, 2.8));
+        p.disc(8.0, 7.6, 1.6, at(BRASS, 2.8));
+        p.disc(8.0, 7.6, 0.65, at(IRON, 1.2));
+        for (double[] r : new double[][]{{4.6, 3.9}, {11.4, 3.9}, {4.6, 11.9}, {11.4, 11.9}}) {
+            p.rivet(r[0], r[1], 0.35, BRASS);
+        }
+        p.frostLine(0.5, 15.5, 0.0, 0.45, 681);
+        return p;
+    }
+
+    /** Dark walnut hoist left (+X) panel: brass counterweight frame & glowing cryo-level sight glass. */
+    static Paint hoistLeftPanel() {
+        Paint p = hoistWalnut();
+        p.slab(2.4, 2.0, 13.6, 14.0, IRON, 1.3, 1);
+        p.frame(2.4, 2.0, 13.6, 14.0, 0.4, at(BRASS, 3.0));
+        p.slab(3.4, 3.0, 4.3, 13.0, BRASS, 2.6, 1);
+        p.slab(11.7, 3.0, 12.6, 13.0, BRASS, 2.6, 1);
+        p.slab(6.4, 3.0, 9.6, 13.0, BRASS, 2.8, 1);
+        p.rect(7.1, 3.7, 8.9, 12.3, rgb(0x0b1620));
+        p.glowRect(7.4, 6.2, 8.6, 11.8, 0.4, at(CYAN, 4.0), 110);
+        p.rect(7.5, 6.5, 8.5, 11.6, at(CYAN, 5.2));
+        p.frostLine(0.5, 15.5, 0.0, 0.45, 682);
+        return p;
+    }
+
+    /** Dark walnut lower-right side panel with subtle glowing diamond cyan + amethyst-violet circuit rune. */
+    static Paint hoistRunePanel() {
+        Paint p = hoistWalnut();
+        p.glowRect(4.0, 4.0, 12.0, 12.0, 0.7, at(CYAN, 3.2), 70);
+        p.line(8.0, 3.4, 12.6, 8.0, 0.5, at(CYAN, 4.8));
+        p.line(12.6, 8.0, 8.0, 12.6, 0.5, at(CYAN, 4.8));
+        p.line(8.0, 12.6, 3.4, 8.0, 0.5, at(CYAN, 4.8));
+        p.line(3.4, 8.0, 8.0, 3.4, 0.5, at(CYAN, 4.8));
+        p.line(8.0, 1.8, 8.0, 3.4, 0.4, at(CYAN, 4.4));
+        p.line(8.0, 12.6, 8.0, 14.2, 0.4, at(CYAN, 4.4));
+        p.line(1.8, 8.0, 3.4, 8.0, 0.4, at(CYAN, 4.4));
+        p.line(12.6, 8.0, 14.2, 8.0, 0.4, at(CYAN, 4.4));
+        p.glowRect(6.2, 6.2, 9.8, 9.8, 0.6, at(VIOLET, 4.4), 140);
+        p.rect(6.6, 6.6, 9.4, 9.4, at(VIOLET, 5.2));
+        p.rect(7.35, 7.35, 8.65, 8.65, at(CYAN, 5.6));
+        return p;
+    }
+
+    /** Glowing mini 3x3 cyan keypad tile for Crafting Forge right-side console. */
+    static Paint forgeKeypad() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, BRASS, 2.8, 1);
+        p.rect(1.2, 1.2, 14.8, 14.8, rgb(0x0b0e12));
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                double x0 = 2.0 + c * 4.2, y0 = 2.0 + r * 4.2;
+                p.glowRect(x0, y0, x0 + 3.4, y0 + 3.4, 0.5, rgb(0x54e8ff), 170);
+                p.rect(x0 + 0.2, y0 + 0.2, x0 + 3.2, y0 + 3.2, rgb(0x54e8ff));
+                p.rect(x0 + 0.6, y0 + 0.6, x0 + 2.0, y0 + 2.0, rgb(0xc8fbff));
+            }
+        }
+        return p;
+    }
+
+    /** Dark walnut Cryo-Forge back panel: cast-iron furnace louver grille with warm forge ember glow. */
+    static Paint forgeBackPanel() {
+        Paint p = hoistWalnut();
+        p.slab(2.4, 2.2, 13.6, 13.8, IRON, 1.8, 1);
+        p.frame(2.4, 2.2, 13.6, 13.8, 0.45, rgb(COPPER_W[4]));
+        p.rect(3.5, 3.3, 12.5, 12.7, rgb(0x0a0706));
+        p.glowRect(4.0, 8.5, 12.0, 12.0, 0.6, at(AMBER, 4.2), 140);
+        p.rect(4.2, 9.2, 11.8, 11.8, at(AMBER, 5.0));
+        for (int i = 0; i < 5; i++) {
+            double y0 = 4.0 + i * 1.65;
+            p.slab(3.5, y0, 12.5, y0 + 0.78, IRON, 2.0, 1);
+        }
+        for (double[] r : new double[][]{{3.0, 2.8}, {13.0, 2.8}, {3.0, 13.2}, {13.0, 13.2}}) {
+            p.rivet(r[0], r[1], 0.35, COPPER);
+        }
+        p.frostLine(0.5, 15.5, 0.0, 0.45, 683);
+        return p;
+    }
+
+    /** Dark walnut Cryo-Forge left (+X) panel: brass-framed forge tool rack (hammer & tongs) + thermal gauge. */
+    static Paint forgeLeftPanel() {
+        Paint p = hoistWalnut();
+        p.frame(1.4, 1.4, 14.6, 14.6, 0.45, at(BRASS, 2.8));
+        p.slab(2.6, 4.0, 13.4, 4.8, IRON, 2.0, 1);
+        // Hanging hammer on left
+        p.rect(4.7, 4.8, 5.3, 10.2, at(BRONZE, 3.0));
+        p.slab(3.4, 9.8, 6.6, 11.7, IRON, 2.4, 1);
+        // Hanging tongs on right
+        p.line(10.0, 4.8, 10.8, 11.4, 0.42, at(SLATE, 3.6));
+        p.line(11.0, 4.8, 9.6, 11.4, 0.42, at(SLATE, 3.2));
+        p.disc(10.3, 8.2, 0.55, at(BRASS, 3.4));
+        // Small thermal gauge in bottom-right
+        p.disc(11.6, 12.2, 1.35, at(BRASS, 3.2));
+        p.disc(11.6, 12.2, 0.9, rgb(0x140d08));
+        p.disc(11.6, 12.2, 0.45, at(AMBER, 5.0));
+        p.frostLine(0.5, 15.5, 0.0, 0.45, 684);
+        return p;
+    }
+
+    /** Amethyst-violet roof medallion crystal (Paint.VIOLET). */
+    static Paint hoistAmethyst() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, VIOLET, 2.8, 1);
+        p.glowRect(2.0, 2.0, 14.0, 14.0, 1.5, at(VIOLET, 4.4), 170);
+        p.rect(3.0, 3.0, 13.0, 13.0, at(VIOLET, 5.0));
+        p.line(3.5, 12.5, 12.5, 3.5, 1.2, at(VIOLET, 5.6));
+        p.rect(4.0, 4.0, 7.5, 7.5, at(VIOLET, 6.0));
+        return p;
+    }
+
+    /** Square status gem / console button: unlit pewter-slate when off, glowing #54E8FF cyan when on. */
+    static Paint hoistGem(boolean active) {
+        Paint p = new Paint(16, 16, K);
+        if (!active) {
+            p.slab(0, 0, 16, 16, SLATE, 2.2, 1);
+            p.slab(2.5, 2.5, 13.5, 13.5, SLATE, 3.4, 1);
+            p.rect(3.5, 3.5, 7.5, 7.5, at(SLATE, 4.8));
+            p.grain(2.5, 2.5, 13.5, 13.5, 0.05, 675);
+        } else {
+            int[] skyCyan = {0x0c4454, 0x16748c, 0x24a8c4, 0x54e8ff, 0x9cf3ff, 0xd8fbff};
+            p.slab(0, 0, 16, 16, skyCyan, 2.2, 1);
+            p.glowRect(2.0, 2.0, 14.0, 14.0, 1.2, rgb(0x54e8ff), 210);
+            p.rect(2.5, 2.5, 13.5, 13.5, rgb(0x54e8ff));
+            p.rect(4.0, 4.0, 8.5, 8.5, rgb(0xbef9ff));
+        }
+        return p;
+    }
+
+    /** Steel chain links / coiled winch drum texture used by HoistTerminalRenderer. */
+    static Paint hoistChain() {
+        Paint p = new Paint(16, 16, K);
+        p.slab(0, 0, 16, 16, IRON, 1.0, 1);
+        for (int row = 0; row < 4; row++) {
+            double y0 = row * 4.0;
+            for (int col = 0; col < 4; col++) {
+                double x0 = col * 4.0 + (row % 2) * 0.5;
+                p.slab(x0 + 0.5, y0 + 0.5, x0 + 3.5, y0 + 3.5, SLATE, 2.6, 1);
+                p.rect(x0 + 1.3, y0 + 1.3, x0 + 2.7, y0 + 2.7, rgb(0x090b0f));
+            }
         }
         return p;
     }
@@ -838,22 +1067,36 @@ final class Terminals {
     }
 
     static void textures() throws Exception {
-        analogFront().save(Forge2.tex("analog_terminal_front"));
-        analogSide().save(Forge2.tex("analog_terminal_side"));
-        analogBack().save(Forge2.tex("analog_terminal_back"));
-        analogTop().save(Forge2.tex("analog_terminal_top"));
-        crt().save(Forge2.tex("terminal_crt"));
-        craftFront().save(Forge2.tex("crafting_terminal_front"));
-        craftSide().save(Forge2.tex("crafting_terminal_side"));
-        craftBack().save(Forge2.tex("crafting_terminal_back"));
-        craftTop().save(Forge2.tex("crafting_terminal_top"));
-        termIron().save(Forge2.tex("term_iron"));
-        termCopper().save(Forge2.tex("term_copper"));
-        termBrass().save(Forge2.tex("term_brass"));
-        termWalnut().save(Forge2.tex("term_walnut"));
-        termLed(true).save(Forge2.tex("term_led_g"));
-        termLed(false).save(Forge2.tex("term_led_a"));
-        craftBadge().save(Forge2.tex("term_craft_badge"));
+        hoistCopper().save(Forge2.tex("hoist_copper"));
+        hoistCopperClean().save(Forge2.tex("hoist_copper_clean"));
+        hoistWalnut().save(Forge2.tex("hoist_walnut"));
+        hoistBrass().save(Forge2.tex("hoist_brass"));
+        hoistBrassClean().save(Forge2.tex("hoist_brass_clean"));
+        hoistIron().save(Forge2.tex("hoist_iron"));
+        hoistIcicle().save(Forge2.tex("hoist_icicle"));
+        hoistCryoTube().save(Forge2.tex("hoist_cryo_tube"));
+        hoistBackPanel().save(Forge2.tex("hoist_back_panel"));
+        hoistLeftPanel().save(Forge2.tex("hoist_left_panel"));
+        hoistRunePanel().save(Forge2.tex("hoist_rune_panel"));
+        hoistAmethyst().save(Forge2.tex("hoist_amethyst"));
+        hoistGem(false).save(Forge2.tex("hoist_gem_off"));
+        hoistGem(true).save(Forge2.tex("hoist_gem_on"));
+        hoistChain().save(Forge2.tex("hoist_chain"));
+        for (String obsolete : new String[]{
+                "hoist_slate", "hoist_rune_pillar", "forge_rune_strip", "forge_rune_plinth",
+                "analog_terminal_front", "analog_terminal_side", "analog_terminal_side_glow",
+                "analog_terminal_back", "analog_terminal_back_glow", "analog_terminal_top",
+                "terminal_crt", "terminal_crt_glow", "term_led_g", "copper_casing",
+                "crafting_terminal_front", "crafting_terminal_side", "crafting_terminal_side_glow",
+                "crafting_terminal_back", "crafting_terminal_back.png.mcmeta",
+                "crafting_terminal_top", "term_iron", "term_copper", "term_brass",
+                "term_walnut", "term_led_a", "term_craft_badge"}) {
+            java.nio.file.Files.deleteIfExists(Forge2.tex(obsolete).toPath());
+            java.nio.file.Files.deleteIfExists(Forge2.RES.resolve("textures/block/" + obsolete + ".png.mcmeta"));
+        }
+        forgeKeypad().save(Forge2.tex("forge_keypad"));
+        forgeBackPanel().save(Forge2.tex("forge_back_panel"));
+        forgeLeftPanel().save(Forge2.tex("forge_left_panel"));
         encoderFront().save(Forge2.tex("pattern_encoder_front"));
         encoderSide().save(Forge2.tex("pattern_encoder_side"));
         encoderBack().save(Forge2.tex("pattern_encoder_back"));
@@ -861,7 +1104,6 @@ final class Terminals {
         cards().save(Forge2.tex("encoder_cards"));
         hopperWall().save(Forge2.tex("encoder_hopper"));
         bottom().save(Forge2.tex("terminal_bottom"));
-        java.nio.file.Files.deleteIfExists(Forge2.tex("copper_casing").toPath());
     }
 
     // ---------------------------------------------------------------------------------------------- models
@@ -903,112 +1145,412 @@ final class Terminals {
     }
 
     static void models() throws Exception {
-        // --- Analog terminal: recessed 3D chassis, forged SLATE_IRON frame, octagonal antique-brass CRT bezel, physical knobs/LEDs
+        // --- Analog terminal: Mine Hoist Storage Access (warm copper + dark walnut + golden brass + Cryo-Source conduit + runes + discreet corner icicles)
         List<Models.El> a = new ArrayList<>();
-        Models.El ab = box(0.5, 1.0, 1.0, 15.5, 15.0, 12.0);
-        face(ab, "north", "analog_terminal_front", 0.5, 1.0, 15.5, 15.0);
-        face(ab, "south", "analog_terminal_back", 0.5, 1.0, 15.5, 15.0);
-        face(ab, "east", "analog_terminal_side", 4.0, 1.0, 15.0, 15.0);
-        face(ab, "west", "analog_terminal_side", 15.0, 1.0, 4.0, 15.0);
-        a.add(ab);
-        Models.El aPlinth = box(0.0, 0.0, 0.25, 16.0, 1.0, 12.25).all("#iron");
-        face(aPlinth, "down", "bottom", 0, 0, 16, 12.25);
-        a.add(aPlinth);
-        Models.El aCornice = box(0.0, 15.0, 0.0, 16.0, 16.0, 12.25).all("#iron");
-        face(aCornice, "up", "analog_terminal_top", 0, 0, 16, 12.25);
-        a.add(aCornice);
-        a.add(box(0.0, 1.0, 0.25, 1.5, 15.0, 1.0).only("#iron", "north", "south", "east", "west"));
-        a.add(box(14.5, 1.0, 0.25, 16.0, 15.0, 1.0).only("#iron", "north", "south", "east", "west"));
-        // 3D octagonal antique-brass CRT bezel & upper glare visor (strictly outside 4.5..11.5)
-        a.add(box(5.25, 11.5, 0.0, 10.75, 12.5, 1.0).only("#brass", "north", "east", "west", "up", "down"));
-        a.add(box(5.25, 3.5, 0.35, 10.75, 4.5, 1.0).only("#brass", "north", "east", "west", "up", "down"));
-        a.add(box(3.5, 5.25, 0.35, 4.5, 10.75, 1.0).only("#brass", "north", "east", "west", "up", "down"));
-        a.add(box(11.5, 5.25, 0.35, 12.5, 10.75, 1.0).only("#brass", "north", "east", "west", "up", "down"));
-        for (double[] cr : new double[][]{
-                {4.25, 10.75, 0.25}, {10.75, 10.75, 0.25},
-                {4.25, 4.25, 0.35}, {10.75, 4.25, 0.35}}) {
-            a.add(box(cr[0], cr[1], cr[2], cr[0] + 1.0, cr[1] + 1.0, 1.0).only("#brass", "north", "east", "west", "up", "down"));
+        // 1. Roof (Y = 14.5..15.5) + top brass corner caps + cross medallion with glowing amethyst crystal
+        a.add(box(0.0, 14.5, 0.0, 16.0, 15.5, 1.25).all("#copper"));
+        a.add(box(0.0, 14.5, 14.75, 16.0, 15.5, 16.0).all("#copper"));
+        a.add(box(0.0, 14.5, 1.25, 1.25, 15.5, 14.75).all("#copper"));
+        a.add(box(14.75, 14.5, 1.25, 16.0, 15.5, 14.75).all("#copper"));
+        a.add(box(1.25, 14.5, 1.25, 14.75, 15.45, 14.75).only("#walnut", "up", "down"));
+        for (double[] cr : new double[][]{{0.0, 0.0}, {14.5, 0.0}, {0.0, 14.5}, {14.5, 14.5}}) {
+            a.add(box(cr[0], 15.5, cr[1], cr[0] + 1.5, 15.85, cr[1] + 1.5).only("#brass", "north", "south", "east", "west", "up"));
         }
-        // Lower physical control shelf with forged bases & solid antique brass rotary knobs + glowing emerald LEDs
-        a.add(box(1.5, 1.0, 0.45, 14.5, 2.8, 1.0).only("#iron", "north", "up"));
-        for (double kx : new double[]{2.8, 5.0}) {
-            a.add(box(kx, 1.25, 0.25, kx + 1.2, 2.45, 0.45).only("#iron", "north", "east", "west", "up", "down"));
-            a.add(box(kx + 0.2, 1.45, 0.05, kx + 1.0, 2.25, 0.25).only("#brass", "north", "east", "west", "up", "down"));
+        // Roof center medallion (brass frame + cross arms + end pads + glowing amethyst crystal)
+        a.add(box(6.0, 15.45, 6.0, 10.0, 15.80, 6.75).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(6.0, 15.45, 9.25, 10.0, 15.80, 10.0).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(6.0, 15.45, 6.75, 6.75, 15.80, 9.25).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(9.25, 15.45, 6.75, 10.0, 15.80, 9.25).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(6.75, 15.45, 6.75, 9.25, 15.92, 9.25).only("#amethyst", "north", "south", "east", "west", "up").glow(10));
+        a.add(box(7.5, 15.45, 3.5, 8.5, 15.70, 6.0).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(7.25, 15.45, 2.25, 8.75, 15.80, 3.5).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(7.5, 15.45, 10.0, 8.5, 15.70, 12.5).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(7.25, 15.45, 12.5, 8.75, 15.80, 13.75).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(3.5, 15.45, 7.5, 6.0, 15.70, 8.5).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(2.25, 15.45, 7.25, 3.5, 15.80, 8.75).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(10.0, 15.45, 7.5, 12.5, 15.70, 8.5).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(12.5, 15.45, 7.25, 13.75, 15.80, 8.75).only("#brass", "north", "south", "east", "west", "up"));
+        // Twin dark-iron winch cable service hatches on left roof above hoist shaft
+        for (double hz0 : new double[]{2.1, 11.7}) {
+            a.add(box(9.6, 15.45, hz0, 13.4, 15.72, hz0 + 2.2).only("#iron", "north", "south", "east", "west", "up"));
+            a.add(box(10.9, 15.72, hz0 + 0.6, 12.1, 15.86, hz0 + 1.6).only("#brass", "north", "south", "east", "west", "up"));
         }
-        for (double lx : new double[]{9.0, 10.6, 12.2}) {
-            a.add(box(lx, 1.5, 0.2, lx + 0.8, 2.3, 0.45).only("#led_g", "north", "east", "west", "up", "down").glow(12));
+
+        // 2. Base / floor plinth (Y = 0..1) + bottom brass corner caps (Y = 0..1.5)
+        for (double[] bc : new double[][]{{14.5, 0.5, 1.5}, {14.5, 14.5, 1.5}, {0.0, 14.5, 1.5}, {0.0, 0.75, 1.0}}) {
+            Models.El cap = box(bc[0], 0.0, bc[1], bc[0] + 1.5, bc[2], bc[1] + (bc[1] == 0.75 ? 1.25 : 1.5)).all("#brass");
+            face(cap, "down", "bottom", bc[0], bc[1], bc[0] + 1.5, bc[1] + (bc[1] == 0.75 ? 1.25 : 1.5));
+            a.add(cap);
         }
-        // Stepped rear CRT tube neck
-        Models.El tube1 = box(3, 3, 12, 13, 13, 14);
-        for (String d : new String[]{"east", "west", "up", "down", "south"}) {
-            face(tube1, d, "crt");
+        Models.El baseFloor = box(1.5, 0.0, 2.0, 14.5, 1.0, 14.5).only("#walnut", "up");
+        face(baseFloor, "down", "bottom", 1.5, 2.0, 14.5, 14.5);
+        a.add(baseFloor);
+        Models.El baseSouth = box(1.5, 0.0, 14.5, 14.5, 1.0, 16.0).only("#copper", "north", "south", "up");
+        face(baseSouth, "down", "bottom", 1.5, 14.5, 14.5, 16.0);
+        a.add(baseSouth);
+        Models.El baseEast = box(14.5, 0.0, 2.0, 16.0, 1.0, 14.5).only("#copper", "east", "west", "up");
+        face(baseEast, "down", "bottom", 14.5, 2.0, 16.0, 14.5);
+        a.add(baseEast);
+        Models.El baseWest = box(0.0, 0.0, 2.0, 1.5, 1.0, 14.5).only("#copper", "north", "east", "west", "up");
+        face(baseWest, "down", "bottom", 0.0, 2.0, 1.5, 14.5);
+        a.add(baseWest);
+        Models.El baseNorth = box(1.5, 0.0, 0.75, 14.5, 1.0, 2.0).only("#copper", "north", "south", "up");
+        face(baseNorth, "down", "bottom", 1.5, 0.75, 14.5, 2.0);
+        a.add(baseNorth);
+
+        // 3. Back wall & viewer's LEFT (+X) frame pillar + 3 status gems + arcane rune pilaster
+        a.add(box(14.5, 1.5, 14.5, 16.0, 14.5, 16.0).only("#copper", "north", "south", "east", "west"));
+        a.add(box(0.0, 1.5, 14.5, 1.5, 14.5, 16.0).only("#copper", "north", "south", "east", "west"));
+        Models.El hoistBack = box(1.5, 1.0, 14.5, 14.5, 14.5, 16.0).only("#walnut", "north");
+        face(hoistBack, "south", "back_panel", 0, 0, 16, 16);
+        a.add(hoistBack);
+        // External iron winch brake pipe & brackets on back wall
+        a.add(box(11.3, 3.6, 16.0, 12.1, 12.4, 16.38).only("#brass", "south", "east", "west", "up", "down"));
+        a.add(box(10.8, 4.4, 16.0, 12.6, 5.1, 16.45).only("#iron", "south", "east", "west", "up", "down"));
+        a.add(box(10.8, 10.9, 16.0, 12.6, 11.6, 16.45).only("#iron", "south", "east", "west", "up", "down"));
+        a.add(box(14.5, 1.5, 0.5, 16.0, 14.5, 2.0).only("#copper", "north", "south", "east", "west"));
+        // Clean warm copper pilaster inside left shaft pillar + brass mounting studs
+        a.add(box(13.7, 1.0, 0.85, 14.5, 14.5, 2.0).only("#copper", "north", "south", "west"));
+        a.add(box(13.85, 5.0, 0.72, 14.35, 5.8, 0.85).only("#brass", "north", "east", "west", "up", "down"));
+        a.add(box(13.85, 9.8, 0.72, 14.35, 10.6, 0.85).only("#brass", "north", "east", "west", "up", "down"));
+        Models.El eastPanel = box(14.5, 1.0, 2.0, 16.0, 14.5, 14.5).only("#walnut", "west");
+        face(eastPanel, "east", "left_panel", 0, 0, 16, 16);
+        a.add(eastPanel);
+        a.add(box(15.85, 6.8, 2.0, 16.08, 8.0, 14.5).only("#copper", "north", "south", "east", "up", "down"));
+        // 3 vertical square status gems on left pillar (Y = 6..12, top & bottom pewter/slate, center glowing cyan)
+        double[] gemYs = {6.0, 8.25, 10.5};
+        for (int gi = 0; gi < gemYs.length; gi++) {
+            double gy = gemYs[gi];
+            a.add(box(14.125, gy, 0.25, 15.625, gy + 1.5, 0.5).only("#brass", "north", "east", "west", "up", "down"));
+            a.add(box(14.375, gy + 0.25, 0.15, 15.375, gy + 1.25, 0.25)
+                    .only(gi == 1 ? "#gem_on" : "#gem_off", "north", "east", "west", "up", "down"));
         }
-        a.add(tube1);
-        a.add(box(4.5, 4.5, 14.0, 11.5, 11.5, 14.5).only("#brass", "east", "west", "up", "down", "south"));
-        Models.El tube2 = box(5, 5, 14.5, 11, 11, 16);
-        for (String d : new String[]{"east", "west", "up", "down", "south"}) {
-            face(tube2, d, "crt");
+
+        // 4. Viewer's LEFT (X = 8..16) Hoist Shaft: dark iron/walnut back, vertical brass rails, crossbeam, pulley hub, 3 discreet corner icicles, ramp
+        a.add(box(8.5, 1.0, 14.25, 14.5, 14.5, 14.75).only("#iron", "north", "west"));
+        for (double rx : new double[]{9.8, 11.4, 13.0}) {
+            a.add(box(rx, 1.0, 13.75, rx + 0.6, 14.5, 14.25).only("#walnut", "north", "east", "west"));
         }
-        a.add(tube2);
-        Models.model("analog_terminal", false, "term_iron",
-                tex("analog_terminal", "crt", "terminal_crt", "iron", "term_iron", "brass", "term_brass", "led_g", "term_led_g"),
+        a.add(box(8.8, 1.0, 4.2, 9.3, 12.2, 4.75).only("#brass", "north", "south", "east", "west"));
+        a.add(box(13.2, 1.0, 4.2, 13.7, 12.2, 4.75).only("#brass", "north", "south", "east", "west"));
+        // Top horizontal crossbeam (split cleanly around central pulley housing)
+        a.add(box(8.25, 12.2, 2.25, 10.0, 13.3, 3.45).all("#copper"));
+        a.add(box(12.6, 12.2, 2.25, 13.7, 13.3, 3.45).all("#copper"));
+        a.add(box(10.0, 11.75, 2.75, 12.6, 13.75, 3.95).all("#iron"));
+        // 3 tiny discreet corner icicles under roof eaves
+        double[][] icicles = {
+                {14.6, 14.5, 0.20, 0.55, 0.95},
+                {6.8, 14.5, 0.15, 0.50, 0.85},
+                {0.20, 14.5, 14.3, 0.55, 0.95}
+        };
+        for (double[] ic : icicles) {
+            a.add(box(ic[0], ic[1] - ic[4] * 0.55, ic[2], ic[0] + ic[3], ic[1], ic[2] + ic[3])
+                    .only("#icicle", "north", "south", "east", "west", "down"));
+            a.add(box(ic[0] + ic[3] * 0.22, ic[1] - ic[4], ic[2] + ic[3] * 0.22,
+                    ic[0] + ic[3] * 0.78, ic[1] - ic[4] * 0.55, ic[2] + ic[3] * 0.78)
+                    .only("#icicle", "north", "south", "east", "west", "down"));
+        }
+        // Bottom sloped brass-trimmed walnut unloading ramp (Z = -0.5..3.5, angle 22.5 deg sloping down toward -Z)
+        a.add(box(9.4, 0.5, -0.3, 13.2, 1.1, 3.5).all("#walnut").rot("x", -22.5, 11.3, 1.0, 1.5));
+        a.add(box(13.2, 0.5, -0.3, 13.7, 1.35, 3.5).all("#brass").rot("x", -22.5, 11.3, 1.0, 1.5));
+        a.add(box(8.9, 0.5, -0.3, 9.4, 1.35, 3.5).all("#brass").rot("x", -22.5, 11.3, 1.0, 1.5));
+        a.add(box(8.9, 0.5, -0.6, 13.7, 1.25, -0.3).all("#brass").rot("x", -22.5, 11.3, 1.0, 1.5));
+
+        // 5. Viewer's RIGHT (X = 0..8) Winch Bay + Cryo-Source Conduit Tube + Operator Deck + Sloped 3-Window Console
+        a.add(box(8.0, 1.0, 3.5, 8.5, 6.5, 14.5).only("#walnut", "north", "east", "west"));
+        a.add(box(7.75, 7.5, 13.5, 8.5, 14.5, 14.5).only("#copper", "north", "east", "west"));
+        a.add(box(7.75, 8.5, 3.5, 8.5, 14.5, 4.75).only("#copper", "north", "south", "east", "west", "down"));
+        Models.El rightRuneWall = box(0.0, 1.0, 7.5, 1.25, 6.5, 14.5).only("#walnut", "north", "east");
+        face(rightRuneWall, "west", "rune_panel", 0, 0, 16, 16);
+        a.add(rightRuneWall);
+        a.add(box(0.05, 1.0, 6.5, 1.25, 6.5, 7.5).only("#walnut", "north", "east", "west"));
+        // Middle golem operator platform (X = 0..8.5, Y = 6.5..7.5, Z = 5..14.5)
+        a.add(box(0.0, 6.5, 5.0, 8.5, 7.5, 6.25).only("#copper", "north", "south", "east", "west", "up", "down"));
+        a.add(box(0.0, 6.5, 6.25, 1.25, 7.5, 14.5).only("#copper", "east", "west", "up", "down"));
+        a.add(box(1.25, 6.5, 6.25, 8.5, 7.5, 14.5).only("#walnut", "east", "up", "down"));
+        // Lever pivot housing on front-left of operator deck
+        a.add(box(6.0, 7.5, 5.3, 7.4, 8.4, 6.7).only("#brass", "north", "south", "east", "west", "up"));
+        // Upper winch bay frame (open on front -Z & right -X)
+        a.add(box(0.0, 7.5, 13.5, 1.25, 14.5, 14.5).only("#copper", "north", "south", "east", "west"));
+        a.add(box(0.0, 7.5, 5.0, 1.0, 14.5, 6.0).only("#copper", "north", "south", "east", "west"));
+        a.add(box(1.25, 7.5, 13.5, 7.75, 14.5, 14.5).only("#walnut", "north", "south"));
+        // Winch axle mounts shifted to Z=10.0..11.2 so Cryo-Source conduit tube fits cleanly at back-right Z=11.9..13.5
+        a.add(box(1.2, 11.3, 10.0, 2.0, 12.5, 11.2).only("#iron", "north", "south", "east", "west", "up", "down"));
+        a.add(box(7.2, 11.3, 10.0, 7.75, 12.5, 11.2).only("#iron", "north", "south", "west", "up", "down"));
+        // Frosted-glass Cryo-Source conduit tube inside 3 antique-brass collars at back-right of upper bay (X=0.25..1.85, Z=11.9..13.5)
+        a.add(box(0.25, 7.5, 11.9, 1.85, 8.15, 13.5).only("#brass", "north", "south", "east", "west", "up"));
+        a.add(box(0.35, 8.15, 12.0, 1.75, 8.32, 13.4).only("#icicle", "north", "south", "east", "west", "up"));
+        a.add(box(0.30, 10.7, 11.95, 1.80, 11.3, 13.45).all("#brass"));
+        a.add(box(0.35, 13.68, 12.0, 1.75, 13.85, 13.4).only("#icicle", "north", "south", "east", "west", "down"));
+        a.add(box(0.25, 13.85, 11.9, 1.85, 14.5, 13.5).only("#brass", "north", "south", "east", "west", "down"));
+        a.add(box(0.50, 8.32, 12.15, 1.60, 10.7, 13.25).only("#cryo_tube", "north", "south", "east", "west").glow(12));
+        a.add(box(0.50, 11.3, 12.15, 1.60, 13.68, 13.25).only("#cryo_tube", "north", "south", "east", "west").glow(12));
+        // Subtle hoarfrost rime tufts along roof edges adjacent to brass corner caps
+        a.add(box(1.5, 15.5, 0.05, 2.8, 15.72, 0.85).only("#icicle", "north", "south", "east", "west", "up"));
+        a.add(box(13.2, 15.5, 0.05, 14.5, 15.72, 0.85).only("#icicle", "north", "south", "east", "west", "up"));
+        a.add(box(0.05, 15.5, 13.2, 0.85, 15.72, 14.5).only("#icicle", "north", "south", "east", "west", "up"));
+
+        // Lower sloped brass console (X = 0..8.25, Y = 0..6.5, Z = 0..7.2, rotated -22.5 deg around X at (4.125, 3.7, 3.6))
+        a.add(box(0.05, 1.0, 1.4, 7.95, 1.45, 6.5).only("#copper", "north", "south", "east", "west", "up"));
+        a.add(box(0.05, 1.45, 5.2, 7.95, 3.85, 6.5).only("#copper", "north", "south", "east", "west", "up"));
+        a.add(box(0.6, 2.5, 0.6, 7.65, 4.2, 6.6).all("#walnut").rot("x", -22.5, 4.125, 3.7, 3.6));
+        a.add(box(0.0, 2.5, 0.0, 8.25, 4.5, 0.6).all("#brass").rot("x", -22.5, 4.125, 3.7, 3.6));
+        a.add(box(0.0, 2.5, 6.6, 8.25, 4.5, 7.2).all("#brass").rot("x", -22.5, 4.125, 3.7, 3.6));
+        a.add(box(0.0, 2.5, 0.6, 0.6, 4.5, 6.6).all("#brass").rot("x", -22.5, 4.125, 3.7, 3.6));
+        a.add(box(7.65, 2.5, 0.6, 8.25, 4.5, 6.6).all("#brass").rot("x", -22.5, 4.125, 3.7, 3.6));
+        for (double[] cs : new double[][]{{0.0, 0.0}, {7.35, 0.0}, {0.0, 6.3}, {7.35, 6.3}}) {
+            a.add(box(cs[0], 4.5, cs[1], cs[0] + 0.9, 4.75, cs[1] + 0.9)
+                    .only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+        }
+        // Subtle hoarfrost rime on console top lip
+        a.add(box(5.7, 4.5, 6.62, 7.2, 4.68, 7.15)
+                .only("#icicle", "north", "south", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+        // 3 recessed dark display windows framed in brass (viewer's left X=6.275, center X=4.125, viewer's right X=1.975)
+        for (double wx : new double[]{6.275, 4.125, 1.975}) {
+            a.add(box(wx - 0.85, 4.2, 4.0, wx + 0.85, 4.34, 5.8).only("#iron", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+            a.add(box(wx - 1.05, 4.2, 3.75, wx + 1.05, 4.55, 4.0)
+                    .only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+            a.add(box(wx - 1.05, 4.2, 5.8, wx + 1.05, 4.55, 6.05)
+                    .only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+            a.add(box(wx + 0.85, 4.2, 4.0, wx + 1.05, 4.55, 5.8)
+                    .only("#brass", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+            a.add(box(wx - 1.05, 4.2, 4.0, wx - 0.85, 4.55, 5.8)
+                    .only("#brass", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+        }
+        // Console lower-left gear dial pad (rotating brass gear rendered by BER at X=6.3, Y_local=4.55, Z_local=2.0)
+        a.add(box(5.5, 4.2, 1.2, 7.1, 4.38, 2.8)
+                .only("#iron", "north", "south", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+        // Console glowing cyan button below middle/right window
+        a.add(box(1.8, 4.2, 1.1, 3.8, 4.5, 2.9)
+                .only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+        a.add(box(2.15, 4.5, 1.45, 3.45, 4.82, 2.55)
+                .only("#gem_on", "north", "south", "east", "west", "up").rot("x", -22.5, 4.125, 3.7, 3.6));
+
+        Models.model("analog_terminal", false, "hoist_copper",
+                new String[][]{
+                        {"copper", "hoist_copper"}, {"walnut", "hoist_walnut"}, {"brass", "hoist_brass"},
+                        {"iron", "hoist_iron"}, {"icicle", "hoist_icicle"}, {"cryo_tube", "hoist_cryo_tube"},
+                        {"back_panel", "hoist_back_panel"}, {"left_panel", "hoist_left_panel"},
+                        {"rune_panel", "hoist_rune_panel"},
+                        {"amethyst", "hoist_amethyst"}, {"gem_off", "hoist_gem_off"},
+                        {"gem_on", "hoist_gem_on"}, {"bottom", "terminal_bottom"}
+                },
                 a.toArray(new Models.El[0]));
 
-        // --- Crafting terminal: recessed chassis, copper bezel, physical toggle bank, and 3D walnut+brass top workbench tray
+        // --- Crafting terminal: Cryo-Forge Workbench (warm copper + dark walnut + golden brass + Cryo-Source condenser + anvil/vise + 3x3 plate + frost rime)
         List<Models.El> c = new ArrayList<>();
-        Models.El cb = box(0.5, 1.0, 1.0, 15.5, 14.25, 15.5);
-        face(cb, "north", "crafting_terminal_front", 0.5, 1.75, 15.5, 15.0);
-        face(cb, "south", "crafting_terminal_back", 0.5, 1.75, 15.5, 15.0);
-        face(cb, "east", "crafting_terminal_side", 0.5, 1.75, 15.0, 15.0);
-        face(cb, "west", "crafting_terminal_side", 15.0, 1.75, 0.5, 15.0);
-        c.add(cb);
-        Models.El cPlinth = box(0.0, 0.0, 0.25, 16.0, 1.0, 15.75).all("#iron");
-        face(cPlinth, "down", "bottom", 0, 0.25, 16, 15.75);
-        c.add(cPlinth);
-        c.add(box(0.0, 14.25, 0.0, 16.0, 15.0, 16.0).all("#iron"));
-        c.add(box(0.0, 1.0, 0.25, 1.5, 14.25, 1.0).only("#iron", "north", "south", "east", "west"));
-        c.add(box(14.5, 1.0, 0.25, 16.0, 14.25, 1.0).only("#iron", "north", "south", "east", "west"));
-        c.add(box(0.0, 1.0, 14.75, 1.0, 14.25, 15.75).only("#iron", "north", "south", "east", "west"));
-        c.add(box(15.0, 1.0, 14.75, 16.0, 14.25, 15.75).only("#iron", "north", "south", "east", "west"));
-        // 3D weathered-copper screen bezel + antique brass studs + centered 3x3 amber badge
-        c.add(box(3.75, 11.5, 0.15, 12.25, 12.5, 1.0).only("#copper", "north", "east", "west", "up", "down"));
-        c.add(box(3.75, 3.5, 0.45, 12.25, 4.5, 1.0).only("#copper", "north", "east", "west", "up", "down"));
-        c.add(box(3.75, 4.5, 0.45, 4.5, 11.5, 1.0).only("#copper", "north", "east", "west", "up", "down"));
-        c.add(box(11.5, 4.5, 0.45, 12.25, 11.5, 1.0).only("#copper", "north", "east", "west", "up", "down"));
-        for (double[] rv : new double[][]{
-                {3.85, 11.7, 0.0, 0.15}, {11.55, 11.7, 0.0, 0.15},
-                {3.85, 3.7, 0.3, 0.45}, {11.55, 3.7, 0.3, 0.45}}) {
-            c.add(box(rv[0], rv[1], rv[2], rv[0] + 0.6, rv[1] + 0.6, rv[3]).only("#brass", "north", "east", "west", "up", "down"));
+        // 1. Roof (Y = 14.5..15.5) + brass corner caps + frost tufts + raised brass cross medallion + amethyst crystal
+        c.add(box(0.0, 14.5, 0.0, 16.0, 15.5, 1.25).all("#copper"));
+        c.add(box(0.0, 14.5, 14.75, 16.0, 15.5, 16.0).all("#copper"));
+        c.add(box(0.0, 14.5, 1.25, 1.25, 15.5, 14.75).all("#copper"));
+        c.add(box(14.75, 14.5, 1.25, 16.0, 15.5, 14.75).all("#copper"));
+        c.add(box(1.25, 14.5, 1.25, 14.75, 15.45, 14.75).only("#walnut", "up", "down"));
+        for (double[] cr : new double[][]{{0.0, 0.0}, {14.5, 0.0}, {0.0, 14.5}, {14.5, 14.5}}) {
+            c.add(box(cr[0], 15.5, cr[1], cr[0] + 1.5, 15.85, cr[1] + 1.5).only("#brass", "north", "south", "east", "west", "up"));
         }
-        Models.El badge = box(5.75, 12.5, 0.4, 10.25, 13.75, 1.0).only("#brass", "east", "west", "up");
-        face(badge, "north", "badge", 0, 0, 16, 16);
-        c.add(badge);
-        // Lower physical toggle bank & amber LED indicators
-        c.add(box(1.5, 1.0, 0.5, 14.5, 2.75, 1.0).only("#iron", "north", "up"));
-        boolean[] up = {true, false, true};
-        double[] tx = {3.2, 5.0, 6.8};
-        for (int i = 0; i < 3; i++) {
-            c.add(box(tx[i], 1.35, 0.35, tx[i] + 0.9, 2.4, 0.5).only("#brass", "north", "east", "west", "up", "down"));
-            double y0 = up[i] ? 1.85 : 1.3, y1 = up[i] ? 2.45 : 1.9;
-            c.add(box(tx[i] + 0.25, y0, 0.08, tx[i] + 0.65, y1, 0.35).only("#copper", "north", "east", "west", "up", "down"));
+        c.add(box(1.5, 15.5, 0.05, 2.9, 15.72, 0.85).only("#icicle", "north", "south", "east", "west", "up"));
+        c.add(box(13.1, 15.5, 0.05, 14.5, 15.72, 0.85).only("#icicle", "north", "south", "east", "west", "up"));
+        c.add(box(0.05, 15.5, 13.1, 0.85, 15.72, 14.5).only("#icicle", "north", "south", "east", "west", "up"));
+        // Roof 3x3 raised brass skylight grid + centered amethyst crystal (distinct from Hoist medallion)
+        for (double[] gz : new double[][]{{3.2, 3.65}, {6.2, 6.65}, {9.35, 9.8}, {12.35, 12.8}}) {
+            c.add(box(3.2, 15.45, gz[0], 12.8, 15.82, gz[1]).only("#brass", "north", "south", "east", "west", "up"));
         }
-        for (double lx : new double[]{9.4, 11.0, 12.6}) {
-            c.add(box(lx, 1.45, 0.25, lx + 0.8, 2.25, 0.5).only("#led_a", "north", "east", "west", "up", "down").glow(12));
+        for (double[] rz : new double[][]{{3.65, 6.2}, {6.65, 9.35}, {9.8, 12.35}}) {
+            for (double[] gx : new double[][]{{3.2, 3.65}, {6.2, 6.65}, {9.35, 9.8}, {12.35, 12.8}}) {
+                c.add(box(gx[0], 15.45, rz[0], gx[1], 15.82, rz[1]).only("#brass", "east", "west", "up"));
+            }
         }
-        // Raised 3D walnut + antique-brass workbench tray framing the animated 3x3 copper grid on top
-        Models.El cBed = box(2.0, 15.0, 2.0, 14.0, 15.5, 14.0);
-        face(cBed, "up", "crafting_terminal_top", 2, 2, 14, 14);
-        c.add(cBed);
-        c.add(box(2.0, 15.0, 0.75, 14.0, 15.85, 2.0).only("#walnut", "north", "south", "up"));
-        c.add(box(2.0, 15.0, 14.0, 14.0, 15.85, 15.25).only("#walnut", "north", "south", "up"));
-        c.add(box(0.75, 15.0, 2.0, 2.0, 15.85, 14.0).only("#walnut", "east", "west", "up"));
-        c.add(box(14.0, 15.0, 2.0, 15.25, 15.85, 14.0).only("#walnut", "east", "west", "up"));
-        for (double[] cr : new double[][]{{0.75, 0.75}, {14.0, 0.75}, {0.75, 14.0}, {14.0, 14.0}}) {
-            c.add(box(cr[0], 15.0, cr[1], cr[0] + 1.25, 16.0, cr[1] + 1.25).only("#brass", "north", "south", "east", "west", "up"));
+        for (int rr = 0; rr < 3; rr++) {
+            double z0 = rr == 0 ? 3.65 : rr == 1 ? 6.65 : 9.8;
+            double z1 = rr == 0 ? 6.20 : rr == 1 ? 9.35 : 12.35;
+            for (int cc = 0; cc < 3; cc++) {
+                double x0 = cc == 0 ? 3.65 : cc == 1 ? 6.65 : 9.8;
+                double x1 = cc == 0 ? 6.20 : cc == 1 ? 9.35 : 12.35;
+                if (rr == 1 && cc == 1) {
+                    c.add(box(x0, 15.45, z0, x1, 15.96, z1).only("#amethyst", "north", "south", "east", "west", "up").glow(10));
+                } else {
+                    c.add(box(x0, 15.45, z0, x1, 15.62, z1).only("#iron", "up"));
+                }
+            }
         }
-        Models.model("crafting_terminal", false, "term_iron",
-                tex("crafting_terminal", "iron", "term_iron", "copper", "term_copper", "brass", "term_brass",
-                        "walnut", "term_walnut", "led_a", "term_led_a", "badge", "term_craft_badge"),
+
+        // 2. Base / floor plinth (Y = 0..1) + 4 bottom brass corner caps + lower front rune plinth
+        for (double[] bc : new double[][]{{14.5, 0.5, 1.4}, {14.5, 14.5, 1.4}, {0.0, 14.5, 1.4}, {0.0, 0.75, 1.0}}) {
+            double dz = bc[1] == 0.75 ? 1.25 : 1.5;
+            Models.El cap = box(bc[0], 0.0, bc[1], bc[0] + 1.5, bc[2], bc[1] + dz).all("#brass");
+            face(cap, "down", "bottom", bc[0], bc[1], bc[0] + 1.5, bc[1] + dz);
+            c.add(cap);
+        }
+        Models.El cBaseFloor = box(1.5, 0.0, 2.0, 14.5, 1.0, 14.5).only("#walnut", "up");
+        face(cBaseFloor, "down", "bottom", 1.5, 2.0, 14.5, 14.5);
+        c.add(cBaseFloor);
+        Models.El cBaseSouth = box(1.5, 0.0, 14.5, 14.5, 1.0, 16.0).only("#copper", "north", "south", "up");
+        face(cBaseSouth, "down", "bottom", 1.5, 14.5, 14.5, 16.0);
+        c.add(cBaseSouth);
+        Models.El cBaseEast = box(14.5, 0.0, 2.0, 16.0, 1.0, 14.5).only("#copper", "east", "west", "up");
+        face(cBaseEast, "down", "bottom", 14.5, 2.0, 16.0, 14.5);
+        c.add(cBaseEast);
+        Models.El cBaseWest = box(0.0, 0.0, 2.0, 1.5, 1.0, 14.5).only("#copper", "north", "east", "west", "up");
+        face(cBaseWest, "down", "bottom", 0.0, 2.0, 1.5, 14.5);
+        c.add(cBaseWest);
+        Models.El cBaseNorthL = box(12.0, 0.0, 0.75, 14.5, 1.0, 2.0).only("#copper", "north", "south", "up");
+        face(cBaseNorthL, "down", "bottom", 12.0, 0.75, 14.5, 2.0);
+        c.add(cBaseNorthL);
+        Models.El cBaseNorthR = box(1.5, 0.0, 0.75, 4.0, 1.0, 2.0).only("#copper", "north", "south", "up");
+        face(cBaseNorthR, "down", "bottom", 1.5, 0.75, 4.0, 2.0);
+        c.add(cBaseNorthR);
+        Models.El cRunePlinth = box(4.6, 0.0, 0.55, 11.4, 1.0, 2.0).only("#iron", "north", "south", "up");
+        face(cRunePlinth, "down", "bottom", 4.6, 0.55, 11.4, 2.0);
+        c.add(cRunePlinth);
+        c.add(box(6.6, 0.25, 0.42, 9.4, 0.85, 0.55).only("#brass", "north", "east", "west", "up", "down"));
+        for (double bx : new double[]{4.0, 11.4}) {
+            Models.El brk = box(bx, 0.0, 0.45, bx + 0.6, 1.05, 2.0).only("#iron", "north", "south", "east", "west", "up");
+            face(brk, "down", "bottom", bx, 0.45, bx + 0.6, 2.0);
+            c.add(brk);
+        }
+
+        // 3. Copper corner posts (with 3D brass trim), distinct furnace back wall & tool-rack left wall, header + gear emblem
+        c.add(box(14.5, 1.4, 14.5, 16.0, 14.5, 16.0).only("#copper", "north", "south", "east", "west"));
+        c.add(box(0.0, 1.4, 14.5, 1.5, 14.5, 16.0).only("#copper", "north", "south", "east", "west"));
+        Models.El forgeBack = box(1.5, 1.0, 14.5, 14.5, 14.5, 16.0).only("#walnut", "north");
+        face(forgeBack, "south", "back_panel", 0, 0, 16, 16);
+        c.add(forgeBack);
+        // Twin dark-iron Cryo-Exhaust flue pipes & brass collars on back wall
+        for (double px : new double[]{3.8, 11.2}) {
+            c.add(box(px, 3.0, 16.0, px + 1.0, 13.5, 16.42).only("#iron", "south", "east", "west", "up", "down"));
+            c.add(box(px - 0.15, 5.2, 16.0, px + 1.15, 5.8, 16.48).only("#brass", "south", "east", "west", "up", "down"));
+            c.add(box(px - 0.15, 10.6, 16.0, px + 1.15, 11.2, 16.48).only("#brass", "south", "east", "west", "up", "down"));
+        }
+        // Front-left warm copper corner post with 3D brass mid-band collar (no stretched rune stripe)
+        c.add(box(14.5, 1.4, 0.5, 16.0, 14.5, 2.0).only("#copper", "north", "south", "east", "west"));
+        c.add(box(14.42, 7.0, 0.42, 16.08, 7.8, 2.08).only("#brass", "north", "south", "east", "west", "up", "down"));
+        // Left (+X) exterior walnut wall with forge tool rack & bellows rail
+        Models.El forgeLeft = box(14.5, 1.0, 2.0, 16.0, 14.5, 14.5).only("#walnut", "west");
+        face(forgeLeft, "east", "left_panel", 0, 0, 16, 16);
+        c.add(forgeLeft);
+        c.add(box(15.85, 11.8, 2.5, 16.20, 12.6, 14.0).only("#brass", "north", "south", "east", "up", "down"));
+        c.add(box(15.85, 2.4, 2.5, 16.20, 3.2, 14.0).only("#iron", "north", "south", "east", "up", "down"));
+        // Lower right (-X) exterior walnut wall (recessed behind console edge)
+        c.add(box(0.0, 1.0, 7.5, 1.25, 6.5, 14.5).only("#walnut", "north", "east", "west"));
+        c.add(box(0.05, 1.0, 6.5, 1.25, 6.5, 7.5).only("#walnut", "north", "east", "west"));
+        // Upper front header beam + centered brass gear emblem + slender front-right post (at Z=5.0..6.2)
+        c.add(box(1.5, 13.8, 0.5, 14.5, 14.5, 1.5).only("#copper", "north", "south", "east", "west", "down"));
+        c.add(box(13.5, 13.2, 0.65, 14.5, 13.8, 1.55).only("#copper", "north", "south", "west", "down"));
+        c.add(box(0.0, 7.5, 5.0, 1.2, 14.5, 6.2).only("#copper", "north", "south", "east", "west"));
+        // Centered brass gear emblem on header beam
+        c.add(box(6.8, 13.2, 0.12, 9.2, 15.0, 0.50).only("#brass", "north", "east", "west", "up", "down"));
+        c.add(box(6.4, 13.7, 0.16, 6.8, 14.5, 0.50).only("#brass", "north", "west", "up", "down"));
+        c.add(box(9.2, 13.7, 0.16, 9.6, 14.5, 0.50).only("#brass", "north", "east", "up", "down"));
+        c.add(box(7.6, 12.85, 0.16, 8.4, 13.2, 0.50).only("#brass", "north", "east", "west", "down"));
+        c.add(box(7.6, 15.0, 0.16, 8.4, 15.35, 0.50).only("#brass", "north", "east", "west", "up"));
+        c.add(box(7.6, 13.7, 0.04, 8.4, 14.5, 0.12).only("#iron", "north", "east", "west", "up", "down"));
+        // 3 discreet corner icicles under roof eaves
+        for (double[] ic : new double[][]{{14.6, 14.5, 0.18, 0.55, 0.95}, {1.6, 14.5, 0.18, 0.50, 0.85}, {0.18, 14.5, 14.3, 0.55, 0.95}}) {
+            c.add(box(ic[0], ic[1] - ic[4] * 0.55, ic[2], ic[0] + ic[3], ic[1], ic[2] + ic[3])
+                    .only("#icicle", "north", "south", "east", "west", "down"));
+            c.add(box(ic[0] + ic[3] * 0.22, ic[1] - ic[4], ic[2] + ic[3] * 0.22,
+                    ic[0] + ic[3] * 0.78, ic[1] - ic[4] * 0.55, ic[2] + ic[3] * 0.78)
+                    .only("#icicle", "north", "south", "east", "west", "down"));
+        }
+
+        // 4. Upper Work Deck (Y = 6.5..7.5, Z = 5..14.5) + Frosted Iron Anvil + Brass Vise + Cryo-Source Condenser Bay
+        c.add(box(0.0, 6.5, 5.0, 14.5, 7.5, 6.25).only("#copper", "north", "south", "west", "up", "down"));
+        c.add(box(0.0, 6.5, 6.25, 1.25, 7.5, 14.5).only("#copper", "east", "west", "up", "down"));
+        c.add(box(1.25, 6.5, 6.25, 14.5, 7.5, 14.5).only("#walnut", "up", "down"));
+        // Dark-iron frosted anvil (X = 10.6..14.5, Y = 7.5..10.05, Z = 6.4..9.4)
+        c.add(box(11.0, 7.5, 6.6, 13.8, 8.2, 9.2).only("#iron", "north", "south", "east", "west", "up"));
+        c.add(box(11.5, 8.2, 7.1, 13.3, 8.9, 8.7).only("#iron", "north", "south", "east", "west"));
+        c.add(box(10.8, 8.9, 6.4, 14.0, 9.85, 9.4).all("#iron"));
+        c.add(box(14.0, 9.15, 7.1, 14.5, 9.80, 8.7).only("#iron", "north", "south", "west", "up", "down"));
+        c.add(box(13.5, 9.80, 7.1, 14.5, 10.05, 8.7).only("#icicle", "north", "south", "west", "up"));
+        // Golden brass mechanical vise (X = 7.25..10.7, Y = 7.5..10.2, Z = 6.8..9.0)
+        c.add(box(9.0, 7.5, 6.9, 10.6, 8.5, 8.9).only("#iron", "north", "south", "east", "west", "up"));
+        c.add(box(10.1, 8.5, 7.0, 10.7, 10.0, 8.8).all("#brass"));
+        c.add(box(8.8, 8.5, 7.0, 9.4, 10.0, 8.8).all("#brass"));
+        c.add(box(9.4, 9.0, 7.65, 10.1, 9.4, 8.15).only("#brass", "north", "south", "up", "down"));
+        c.add(box(7.5, 9.0, 7.65, 8.8, 9.4, 8.15).only("#brass", "north", "south", "up", "down"));
+        c.add(box(7.25, 8.3, 7.7, 7.5, 10.2, 8.1).all("#brass"));
+        // Vertical frosted-glass Cryo-Source condenser tube inside brass collars + frost rims at upper right bay (X=0.95..2.85, Z=10.65..12.55)
+        c.add(box(0.95, 7.5, 10.65, 2.85, 8.30, 12.55).only("#brass", "north", "south", "east", "west", "up"));
+        c.add(box(1.02, 8.30, 10.72, 2.78, 8.48, 12.48).only("#icicle", "north", "south", "east", "west", "up"));
+        c.add(box(0.95, 13.70, 10.65, 2.85, 14.5, 12.55).only("#brass", "north", "south", "east", "west", "down"));
+        c.add(box(1.02, 13.52, 10.72, 2.78, 13.70, 12.48).only("#icicle", "north", "south", "east", "west", "down"));
+        c.add(box(1.25, 8.48, 10.95, 2.55, 13.52, 12.25).only("#cryo_tube", "north", "south", "east", "west").glow(12));
+        // Brass pipe feeding drive gear mount (BER draws rotating drive gear at X=2.45, Y=9.5, Z=8.9)
+        c.add(box(1.6, 7.7, 8.8, 2.2, 8.2, 10.65).only("#brass", "east", "west", "up", "down"));
+        c.add(box(1.6, 8.2, 8.7, 2.2, 9.6, 9.3).only("#brass", "north", "south", "east", "west", "up"));
+        c.add(box(1.4, 7.5, 8.4, 2.05, 9.9, 9.4).only("#iron", "north", "south", "east", "west", "up"));
+
+        // 5. Front-Left Sloped (-22.5 deg) 3x3 Brass-Inlaid Crafting Plate (X = 8.15..14.45, clear of left post/wall X >= 14.5, pivot (11.30, 3.7, 3.6))
+        c.add(box(8.25, 1.0, 1.4, 14.35, 1.45, 6.4).only("#copper", "north", "south", "east", "west", "up"));
+        c.add(box(8.25, 1.45, 5.2, 14.35, 3.85, 6.4).only("#copper", "north", "south", "east", "west", "up"));
+        c.add(box(8.45, 2.5, 0.4, 14.15, 4.2, 6.4).all("#walnut").rot("x", -22.5, 11.30, 3.7, 3.6));
+        c.add(box(8.15, 2.5, 0.0, 14.45, 4.5, 0.4).all("#brass").rot("x", -22.5, 11.30, 3.7, 3.6));
+        c.add(box(8.15, 2.5, 6.4, 14.45, 4.5, 6.8).all("#brass").rot("x", -22.5, 11.30, 3.7, 3.6));
+        c.add(box(8.15, 2.5, 0.4, 8.45, 4.5, 6.4).all("#brass").rot("x", -22.5, 11.30, 3.7, 3.6));
+        c.add(box(14.15, 2.5, 0.4, 14.45, 4.5, 6.4).all("#brass").rot("x", -22.5, 11.30, 3.7, 3.6));
+        for (double[] cs : new double[][]{{8.15, 0.0}, {13.70, 0.0}, {8.15, 6.05}, {13.70, 6.05}}) {
+            c.add(box(cs[0], 4.5, cs[1], cs[0] + 0.75, 4.75, cs[1] + 0.75)
+                    .only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 11.30, 3.7, 3.6));
+        }
+        // 3x3 inlaid brass grid bars & 9 dark iron pocket floors (colX={13.13, 11.30, 9.47}, rowZ={5.31, 3.40, 1.49})
+        for (double[] hz : new double[][]{{0.42, 0.66}, {2.32, 2.58}, {4.22, 4.48}, {6.14, 6.38}}) {
+            c.add(box(8.47, 4.2, hz[0], 14.13, 4.52, hz[1])
+                    .only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 11.30, 3.7, 3.6));
+        }
+        for (double[] rz : new double[][]{{0.66, 2.32}, {2.58, 4.22}, {4.48, 6.14}}) {
+            for (double[] vx : new double[][]{{8.47, 8.67}, {10.27, 10.51}, {12.09, 12.33}, {13.93, 14.13}}) {
+                c.add(box(vx[0], 4.2, rz[0], vx[1], 4.52, rz[1])
+                        .only("#brass", "east", "west", "up").rot("x", -22.5, 11.30, 3.7, 3.6));
+            }
+        }
+        for (double rzc : new double[]{5.31, 3.40, 1.49}) {
+            for (double cxc : new double[]{13.13, 11.30, 9.47}) {
+                c.add(box(cxc - 0.78, 4.2, rzc - 0.80, cxc + 0.78, 4.32, rzc + 0.80)
+                        .only("#iron", "up").rot("x", -22.5, 11.30, 3.7, 3.6));
+            }
+        }
+
+        // 6. Front-Right Sloped (-22.5 deg) Interactive Console (X = 0..8.0, pivot (4.0, 3.7, 3.6))
+        c.add(box(0.05, 1.0, 1.4, 7.95, 1.45, 6.4).only("#copper", "north", "south", "east", "west", "up"));
+        c.add(box(0.05, 1.45, 5.2, 7.95, 3.85, 6.4).only("#copper", "north", "south", "east", "west", "up"));
+        c.add(box(0.5, 2.5, 0.5, 7.5, 4.2, 6.3).all("#walnut").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(0.0, 2.5, 0.0, 8.0, 4.5, 0.5).all("#brass").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(0.0, 2.5, 6.3, 8.0, 4.5, 6.8).all("#brass").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(0.0, 2.5, 0.5, 0.5, 4.5, 6.3).all("#brass").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(7.5, 2.5, 0.5, 8.0, 4.5, 6.3).all("#brass").rot("x", -22.5, 4.0, 3.7, 3.6));
+        for (double[] cs : new double[][]{{0.0, 0.0}, {7.1, 0.0}, {0.0, 5.9}, {7.1, 5.9}}) {
+            c.add(box(cs[0], 4.5, cs[1], cs[0] + 0.9, 4.75, cs[1] + 0.9)
+                    .only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        }
+        c.add(box(5.4, 4.5, 6.32, 6.9, 4.68, 6.76)
+                .only("#icicle", "north", "south", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        // Mini 3x3 cyan keypad tile (top-left of right console)
+        Models.El keypad = box(5.15, 4.2, 3.9, 7.15, 4.52, 5.9)
+                .only("#brass", "north", "south", "east", "west").rot("x", -22.5, 4.0, 3.7, 3.6).glow(10);
+        face(keypad, "up", "keypad", 0, 0, 16, 16);
+        c.add(keypad);
+        // Bottom-left gear dial pad (rotating brass gear rendered by BER at X=6.15, Y_local=4.55, Z_local=2.0)
+        c.add(box(5.35, 4.2, 1.2, 6.95, 4.38, 2.8)
+                .only("#iron", "north", "south", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        // Top-right output preview window (center X=2.6, Z_local=4.75)
+        c.add(box(1.35, 4.2, 3.65, 3.85, 4.34, 5.85).only("#iron", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(1.10, 4.2, 3.40, 4.10, 4.55, 3.65).only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(1.10, 4.2, 5.85, 4.10, 4.55, 6.10).only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(3.85, 4.2, 3.65, 4.10, 4.55, 5.85).only("#brass", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(1.10, 4.2, 3.65, 1.35, 4.55, 5.85).only("#brass", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        // Bottom-right glowing cyan button
+        c.add(box(1.6, 4.2, 1.1, 3.6, 4.5, 2.9).only("#brass", "north", "south", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+        c.add(box(1.95, 4.5, 1.45, 3.25, 4.82, 2.55).only("#gem_on", "north", "south", "east", "west", "up").rot("x", -22.5, 4.0, 3.7, 3.6));
+
+        Models.model("crafting_terminal", false, "hoist_copper",
+                new String[][]{
+                        {"copper", "hoist_copper"}, {"walnut", "hoist_walnut"}, {"brass", "hoist_brass"},
+                        {"iron", "hoist_iron"}, {"icicle", "hoist_icicle"}, {"cryo_tube", "hoist_cryo_tube"},
+                        {"amethyst", "hoist_amethyst"}, {"gem_on", "hoist_gem_on"},
+                        {"keypad", "forge_keypad"}, {"back_panel", "forge_back_panel"},
+                        {"left_panel", "forge_left_panel"}, {"bottom", "terminal_bottom"}
+                },
                 c.toArray(new Models.El[0]));
 
         // --- Encoder: a 16x13x16 body and a punch card magazine on top

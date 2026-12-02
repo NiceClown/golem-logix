@@ -3,6 +3,7 @@ package com.golemlogix.client;
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.TerminalBlockEntity;
 import com.golemlogix.blocks.AnalogTerminalBlock;
+import com.golemlogix.blocks.CraftingTerminalBlock;
 import com.golemlogix.blocks.GolemProperties;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -55,6 +56,15 @@ public class TerminalRenderer implements BlockEntityRenderer<TerminalBlockEntity
             return;
         }
         boolean active = state.getValue(GolemProperties.ACTIVE);
+        Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);
+        if (state.getBlock() instanceof AnalogTerminalBlock) {
+            HoistTerminalRenderer.render(be, partialTick, pose, buffers, light, facing, active);
+            return;
+        }
+        if (state.getBlock() instanceof CraftingTerminalBlock) {
+            ForgeTerminalRenderer.render(be, partialTick, pose, buffers, light, facing, active);
+            return;
+        }
         long gameTime = be.getLevel().getGameTime();
         float time = (gameTime % 72000L) + partialTick;
         // network start: "off -> on" before the player's eyes (the first observation only shows the state)
@@ -66,9 +76,7 @@ public class TerminalRenderer implements BlockEntityRenderer<TerminalBlockEntity
         if (!active) {
             return;
         }
-        boolean crt = state.getBlock() instanceof AnalogTerminalBlock;
-        int tint = crt ? GREEN : AMBER;
-        Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);
+        int tint = AMBER;
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
@@ -76,8 +84,8 @@ public class TerminalRenderer implements BlockEntityRenderer<TerminalBlockEntity
         PoseStack.Pose p = pose.last();
         final int full = LightTexture.FULL_BRIGHT;
 
-        // screen background (a circle on the CRT, a square on the crafting terminal)
-        sprite(vc, p, 0, 0, SCREEN, SCREEN, crt ? 0 : 16, 0, SCREEN, SCREEN, false, 0xFFFFFFFF, full, 0);
+        // screen background (a square on fallback screen)
+        sprite(vc, p, 0, 0, SCREEN, SCREEN, 16, 0, SCREEN, SCREEN, false, 0xFFFFFFFF, full, 0);
 
         float sinceWave = time - be.waveStart;
         if (sinceWave < -36000f) {

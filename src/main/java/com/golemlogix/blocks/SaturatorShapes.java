@@ -37,24 +37,30 @@ public final class SaturatorShapes {
     };
 
     private static final int CELLS = SaturatorStructure.CELLS;
+    private static final VoxelShape COOLER_CAP = net.minecraft.world.level.block.Block.box(1, 12, 1, 15, 16, 15);
     private static final AtomicReferenceArray<VoxelShape> CACHE =
-            new AtomicReferenceArray<>(Direction.values().length * CELLS);
+            new AtomicReferenceArray<>(2 * Direction.values().length * CELLS);
 
     private SaturatorShapes() {
     }
 
     /** Shape of cell index for a machine facing facing. */
     public static VoxelShape of(int index, Direction facing) {
-        int slot = facing.ordinal() * CELLS + index;
+        return of(index, facing, false);
+    }
+
+    /** Shape of cell index for a machine facing facing, including an installed roof Cooling Co-Processor when cooler is true. */
+    public static VoxelShape of(int index, Direction facing, boolean cooler) {
+        int slot = (cooler ? Direction.values().length * CELLS : 0) + facing.ordinal() * CELLS + index;
         VoxelShape cached = CACHE.get(slot);
         if (cached != null) {
             return cached;
         }
-        VoxelShape built = build(index, facing);
+        VoxelShape built = build(index, facing, cooler);
         return CACHE.compareAndSet(slot, null, built) ? built : CACHE.get(slot);
     }
 
-    private static VoxelShape build(int index, Direction facing) {
+    private static VoxelShape build(int index, Direction facing, boolean cooler) {
         int col = SaturatorStructure.col(index), row = SaturatorStructure.row(index), dep = SaturatorStructure.dep(index);
         double cx0 = 16.0 * col, cy0 = 16.0 * row, cz0 = 16.0 * dep;
         VoxelShape local = Shapes.empty();
@@ -68,6 +74,9 @@ public final class SaturatorShapes {
             // local x is mirrored: it grows to the left as seen from the front
             double lx0 = 16.0 * (col + 1) - ax1, lx1 = 16.0 * (col + 1) - ax0;
             local = Shapes.or(local, net.minecraft.world.level.block.Block.box(lx0, ay0 - cy0, az0 - cz0, lx1, ay1 - cy0, az1 - cz0));
+        }
+        if (cooler) {
+            local = Shapes.or(local, COOLER_CAP);
         }
         if (local.isEmpty()) {
             return Shapes.block();

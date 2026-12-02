@@ -4,6 +4,7 @@ import com.golemlogix.GolemLogixMod;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.system.AtlasBlueprint;
+import com.golemlogix.system.BookInlineLinks;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -40,6 +41,7 @@ final class BookLayout {
     static final int INK_DIM = 0xFF7A6446;
     /** What the book's "&l" marks: a deep copper ink in place of Minecraft's bold, which smears dense (Cyrillic) letters together. */
     static final int INK_EMPHASIS = 0xFF8E2F12;
+    static final int INK_LINK = 0xFF106878;
 
     enum Kind {TEXT, CRAFTING, IMAGE, RITUAL, BLUEPRINT, TABLE, SPOTLIGHT, CHECKLIST, TASKS, LINKS}
 
@@ -121,6 +123,19 @@ final class BookLayout {
     static MutableComponent styled(String s) {
         MutableComponent out = Component.empty();
         Style style = Style.EMPTY;
+        for (BookInlineLinks.Span span : BookInlineLinks.split(s)) {
+            if (span.linkTarget() == null) {
+                style = appendFormatted(out, span.text(), style, Style.EMPTY);
+            } else {
+                Style linkStyle = style.withColor(INK_LINK).withUnderlined(true).withInsertion(span.linkTarget());
+                appendFormatted(out, span.text(), linkStyle, linkStyle);
+            }
+        }
+        return out;
+    }
+
+    private static Style appendFormatted(MutableComponent out, String s, Style startStyle, Style resetStyle) {
+        Style style = startStyle;
         StringBuilder seg = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -133,7 +148,7 @@ final class BookLayout {
                 if (f == ChatFormatting.BOLD) {
                     style = style.withColor(INK_EMPHASIS);
                 } else if (f != null) {
-                    style = f == ChatFormatting.RESET ? Style.EMPTY : style.applyLegacyFormat(f);
+                    style = f == ChatFormatting.RESET ? resetStyle : style.applyLegacyFormat(f);
                 }
                 continue;
             }
@@ -142,7 +157,7 @@ final class BookLayout {
         if (seg.length() > 0) {
             out.append(Component.literal(seg.toString()).withStyle(style));
         }
-        return out;
+        return style;
     }
 
     /** Splits paragraphs into page lines; returns the portions that fit by height. */

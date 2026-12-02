@@ -3,6 +3,7 @@ package com.golemlogix.client;
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.CryoDiodeBlockEntity;
 import com.golemlogix.blocks.CryoDiodeBlock;
+import com.golemlogix.client.render.Baked;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -10,11 +11,9 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * Cryo-Diode: the handwheel on the valve's stem (rendered from the baked model so the spokes and hub have full 3D geometry).
@@ -25,7 +24,29 @@ public class CryoDiodeRenderer implements BlockEntityRenderer<CryoDiodeBlockEnti
             ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "block/cryo_diode_wheel"));
     private static final float SPEED = 2.5f;
 
+    private static BakedModel wheelModelMark;
+    private static Baked wheelMesh;
+
+    public static void clearBaked() {
+        wheelModelMark = null;
+        wheelMesh = null;
+    }
+
+    private static Baked wheelMesh() {
+        BakedModel model = Minecraft.getInstance().getModelManager().getModel(WHEEL);
+        if (wheelMesh == null || wheelModelMark != model) {
+            wheelModelMark = model;
+            wheelMesh = Baked.bake((vc, p) -> Baked.drawModel(p.last(), vc, WHEEL));
+        }
+        return wheelMesh;
+    }
+
     public CryoDiodeRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 36;
     }
 
     @Override
@@ -44,16 +65,13 @@ public class CryoDiodeRenderer implements BlockEntityRenderer<CryoDiodeBlockEnti
             be.wheelTick = now;
         }
         float angle = be.wheelAngle + (turning ? SPEED * partialTick : 0f);
-        BakedModel wheel = Minecraft.getInstance().getModelManager().getModel(WHEEL);
-        var renderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
 
         pose.pushPose();
         Quads.orient(pose, be.getFacing());
         pose.translate(0.5f, 0, 0.5f);
         pose.mulPose(Axis.YP.rotationDegrees(angle));
         pose.translate(-0.5f, 0, -0.5f);
-        renderer.renderModel(pose.last(), buffers.getBuffer(RenderType.cutout()), null, wheel, 1f, 1f, 1f, light,
-                OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.cutout());
+        wheelMesh().draw(buffers, RenderType.cutout(), pose.last(), light, 0);
         pose.popPose();
     }
 }

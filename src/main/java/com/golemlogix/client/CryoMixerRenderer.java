@@ -84,6 +84,11 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
     }
 
     @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(CryoMixerBlockEntity be) {
         BlockPos p = be.getBlockPos();
         return new AABB(p.getX() - 0.6, p.getY(), p.getZ() - 0.6, p.getX() + 1.6, p.getY() + 2.1, p.getZ() + 1.6);

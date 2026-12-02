@@ -55,6 +55,11 @@ public class StockRequesterRenderer implements BlockEntityRenderer<StockRequeste
     }
 
     @Override
+    public int getViewDistance() {
+        return 32;
+    }
+
+    @Override
     public void render(StockRequesterBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (be.getLevel() == null || !be.getBlockState().hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
             return;

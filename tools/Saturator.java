@@ -980,7 +980,7 @@ final class Saturator {
                 new String[][]{{"anvil_base", "sat_anvil_base"}, {"anvil_casing", "sat_anvil_casing"},
                         {"anvil_face", "sat_anvil_face"}, {"anvil_steel", "sat_anvil_steel"}}, l.toArray(new Models.El[0]));
         Models.item("mana_saturator", "mana_saturator_press");
-        Forge2.addDisplay("mana_saturator_press", 135, 1.0);
+        Forge2.addDisplay("mana_saturator_press", 135, 0.625);
     }
     /** Roof grilles for Cooling Co-Processors: the top row, except the owner (1, 2, 0). */
     static boolean isVent(int col, int row, int dep) {

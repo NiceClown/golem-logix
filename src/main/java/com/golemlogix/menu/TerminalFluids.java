@@ -31,66 +31,71 @@ final class TerminalFluids {
         }
     }
 
-    static void fillCarried(AbstractContainerMenu menu, GolemNetwork net, ServerPlayer sp, FluidStack fluid) {
+    static ItemStack fillCarried(AbstractContainerMenu menu, GolemNetwork net, ServerPlayer sp, FluidStack fluid) {
         ItemStack carried = menu.getCarried();
         // Liquid Cryo-Source is pumped out by automation only, never into buckets or other containers by hand
         if (carried.isEmpty() || fluid.isEmpty() || CryoSource.is(fluid)) {
-            return;
+            return ItemStack.EMPTY;
         }
         ItemStack single = carried.copyWithCount(1);
         IFluidHandlerItem handler = single.getCapability(Capabilities.FluidHandler.ITEM);
         if (handler == null) {
-            return;
+            return ItemStack.EMPTY;
         }
         int fits = handler.fill(fluid.copyWithAmount(Math.max(1, fluid.getAmount())), IFluidHandler.FluidAction.SIMULATE);
         if (fits <= 0) {
-            return;
+            return ItemStack.EMPTY;
         }
         FluidStack avail = net.extractFluid(fluid, fits, true);
         if (avail.isEmpty()) {
-            return;
+            return ItemStack.EMPTY;
         }
         int willTake = handler.fill(avail, IFluidHandler.FluidAction.SIMULATE);
         if (willTake <= 0) {
-            return;
+            return ItemStack.EMPTY;
         }
         FluidStack extracted = net.extractFluid(fluid, willTake, false);
         if (extracted.isEmpty()) {
-            return;
+            return ItemStack.EMPTY;
         }
         int filled = handler.fill(extracted, IFluidHandler.FluidAction.EXECUTE);
         if (filled < extracted.getAmount()) {
             net.insertFluid(extracted.copyWithAmount(extracted.getAmount() - filled), false);
         }
         if (filled > 0) {
+            ItemStack result = handler.getContainer().copy();
             giveContainer(menu, sp, handler, carried);
+            return result.isEmpty() ? single : result;
         }
+        return ItemStack.EMPTY;
     }
 
-    static void drainCarried(AbstractContainerMenu menu, GolemNetwork net, ServerPlayer sp) {
+    static ItemStack drainCarried(AbstractContainerMenu menu, GolemNetwork net, ServerPlayer sp) {
         ItemStack carried = menu.getCarried();
         if (carried.isEmpty()) {
-            return;
+            return ItemStack.EMPTY;
         }
         ItemStack single = carried.copyWithCount(1);
+        ItemStack drainedFrom = single.copy();
         IFluidHandlerItem handler = single.getCapability(Capabilities.FluidHandler.ITEM);
         if (handler == null) {
-            return;
+            return ItemStack.EMPTY;
         }
         FluidStack sim = handler.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.SIMULATE);
         if (sim.isEmpty()) {
-            return;
+            return ItemStack.EMPTY;
         }
         int accepted = net.insertFluid(sim, true);
         if (accepted <= 0) {
             sp.displayClientMessage(Component.translatable("message.golem_logix.fluid.no_room"), true);
-            return;
+            return ItemStack.EMPTY;
         }
         FluidStack drained = handler.drain(sim.copyWithAmount(accepted), IFluidHandler.FluidAction.EXECUTE);
         if (drained.isEmpty()) {
-            return;
+            return ItemStack.EMPTY;
         }
         net.insertFluid(drained, false);
         giveContainer(menu, sp, handler, carried);
+        return drainedFrom;
     }
 }

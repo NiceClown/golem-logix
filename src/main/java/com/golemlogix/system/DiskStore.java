@@ -33,6 +33,8 @@ public class DiskStore extends SavedData {
         public long storedFluids;
         /** Distinct equipment pieces on this disk: lets small disks check for equipment in O(1). */
         public int gearItems;
+        /** Bumped whenever this disk's item map or storedItems changes (isolates per-network caches). */
+        public long itemEpoch;
 
         public boolean isEmpty() {
             return items.isEmpty() && fluids.isEmpty();
@@ -89,6 +91,7 @@ public class DiskStore extends SavedData {
             }
             disk.storedItems = sum;
             disk.gearItems = gear;
+            disk.itemEpoch++;
         }
         DiskStorage.markItemsMutated();
     }

@@ -31,6 +31,11 @@ public class ConcentratorRenderer implements BlockEntityRenderer<SchematicConcen
     }
 
     @Override
+    public int getViewDistance() {
+        return 40;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(SchematicConcentratorBlockEntity be) {
         return new AABB(be.getBlockPos()).inflate(0.6);
     }

@@ -259,6 +259,25 @@ public class BookScreen extends Screen {
         }
     }
 
+    private void openInlineTarget(String target) {
+        if (target == null || target.isEmpty()) {
+            return;
+        }
+        if (target.startsWith("https://") || target.startsWith("http://")) {
+            openExternalLink(target);
+            return;
+        }
+        BookModel.Entry e = book.byId.get(target);
+        if (e != null && e.visible()) {
+            open(e);
+        }
+    }
+
+    private String inlineTargetTitle(String target) {
+        BookModel.Entry e = book.byId.get(target);
+        return e != null ? e.title : target;
+    }
+
     private int spreads() {
         return Math.max(1, views.size() / 2);
     }
@@ -286,7 +305,8 @@ public class BookScreen extends Screen {
         if (openEntry == null) {
             mapView.drawMap(g, font, book, category(), categoryIndex, visited, searchQuery(), ox, oy, k, (int) bx, (int) by, partial);
         } else {
-            pageRenderer.drawArticle(g, font, views, spread, spreads(), (int) bx, (int) by, this::onClose, this::openExternalLink);
+            pageRenderer.drawArticle(g, font, views, spread, spreads(), (int) bx, (int) by, this::onClose,
+                    this::openExternalLink, this::openInlineTarget, this::inlineTargetTitle);
         }
         drawCorners(g);
         g.pose().popPose();

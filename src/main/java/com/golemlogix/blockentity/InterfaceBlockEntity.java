@@ -121,6 +121,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     private long nextIntake = 0;
     private boolean inboxDirty = true;
     private boolean inboxHasItems = false;
+    private boolean directInserting = false;
     private boolean upgradesDirty = true;
     private boolean hasRedstone = false;
     private long nextRestock = 0;
@@ -527,28 +528,17 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             if (in.isEmpty()) {
                 continue;
             }
-            ItemStack sim = in.copyWithCount(Math.min(budget, in.getCount()));
-            int wanted = Math.min(sim.getCount(), net.machineWants(sim));
-            ItemStack restSim = net.insertItem(sim.copyWithCount(sim.getCount() - wanted), true);
-            int accepted = wanted + (sim.getCount() - wanted - restSim.getCount());
-            if (accepted <= 0) {
-                continue;
-            }
-            ItemStack real = in.split(accepted);
-            int realCount = real.getCount();
-            ItemStack leftover = net.insertFromMachine(real);
-            if (!leftover.isEmpty()) {
-                if (in.isEmpty()) {
-                    inbox.setItem(i, leftover);
-                } else {
-                    in.grow(leftover.getCount());
-                }
-            }
-            int stored = realCount - leftover.getCount();
-            moved += stored;
-            budget -= realCount;
+            int send = Math.min(budget, in.getCount());
+            ItemStack leftover = net.insertFromMachine(in.copyWithCount(send));
+            int stored = send - leftover.getCount();
             if (stored > 0) {
+                in.shrink(stored);
+                if (in.isEmpty()) {
+                    inbox.setItem(i, ItemStack.EMPTY);
+                }
                 inbox.setChanged();
+                moved += stored;
+                budget -= stored;
             }
         }
         return moved;
@@ -956,6 +946,39 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
                 return stack;
             }
             int i = slot - SLOTS;
+            if (level != null && !level.isClientSide() && !directInserting
+                    && inbox.getItem(i).isEmpty()
+                    && (!hasRedstone() || (redstone.mode() != RedstoneMode.PULSE
+                            && redstone.allows(true, level.hasNeighborSignal(worldPosition), false)))) {
+                GolemNetwork net = GolemNetwork.get(level, worldPosition);
+                if (net.isOnline() && net.isDeviceActive(worldPosition)) {
+                    directInserting = true;
+                    try {
+                        if (simulate) {
+                            int wanted = Math.min(stack.getCount(), net.machineWants(stack));
+                            ItemStack rem = wanted >= stack.getCount()
+                                    ? ItemStack.EMPTY
+                                    : net.insertItem(stack.copyWithCount(stack.getCount() - wanted), true);
+                            if (rem.isEmpty()) {
+                                return ItemStack.EMPTY;
+                            }
+                            stack = rem;
+                        } else {
+                            ItemStack leftover = net.insertFromMachine(stack.copy());
+                            int accepted = stack.getCount() - leftover.getCount();
+                            if (accepted > 0) {
+                                signalWork(level, worldPosition, getBlockState(), level.getGameTime());
+                            }
+                            if (leftover.isEmpty()) {
+                                return ItemStack.EMPTY;
+                            }
+                            stack = leftover;
+                        }
+                    } finally {
+                        directInserting = false;
+                    }
+                }
+            }
             ItemStack cur = inbox.getItem(i);
             if (!cur.isEmpty() && !ItemStack.isSameItemSameComponents(cur, stack)) {
                 return stack;

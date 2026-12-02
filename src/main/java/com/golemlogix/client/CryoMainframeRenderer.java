@@ -57,7 +57,7 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
     private static final int DOOR_HANDLE_TINT = 0xFFFFE6A0;
     private static final Vector3f SCRATCH_PROJ = new Vector3f();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked cabinet, Baked valveWheel) {
+    private record Meshes(TextureAtlasSprite atlasMark, Baked cabinet, Baked valveWheel, Baked calcIdle, Baked calcActive) {
     }
 
     private static Meshes meshes;
@@ -69,9 +69,12 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
     private static Meshes meshes() {
         TextureAtlasSprite mark = sprite(BRASS);
         if (meshes == null || meshes.atlasMark() != mark) {
+            BlockState calc = ModBlocks.CRYO_CALCULATOR.get().defaultBlockState();
             meshes = new Meshes(mark,
                     Baked.bake(MainframeCabinetMesh::bakeCabinet),
-                    Baked.bake(MainframeCabinetMesh::bakeValveWheel));
+                    Baked.bake(MainframeCabinetMesh::bakeValveWheel),
+                    Baked.bake((vc, p) -> Baked.drawBlock(p.last(), vc, calc.setValue(GolemProperties.ACTIVE, false))),
+                    Baked.bake((vc, p) -> Baked.drawBlock(p.last(), vc, calc.setValue(GolemProperties.ACTIVE, true))));
         }
         return meshes;
     }
@@ -129,7 +132,7 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
         renderExteriorGlows(vc, p, time, spin);
         MainframeCabinetMesh.furnishBlocks(pose, buffers, light);
 
-        renderInstalledCalculators(be, pose, buffers, light, spin);
+        renderInstalledCalculators(be, pose, buffers, light, spin, baked);
         renderShelfSnowCrews(be, level, pose, buffers, light, time, spin, foreman);
 
         // interior copper golems and animated embedded atlants
@@ -150,19 +153,19 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
 
     /** Installed calculators arranged along the back of both interior shelves. */
     private static void renderInstalledCalculators(CryoMainframeBlockEntity be, PoseStack pose, MultiBufferSource buffers,
-                                                   int light, float spin) {
+                                                   int light, float spin, Meshes baked) {
         int calcs = be.clientCalcs();
         if (calcs <= 0) {
             return;
         }
-        BlockState calc = ModBlocks.CRYO_CALCULATOR.get().defaultBlockState().setValue(GolemProperties.ACTIVE, spin > 0.5f);
-        var dispatcher = Minecraft.getInstance().getBlockRenderer();
+        Baked calcMesh = spin > 0.5f ? baked.calcActive() : baked.calcIdle();
+        RenderType cutout = RenderType.cutout();
         for (int k = 0; k < Math.min(calcs, CryoMainframeBlockEntity.CALC_SLOTS); k++) {
             int shelf = k / 6, slot = k % 6;
             pose.pushPose();
             pose.translate((-12.5f + slot * 7.2f) * PIXEL, (shelf == 0 ? SHELF_0_FLOOR : SHELF_1_FLOOR) * PIXEL, 22.5f * PIXEL);
             pose.scale(5.5f * PIXEL, 5.5f * PIXEL, 5.5f * PIXEL);
-            dispatcher.renderSingleBlock(calc, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+            calcMesh.draw(buffers, cutout, pose.last(), light, 0);
             pose.popPose();
         }
     }
@@ -178,7 +181,7 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
             pose.translate(0f, 0f, 5f * PIXEL);
             SCRATCH_PROJ.set(0.5f, floor * PIXEL + 0.5f + Mth.sin(time * 0.1f + shelf) * 0.02f, 0.45f);
             float shelfWork = (shelf == 0 || be.clientBusy() > 1 || !be.clientDisplayItem(shelf).isEmpty()) ? spin : 0f;
-            SnowCrew.render(pose, buffers, light, time, seed + shelf * 7919L, floor * PIXEL, shelfWork,
+            SnowCrew.render(pose, buffers, light, time, seed + shelf * 7919L, (floor + 0.14f) * PIXEL, shelfWork,
                     shelf == 0 ? foreman : 0f, SCRATCH_PROJ);
             ItemStack current = be.clientDisplayItem(shelf);
             if (!current.isEmpty() && appear > 0.005f) {
