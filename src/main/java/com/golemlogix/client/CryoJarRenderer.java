@@ -110,6 +110,11 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
     }
 
     @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(CryoJarBlockEntity be) {
         BlockPos p = be.getBlockPos();
         // a joined whole is drawn from its corner, derrick and rings included

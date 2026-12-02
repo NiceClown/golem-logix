@@ -81,7 +81,7 @@ public class SaturatorPartBlock extends Block implements EntityBlock, GolemNode 
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SaturatorShapes.of(state.getValue(CELL), state.getValue(FACING));
+        return SaturatorShapes.of(state.getValue(CELL), state.getValue(FACING), state.getValue(COOLER));
     }
 
     // ---------------------------------------------------------------------------------------------- network
@@ -110,6 +110,9 @@ public class SaturatorPartBlock extends Block implements EntityBlock, GolemNode 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
+        if (stack.isEmpty()) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
         // Cooling Co-Processor: only on top, on a free vent grille
         if (stack.is(ModBlocks.COOLING_COPROCESSOR.get().asItem()) && SaturatorStructure.isVent(state.getValue(CELL))) {
             if (hit.getDirection() != Direction.UP || state.getValue(COOLER)) {
@@ -142,18 +145,23 @@ public class SaturatorPartBlock extends Block implements EntityBlock, GolemNode 
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
+    /** Removes an installed roof Cooling Co-Processor and returns it to the player or drops it above. */
+    public static void removeCooler(BlockState state, Level level, BlockPos pos, Player player) {
+        if (!level.isClientSide()) {
+            level.setBlock(pos, state.setValue(COOLER, false), 3);
+            ItemStack back = new ItemStack(ModBlocks.COOLING_COPROCESSOR.get());
+            if (!player.getInventory().add(back)) {
+                Block.popResource(level, pos.above(), back);
+            }
+            level.playSound(null, pos, SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 1.0f, 1.0f);
+        }
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         // Shift + right-click with an empty hand on a roof coprocessor removes it
         if (player.isShiftKeyDown() && state.getValue(COOLER)) {
-            if (!level.isClientSide()) {
-                level.setBlock(pos, state.setValue(COOLER, false), 3);
-                ItemStack back = new ItemStack(ModBlocks.COOLING_COPROCESSOR.get());
-                if (!player.getInventory().add(back)) {
-                    Block.popResource(level, pos.above(), back);
-                }
-                level.playSound(null, pos, SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 1.0f, 1.0f);
-            }
+            removeCooler(state, level, pos, player);
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
         BlockPos master = controllerOf(pos, state);

@@ -28,6 +28,11 @@ public class ChannelCounterRenderer implements BlockEntityRenderer<ChannelCounte
     }
 
     @Override
+    public int getViewDistance() {
+        return 32;
+    }
+
+    @Override
     public void render(ChannelCounterBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (!be.online() || !be.getBlockState().hasProperty(ChannelCounterBlock.MOUNT)) {
             return;

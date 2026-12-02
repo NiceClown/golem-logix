@@ -187,6 +187,9 @@ public class ManaSaturatorBlock extends Block implements EntityBlock {
     /** Assembled saturator: Forge Hammer toggles auto-output, Redstone Module installs/cycles mode, blanks queue onto the deck. */
     private static ItemInteractionResult useItemOnFormed(ItemStack stack, Level level, BlockPos pos, Player player,
                                                          ManaSaturatorBlockEntity saturator) {
+        if (stack.isEmpty()) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
         if (stack.getItem() instanceof ForgeHammerItem) {
             if (!level.isClientSide()) {
                 boolean on = saturator.toggleAutoOutput();

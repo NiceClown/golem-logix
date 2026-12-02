@@ -29,6 +29,11 @@ public class CopperTankRenderer implements BlockEntityRenderer<CopperTankBlockEn
     public CopperTankRenderer(BlockEntityRendererProvider.Context context) {
     }
 
+    @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
     private static final ResourceLocation WHITE =
             ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/bay_white.png");
     /** The gauge's face (pixels): centered on BOTH north (z = 1.35) and south (z = 14.65) glass walls so the dial is always readable. */

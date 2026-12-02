@@ -1,5 +1,8 @@
 package com.golemlogix.menu;
 
+import com.golemlogix.blockentity.TerminalBlockEntity;
+import com.golemlogix.blocks.AnalogTerminalBlock;
+import com.golemlogix.blocks.CraftingTerminalBlock;
 import com.golemlogix.crafting.CraftingPlan;
 import com.golemlogix.init.ModMenus;
 import com.golemlogix.init.ModSounds;
@@ -120,6 +123,7 @@ public class TerminalMenu extends GolemMenu {
     private boolean updatingGrid;
     private boolean quickCrafting;
     private int quickCrafted;
+    private ItemStack lastCraftPreview = ItemStack.EMPTY;
 
     // --- client side
     private final ArrayList<TerminalListPayload.Entry> clientEntryList = new ArrayList<>();
@@ -351,8 +355,8 @@ public class TerminalMenu extends GolemMenu {
             case TO_INVENTORY -> toInventory(net, sp, keyStack);
             case INSERT_ALL -> insertCarried(net, false);
             case INSERT_ONE -> insertCarried(net, true);
-            case FLUID_FILL_CARRIED -> TerminalFluids.fillCarried(this, net, sp, p.fluid());
-            case FLUID_DRAIN_CARRIED -> TerminalFluids.drainCarried(this, net, sp);
+            case FLUID_FILL_CARRIED -> recordTerminalInteraction(TerminalFluids.fillCarried(this, net, sp, p.fluid()));
+            case FLUID_DRAIN_CARRIED -> recordTerminalInteraction(TerminalFluids.drainCarried(this, net, sp));
             case CLEAR_GRID -> clearGrid(net, sp);
         }
         sync.markDirty();
@@ -388,6 +392,7 @@ public class TerminalMenu extends GolemMenu {
         if (got.isEmpty()) {
             return;
         }
+        recordTerminalInteraction(got);
         if (carried.isEmpty()) {
             setCarried(got);
         } else {
@@ -405,6 +410,7 @@ public class TerminalMenu extends GolemMenu {
         if (got.isEmpty()) {
             return;
         }
+        recordTerminalInteraction(got);
         sp.getInventory().add(got);
         if (!got.isEmpty()) {
             ItemStack rest = net.insertItem(got, false);
@@ -423,6 +429,7 @@ public class TerminalMenu extends GolemMenu {
         ItemStack rest = net.insertItem(carried.copyWithCount(n), false);
         int accepted = n - rest.getCount();
         if (accepted > 0) {
+            recordTerminalInteraction(carried);
             carried.shrink(accepted);
             setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
         }
@@ -556,9 +563,13 @@ public class TerminalMenu extends GolemMenu {
             for (int i = 0; i < 9; i++) {
                 before[i] = craftSlots.getItem(i).copy();
             }
+            ItemStack craftedResult = !stack.isEmpty() ? stack.copy() : lastCraftPreview;
             updatingGrid = true;
             try {
                 super.onTake(player, stack);
+                if (!player.level().isClientSide() && !craftedResult.isEmpty()) {
+                    recordTerminalCraft(before, craftedResult);
+                }
                 refillGrid(before);
             } finally {
                 updatingGrid = false;
@@ -598,6 +609,10 @@ public class TerminalMenu extends GolemMenu {
             }
         }
         resultSlots.setItem(0, result);
+        lastCraftPreview = result.isEmpty() ? ItemStack.EMPTY : result.copyWithCount(1);
+        if (!result.isEmpty()) {
+            recordTerminalCraftPreview(craftSlots, result);
+        }
         if (!quickCrafting) {
             setRemoteSlot(0, result);
             sp.connection.send(new ClientboundContainerSetSlotPacket(containerId, incrementStateId(), 0, result));
@@ -872,9 +887,40 @@ public class TerminalMenu extends GolemMenu {
         if (rest.getCount() == stack.getCount()) {
             return false;
         }
+        recordTerminalInteraction(stack);
         stack.setCount(rest.getCount());
         sync.markDirty();
         return true;
+    }
+
+    private void recordTerminalInteraction(ItemStack stack) {
+        if (netLevel == null || netLevel.isClientSide() || devicePos == null || stack.isEmpty() || !netLevel.isLoaded(devicePos)) {
+            return;
+        }
+        if (netLevel.getBlockState(devicePos).getBlock() instanceof AnalogTerminalBlock
+                && netLevel.getBlockEntity(devicePos) instanceof TerminalBlockEntity be) {
+            be.recordInteraction(stack);
+        }
+    }
+
+    private void recordTerminalCraft(ItemStack[] grid, ItemStack result) {
+        if (netLevel == null || netLevel.isClientSide() || devicePos == null || result.isEmpty() || !netLevel.isLoaded(devicePos)) {
+            return;
+        }
+        if (netLevel.getBlockState(devicePos).getBlock() instanceof CraftingTerminalBlock
+                && netLevel.getBlockEntity(devicePos) instanceof TerminalBlockEntity be) {
+            be.recordCraft(grid, result);
+        }
+    }
+
+    private void recordTerminalCraftPreview(CraftingContainer slots, ItemStack result) {
+        if (netLevel == null || netLevel.isClientSide() || devicePos == null || result.isEmpty() || !netLevel.isLoaded(devicePos)) {
+            return;
+        }
+        if (netLevel.getBlockState(devicePos).getBlock() instanceof CraftingTerminalBlock
+                && netLevel.getBlockEntity(devicePos) instanceof TerminalBlockEntity be) {
+            be.recordCraftPreview(slots, result);
+        }
     }
 
     @Override

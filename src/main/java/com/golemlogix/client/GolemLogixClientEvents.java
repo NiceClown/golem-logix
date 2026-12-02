@@ -149,6 +149,12 @@ public class GolemLogixClientEvents {
             CopperGolemPuppet.clearCache();
             SnowmanPuppet.invalidate();
             SnowPipeRenderer.clearBaked();
+            InterfaceRenderer.clearBaked();
+            AtlasCoreRenderer.clearBaked();
+            DriveBayRenderer.clearBaked();
+            AtlantHeadRenderer.clearBaked();
+            CoolingCoprocessorRenderer.clearBaked();
+            CryoDiodeRenderer.clearBaked();
             CryoJarRenderer.clearBaked();
             DistillationTowerRenderer.clearBaked();
             ManaSaturatorRenderer.clearBaked();
@@ -159,6 +165,8 @@ public class GolemLogixClientEvents {
             CryoPumpRenderer.clearBaked();
             PrometheusCageRenderer.clearBaked();
             OuijaBoardRenderer.clearBaked();
+            HoistTerminalRenderer.clearBaked();
+            ForgeTerminalRenderer.clearBaked();
             com.golemlogix.client.book.BookModel.invalidate();
         });
     }

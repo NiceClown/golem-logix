@@ -25,7 +25,7 @@ import static com.golemlogix.client.SnowPipeRenderer.renderBlockBox;
  */
 final class PipeWarehouseRenderer {
     private static final int WAREHOUSE_RADIUS = 3;
-    private static final long CACHE_TTL_TICKS = 40L;
+    private static final long CACHE_TTL_TICKS = 400L;
     private static final int MAX_CACHE_ENTRIES = 1024;
 
     private static final Long2BooleanOpenHashMap[] WAREHOUSE_CACHE = new Long2BooleanOpenHashMap[6];
@@ -38,6 +38,7 @@ final class PipeWarehouseRenderer {
     private static int warehouseCacheSize = 0;
     private static WeakReference<Level> warehouseLevel = new WeakReference<>(null);
     private static long lastCacheClearTime = 0;
+    private static int lastTopologyEpoch = PipeBlockEntity.clientTopologyEpoch();
     private static final BlockPos.MutableBlockPos PROBE_POS = new BlockPos.MutableBlockPos();
 
     private PipeWarehouseRenderer() {
@@ -48,6 +49,7 @@ final class PipeWarehouseRenderer {
         clearMaps();
         warehouseLevel = new WeakReference<>(null);
         lastCacheClearTime = 0;
+        lastTopologyEpoch = PipeBlockEntity.clientTopologyEpoch();
     }
 
     private static void clearMaps() {
@@ -66,11 +68,13 @@ final class PipeWarehouseRenderer {
             return false;
         }
         long gameTime = level.getGameTime();
-        if (warehouseLevel.get() != level || gameTime < lastCacheClearTime
+        int epoch = PipeBlockEntity.clientTopologyEpoch();
+        if (warehouseLevel.get() != level || lastTopologyEpoch != epoch || gameTime < lastCacheClearTime
                 || gameTime - lastCacheClearTime > CACHE_TTL_TICKS || warehouseCacheSize > MAX_CACHE_ENTRIES) {
             clearMaps();
             warehouseLevel = new WeakReference<>(level);
             lastCacheClearTime = gameTime;
+            lastTopologyEpoch = epoch;
         }
         Long2BooleanOpenHashMap byDir = WAREHOUSE_CACHE[dir.ordinal()];
         long key = pos.asLong();
@@ -105,7 +109,7 @@ final class PipeWarehouseRenderer {
         if (!(level.getBlockEntity(pos) instanceof PipeBlockEntity pipe)) {
             return false;
         }
-        int mask = SnowPipeRenderer.terminalMask(pipe, pipe.getBlockState());
+        int mask = pipe.cachedTerminalMask(pipe.getBlockState());
         for (int i = 0; i < DIRS.length; i++) {
             if ((mask & (1 << i)) != 0 && DIRS[i] != skipDir && warehouseScore(pos, DIRS[i]) < myScore) {
                 return true;

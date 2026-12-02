@@ -25,6 +25,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.Arrays;
+
 /**
  * Copper Drive Cabinet (2x2 multiblock): 10 slots (2 columns x 5 rows) for magnetic item and fluid storage disks.
  * Lives in the bottom-left master cell; syncs slot occupancy, fill levels, and door open state to tracking clients.
@@ -82,8 +84,17 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     /** Higher-priority cabinets fill earlier and empty later. */
     private int priority = 0;
 
+    /** Client-only cached slot attributes rebuilt on tag/load/visual updates to avoid per-frame disk inspection. */
+    public final transient byte[] clientTier = new byte[SLOTS];
+    public final transient boolean[] clientFluid = new boolean[SLOTS];
+    public final transient byte[] clientLit = new byte[SLOTS];
+    public final transient float[] clientFill = new float[SLOTS];
+    public transient int clientCacheEpoch = 1;
+    public transient Object clientBakedCache;
+
     public CopperDriveBayBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.COPPER_DRIVE_BAY.get(), pos, state);
+        Arrays.fill(clientTier, (byte) -1);
     }
 
     public int viewers() {
@@ -153,6 +164,30 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
             visualSig = sig;
             BlockEntities.sendUpdate(this);
         }
+        if (level != null && level.isClientSide()) {
+            rebuildClientSlotCache();
+        }
+    }
+
+    /** Recomputes per-slot tier, fluid flag, lit LED count, and fill ratio on client updates. */
+    public void rebuildClientSlotCache() {
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack disk = container.getItem(i);
+            if (disk.isEmpty()) {
+                clientTier[i] = -1;
+                clientFluid[i] = false;
+                clientLit[i] = 0;
+                clientFill[i] = 0f;
+            } else {
+                int cap = Math.max(1, DiskStorage.capacity(disk));
+                long stored = MagneticDiskItem.getStoredCount(disk);
+                clientTier[i] = (byte) (cap >= 256000 ? 4 : cap >= 64000 ? 3 : cap >= 16000 ? 2 : cap >= 4000 ? 1 : 0);
+                clientFluid[i] = disk.getItem() instanceof MagneticDiskItem d && d.isFluid();
+                clientLit[i] = (byte) (stored <= 0 ? 0 : Math.min(4, 1 + stored * 4 / (cap + 1)));
+                clientFill[i] = Mth.clamp((float) stored / cap, 0f, 1f);
+            }
+        }
+        clientCacheEpoch++;
     }
 
     @Override
@@ -185,6 +220,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         container.fromTag(tag.getList("Disks", Tag.TAG_COMPOUND), registries);
         priority = tag.getInt("Priority");
         refreshVisuals();
+        rebuildClientSlotCache();
     }
 
     @Override
@@ -201,6 +237,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         mask = tag.getInt("Mask");
         viewerTracker.setClientOpen(tag.getBoolean("Open"));
         container.fromTag(tag.getList("Disks", Tag.TAG_COMPOUND), lookupProvider);
+        rebuildClientSlotCache();
     }
 
     @Override

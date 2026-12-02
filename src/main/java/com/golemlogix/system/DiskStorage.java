@@ -221,6 +221,7 @@ public final class DiskStorage {
         }
         markStored(disk, d, d.storedItems);
         st.setDirty();
+        d.itemEpoch++;
         itemMutationEpoch++;
         return n;
     }
@@ -264,6 +265,7 @@ public final class DiskStorage {
             }
             markStored(disk, d, d.storedItems);
             st.setDirty();
+            d.itemEpoch++;
             itemMutationEpoch++;
         }
         return take;

@@ -127,8 +127,8 @@ final class MainframeCabinetMesh {
         box(vc, p, -13.95f, 15, 3, 29.95f, 16, 28.95f, BRASS, WHITE, light);
         box(vc, p, -13.95f, 3, 3, 29.95f, SHELF_0_FLOOR, 28.95f, BRONZE, WHITE, light);
         box(vc, p, -13.95f, 16, 3, 29.95f, SHELF_1_FLOOR, 28.95f, BRONZE, WHITE, light);
-        shelfFloor(vc, p, SHELF_0_FLOOR + 0.02f, light);
-        shelfFloor(vc, p, SHELF_1_FLOOR + 0.02f, light);
+        shelfFloor(vc, p, SHELF_0_FLOOR + 0.12f, light);
+        shelfFloor(vc, p, SHELF_1_FLOOR + 0.12f, light);
     }
 
     /** Floor picture of a shelf over its whole top (x -13.95..29.95, z 3..28.95 pixels): 44 x 26 units of the 48 x 32 texture. */
@@ -141,12 +141,12 @@ final class MainframeCabinetMesh {
     /** Static workshop props inside the cabinet: snowdrifts, snowball crate, bookshelf, notice board, cot, ice painting, hooks, garlands. */
     private static void bakeFurniture(VertexConsumer vc, PoseStack.Pose p, int light) {
         for (float base : SHELF_FLOORS) {
-            float floor = base + 0.03f;
+            float floor = base + 0.14f;
             box(vc, p, -13.9f, floor, 3.05f, -10.5f, floor + 0.8f, 5.5f, SNOW, WHITE, light);
             box(vc, p, -13, floor + 0.8f, 3.05f, -11.5f, floor + 1.4f, 4.5f, SNOW, WHITE, light);
         }
         // downstairs: snowball crate
-        box(vc, p, 23.5f, SHELF_0_FLOOR + 0.03f, 3.5f, 29.5f, 6, 8.5f, STRIPPED, WHITE, light);
+        box(vc, p, 23.5f, SHELF_0_FLOOR + 0.14f, 3.5f, 29.5f, 6, 8.5f, STRIPPED, WHITE, light);
         box(vc, p, 24, 6, 4, 29, 6.3f, 8, SNOW, WHITE, light);
         for (float[] b : SNOWBALL_OFFSETS) {
             box(vc, p, b[0], 6.3f, b[1], b[0] + 1.3f, 7.5f, b[1] + 1.3f, SNOW, WHITE, light);
@@ -165,11 +165,11 @@ final class MainframeCabinetMesh {
         box(vc, p, -13.4f, 7, 12, -13.1f, 7.8f, 14, PAPER, WHITE, light);
         box(vc, p, -13.2f, 9.2f, 9, -12.8f, 9.6f, 9.4f, RED, WHITE, light);
         // upstairs: cot, pillow, blanket and framed ice picture
-        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.03f, 4, 29.5f, 17.6f, 13.5f, STRIPPED, WHITE, light);
+        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.14f, 4, 29.5f, 17.6f, 13.5f, STRIPPED, WHITE, light);
         box(vc, p, 24, 17.6f, 4.5f, 29, 18.6f, 13.4f, WOOL, WHITE, light);
         box(vc, p, 24.5f, 18.6f, 4.8f, 28.5f, 19.4f, 6.8f, WOOL, WHITE, light);
         box(vc, p, 23.8f, 18.91f, 7.5f, 29.2f, 19.2f, 13.45f, BLANKET, WHITE, light);
-        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.03f, 13.5f, 29.5f, 20.5f, 14.2f, STRIPPED, WHITE, light);
+        box(vc, p, 23.5f, SHELF_1_FLOOR + 0.14f, 13.5f, 29.5f, 20.5f, 14.2f, STRIPPED, WHITE, light);
         box(vc, p, 29.4f, 21, 5.5f, 29.95f, 25.5f, 12, STRIPPED, WHITE, light);
         box(vc, p, 29.2f, 21.6f, 6.1f, 29.4f, 24.9f, 11.4f, BLUE_ICE, WHITE, light);
         // upstairs left wall wrench rail and two copper wrenches

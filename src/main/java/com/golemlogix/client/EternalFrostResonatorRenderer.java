@@ -45,6 +45,11 @@ public class EternalFrostResonatorRenderer implements BlockEntityRenderer<Eterna
     }
 
     @Override
+    public int getViewDistance() {
+        return 48;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(EternalFrostResonatorBlockEntity be) {
         return new AABB(be.getBlockPos()).expandTowards(0, 0.6, 0);
     }

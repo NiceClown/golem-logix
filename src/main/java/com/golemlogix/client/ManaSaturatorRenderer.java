@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -63,9 +64,22 @@ public class ManaSaturatorRenderer implements BlockEntityRenderer<ManaSaturatorB
     private static ItemStack orbitTear;
     private static ItemStack orbitNetherite;
     private static Baked fanMesh;
+    private static Baked poppyMesh;
+    private static TextureAtlasSprite poppyAtlasMark;
 
     public static void clearBaked() {
         fanMesh = null;
+        poppyMesh = null;
+        poppyAtlasMark = null;
+    }
+
+    private static Baked poppyMesh() {
+        TextureAtlasSprite mark = PixelMesh.sprite(MachineParts.BRASS);
+        if (poppyMesh == null || poppyAtlasMark != mark) {
+            poppyAtlasMark = mark;
+            poppyMesh = Baked.bake((vc, p) -> Baked.drawBlock(p.last(), vc, Blocks.POPPY.defaultBlockState()));
+        }
+        return poppyMesh;
     }
 
     private static Baked fanMesh() {
@@ -251,8 +265,7 @@ public class ManaSaturatorRenderer implements BlockEntityRenderer<ManaSaturatorB
             pose.scale(0.5f, 0.5f, 0.5f);
             pose.mulPose(Axis.XP.rotationDegrees(-90f));
             pose.translate(-0.5f, -0.5f, -0.5f);
-            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.POPPY.defaultBlockState(), pose, buffers, light,
-                    OverlayTexture.NO_OVERLAY);
+            poppyMesh().draw(buffers, RenderType.cutout(), pose.last(), light, 0);
             pose.popPose();
         }
         pose.popPose();
