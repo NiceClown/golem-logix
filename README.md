@@ -11,7 +11,7 @@ crafts things automatically from punch-card patterns. The whole network always r
 from Neo Vitae blood by the **Cryo-Distillation Tower**, condensed from **Thaumaturge** chunk Vis and Essentia via the
 **Vis Condenser** and **Essentia Cryo-Cauldron**, or channeled from bound **Occultism** spirits in the **Prometheus Cage** into **Cryo-Source Jars** (merging into **Giga Jars** and **Antigravity Reactors**). No third-party mods are required: when no magic Source mod is installed, the built-in **Cryo-Pump** generates Cryo-Source standalone from water and snow or ice, and when no copper-golem mod is present, the built-in **Chilled Copper Golem** handles Copper Matrices automatically (though pairing with a magic mod and **Copper Age Backport** is strongly recommended for the full intended occult-logistics progression). The late-game **Eternal Frost Resonator** keeps your Portable Chronometers charged through the aether.
 
-Everything comes with an illustrated, searchable **guide book** (Russian and English) that remembers the page you left it on. Its whole text can be read here too, without the game: [docs/guidebook](docs/guidebook/en_us.md).
+Everything comes with an illustrated, searchable **guide book** (Russian and English) that remembers the page you left it on. Its whole text can be read here too, without the game: [docs/guidebook](docs/guidebook/en_us.md). Looking for server TPS and client FPS numbers against AE2, Refined Storage 2, and Tom's Simple Storage at 5,000,000 items? See [Performance Benchmarks](docs/BENCHMARKS.md).
 
 ## Features
 
@@ -98,6 +98,17 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
 - **Extras** - Portable Chronometer (a brass handheld with a green screen where a Wither keeps firing at you; a wireless crafting
   terminal with its own Source charge; **Ctrl+E** opens it from anywhere on you, and with Curios it has its own Chronometer slot),
   Jade tooltips, JEI categories, server settings in `golem_logix-common.toml` (including `[source_providers]` toggles to enable/disable Ars Nouveau, Cryo-Distillation, Thaumaturge, Occultism, and Cryo-Pump `AUTO`/`ALWAYS`/`NEVER` per modpack).
+
+## Performance & Benchmarks
+
+Automated 10-player server stress benchmarks (**5,000,000 items**, `1,000` distinct item types, `360` active transport lanes across `10` bases):
+
+- **Lowest Server Tick Load (11-mod clean comparison):** `2.88 ms` average MSPT (`20.00 TPS`), outperforming AE2 (`3.44-3.62 ms`) and Refined Storage 2 (`3.35 ms`) with only `4.28%` active server CPU used by `golem_logix`.
+- **Fastest Terminal Open:** `80.9 ms` open latency (`77.1 ms` frame spike) at 1,000 item types, `2.2x` faster than RS2 (`177.1 ms`) and `2.7-2.8x` faster than AE2 (`214.9-227.4 ms`).
+- **Large `2.4.1` FPS Uplift:** `+81.1%` Idle FPS (`179.5 -> 325.0`) and `+62.5%` Overall FPS (`136.1 -> 221.2`) over `2.4.0`, cutting the Idle FPS gap to AE2 by `67%` while beating AE2's `1% low` frame stability (`115.9` vs. `101.4-114.3`).
+- **415-Mod Modpack Stress Survival (Dragoncraft 2):** holds a locked `20.00 TPS` (`5.42 ms` average MSPT) at `17,270 items/s` where chest-based Tom's Simple Storage drops the server to `10.35 TPS` (`96.58 ms` MSPT, `5,113 items/s`).
+
+Full comparison tables, methodology, and takeaways: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Requirements
 

@@ -8,6 +8,7 @@
 - **Client & Server Performance:**
   - Cached static cassette meshes, closed cabinet doors, pipe topology and heat lamp state, and Atlas Array corner barrels per block entity with distance culling to reduce per-frame rendering allocations in large bases.
   - Switched storage disk mutation tracking to per-disk epochs so unrelated networks do not invalidate each other's storage caches, and streamlined Golem Interface inbox transfers.
+  - Verified in 5,000,000-item / 10-base stress benchmarks (+81.1% Idle FPS and +62.5% Overall FPS vs `2.4.0`, `2.88 ms` average MSPT, `80.9 ms` terminal open latency, cutting the Idle FPS gap to AE2 by 67%): see [Performance Benchmarks](docs/BENCHMARKS.md).
 - **Fixes & Quality of Life:**
   - Fixed Z-fighting on terminal gears and dials, Essentia Cryo-Cauldron and Cryo-Pump jar pipes, Giga Jar snowdrifts and valve plates, and Cryo-Mainframe Atlants and interior shelf floors.
   - Fixed the Mana Saturator anvil item icon overflowing inventory slots (now scaled cleanly to `0.625` in GUIs).
