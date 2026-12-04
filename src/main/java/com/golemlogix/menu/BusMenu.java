@@ -60,7 +60,7 @@ public class BusMenu extends GolemMenu {
         int kind = buf.readVarInt();
         return new BusMenu(id, inv, new SimpleContainer(BusBlockEntity.FILTER_SLOTS),
                 new SimpleContainer(specOf(kind).slots()), kind,
-                new SimpleContainerData(kind == KIND_PERISCOPE || kind == KIND_FORMATION ? 4 : 3));
+                new SimpleContainerData(kind == KIND_FORMATION ? 5 : 4));
     }
 
     public BusMenu(int id, Inventory inv, Container filters, Container upgrades, int kind, ContainerData data) {
@@ -155,6 +155,16 @@ public class BusMenu extends GolemMenu {
 
     public RedstoneMode redstoneMode() {
         return RedstoneMode.byId(data.get(1));
+    }
+
+    public boolean planningDeferred() {
+        if (isExport()) {
+            return data.getCount() > 3 && data.get(3) != 0;
+        }
+        if (isFormation()) {
+            return data.getCount() > 4 && data.get(4) != 0;
+        }
+        return false;
     }
 
     @Override

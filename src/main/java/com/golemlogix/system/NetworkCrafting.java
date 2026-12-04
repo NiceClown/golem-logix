@@ -215,6 +215,12 @@ final class NetworkCrafting {
             }
         }
         CraftingPlan plan = CraftingPlanner.plan(net, targets, bus != null);
+        if (plan.deferred()) {
+            if (bus != null) {
+                OrderBackoff.failed(bus.dimension(), bus.pos(), targets.keySet(), now, net, Set.of());
+            }
+            return new GolemNetwork.StartResult(GolemNetwork.StartType.DEFERRED, plan);
+        }
         if (!plan.missing().isEmpty()) {
             if (bus != null) {
                 OrderBackoff.failed(bus.dimension(), bus.pos(), targets.keySet(), now, net, plan.missing().keySet());

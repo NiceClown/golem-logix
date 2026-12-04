@@ -31,6 +31,9 @@ import java.util.Arrays;
  */
 public class StockRequesterBlockEntity extends BlockEntity {
     public static final int FILTER_SLOTS = 9;
+    public static final int DATA_PLANNING_DEFERRED = FILTER_SLOTS;
+    public static final int DATA_SIZE = FILTER_SLOTS + 1;
+    private static final long PLANNING_DEFERRED_TICKS = 600L;
     public static final int STATUS_OK = 0;
     public static final int STATUS_CRAFTING = 1;
     public static final int STATUS_NO_PATTERN = 2;
@@ -53,6 +56,7 @@ public class StockRequesterBlockEntity extends BlockEntity {
     private long lastSkipDiskSum = Long.MIN_VALUE;
     private long lastSkipFluidEpoch = Long.MIN_VALUE;
     private int lastSkipPatternEpoch = Integer.MIN_VALUE;
+    private long planningDeferredUntil;
 
     public StockRequesterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STOCK_REQUESTER.get(), pos, state);
@@ -72,6 +76,10 @@ public class StockRequesterBlockEntity extends BlockEntity {
 
     public int getSlotStatus(int slot) {
         return slot >= 0 && slot < FILTER_SLOTS ? status[slot] : 0;
+    }
+
+    public boolean isPlanningDeferred(long now) {
+        return planningDeferredUntil > now;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, StockRequesterBlockEntity be) {
@@ -184,11 +192,17 @@ public class StockRequesterBlockEntity extends BlockEntity {
         }
         long batch = Math.min(target - stock, Ingredients.isFluid(key) ? 16_000 : 64);
         GolemNetwork.StartType result = BlockEntities.requestCraft(net, pos, key, batch).type();
+        if (result == GolemNetwork.StartType.DEFERRED) {
+            planningDeferredUntil = net.level().getGameTime() + PLANNING_DEFERRED_TICKS;
+        } else if (result == GolemNetwork.StartType.STARTED) {
+            planningDeferredUntil = 0L;
+        }
         return switch (result) {
             case STARTED -> STATUS_CRAFTING;
             case MISSING, RESERVE_FAILED -> STATUS_MISSING_INGREDIENTS;
             case NO_PATTERN -> STATUS_NO_PATTERN;
             case NO_CPU -> -1;
+            case DEFERRED -> STATUS_CRAFTING;
             default -> STATUS_CRAFTING;
         };
     }
@@ -197,6 +211,9 @@ public class StockRequesterBlockEntity extends BlockEntity {
         return new ContainerData() {
             @Override
             public int get(int index) {
+                if (index == DATA_PLANNING_DEFERRED) {
+                    return level != null && isPlanningDeferred(level.getGameTime()) ? 1 : 0;
+                }
                 return index >= 0 && index < FILTER_SLOTS ? status[index] : 0;
             }
 
@@ -209,7 +226,7 @@ public class StockRequesterBlockEntity extends BlockEntity {
 
             @Override
             public int getCount() {
-                return FILTER_SLOTS;
+                return DATA_SIZE;
             }
         };
     }

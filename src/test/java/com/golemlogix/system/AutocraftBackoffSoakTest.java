@@ -1,9 +1,15 @@
 package com.golemlogix.system;
 
+import com.golemlogix.crafting.CraftingPlan;
 import com.golemlogix.crafting.CraftingPlanner;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pure-JVM unit tests for P0-3 OrderBackoff exponential decay, unrelated-traffic immunity, and CraftingPlanner auto caps.
@@ -15,6 +21,18 @@ class AutocraftBackoffSoakTest {
     void plannerAutoBudgetsAreBounded() {
         assertEquals(2048, CraftingPlanner.MAX_AUTO_PLAN_NODES);
         assertEquals(5_000_000L, CraftingPlanner.MAX_AUTO_PLAN_NANOS);
+    }
+
+    @Test
+    void craftingPlanDeferredFlagDefaultsFalseAndMarksNotOk() {
+        CraftingPlan normal = new CraftingPlan(Map.of(), Map.of(), List.of(), Map.of());
+        assertFalse(normal.deferred());
+        assertFalse(normal.isOk());
+
+        CraftingPlan deferred = new CraftingPlan(Map.of(), Map.of(), List.of(), Map.of(), true);
+        assertTrue(deferred.deferred());
+        assertTrue(deferred.missing().isEmpty());
+        assertFalse(deferred.isOk());
     }
 
     @Test

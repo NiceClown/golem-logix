@@ -19,6 +19,8 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
     private static final List<Component> EMPTY_SLOT_TIP = List.of(
             Component.translatable("gui.golem_logix.requester.empty_title"),
             Component.translatable("gui.golem_logix.requester.empty_hint").withStyle(ChatFormatting.GRAY));
+    private static final Component PLANNING_DEFERRED = Component.translatable("gui.golem_logix.planning_deferred");
+    private static final int AMBER = 0xFFFFB74D;
 
     public StockRequesterScreen(StockRequesterMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, StockRequesterMenu.IMAGE_WIDTH, StockRequesterMenu.IMAGE_HEIGHT);
@@ -42,6 +44,9 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
     @Override
     protected void renderExtraBg(GuiGraphicsExtractor g, float partialTick, int mouseX, int mouseY) {
         GolemGui.inset(g, leftPos + StockRequesterMenu.GRID_X - 2, topPos + StockRequesterMenu.GRID_Y - 2, 56, 56);
+        if (menu.planningDeferred()) {
+            GolemGui.drawFitted(g, font, PLANNING_DEFERRED, leftPos + 66, topPos + 75, 102, AMBER, true);
+        }
     }
 
     @Override

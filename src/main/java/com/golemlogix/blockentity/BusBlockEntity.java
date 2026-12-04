@@ -64,6 +64,7 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     public static final int FILTER_SLOTS = 9;
     /** How often a bus with an Autocraft Module may order a craft (ticks). */
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
+    private static final long PLANNING_DEFERRED_TICKS = 600L;
     /** Work sound cooldown (ticks). */
     private static final int SOUND_COOLDOWN = 10;
     private static final int MAX_IDLE_TICKS = 200, MAX_IDLE_CRAFT_TICKS = 40, MAX_IDLE_STEPS = 8;
@@ -92,6 +93,7 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     private int priority = 0;
     private long lastSound = -1000;
     private long lastCraftRequest = -1000;
+    private long planningDeferredUntil;
 
     private static final int SLEEP_NONE = 0;
     private static final int SLEEP_TARGET_FULL = 1;
@@ -195,12 +197,22 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         return redstone;
     }
 
-    /** Window data: 0 = priority, 1 = redstone mode, 2 = order (Export Bus) or deny list (Import Bus). */
+    public boolean isPlanningDeferred(long now) {
+        return planningDeferredUntil > now;
+    }
+
+    /** Window data: 0 = priority, 1 = redstone mode, 2 = order (Export Bus) or deny list (Import Bus), 3 = planning deferred (0/1). */
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
             public int get(int index) {
-                return index == 0 ? priority : index == 1 ? redstone.mode().ordinal() : isExport() ? order : denyList ? 1 : 0;
+                return switch (index) {
+                    case 0 -> priority;
+                    case 1 -> redstone.mode().ordinal();
+                    case 2 -> isExport() ? order : denyList ? 1 : 0;
+                    case 3 -> level != null && isPlanningDeferred(level.getGameTime()) ? 1 : 0;
+                    default -> 0;
+                };
             }
 
             @Override
@@ -210,19 +222,20 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
                 } else if (index == 1) {
                     redstone.setMode(RedstoneMode.byId(value));
                     setChanged();
-                } else if (isExport()) {
-                    order = Math.floorMod(value, 3);
-                    next = 0;
-                    setChanged();
-                } else {
-                    denyList = value != 0;
+                } else if (index == 2) {
+                    if (isExport()) {
+                        order = Math.floorMod(value, 3);
+                        next = 0;
+                    } else {
+                        denyList = value != 0;
+                    }
                     setChanged();
                 }
             }
 
             @Override
             public int getCount() {
-                return 3;
+                return 4;
             }
         };
     }
@@ -276,8 +289,8 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         if (be.period < interval) {
             be.period = interval;
         }
-        // at full speed buses take turns by priority; a deferred bus runs immediately
-        if (be.period == interval && be.deferrals == 0) {
+        // at full speed buses take turns by priority; a deferred or waking bus runs immediately
+        if (be.period == interval && be.deferrals == 0 && !be.sleeping) {
             int phase = Math.floorMod(now - net.busRank(be), interval);
             if (phase != 0) {
                 be.nextRun = now + interval - phase;
@@ -857,7 +870,12 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         lastCraftRequest = now;
         GlobalPos busPos = GlobalPos.of(level.dimension(), worldPosition);
         for (Map.Entry<ItemKey, Long> e : toCraft.entrySet()) {
-            if (BlockEntities.requestCraft(net, busPos, e.getKey(), e.getValue()).type() == GolemNetwork.StartType.NO_CPU) {
+            GolemNetwork.StartType r = BlockEntities.requestCraft(net, busPos, e.getKey(), e.getValue()).type();
+            if (r == GolemNetwork.StartType.DEFERRED) {
+                planningDeferredUntil = now + PLANNING_DEFERRED_TICKS;
+            } else if (r == GolemNetwork.StartType.STARTED) {
+                planningDeferredUntil = 0L;
+            } else if (r == GolemNetwork.StartType.NO_CPU) {
                 break;
             }
         }
@@ -885,6 +903,7 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         redstone.load(tag);
         filterCacheDirty = true;
         upgradesDirty = true;
+        wake();
     }
 
     @Override

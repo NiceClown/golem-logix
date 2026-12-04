@@ -347,11 +347,15 @@ public final class GolemGameTestRegistry {
             new Test("occultismprometheusupgradesenchantsandconfig", OccultismGameTests::occultismPrometheusUpgradesEnchantsAndConfig, 100, 0),
             // Wave 2 Server TPS & Client BER Performance stress/soak tests
             new Test("bussleepwakestorm", BusSleepWakeStormGameTest::busSleepWakeStorm, 400, 0),
+            new Test("buswakerecovery", BusSleepWakeStormGameTest::busWakeRecovery, 360, 0),
             new Test("networkchunkboundaryandisolation", NetworkChunkBoundaryAndIsolationGameTest::networkChunkBoundaryAndIsolation, 100, 0),
+            new Test("chunkborderandcrossdiminvalidation", NetworkChunkBoundaryAndIsolationGameTest::chunkBorderAndCrossDimInvalidation, 100, 0),
             new Test("fuzzynbtfloodperf", PerfStressGameTests::fuzzyNbtFloodPerf, 100, 0),
             new Test("autocraftbackoffsoak", PerfStressGameTests::autocraftBackoffSoak, 280, 0),
+            new Test("planningdeferredstatus", PerfStressGameTests::planningDeferredStatus, 160, 0),
             new Test("terminalsyncandcatalogchurn", PerfStressGameTests::terminalSyncAndCatalogChurn, 100, 0),
             new Test("diskstoredirtyautosave", PerfStressGameTests::diskStoreDirtyAutosave, 100, 0),
+            new Test("disksavecacheendtoend", PerfStressGameTests::diskSaveCacheEndToEnd, 140, 0),
             new Test("clientbercullingandepoch", PerfStressGameTests::clientBerCullingAndEpoch, 40, 0)
     );
 
@@ -368,15 +372,21 @@ public final class GolemGameTestRegistry {
 
     private static void registerTests(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(id("default"), new TestEnvironmentDefinition.AllOf(List.of()));
-        // Flux-polluting and Infusion-survey Thaumaturge tests run in separate batches so adjacent test boxes never interfere
+        // Flux-polluting, Infusion-survey, and global-budget-sensitive tests run in separate batches so adjacent test boxes never interfere
         Holder<TestEnvironmentDefinition<?>> fluxCondenserEnv = event.registerEnvironment(id("thaum_flux_condenser"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> fluxBoilEnv = event.registerEnvironment(id("thaum_flux_boiloff"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> infusionStabEnv = event.registerEnvironment(id("thaum_infusion_stabilisers"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> perfFuzzyEnv = event.registerEnvironment(id("perf_fuzzy_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> perfBackoffEnv = event.registerEnvironment(id("perf_backoff_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> craftBudgetEnv = event.registerEnvironment(id("craft_budget_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
         for (Test t : TESTS) {
             Holder<TestEnvironmentDefinition<?>> targetEnv = switch (t.name()) {
                 case "thaumviscondenserdrainjarsfloorsandflux" -> fluxCondenserEnv;
                 case "thaumcauldronboiloffgraceandredstone" -> fluxBoilEnv;
                 case "thauminfusionaltarstabilisers" -> infusionStabEnv;
+                case "fuzzynbtfloodperf" -> perfFuzzyEnv;
+                case "autocraftbackoffsoak" -> perfBackoffEnv;
+                case "failedorderswait", "planningdeferredstatus" -> craftBudgetEnv;
                 default -> env;
             };
             ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id(t.name()));

@@ -41,5 +41,9 @@ class DiskStoreDirtyAutosaveTest {
         d.invalidateFluidIndex();
         assertFalse(d.hasFluidIndex());
         assertEquals(Long.MIN_VALUE, d.fluidIndexEpoch);
+
+        // Clearing cachedTag cleanly resets cache state without affecting item/fluid epochs
+        d.clearCachedTag();
+        assertFalse(d.hasCachedTag());
     }
 }

@@ -188,14 +188,7 @@ public final class CraftingPlanner {
     }
 
     private static CraftingPlan abortedPlan(Map<ItemKey, Long> targets) {
-        Map<ItemKey, Long> copy = new LinkedHashMap<>(targets);
-        Map<ItemKey, Long> miss = new LinkedHashMap<>();
-        for (Map.Entry<ItemKey, Long> e : targets.entrySet()) {
-            if (e.getValue() > 0) {
-                miss.put(e.getKey(), e.getValue());
-            }
-        }
-        return new CraftingPlan(copy, Map.of(), List.of(), miss);
+        return new CraftingPlan(new LinkedHashMap<>(targets), Map.of(), List.of(), Map.of(), true);
     }
 
     /** Computes transitive dependencies for every node (iterated to fixed point so cycles of any length propagate). */

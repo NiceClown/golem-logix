@@ -53,6 +53,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
     private static final double[] INTERVAL_MULT = {1.0, 0.75, 0.5, 0.25, 0.125};
     private static final long[] ORDER_BATCHES = {8L, 1L};
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
+    private static final long PLANNING_DEFERRED_TICKS = 600L;
     private static final int MAX_IDLE_TICKS = 100, MAX_IDLE_STEPS = 6;
 
     private final OwnedContainer filters = new OwnedContainer(FILTER_SLOTS, this, s -> true);
@@ -73,6 +74,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
     private long sleepDiskEpoch;
     private long sleepNetworkDiskEpoch;
     private long lastCraftRequest = -1000;
+    private long planningDeferredUntil;
     private int order = IN_ORDER;
     private int next;
     private boolean replaceFluids = true;
@@ -134,7 +136,11 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
         wake();
     }
 
-    /** Window data: 0 = priority (unused), 1 = redstone mode, 2 = order (IN_ORDER, ROUND_ROBIN, RANDOM), 3 = replaceFluids (0/1). */
+    public boolean isPlanningDeferred(long now) {
+        return planningDeferredUntil > now;
+    }
+
+    /** Window data: 0 = priority (unused), 1 = redstone mode, 2 = order (IN_ORDER, ROUND_ROBIN, RANDOM), 3 = replaceFluids (0/1), 4 = planning deferred (0/1). */
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
@@ -143,6 +149,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
                     case 1 -> redstone.mode().ordinal();
                     case 2 -> order;
                     case 3 -> replaceFluids ? 1 : 0;
+                    case 4 -> level != null && isPlanningDeferred(level.getGameTime()) ? 1 : 0;
                     default -> 0;
                 };
             }
@@ -163,7 +170,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
 
             @Override
             public int getCount() {
-                return 4;
+                return 5;
             }
         };
     }
@@ -354,7 +361,15 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             lastCraftRequest = now;
             for (long amount : ORDER_BATCHES) {
                 GolemNetwork.StartType r = BlockEntities.requestCraft(net, busPos, key, amount).type();
-                if (r == GolemNetwork.StartType.STARTED || r == GolemNetwork.StartType.NO_CPU) {
+                if (r == GolemNetwork.StartType.DEFERRED) {
+                    planningDeferredUntil = now + PLANNING_DEFERRED_TICKS;
+                    break;
+                }
+                if (r == GolemNetwork.StartType.STARTED) {
+                    planningDeferredUntil = 0L;
+                    break;
+                }
+                if (r == GolemNetwork.StartType.NO_CPU) {
                     break;
                 }
             }
@@ -441,6 +456,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             order = Math.floorMod(tag.getIntOr("Order", IN_ORDER), 3);
             next = Math.floorMod(tag.getIntOr("Next", 0), FILTER_SLOTS);
             replaceFluids = tag.getBooleanOr("ReplaceFluids", true);
+            wake();
         }
         carrying = tag.contains("Carrying")
                 ? NbtBridge.loadItem(registries, tag.getCompoundOrEmpty("Carrying")).orElse(ItemStack.EMPTY)
