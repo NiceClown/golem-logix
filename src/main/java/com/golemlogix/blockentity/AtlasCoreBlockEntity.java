@@ -332,7 +332,7 @@ public class AtlasCoreBlockEntity extends BlockEntity {
         return cargoPickCount;
     }
 
-    long diskEpoch() {
+    public long diskEpoch() {
         return diskEpoch;
     }
 
@@ -446,8 +446,12 @@ public class AtlasCoreBlockEntity extends BlockEntity {
                 cargoChanged = pickCargo(net);
             }
         }
+        boolean powerFlipped = newPowered != powered;
         wasDuplicate = duplicate;
         powered = newPowered;
+        if (powerFlipped) {
+            GolemNetwork.bumpPowerOrTopologyEpoch();
+        }
         formed = newFormed;
         channelsUsed = net.channelsUsed();
         channelCapacity = net.channelCapacity();

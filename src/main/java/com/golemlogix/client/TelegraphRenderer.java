@@ -4,6 +4,7 @@ import com.golemlogix.blockentity.TelegraphBlockEntity;
 import com.golemlogix.blocks.TelegraphBlock;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -22,6 +23,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
@@ -90,24 +92,41 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
     private static final Vector3f FWD_NORTH = new Vector3f(0f, 0f, -1f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
 
+    private static final float[] COIL_SIDES = {-1f, 1f};
+    private static final double DETAIL_SIGHT_SQ = 36.0 * 36.0;
+
     // Render-thread scratch vectors for SnowmanPuppet.Pose
     private static final Vector3f SNOW_L = new Vector3f(), SNOW_R = new Vector3f();
     private static final Vector3f TARGET_L = new Vector3f(), TARGET_R = new Vector3f();
 
-    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked body) {
+    private record Meshes(int atlasEpoch, BerBuffers.Baked body) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark, BerBuffers.bake(TelegraphRenderer::bakeBody));
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch, BerBuffers.bake(TelegraphRenderer::bakeBody));
         }
         return meshes;
     }
 
     public TelegraphRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(TelegraphBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(TelegraphBlock.FACING) || !state.hasProperty(TelegraphBlock.PART)
+                || state.getValue(TelegraphBlock.PART) != TelegraphBlock.Part.BASE) {
+            return false;
+        }
+        return super.shouldRender(be, cameraPos);
     }
 
     @Override
@@ -117,12 +136,22 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         if (!s.hasProperty(TelegraphBlock.FACING)) {
             return new AABB(pos);
         }
-        Direction f = s.getValue(TelegraphBlock.FACING);
-        AABB box = new AABB(pos);
-        for (TelegraphBlock.Part p : TelegraphBlock.Part.values()) {
-            box = box.minmax(new AABB(TelegraphBlock.partPos(pos, f, p)));
-        }
-        return box.inflate(0.55).expandTowards(0, 0.85, 0);
+        return computeBounds(pos, s.getValue(TelegraphBlock.FACING));
+    }
+
+    public static AABB computeBounds(BlockPos pos, Direction f) {
+        Direction right = TelegraphBlock.rightOf(f);
+        Direction back = f.getOpposite();
+        int rx = right.getStepX(), rz = right.getStepZ();
+        int bx = back.getStepX(), bz = back.getStepZ();
+        return new AABB(
+                pos.getX() + Math.min(0, rx) + Math.min(0, bx) - 0.55,
+                pos.getY() - 0.55,
+                pos.getZ() + Math.min(0, rz) + Math.min(0, bz) - 0.55,
+                pos.getX() + 1 + Math.max(0, rx) + Math.max(0, bx) + 0.55,
+                pos.getY() + 3.0 + 0.55 + 0.85,
+                pos.getZ() + 1 + Math.max(0, rz) + Math.max(0, bz) + 0.55
+        );
     }
 
     @Override
@@ -148,7 +177,8 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         boolean down = wake > 0.95f && TelegraphBlockEntity.keyDown(baseTick);
         float flash = TelegraphBlockEntity.crystalFlash(Math.floorMod(baseTick, TelegraphBlockEntity.CYCLE) + partialTick) * wake;
         Meshes baked = meshes();
-        RenderType solid = RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS);
+        RenderType solid = Sprites.blocksCutout();
+        boolean showDetail = MachineParts.cameraDistSq(pose, 0.5f, 1.5f, 0.5f) < DETAIL_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
@@ -157,9 +187,11 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         baked.body().draw(buffers, solid, p, light, 0);
 
         VertexConsumer vc = buffers.getBuffer(solid);
-        renderDynamicParts(vc, pose, buffers, p, light, stageLight, wake, flash, down, baseTick, partialTick, time);
-        renderOperator(pose, buffers, light, wake, down, time);
-        renderSnowman(pose, buffers, stageLight, wake, flash, time);
+        renderDynamicParts(vc, pose, buffers, p, light, stageLight, wake, flash, down, baseTick, partialTick, time, showDetail);
+        if (showDetail) {
+            renderOperator(pose, buffers, light, wake, down, time);
+            renderSnowman(pose, buffers, stageLight, wake, flash, time);
+        }
         pose.popPose();
     }
 
@@ -169,7 +201,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
 
     private static void renderDynamicParts(VertexConsumer vc, PoseStack pose, MultiBufferSource buffers, PoseStack.Pose p,
                                            int light, int stageLight, float wake, float flash, boolean down,
-                                           long baseTick, float partialTick, float time) {
+                                           long baseTick, float partialTick, float time, boolean showDetail) {
         TextureAtlasSprite whiteSprite = sprite(WHITE);
         renderRunePanel(vc, p, light, wake, time);
         renderCryoCoils(vc, p, light, wake, flash, time);
@@ -179,7 +211,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         if (wake >= 0.95f) {
             renderMorsePulses(vc, p, whiteSprite, baseTick, partialTick);
         }
-        renderMirrorPortal(vc, pose, buffers, whiteSprite, stageLight, wake, flash, time);
+        renderMirrorPortal(vc, pose, buffers, whiteSprite, stageLight, wake, flash, time, showDetail);
     }
 
     private static void renderRunePanel(VertexConsumer vc, PoseStack.Pose p, int light, float wake, float time) {
@@ -194,7 +226,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         int colTint = active ? rgb(0.55f * pulse + 0.3f, 0.92f * pulse + 0.08f, 1f) : 0xFF5A889A;
         int colLight = active ? LightCoordsUtil.FULL_BRIGHT : light;
         TextureAtlasSprite coilSprite = sprite(CRYO_COIL);
-        for (float side : new float[]{-1f, 1f}) {
+        for (float side : COIL_SIDES) {
             float cx = MAST_X + side * 7.6f;
             box(vc, p, cx - 1.0f, 17.2f, MAST_Z - 1.0f, cx + 1.0f, 29.3f, MAST_Z + 1.0f, coilSprite, colTint, colLight);
         }
@@ -238,7 +270,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
     }
 
     private static void renderMirrorPortal(VertexConsumer vc, PoseStack pose, MultiBufferSource buffers, TextureAtlasSprite whiteSprite,
-                                           int stageLight, float wake, float flash, float time) {
+                                           int stageLight, float wake, float flash, float time, boolean showDetail) {
         boolean active = wake > 0.05f;
         TextureAtlasSprite portalSprite = sprite(MIRROR_PORTAL);
         TextureAtlasSprite runeSprite = sprite(GIMBAL_RUNES);
@@ -263,9 +295,9 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         doubleSidedSpriteQuad(vc, pose.last(), 3.72f, 0.20f, portalSprite, portalColor, portalLight);
         pose.popPose();
 
-        // Expanding pulsing cyan signal rings radiating toward the Snowman when active
-        if (active) {
-            VertexConsumer tvc = buffers.getBuffer(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS));
+        // Expanding pulsing cyan signal rings radiating toward the Snowman when active and nearby
+        if (active && showDetail) {
+            VertexConsumer tvc = buffers.getBuffer(Sprites.blocksTranslucent());
             float speed = 0.045f + 0.025f * flash;
             for (int rIdx = 0; rIdx < 3; rIdx++) {
                 float phase = (time * speed + rIdx / 3f) % 1f;
@@ -410,7 +442,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
 
     /** Blocky black-and-brass top hat + cozy red scarf in {@code headPart}'s local frame (+Y down, -Z forward). */
     private static void renderSnowmanHatAndScarf(PoseStack pose, MultiBufferSource buffers, int light) {
-        VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
         PoseStack.Pose p = pose.last();
         // Top hat (0.10 Snowman-px = 0.026 world-px clearance above head top y=-8.0; crown embeds inside wider brim)
         box(vc, p, -5.2f, -8.80f, -5.2f, 5.2f, -8.10f, 5.2f, DARK, 0xFF22252A, light);

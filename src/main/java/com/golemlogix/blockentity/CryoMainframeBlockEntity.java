@@ -170,7 +170,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             }
         }
         if (changed && level != null && !level.isClientSide()) {
-            GolemNetwork.clearCache();
+            GolemNetwork.invalidateAt(level, worldPosition);
         }
     }
 
@@ -419,6 +419,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     private int cycleShelf;
     private boolean cycleClicked;
     private boolean cycleNeedSync;
+    private boolean cycleJobMutated;
 
     private boolean tickCycle(Level level, BlockPos pos, boolean hasRedstone, boolean powered, long time) {
         boolean hasOwnJob = busyCores() > 0;
@@ -435,14 +436,15 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         cycleShelf = 0;
         cycleClicked = false;
         cycleNeedSync = false;
+        cycleJobMutated = false;
         tickOwnCores(level, net, ok, allowed, workers, time);
-        if (ok && !hasRedstone) {
+        if (ok && !hasRedstone && net.hasActiveJobs()) {
             lendIdleCores(net, workers, time);
         }
         if (cycleClicked) {
             level.playSound(null, pos, ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.3f, 1.0f);
         }
-        if (hasOwnJob) {
+        if (cycleJobMutated) {
             setChanged();
         }
         active = ok && allowed && (busyCores() > 0 || time < helpUntil);
@@ -466,6 +468,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                 if (job.status() != CraftingJob.Status.PAUSED) {
                     job.setStatus(CraftingJob.Status.PAUSED);
                     cycleNeedSync = true;
+                    cycleJobMutated = true;
                 }
                 continue;
             }
@@ -478,6 +481,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             long done = job.doneExecutions() - doneBefore;
             if (done > 0) {
                 cycleClicked = true;
+                cycleJobMutated = true;
             }
             if (done > CryoCalculatorBlockEntity.BASE_WORKERS) {
                 boostUntil = time + BOOST_HOLD;
@@ -486,8 +490,10 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                 CryoCalculatorBlockEntity.notifyFinished(level, job);
                 core.job = null;
                 cycleNeedSync = true;
+                cycleJobMutated = true;
             } else if (job.status() != before) {
                 cycleNeedSync = true;
+                cycleJobMutated = true;
             }
         }
     }

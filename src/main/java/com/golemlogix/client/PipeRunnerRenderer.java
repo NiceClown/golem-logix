@@ -29,6 +29,7 @@ import org.joml.Vector3f;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -73,17 +74,21 @@ final class PipeRunnerRenderer {
 
     private static BlockState[] cargoBoxes;
 
-    private record RunnerBlockMeshes(TextureAtlasSprite atlasMark, BerBuffers.Baked pumpkin, BerBuffers.Baked barrel,
+    private record RunnerBlockMeshes(int atlasEpoch, BerBuffers.Baked pumpkin, BerBuffers.Baked barrel,
                                      BerBuffers.Baked copperBlock, BerBuffers.Baked chest, BerBuffers.Baked cutCopperSlab,
                                      BerBuffers.Baked rawCopper) {
     }
 
     private static RunnerBlockMeshes blockMeshes;
 
+    static void clearBaked() {
+        blockMeshes = null;
+    }
+
     private static RunnerBlockMeshes blockMeshes() {
-        TextureAtlasSprite mark = Sprites.block(MachineParts.BRASS);
-        if (blockMeshes == null || blockMeshes.atlasMark() != mark) {
-            blockMeshes = new RunnerBlockMeshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (blockMeshes == null || blockMeshes.atlasEpoch() != epoch) {
+            blockMeshes = new RunnerBlockMeshes(epoch,
                     bakeUnitBlock(Blocks.CARVED_PUMPKIN.defaultBlockState()),
                     bakeUnitBlock(Blocks.BARREL.defaultBlockState()),
                     bakeUnitBlock(Blocks.COPPER_BLOCK.defaultBlockState()),
@@ -156,13 +161,16 @@ final class PipeRunnerRenderer {
             new ItemStack(Items.IRON_INGOT)
     ));
 
+    private static final long CARGO_TTL_TICKS = 100L;
+
     private static final class CargoPool {
         long expireTime = 0;
         final List<ItemStack> items = new ArrayList<>();
         final List<ItemStack> fluids = new ArrayList<>();
     }
 
-    private static final Map<BlockPos, CargoPool> CARGO_POOLS = new HashMap<>();
+    private static final Map<GolemNetwork, CargoPool> NET_CARGO_POOLS = new IdentityHashMap<>();
+    private static final Map<BlockPos, CargoPool> FALLBACK_CARGO_POOLS = new HashMap<>();
     private static WeakReference<Level> cargoLevel = new WeakReference<>(null);
 
     private PipeRunnerRenderer() {
@@ -170,7 +178,8 @@ final class PipeRunnerRenderer {
 
     /** Clears cached network cargo samples on world unload. */
     static void clearCache() {
-        CARGO_POOLS.clear();
+        NET_CARGO_POOLS.clear();
+        FALLBACK_CARGO_POOLS.clear();
         cargoLevel = new WeakReference<>(null);
     }
 
@@ -435,18 +444,12 @@ final class PipeRunnerRenderer {
 
         if (level != null && pos != null) {
             if (cargoLevel.get() != level) {
-                CARGO_POOLS.clear();
+                NET_CARGO_POOLS.clear();
+                FALLBACK_CARGO_POOLS.clear();
                 cargoLevel = new WeakReference<>(level);
             }
             long now = level.getGameTime();
-            CargoPool pool = CARGO_POOLS.get(pos);
-            if (pool == null || pool.expireTime < now || pool.expireTime - now > 40L) {
-                if (CARGO_POOLS.size() > 512) {
-                    CARGO_POOLS.clear();
-                }
-                pool = sampleCargoPool(level, pos, now);
-                CARGO_POOLS.put(pos.immutable(), pool);
-            }
+            CargoPool pool = resolveCargoPool(level, pos, now);
             netItems = pool.items;
             netFluids = pool.fluids;
         }
@@ -467,26 +470,52 @@ final class PipeRunnerRenderer {
         return fallback.get(Math.floorMod(cargoId, fallback.size()));
     }
 
-    private static CargoPool sampleCargoPool(Level level, BlockPos pos, long now) {
-        CargoPool pool = new CargoPool();
-        pool.expireTime = now + 20L;
+    private static CargoPool resolveCargoPool(Level level, BlockPos pos, long now) {
+        GolemNetwork net = null;
         try {
-            // network core broadcasts lightweight cargo samples to clients
-            GolemNetwork net = GolemNetwork.get(level, pos);
-            if (net != null && net.core() != null) {
+            net = GolemNetwork.get(level, pos);
+        } catch (Exception ignored) {
+        }
+        if (net != null && net.core() != null) {
+            CargoPool pool = NET_CARGO_POOLS.get(net);
+            if (pool == null || pool.expireTime < now || pool.expireTime - now > CARGO_TTL_TICKS * 2L) {
+                if (NET_CARGO_POOLS.size() > 64) {
+                    NET_CARGO_POOLS.clear();
+                }
+                pool = new CargoPool();
+                pool.expireTime = now + CARGO_TTL_TICKS;
                 pool.items.addAll(net.core().cargoItems());
                 pool.fluids.addAll(net.core().cargoFluids());
+                NET_CARGO_POOLS.put(net, pool);
             }
-            if (pool.items.isEmpty()) {
-                for (Direction dir : DIRS) {
-                    CONTAINER_POS.setWithOffset(pos, dir);
-                    var nbe = level.getBlockEntity(CONTAINER_POS);
-                    if (nbe instanceof Container container && container.getContainerSize() > 0) {
-                        for (int s = 0; s < container.getContainerSize(); s++) {
-                            ItemStack st = container.getItem(s);
-                            if (!st.isEmpty()) {
-                                pool.items.add(st.copyWithCount(1));
-                            }
+            if (!pool.items.isEmpty() || !pool.fluids.isEmpty()) {
+                return pool;
+            }
+        }
+        // Fallback for unconnected pipes or empty networks: throttle adjacent container probes to 100t TTL.
+        CargoPool pool = FALLBACK_CARGO_POOLS.get(pos);
+        if (pool == null || pool.expireTime < now || pool.expireTime - now > CARGO_TTL_TICKS * 2L) {
+            if (FALLBACK_CARGO_POOLS.size() > 512) {
+                FALLBACK_CARGO_POOLS.clear();
+            }
+            pool = sampleAdjacentContainers(level, pos, now);
+            FALLBACK_CARGO_POOLS.put(pos.immutable(), pool);
+        }
+        return pool;
+    }
+
+    private static CargoPool sampleAdjacentContainers(Level level, BlockPos pos, long now) {
+        CargoPool pool = new CargoPool();
+        pool.expireTime = now + CARGO_TTL_TICKS;
+        try {
+            for (Direction dir : DIRS) {
+                CONTAINER_POS.setWithOffset(pos, dir);
+                var nbe = level.getBlockEntity(CONTAINER_POS);
+                if (nbe instanceof Container container && container.getContainerSize() > 0) {
+                    for (int s = 0; s < container.getContainerSize(); s++) {
+                        ItemStack st = container.getItem(s);
+                        if (!st.isEmpty()) {
+                            pool.items.add(st.copyWithCount(1));
                         }
                     }
                 }

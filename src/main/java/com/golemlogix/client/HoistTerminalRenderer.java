@@ -3,6 +3,7 @@ package com.golemlogix.client;
 import com.golemlogix.blockentity.TerminalBlockEntity;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -67,7 +68,7 @@ public final class HoistTerminalRenderer {
     private static final Vector3f GOLEM_FWD = new Vector3f(0.30f, 0f, -0.954f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
 
-    private record Meshes(TextureAtlasSprite atlasMark,
+    private record Meshes(int atlasEpoch,
                           BerBuffers.Baked pulley,
                           BerBuffers.Baked hoistCage,
                           BerBuffers.Baked chainLink,
@@ -89,10 +90,10 @@ public final class HoistTerminalRenderer {
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
-                    mark,
+                    epoch,
                     BerBuffers.bake(HoistTerminalRenderer::bakePulley),
                     BerBuffers.bake(HoistTerminalRenderer::bakeHoistCage),
                     BerBuffers.bake(HoistTerminalRenderer::bakeChainLink),
@@ -278,7 +279,7 @@ public final class HoistTerminalRenderer {
         float leverTilt = -22f + leverPull * 34f + (active ? Mth.sin(time * 0.08f) * 2.0f : 0f);
 
         Meshes m = meshes();
-        RenderType cutout = RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS);
+        RenderType cutout = Sprites.blocksCutout();
 
         pose.pushPose();
         Quads.faceModel(pose, facing);

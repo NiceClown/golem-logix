@@ -1,6 +1,8 @@
 package com.golemlogix.client;
 
 import com.golemlogix.client.render.BerBuffers;
+import com.golemlogix.client.render.BlockQuads;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.client.render.StandaloneModels;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -62,6 +64,9 @@ public final class SnowmanPuppet {
 
     private static EntityModelSet bakedFrom;
     private static ModelPart root, headPart, upperPart, lowerPart, leftArmPart, rightArmPart;
+    private static int headMeshesEpoch = -1;
+    private static BerBuffers.Baked pumpkinMesh;
+    private static BerBuffers.Baked atlantHeadMesh;
 
     private SnowmanPuppet() {
     }
@@ -79,11 +84,25 @@ public final class SnowmanPuppet {
         }
     }
 
+    private static void ensureHeadMeshes() {
+        int epoch = Sprites.atlasEpoch();
+        if (headMeshesEpoch != epoch || pumpkinMesh == null || atlantHeadMesh == null) {
+            headMeshesEpoch = epoch;
+            var pumpkinState = Blocks.CARVED_PUMPKIN.defaultBlockState();
+            pumpkinMesh = BerBuffers.bake((vc, p) -> BlockQuads.draw(p.last(), vc, pumpkinState, 0, OverlayTexture.NO_OVERLAY));
+            atlantHeadMesh = BerBuffers.bake((vc, p) ->
+                    StandaloneModels.render(p.last(), vc, AtlantHeadRenderer.HEAD, 1f, 1f, 1f, 0, OverlayTexture.NO_OVERLAY));
+        }
+    }
+
     /** Reset the cache on resource reload. */
     public static void invalidate() {
         bakedFrom = null;
         root = null;
         headPart = upperPart = lowerPart = leftArmPart = rightArmPart = null;
+        headMeshesEpoch = -1;
+        pumpkinMesh = null;
+        atlantHeadMesh = null;
     }
 
     /**
@@ -134,14 +153,16 @@ public final class SnowmanPuppet {
             pose.mulPose(ROT_X_180);
             pose.mulPose(ROT_Y_180);
             if (head == Head.PUMPKIN) {
+                ensureHeadMeshes();
                 pose.scale(0.625f, 0.625f, 0.625f);
                 pose.translate(-0.5f, -0.5f, -0.5f);
-                BerBuffers.block(buffers, Blocks.CARVED_PUMPKIN.defaultBlockState(), pose, light);
+                pumpkinMesh.draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), light, 0);
             } else {
+                ensureHeadMeshes();
                 // the copper atlant head (6x7x6, centred at (8, 9.5, 6)), a little bigger than the snow one, in its place
                 pose.scale(1.2f, 1.2f, 1.2f);
                 pose.translate(-0.5f, -9.5f / 16f, -6f / 16f);
-                StandaloneModels.render(pose.last(), buffers.getBuffer(Sheets.cutoutBlockSheet()), AtlantHeadRenderer.HEAD, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY);
+                atlantHeadMesh.draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), light, 0);
             }
             pose.popPose();
         }

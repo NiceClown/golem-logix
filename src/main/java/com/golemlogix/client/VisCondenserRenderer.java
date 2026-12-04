@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.VisCondenserBlock;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -71,16 +73,20 @@ public class VisCondenserRenderer extends LegacyBer<VisCondenserBlockEntity> {
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked plinth, BerBuffers.Baked condenser,
+    private record Meshes(int atlasEpoch, BerBuffers.Baked plinth, BerBuffers.Baked condenser,
                           BerBuffers.Baked outerRing, BerBuffers.Baked innerRing, BerBuffers.Baked balcony) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     BerBuffers.bake(VisCondenserRenderer::bakePlinth),
                     BerBuffers.bake(VisCondenserRenderer::bakeCondenser),
                     BerBuffers.bake((vc, p) -> bakeArmillaryRing(vc, p, 4.1f, 0.72f)),
@@ -91,6 +97,16 @@ public class VisCondenserRenderer extends LegacyBer<VisCondenserBlockEntity> {
     }
 
     public VisCondenserRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(VisCondenserBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(VisCondenserBlock.FACING) || !state.hasProperty(VisCondenserBlock.SECTION)
+                || state.getValue(VisCondenserBlock.SECTION) != 0) {
+            return false;
+        }
+        return super.shouldRender(be, cameraPos);
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.JarForm;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -67,16 +69,20 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
     /** Pre-baked static parts of a single jar (invalidated automatically when the block atlas reloads). */
-    private record SingleMeshes(TextureAtlasSprite atlasMark, BerBuffers.Baked body,
+    private record SingleMeshes(int atlasEpoch, BerBuffers.Baked body,
                                 BerBuffers.Baked bracket, BerBuffers.Baked wheel) {
     }
 
     private static SingleMeshes singleMeshes;
 
+    public static void clearBaked() {
+        singleMeshes = null;
+    }
+
     private static SingleMeshes singleMeshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (singleMeshes == null || singleMeshes.atlasMark() != mark) {
-            singleMeshes = new SingleMeshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (singleMeshes == null || singleMeshes.atlasEpoch() != epoch) {
+            singleMeshes = new SingleMeshes(epoch,
                     BerBuffers.bake(CryoJarRenderer::bakeSingleBody),
                     BerBuffers.bake((vc, p) -> {
                         box(vc, p.last(), 1.1f, 9f, 2.3f, 2.1f, 20.5f, 3.3f, COPPER, WHITE, 0);
@@ -102,9 +108,36 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
         ironGolem = IronGolemParts.bake(context);
     }
 
+    /** Headless constructor for culling/bounds tests without a live renderer context. */
+    public static CryoJarRenderer createForTest() {
+        return new CryoJarRenderer();
+    }
+
+    CryoJarRenderer() {
+        ironGolem = null;
+    }
+
     @Override
     public int getViewDistance() {
         return 48;
+    }
+
+    @Override
+    public boolean shouldRender(CryoJarBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        boolean valid = state.hasProperty(CryoJarBlock.FACING) && state.hasProperty(CryoJarBlock.HALF);
+        boolean lower = valid && state.getValue(CryoJarBlock.HALF) == DoubleBlockHalf.LOWER;
+        return shouldRenderJar(valid, lower, be.form(), be.isController(), be.getBlockPos(), cameraPos, getViewDistance());
+    }
+
+    static boolean shouldRenderJar(boolean validState, boolean isLower, JarForm form, boolean isController,
+                                   BlockPos pos, Vec3 cameraPos, int viewDistance) {
+        return com.golemlogix.system.ClientRenderMath.shouldRenderCryoJar(
+                validState, isLower, form == JarForm.SINGLE, isController,
+                (pos.getX() + 0.5) - cameraPos.x,
+                (pos.getY() + 0.5) - cameraPos.y,
+                (pos.getZ() + 0.5) - cameraPos.z,
+                viewDistance);
     }
 
     @Override
@@ -115,15 +148,6 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
             case GIGA -> new AABB(p.getX() - 0.5, p.getY(), p.getZ() - 0.5, p.getX() + 2.5, p.getY() + 4.5, p.getZ() + 2.5);
             case SUPER -> new AABB(p.getX() - 0.5, p.getY(), p.getZ() - 0.5, p.getX() + 3.5, p.getY() + 8.5, p.getZ() + 3.5);
         };
-    }
-
-    /**
-     * Joined multiblocks render from their corner cell alone, so chunk-section culling of that corner must not hide the whole
-     * machine when looking up at the derrick or gimbal rings; {@link #getRenderBoundingBox} still frustum-culls it.
-     */
-    @Override
-    public boolean shouldRenderOffScreen() {
-        return true;
     }
 
     @Override
@@ -144,7 +168,7 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
         float fill = Mth.lerp(partialTick, be.fillPrev, be.fill);
         float time = ((level.getGameTime() + Math.floorMod(pos.asLong(), 61L)) % 72000L) + partialTick;
         boolean charged = be.clientSource() > 0;
-        RenderType solid = RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS);
+        RenderType solid = Sprites.blocksCutout();
 
         VertexConsumer vc = buffers.getBuffer(solid);
         boolean pipeAbove = MachineParts.jarSockets(vc, pose.last(), level, pos, light);
@@ -205,7 +229,7 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
     }
 
     private static void renderFluidAndGlass(PoseStack.Pose p, MultiBufferSource buffers, float fill, int light) {
-        VertexConsumer tv = buffers.getBuffer(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS));
+        VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
         if (fill > 0.002f) {
             float top = FLASK_BOTTOM + (FLASK_TOP - FLASK_BOTTOM) * Math.min(1f, fill);
             box(tv, p, 3.4f, FLASK_BOTTOM, 3.4f, 12.6f, top, 12.6f, CRYO, 0xE0FFFFFF, LightCoordsUtil.FULL_BRIGHT);

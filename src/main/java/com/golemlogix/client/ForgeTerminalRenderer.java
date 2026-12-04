@@ -2,6 +2,7 @@ package com.golemlogix.client;
 
 import com.golemlogix.blockentity.TerminalBlockEntity;
 import com.golemlogix.client.render.BerBuffers;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -71,7 +72,7 @@ public final class ForgeTerminalRenderer {
     private static final Vector3f SMITH_FWD = new Vector3f(0.35f, 0f, -0.937f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
 
-    private record Meshes(TextureAtlasSprite atlasMark,
+    private record Meshes(int atlasEpoch,
                           BerBuffers.Baked hammer,
                           BerBuffers.Baked driveGear,
                           BerBuffers.Baked consoleDial,
@@ -91,10 +92,10 @@ public final class ForgeTerminalRenderer {
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
-                    mark,
+                    epoch,
                     BerBuffers.bake(ForgeTerminalRenderer::bakeHammer),
                     BerBuffers.bake(ForgeTerminalRenderer::bakeDriveGear),
                     BerBuffers.bake(ForgeTerminalRenderer::bakeConsoleDial),
@@ -214,7 +215,7 @@ public final class ForgeTerminalRenderer {
         float cryoDeg = active ? (time * 1.6f) : 0f;
 
         Meshes m = meshes();
-        RenderType cutout = RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS);
+        RenderType cutout = Sprites.blocksCutout();
 
         pose.pushPose();
         Quads.faceModel(pose, facing);

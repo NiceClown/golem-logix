@@ -344,7 +344,15 @@ public final class GolemGameTestRegistry {
             new Test("occultismouijaautooutput", OccultismGameTests::occultismOuijaAutoOutput, 220, 0),
             new Test("occultismouijaunbreakingandpipesourceflow", OccultismGameTests::occultismOuijaUnbreakingAndPipeSourceFlow, 120, 0),
             new Test("occultismprometheusplacementandtiers", OccultismGameTests::occultismPrometheusPlacementAndTiers, 100, 0),
-            new Test("occultismprometheusupgradesenchantsandconfig", OccultismGameTests::occultismPrometheusUpgradesEnchantsAndConfig, 100, 0)
+            new Test("occultismprometheusupgradesenchantsandconfig", OccultismGameTests::occultismPrometheusUpgradesEnchantsAndConfig, 100, 0),
+            // Wave 2 Server TPS & Client BER Performance stress/soak tests
+            new Test("bussleepwakestorm", BusSleepWakeStormGameTest::busSleepWakeStorm, 400, 0),
+            new Test("networkchunkboundaryandisolation", NetworkChunkBoundaryAndIsolationGameTest::networkChunkBoundaryAndIsolation, 100, 0),
+            new Test("fuzzynbtfloodperf", PerfStressGameTests::fuzzyNbtFloodPerf, 100, 0),
+            new Test("autocraftbackoffsoak", PerfStressGameTests::autocraftBackoffSoak, 280, 0),
+            new Test("terminalsyncandcatalogchurn", PerfStressGameTests::terminalSyncAndCatalogChurn, 100, 0),
+            new Test("diskstoredirtyautosave", PerfStressGameTests::diskStoreDirtyAutosave, 100, 0),
+            new Test("clientbercullingandepoch", PerfStressGameTests::clientBerCullingAndEpoch, 40, 0)
     );
 
     private GolemGameTestRegistry() {
