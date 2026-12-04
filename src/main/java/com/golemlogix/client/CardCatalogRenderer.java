@@ -5,6 +5,7 @@ import com.golemlogix.blockentity.CardCatalogBlockEntity;
 import com.golemlogix.blocks.CardCatalogBlock;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.system.CatalogStructure;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -27,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.function.Consumer;
@@ -68,20 +70,24 @@ public class CardCatalogRenderer extends LegacyBer<CardCatalogBlockEntity> {
     private static final Vector3f SCRATCH_POS = new Vector3f();
     private static final Supplier<ItemStack> PUNCH_CARD = Suppliers.memoize(() -> new ItemStack(ModItems.COPPER_PUNCH_CARD.get()));
 
-    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked cabinet, BerBuffers.Baked[] drums, BerBuffers.Baked gear) {
+    private record Meshes(int atlasEpoch, BerBuffers.Baked cabinet, BerBuffers.Baked[] drums, BerBuffers.Baked gear) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             BerBuffers.Baked[] drums = new BerBuffers.Baked[DRUM_X.length];
             for (int d = 0; d < DRUM_X.length; d++) {
                 float x0 = DRUM_X[d][0] + 0.2f, x1 = DRUM_X[d][1] - 0.2f;
                 drums[d] = BerBuffers.bake((vc, pose) -> CatalogCabinetMesh.bakeDrum(vc, pose, x0, x1));
             }
-            meshes = new Meshes(mark,
+            meshes = new Meshes(epoch,
                     BerBuffers.bake(CatalogCabinetMesh::bakeCabinet),
                     drums,
                     BerBuffers.bake(CatalogCabinetMesh::bakeGear));
@@ -93,6 +99,15 @@ public class CardCatalogRenderer extends LegacyBer<CardCatalogBlockEntity> {
     }
 
     @Override
+    public boolean shouldRender(CardCatalogBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(CardCatalogBlock.FORMED) || !state.getValue(CardCatalogBlock.FORMED)) {
+            return false;
+        }
+        return super.shouldRender(be, cameraPos);
+    }
+
+    @Override
     public AABB getRenderBoundingBox(CardCatalogBlockEntity be) {
         BlockPos pos = be.getBlockPos();
         BlockState s = be.getBlockState();
@@ -100,11 +115,20 @@ public class CardCatalogRenderer extends LegacyBer<CardCatalogBlockEntity> {
             return new AABB(pos);
         }
         Direction f = s.getValue(CardCatalogBlock.FACING);
-        AABB box = new AABB(pos);
-        for (int i = 0; i < CatalogStructure.CELLS.length; i++) {
-            box = box.minmax(new AABB(CatalogStructure.cellPos(pos, f, i)));
-        }
-        return box.inflate(1.5);
+        Direction cw = f.getClockWise();
+        Direction back = f.getOpposite();
+        int dxA = Math.abs(cw.getStepX()) * 2;
+        int dzA = Math.abs(cw.getStepZ()) * 2;
+        int dxD = back.getStepX();
+        int dzD = back.getStepZ();
+        return new AABB(
+                pos.getX() - dxA + Math.min(0, dxD) - 1.5,
+                pos.getY() - 1.5,
+                pos.getZ() - dzA + Math.min(0, dzD) - 1.5,
+                pos.getX() + 1 + dxA + Math.max(0, dxD) + 1.5,
+                pos.getY() + 2.0 + 1.5,
+                pos.getZ() + 1 + dzA + Math.max(0, dzD) + 1.5
+        );
     }
 
     @Override

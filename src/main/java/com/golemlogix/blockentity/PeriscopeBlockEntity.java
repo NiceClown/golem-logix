@@ -33,6 +33,12 @@ import org.jetbrains.annotations.Nullable;
 public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     public static final int FILTER_SLOTS = 9;
     public static final int BOTH = 0, INSERT_ONLY = 1, EXTRACT_ONLY = 2;
+    /** Monotonic server counter bumped on periscope removal, priority, upgrade, or redstone-gating changes. */
+    private static long extMutationEpoch;
+
+    public static long extMutationEpoch() {
+        return extMutationEpoch;
+    }
 
     private int priority = 0;
     private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.PERISCOPE, this, this::invalidateNetwork);
@@ -61,7 +67,24 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     private void invalidateNetwork() {
         if (level != null && !level.isClientSide()) {
             storageEnabled();
-            GolemNetwork.clearCache();
+            extMutationEpoch++;
+            GolemNetwork.invalidateAt(level, worldPosition);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level == null || !level.isClientSide()) {
+            extMutationEpoch++;
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        if (level == null || !level.isClientSide()) {
+            extMutationEpoch++;
         }
     }
 
@@ -219,6 +242,9 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
         denyList = tag.getBooleanOr("DenyList", false);
         redstone.load(tag);
         lastStorageEnabled = -1;
+        if (level == null || !level.isClientSide()) {
+            extMutationEpoch++;
+        }
     }
 
     @Override

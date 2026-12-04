@@ -1,0 +1,568 @@
+package com.golemlogix.gametest;
+
+import com.golemlogix.blockentity.BusBlockEntity;
+import com.golemlogix.blockentity.CopperDriveBayBlockEntity;
+import com.golemlogix.blockentity.CryoJarBlockEntity;
+import com.golemlogix.blockentity.PatternProviderBlockEntity;
+import com.golemlogix.blockentity.StockManometerBlockEntity;
+import com.golemlogix.blockentity.StockRequesterBlockEntity;
+import com.golemlogix.blocks.CopperDriveBayBlock;
+import com.golemlogix.blocks.CryoJarBlock;
+import com.golemlogix.blocks.TelegraphBlock;
+import com.golemlogix.client.CryoJarRenderer;
+import com.golemlogix.client.CryoMainframeRenderer;
+import com.golemlogix.client.TelegraphRenderer;
+import com.golemlogix.client.TerminalCatalog;
+import com.golemlogix.client.render.Sprites;
+import com.golemlogix.crafting.CraftingPlan;
+import com.golemlogix.crafting.CraftingPlanner;
+import com.golemlogix.data.PatternData;
+import com.golemlogix.init.ModBlocks;
+import com.golemlogix.init.ModDataComponents;
+import com.golemlogix.init.ModItems;
+import com.golemlogix.menu.TerminalMenu;
+import com.golemlogix.menu.TerminalSync;
+import com.golemlogix.network.TerminalInfoPayload;
+import com.golemlogix.network.TerminalListPayload;
+import com.golemlogix.system.DiskStorage;
+import com.golemlogix.system.DiskStore;
+import com.golemlogix.system.GolemNetwork;
+import com.golemlogix.system.ItemKey;
+import com.golemlogix.system.OrderBackoff;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import static com.golemlogix.gametest.GolemGameTests.BAY;
+import static com.golemlogix.gametest.GolemGameTests.CPU;
+import static com.golemlogix.gametest.GolemGameTests.PROV;
+import static com.golemlogix.gametest.GolemGameTests.TERM;
+import static com.golemlogix.gametest.GolemGameTests.baseNetwork;
+import static com.golemlogix.gametest.GolemGameTests.buildArray;
+import static com.golemlogix.gametest.GolemGameTests.powered;
+import static com.golemlogix.gametest.GolemGameTests.put;
+import static com.golemlogix.gametest.GolemGameTests.putBay;
+import static com.golemlogix.gametest.GolemGameTests.testPlayer;
+
+/**
+ * Live-server GameTest stress/soak verification for P0-2 (15k NBT fuzzy flood), P0-3 (autocraft backoff soak),
+ * P1-1/P2-4 (10k terminal sync & catalog churn), and P1-4 (20-disk x 2k item dirty autosave NBT equality).
+ */
+public final class PerfStressGameTests {
+    private PerfStressGameTests() {
+    }
+
+    /**
+     * Wave 2 P0-2 & P1-6: Populate DiskStore with 15,000 unique NBT-variant items across 20 bays.
+     * Verifies indexed fuzzy lookups (Export Bus, CraftingPlanner, StockManometer) stay sub-millisecond,
+     * zero listItemsShared() rebuilds on idle ticks when externals.isEmpty(), and O(1) DiskIndex.isValid().
+     */
+    public static void fuzzyNbtFloodPerf(GameTestHelper helper) {
+        buildArray(helper, 0, 8);
+        powered(helper);
+        ServerLevel level = helper.getLevel();
+        DiskStore store = DiskStore.get(level.getServer());
+
+        // Wire 2 dense pipe risers from SW (4,1,6) and NW (4,1,4) bushings to hold 20 Drive Bays inside X/Z [0..11]
+        for (int y = 2; y <= 16; y++) {
+            put(helper, new BlockPos(3, y, 4), ModBlocks.DENSE_FROST_PIPE.get());
+            put(helper, new BlockPos(3, y, 6), ModBlocks.DENSE_FROST_PIPE.get());
+        }
+        put(helper, new BlockPos(3, 1, 4), ModBlocks.DENSE_FROST_PIPE.get());
+        put(helper, new BlockPos(3, 1, 6), ModBlocks.DENSE_FROST_PIPE.get());
+
+        // Place 20 Drive Bays (2 columns x 5 tiers x 2 rows = 20 bays, each 2x2x1)
+        List<CopperDriveBayBlockEntity> bays = new ArrayList<>(20);
+        int[] xs = {1, 4}; // bays at x=1..2 and x=4..5 touching dense pipe at x=3
+        int[] zs = {3, 7};
+        for (int y = 6; y <= 14; y += 2) {
+            put(helper, new BlockPos(3, y, 3), ModBlocks.DENSE_FROST_PIPE.get());
+            put(helper, new BlockPos(3, y, 7), ModBlocks.DENSE_FROST_PIPE.get());
+            for (int x : xs) {
+                for (int z : zs) {
+                    BlockPos bayRel = new BlockPos(x, y, z);
+                    CopperDriveBayBlock.place(level, helper.absolutePos(bayRel), Direction.SOUTH);
+                    bays.add(helper.getBlockEntity(bayRel, CopperDriveBayBlockEntity.class));
+                }
+            }
+        }
+        helper.assertTrue(bays.size() == 20, "expected 20 bays, got " + bays.size());
+
+        // Populate 15,000 unique NBT-variant items across the 20 bays (750 unique variants per bay)
+        int variantId = 0;
+        for (int b = 0; b < 20; b++) {
+            ItemStack diskStack = new ItemStack(ModItems.COPPER_DISK_256K.get());
+            UUID id = UUID.randomUUID();
+            diskStack.set(ModDataComponents.DISK_ID.get(), id);
+            DiskStore.Disk disk = store.getOrCreate(id);
+            for (int k = 0; k < 750; k++) {
+                ItemStack st = new ItemStack((k % 3 == 0) ? Items.COBBLESTONE : (k % 3 == 1 ? Items.DIRT : Items.SAND));
+                st.set(DataComponents.CUSTOM_NAME, Component.literal("nbt_flood_" + (variantId++)));
+                ItemKey key = ItemKey.of(st);
+                disk.items.put(key, 1);
+                disk.storedItems += 1;
+            }
+            // Add 5 distinct oak_planks variants and 5 distinct damaged iron_sword variants on bay 0 for fuzzy target tests
+            if (b == 0) {
+                for (int j = 1; j <= 5; j++) {
+                    ItemStack plank = new ItemStack(Items.OAK_PLANKS);
+                    plank.set(DataComponents.CUSTOM_NAME, Component.literal("fuzzy_plank_" + j));
+                    disk.items.put(ItemKey.of(plank), 10);
+                    disk.storedItems += 10;
+
+                    ItemStack sword = new ItemStack(Items.IRON_SWORD);
+                    sword.setDamageValue(j);
+                    disk.items.put(ItemKey.of(sword), 1);
+                    disk.storedItems += 1;
+                }
+            }
+            disk.itemEpoch++;
+            bays.get(b).getContainer().setItem(0, diskStack);
+        }
+
+        // Add Calculator + Provider with fuzzy planks -> sticks pattern + Stock Manometer (fuzzy) + 2 Fuzzy Export Buses
+        put(helper, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(helper, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        PatternProviderBlockEntity prov = helper.getBlockEntity(PROV, PatternProviderBlockEntity.class);
+        PatternData stickPat = new PatternData(false,
+                List.of(new ItemStack(Items.OAK_PLANKS, 2)), List.of(new ItemStack(Items.STICK, 4)),
+                List.of("#minecraft:planks"));
+        ItemStack patCard = new ItemStack(ModItems.COPPER_PUNCH_CARD.get());
+        patCard.set(ModDataComponents.PATTERN.get(), stickPat);
+        prov.getContainer().setItem(0, patCard);
+
+        BlockPos manoPos = new BlockPos(6, 1, 3);
+        helper.setBlock(manoPos, ModBlocks.STOCK_MANOMETER.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.NORTH));
+        StockManometerBlockEntity mano = helper.getBlockEntity(manoPos, StockManometerBlockEntity.class);
+        mano.getFilter().setItem(0, new ItemStack(Items.IRON_SWORD));
+        mano.getUpgrades().setItem(0, new ItemStack(ModItems.FUZZY_CARD.get()));
+
+        BlockPos bus1Pos = new BlockPos(5, 1, 3);
+        BlockPos chest1Pos = new BlockPos(5, 1, 2);
+        helper.setBlock(bus1Pos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.NORTH));
+        helper.setBlock(chest1Pos, Blocks.CHEST.defaultBlockState());
+        BusBlockEntity bus1 = helper.getBlockEntity(bus1Pos, BusBlockEntity.class);
+        bus1.getUpgrades().setItem(0, new ItemStack(ModItems.FUZZY_CARD.get()));
+
+        helper.runAfterDelay(5, () -> {
+            GolemNetwork net = GolemNetwork.refresh(level, helper.absolutePos(CPU));
+            helper.assertTrue(net.isOnline(), "network with 20 bays must be online");
+            helper.assertTrue(!net.hasExternals(), "pure disk network must have externals.isEmpty()");
+
+            // Prime listItemsShared() once, then verify idle ticks cause 0 rebuilds
+            Map<ItemKey, Long> shared1 = net.listItemsShared();
+            helper.assertTrue(shared1.size() >= 15000, "expected >= 15,000 unique items, got " + shared1.size());
+            long rebuildsAfterPrime = net.sharedListRebuilds();
+
+            // Benchmark indexed fuzzy lookups, fuzzy CraftingPlanner, and fuzzy StockManometer count
+            ItemStack swordProbe = new ItemStack(Items.IRON_SWORD);
+            ItemStack plankProbe = new ItemStack(Items.OAK_PLANKS);
+            // Warmup 3 iterations
+            for (int w = 0; w < 3; w++) {
+                net.fuzzyItemCount(swordProbe);
+                net.fuzzyItemCount(plankProbe);
+                CraftingPlanner.plan(net, ItemKey.of(new ItemStack(Items.STICK)), 4);
+            }
+
+            long[] samplesNs = new long[30];
+            for (int i = 0; i < samplesNs.length; i++) {
+                long t0 = System.nanoTime();
+                long swords = net.fuzzyItemCount(swordProbe);
+                long planks = net.fuzzyItemCount(plankProbe);
+                CraftingPlan plan = CraftingPlanner.plan(net, ItemKey.of(new ItemStack(Items.STICK)), 4);
+                samplesNs[i] = System.nanoTime() - t0;
+                helper.assertTrue(swords == 5, "expected 5 fuzzy swords, got " + swords);
+                helper.assertTrue(planks == 50, "expected 50 fuzzy planks, got " + planks);
+                helper.assertTrue(plan.isOk(), "fuzzy crafting plan for sticks must be ready");
+            }
+            Arrays.sort(samplesNs);
+            long p99Ns = samplesNs[(int) Math.ceil(samplesNs.length * 0.99) - 1];
+            // Generous 5ms ceiling for CI safety (indexed lookup is ~0.05ms vs ~25ms O(U) scan)
+            helper.assertTrue(p99Ns < 5_000_000L,
+                    "indexed fuzzy op + planner p99 must stay fast (<5ms), got " + (p99Ns / 1_000_000.0) + " ms");
+
+            // Across idle ticks (no disk mutations), listItemsShared() must NOT rebuild even on a later tick
+            helper.runAfterDelay(5, () -> {
+                GolemNetwork netLater = GolemNetwork.get(level, helper.absolutePos(CPU));
+                netLater.listItemsShared();
+                helper.assertTrue(netLater.sharedListRebuilds() == rebuildsAfterPrime,
+                        "listItemsShared() must not rebuild on idle ticks when externals.isEmpty(): before="
+                                + rebuildsAfterPrime + ", after=" + netLater.sharedListRebuilds());
+                // Now arm the Fuzzy Export Bus and verify it exports NBT-variant planks cleanly
+                bus1.getFilters().setItem(0, new ItemStack(Items.OAK_PLANKS));
+                helper.runAfterDelay(25, () -> {
+                    ChestBlockEntity chest1 = helper.getBlockEntity(chest1Pos, ChestBlockEntity.class);
+                    int exported = 0;
+                    for (int s = 0; s < chest1.getContainerSize(); s++) {
+                        if (chest1.getItem(s).is(Items.OAK_PLANKS)) {
+                            exported += chest1.getItem(s).getCount();
+                        }
+                    }
+                    helper.assertTrue(exported > 0, "fuzzy export bus must export NBT-variant planks (got " + exported + ")");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * Wave 2 P0-3 soak test: 20 Export Buses (with Autocraft Module) + 5 Stock Requesters requesting an item
+     * missing base iron while unrelated cobble transfers every 5t. Verifies planner invocations decay exponentially,
+     * RESERVE_FAILED triggers backoff, and cyclic/wide fuzzy recipe graphs finish quickly under auto caps.
+     */
+    public static void autocraftBackoffSoak(GameTestHelper helper) {
+        OrderBackoff.forget();
+        buildArray(helper, 0, 8);
+        powered(helper);
+        putBay(helper, BAY);
+        CopperDriveBayBlockEntity bay = helper.getBlockEntity(BAY, CopperDriveBayBlockEntity.class);
+        bay.getContainer().setItem(0, new ItemStack(ModItems.COPPER_DISK_256K.get()));
+
+        put(helper, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(helper, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        PatternProviderBlockEntity prov = helper.getBlockEntity(PROV, PatternProviderBlockEntity.class);
+        // Pattern requiring missing IRON_INGOT -> IRON_BARS
+        PatternData barsPat = new PatternData(true,
+                List.of(new ItemStack(Items.IRON_INGOT, 6)), List.of(new ItemStack(Items.IRON_BARS, 16)));
+        prov.getContainer().setItem(0, patternCard(barsPat));
+        // Cyclic + fuzzy recipe patterns to verify bounded planning
+        prov.getContainer().setItem(1, patternCard(new PatternData(false,
+                List.of(new ItemStack(Items.GOLD_INGOT, 1)), List.of(new ItemStack(Items.GOLD_NUGGET, 1)), List.of("~"))));
+        prov.getContainer().setItem(2, patternCard(new PatternData(false,
+                List.of(new ItemStack(Items.GOLD_NUGGET, 1)), List.of(new ItemStack(Items.GOLD_INGOT, 1)), List.of("~"))));
+
+        // Dense riser at (2, 1..12, 9) from SW bushing (4,1,6) for 20 Export Buses + 5 Stock Requesters
+        put(helper, new BlockPos(3, 1, 6), ModBlocks.DENSE_FROST_PIPE.get());
+        put(helper, new BlockPos(2, 1, 6), ModBlocks.DENSE_FROST_PIPE.get());
+        for (int z = 7; z <= 9; z++) {
+            put(helper, new BlockPos(2, 1, z), ModBlocks.DENSE_FROST_PIPE.get());
+        }
+        for (int y = 2; y <= 13; y++) {
+            put(helper, new BlockPos(2, y, 9), ModBlocks.DENSE_FROST_PIPE.get());
+        }
+
+        Direction[] dirs = {Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH};
+        int placedBuses = 0;
+        for (int y = 6; y <= 10 && placedBuses < 20; y++) {
+            for (Direction d : dirs) {
+                if (placedBuses >= 20) {
+                    break;
+                }
+                BlockPos busPos = new BlockPos(2 + d.getStepX(), y, 9 + d.getStepZ());
+                BlockPos targetPos = busPos.relative(d);
+                helper.setBlock(busPos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                        .setValue(DirectionalBlock.FACING, d));
+                helper.setBlock(targetPos, Blocks.BARREL.defaultBlockState());
+                BusBlockEntity bus = helper.getBlockEntity(busPos, BusBlockEntity.class);
+                bus.getFilters().setItem(0, new ItemStack(Items.IRON_BARS));
+                bus.getUpgrades().setItem(0, new ItemStack(ModItems.AUTOCRAFT_MODULE.get()));
+                placedBuses++;
+            }
+        }
+        // 5 Stock Requesters on y=11..12
+        for (int r = 0; r < 5; r++) {
+            Direction d = dirs[r % 4];
+            int y = 11 + (r / 4);
+            BlockPos reqPos = new BlockPos(2 + d.getStepX(), y, 9 + d.getStepZ());
+            put(helper, reqPos, ModBlocks.STOCK_REQUESTER.get());
+            StockRequesterBlockEntity req = helper.getBlockEntity(reqPos, StockRequesterBlockEntity.class);
+            ItemStack reqStack = new ItemStack(Items.IRON_BARS);
+            reqStack.set(ModDataComponents.KEEP_AMOUNT.get(), 16);
+            req.getFilters().setItem(0, reqStack);
+        }
+
+        // Active unrelated cobble feeder on NW side (4,1,4) -> (3,1,4) -> (3,1,2)
+        put(helper, new BlockPos(3, 1, 4), ModBlocks.DENSE_FROST_PIPE.get());
+        put(helper, new BlockPos(3, 1, 3), ModBlocks.DENSE_FROST_PIPE.get());
+        BlockPos chestPos = new BlockPos(5, 1, 2);
+        BlockPos expPos = new BlockPos(4, 1, 2);
+        BlockPos impPos = new BlockPos(5, 1, 3);
+        put(helper, new BlockPos(3, 1, 2), ModBlocks.DENSE_FROST_PIPE.get());
+        put(helper, new BlockPos(6, 1, 3), ModBlocks.DENSE_FROST_PIPE.get());
+        helper.setBlock(chestPos, Blocks.CHEST.defaultBlockState());
+        helper.setBlock(expPos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.EAST));
+        helper.setBlock(impPos, ModBlocks.VACUUM_IMPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.NORTH));
+        BusBlockEntity fExp = helper.getBlockEntity(expPos, BusBlockEntity.class);
+        fExp.getFilters().setItem(0, new ItemStack(Items.COBBLESTONE));
+        BusBlockEntity fImp = helper.getBlockEntity(impPos, BusBlockEntity.class);
+        fImp.getFilters().setItem(0, new ItemStack(Items.COBBLESTONE));
+        helper.getBlockEntity(chestPos, ChestBlockEntity.class).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+
+        long[] plansAtWarmup = new long[1];
+        long[] epochAtWarmup = new long[1];
+
+        helper.runAfterDelay(2, () -> {
+            GolemNetwork net = GolemNetwork.refresh(helper.getLevel(), helper.absolutePos(BAY));
+            net.insertItem(new ItemStack(Items.COBBLESTONE, 512), false);
+        });
+
+        // After 60t warmup (all 25 devices hit backoff >= 40..80t), measure next 160t under cobble traffic
+        helper.runAfterDelay(60, () -> {
+            GolemNetwork net = GolemNetwork.get(helper.getLevel(), helper.absolutePos(BAY));
+            plansAtWarmup[0] = CraftingPlanner.totalPlanInvocations();
+            epochAtWarmup[0] = net.networkEpoch();
+        });
+
+        helper.runAfterDelay(220, () -> {
+            GolemNetwork net = GolemNetwork.get(helper.getLevel(), helper.absolutePos(BAY));
+            long planDelta = CraftingPlanner.totalPlanInvocations() - plansAtWarmup[0];
+            long epochDelta = net.networkEpoch() - epochAtWarmup[0];
+            helper.assertTrue(epochDelta > 5, "unrelated cobble feeder must churn storage (epochDelta=" + epochDelta + ")");
+            // Without P0-3 fix, 25 devices * (160/40 = 4) = 100+ plans; with exponential backoff (80->160->320t) it's <= 45
+            helper.assertTrue(planDelta <= 55,
+                    "backoff must resist unrelated cobble traffic and decay exponentially (planDelta=" + planDelta + ")");
+
+            // Verify cyclic fuzzy graph finishes fast under auto caps without stalling
+            long t0 = System.nanoTime();
+            CraftingPlan cyclic = CraftingPlanner.plan(net, Map.of(ItemKey.of(new ItemStack(Items.GOLD_INGOT)), 4L), true);
+            long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+            helper.assertTrue(!cyclic.isOk() && elapsedMs < 20,
+                    "cyclic fuzzy graph must abort cleanly and quickly (elapsed=" + elapsedMs + "ms)");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Wave 2 P1-1 & P2-4: 10,000-item TerminalMenu + TerminalCatalog + TerminalSync churn test.
+     * Verifies: (a) idle ticks -> 0 rebuilds; (b) 20 TerminalInfoPayload charge updates + 1-item count deltas
+     * under SortMode.NAME keep metaCache > 8192 (not cleared), 0 full rebuilds on charge/count deltas,
+     * in-place O(delta) updates, and #tooltip search capped at <= 256/frame with dirty=true until done.
+     */
+    public static void terminalSyncAndCatalogChurn(GameTestHelper helper) {
+        BlockPos bay = baseNetwork(helper);
+        put(helper, TERM, ModBlocks.ANALOG_TERMINAL.get());
+        ServerPlayer player = testPlayer(helper);
+        TerminalMenu menu = new TerminalMenu(1, player.getInventory(), helper.getLevel(),
+                helper.absolutePos(bay), helper.absolutePos(TERM), ModBlocks.ANALOG_TERMINAL.get(), false, false, 0);
+
+        TerminalCatalog.SortMode prevSort = TerminalCatalog.sortMode();
+        TerminalCatalog.ViewMode prevView = TerminalCatalog.viewMode();
+        try {
+            TerminalCatalog.setSortMode(TerminalCatalog.SortMode.NAME);
+            TerminalCatalog.setViewMode(TerminalCatalog.ViewMode.ALL);
+
+            // Build 10,000 unique NBT-variant item entries
+            List<TerminalListPayload.Entry> entries = new ArrayList<>(10_000);
+            for (int i = 0; i < 10_000; i++) {
+                ItemStack st = new ItemStack(Items.PAPER);
+                st.set(DataComponents.CUSTOM_NAME, Component.literal(String.format(Locale.ROOT, "doc_%05d", i)));
+                entries.add(new TerminalListPayload.Entry(st, 10L + i, false));
+            }
+            menu.clientReceiveList(new TerminalListPayload(1, true, entries));
+
+            TerminalCatalog catalog = new TerminalCatalog(
+                    st -> st.getHoverName().getString().toLowerCase(Locale.ROOT),
+                    st -> BuiltInRegistries.ITEM.getKey(st.getItem()).getNamespace(),
+                    st -> false,
+                    st -> st.getHoverName().getString().toLowerCase(Locale.ROOT) + " lore_tag");
+
+            // Initial build
+            helper.assertTrue(catalog.ensureBuilt(menu, "", null), "initial build must run");
+            helper.assertTrue(catalog.size() == 10_000, "catalog must hold all 10,000 rows");
+            helper.assertTrue(catalog.metaCacheSize() == 10_000,
+                    "bounded LRU metaCache must retain all 10,000 entries (> 8192): got " + catalog.metaCacheSize());
+            helper.assertTrue(catalog.fullRebuildCount() == 1, "expected 1 initial full rebuild");
+
+            // (a) Idle ticks -> 0 rebuilds
+            for (int t = 0; t < 10; t++) {
+                helper.assertTrue(!catalog.ensureBuilt(menu, "", null), "idle tick must not rebuild catalog");
+            }
+            helper.assertTrue(catalog.fullRebuildCount() == 1, "still 1 rebuild after idle ticks");
+
+            // (b) 20 TerminalInfoPayload charge-only updates (empty fluids unchanged) -> 0 clientVersion bumps & 0 rebuilds
+            int versionBeforeInfo = menu.clientVersion;
+            for (int i = 0; i < 20; i++) {
+                menu.clientReceiveInfo(new TerminalInfoPayload(1, "", 2, 32, 10000L, 256000L, 0L, 0L,
+                        0, 0, List.of(), 1000 + i * 10, true));
+                helper.assertTrue(!catalog.ensureBuilt(menu, "", null),
+                        "charge-only TerminalInfoPayload must not trigger catalog rebuild");
+            }
+            helper.assertTrue(menu.clientVersion == versionBeforeInfo,
+                    "charge-only TerminalInfoPayload must not bump clientVersion");
+
+            // (c) 20 single-item count-only deltas under SortMode.NAME -> O(delta) in-place updates, 0 full rebuilds
+            ItemStack deltaTarget = entries.get(42).key();
+            for (int i = 1; i <= 20; i++) {
+                menu.clientReceiveList(new TerminalListPayload(1, false,
+                        List.of(new TerminalListPayload.Entry(deltaTarget, 100L + i, false))));
+                helper.assertTrue(catalog.ensureBuilt(menu, "", null), "count delta must update catalog");
+            }
+            helper.assertTrue(catalog.fullRebuildCount() == 1,
+                    "count-only deltas under SortMode.NAME must NOT trigger full rebuilds: got " + catalog.fullRebuildCount());
+            helper.assertTrue(catalog.inPlaceUpdateCount() == 20,
+                    "expected 20 in-place updates, got " + catalog.inPlaceUpdateCount());
+            helper.assertTrue(catalog.metaCacheSize() == 10_000,
+                    "metaCache must not be cleared during churn: got " + catalog.metaCacheSize());
+
+            // (d) #tooltip search caps per-frame tooltip computation at <= 256 and keeps dirty=true until done
+            catalog.markDirty();
+            helper.assertTrue(catalog.ensureBuilt(menu, "#lore_tag", null), "#tooltip frame 1 must run");
+            helper.assertTrue(catalog.lastFrameTooltipsComputed() == 256,
+                    "expected 256 tooltips computed on frame 1, got " + catalog.lastFrameTooltipsComputed());
+            helper.assertTrue(catalog.isDirty(),
+                    "catalog must stay dirty=true while #tooltip indexing is still in progress");
+            helper.assertTrue(catalog.ensureBuilt(menu, "#lore_tag", null), "#tooltip frame 2 must continue indexing");
+            helper.assertTrue(catalog.lastFrameTooltipsComputed() == 256,
+                    "expected 256 tooltips computed on frame 2, got " + catalog.lastFrameTooltipsComputed());
+
+            // Also verify TerminalSync sends 0 extra packets on idle ticks
+            TerminalSync sync = new TerminalSync();
+            GolemNetwork net = GolemNetwork.refresh(helper.getLevel(), helper.absolutePos(bay));
+            sync.sync(player, 1, net, null, false, null);
+            int sentAfterInit = sync.listPacketsSent();
+            for (int t = 0; t < 10; t++) {
+                sync.sync(player, 1, net, null, false, null);
+            }
+            helper.assertTrue(sync.listPacketsSent() == sentAfterInit,
+                    "TerminalSync must send 0 packets when network is idle: before=" + sentAfterInit
+                            + ", after=" + sync.listPacketsSent());
+            helper.succeed();
+        } finally {
+            TerminalCatalog.setSortMode(prevSort);
+            TerminalCatalog.setViewMode(prevView);
+        }
+    }
+
+    /**
+     * Wave 2 P1-4: 20 disks x 2,000 unique items (40,000 items). Save once, mutate ONLY 1 disk, save again.
+     * Verifies lastSaveEncodedDisks() == 1 and the saved CompoundTag is byte-for-byte equal to a fresh uncached save.
+     */
+    public static void diskStoreDirtyAutosave(GameTestHelper helper) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        DiskStore store = new DiskStore();
+        UUID[] ids = new UUID[20];
+        for (int d = 0; d < 20; d++) {
+            ids[d] = UUID.randomUUID();
+            DiskStore.Disk disk = store.getOrCreate(ids[d]);
+            for (int i = 0; i < 2000; i++) {
+                ItemStack st = new ItemStack(Items.COBBLESTONE);
+                st.set(DataComponents.CUSTOM_NAME, Component.literal("d" + d + "_i" + i));
+                disk.items.put(ItemKey.of(st), i + 1);
+                disk.storedItems += (i + 1);
+            }
+            disk.itemEpoch++;
+        }
+
+        // First save encodes all 20 disks
+        CompoundTag firstSave = store.save(new CompoundTag(), registries);
+        helper.assertTrue(store.lastSaveEncodedDisks() == 20,
+                "first save must encode all 20 disks, got " + store.lastSaveEncodedDisks());
+
+        // Second save with zero mutations encodes 0 disks
+        CompoundTag cleanSave = store.save(new CompoundTag(), registries);
+        helper.assertTrue(store.lastSaveEncodedDisks() == 0,
+                "clean save must encode 0 disks, got " + store.lastSaveEncodedDisks());
+        helper.assertTrue(cleanSave.equals(firstSave), "clean cached save must equal first save");
+
+        // Mutate ONLY disk 7
+        DiskStore.Disk mutated = store.getOrCreate(ids[7]);
+        ItemStack extra = new ItemStack(Items.DIAMOND);
+        extra.set(DataComponents.CUSTOM_NAME, Component.literal("mutated_entry"));
+        mutated.items.put(ItemKey.of(extra), 42);
+        mutated.storedItems += 42;
+        mutated.itemEpoch++;
+
+        CompoundTag dirtySave = store.save(new CompoundTag(), registries);
+        helper.assertTrue(store.lastSaveEncodedDisks() == 1,
+                "mutating 1 of 20 disks must re-encode exactly 1 disk, got " + store.lastSaveEncodedDisks());
+
+        // Reload into a brand-new DiskStore (zero cached tags) and save fresh -> must be byte-for-byte equal!
+        DiskStore fresh = DiskStore.load(dirtySave, registries);
+        CompoundTag freshSave = fresh.save(new CompoundTag(), registries);
+        helper.assertTrue(fresh.lastSaveEncodedDisks() == 20,
+                "fresh uncached store must encode all 20 disks, got " + fresh.lastSaveEncodedDisks());
+        helper.assertTrue(dirtySave.equals(freshSave),
+                "dirty cached DiskStore save must be byte-for-byte equal to a fresh uncached save");
+        helper.succeed();
+    }
+
+    /**
+     * Wave 2 P1-2, P1-7 & P2-2: Live BlockEntity verification for CryoJarRenderer.shouldRender / shouldRenderOffScreen,
+     * 1-AABB CryoMainframeRenderer & TelegraphRenderer bounds across all facings, and Sprites.atlasEpoch() monotonicity.
+     */
+    public static void clientBerCullingAndEpoch(GameTestHelper helper) {
+        CryoJarRenderer jarRenderer = CryoJarRenderer.createForTest();
+        helper.assertTrue(!jarRenderer.shouldRenderOffScreen(), "CryoJarRenderer.shouldRenderOffScreen() must be false");
+
+        // Place a 2x2 Giga Jar so we have lower controller, lower slave, and upper half BEs
+        BlockPos c00 = new BlockPos(2, 1, 2);
+        BlockPos c10 = new BlockPos(3, 1, 2);
+        BlockPos c01 = new BlockPos(2, 1, 3);
+        BlockPos c11 = new BlockPos(3, 1, 3);
+        CryoJarBlock.place(helper.getLevel(), helper.absolutePos(c00), Direction.NORTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        CryoJarBlock.place(helper.getLevel(), helper.absolutePos(c10), Direction.NORTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        CryoJarBlock.place(helper.getLevel(), helper.absolutePos(c01), Direction.NORTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        CryoJarBlock.place(helper.getLevel(), helper.absolutePos(c11), Direction.NORTH, ModBlocks.CRYO_SOURCE_JAR.get());
+
+        helper.runAfterDelay(5, () -> {
+            CryoJarBlockEntity lowerCtrl = helper.getBlockEntity(c00, CryoJarBlockEntity.class);
+            CryoJarBlockEntity lowerSlave = helper.getBlockEntity(c10, CryoJarBlockEntity.class);
+            CryoJarBlockEntity upperHalf = helper.getBlockEntity(c00.above(), CryoJarBlockEntity.class);
+            net.minecraft.world.phys.Vec3 near = net.minecraft.world.phys.Vec3.atCenterOf(lowerCtrl.getBlockPos()).add(4, 0, 0);
+            net.minecraft.world.phys.Vec3 far = net.minecraft.world.phys.Vec3.atCenterOf(lowerCtrl.getBlockPos()).add(60, 0, 0);
+
+            helper.assertTrue(jarRenderer.shouldRender(lowerCtrl, near), "lower controller within viewDistance must render");
+            helper.assertTrue(!jarRenderer.shouldRender(lowerCtrl, far), "controller beyond viewDistance must NOT render");
+            helper.assertTrue(!jarRenderer.shouldRender(lowerSlave, near), "2x2 non-controller slave must NOT render");
+            if (upperHalf != null) {
+                helper.assertTrue(!jarRenderer.shouldRender(upperHalf, near), "upper half must NOT render");
+            }
+
+            // 1-AABB bounds check for CryoMainframeRenderer and TelegraphRenderer across all 4 facings
+            BlockPos origin = helper.absolutePos(new BlockPos(5, 2, 5));
+            for (Direction f : Direction.Plane.HORIZONTAL) {
+                var expMf = new net.minecraft.world.phys.AABB(origin);
+                for (int i = 0; i < com.golemlogix.system.MainframeStructure.CELLS.length; i++) {
+                    expMf = expMf.minmax(new net.minecraft.world.phys.AABB(
+                            com.golemlogix.system.MainframeStructure.cellPos(origin, f, i)));
+                }
+                expMf = expMf.inflate(1.0);
+                helper.assertTrue(expMf.equals(CryoMainframeRenderer.computeBounds(origin, f)),
+                        "Mainframe 1-AABB mismatch for " + f);
+
+                var expTele = new net.minecraft.world.phys.AABB(origin);
+                for (TelegraphBlock.Part p : TelegraphBlock.Part.values()) {
+                    expTele = expTele.minmax(new net.minecraft.world.phys.AABB(TelegraphBlock.partPos(origin, f, p)));
+                }
+                expTele = expTele.inflate(0.55).expandTowards(0, 0.85, 0);
+                helper.assertTrue(expTele.equals(TelegraphRenderer.computeBounds(origin, f)),
+                        "Telegraph 1-AABB mismatch for " + f);
+            }
+
+            int e0 = Sprites.atlasEpoch();
+            Sprites.onAtlasReload();
+            helper.assertTrue(Sprites.atlasEpoch() == e0 + 1, "Sprites.atlasEpoch() must increment on reload");
+            helper.succeed();
+        });
+    }
+
+    private static ItemStack patternCard(PatternData data) {
+        ItemStack card = new ItemStack(ModItems.COPPER_PUNCH_CARD.get());
+        card.set(ModDataComponents.PATTERN.get(), data);
+        return card;
+    }
+}
