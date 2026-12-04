@@ -3,11 +3,13 @@ package com.golemlogix.client;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.menu.DistillationTowerMenu;
 import com.google.common.base.Suppliers;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -44,30 +46,41 @@ public class DistillationTowerScreen extends GolemScreen<DistillationTowerMenu> 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         super.renderLabels(g, mouseX, mouseY);
-        int x = 38, y = 20;
-        g.drawString(font, Component.translatable("gui.golem_logix.tower.blood", menu.blood(), menu.capacity()), x, y, GolemGui.PARCHMENT, false);
-        g.drawString(font, Component.translatable("gui.golem_logix.tower.rate", menu.rate()), x, y + 12, GolemGui.PARCHMENT, false);
+        int x = 38, y = 20, maxW = 128;
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.tower.blood", menu.blood(), menu.capacity()), x, y, maxW, GolemGui.PARCHMENT);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.tower.rate", menu.rate()), x, y + 12, maxW, GolemGui.PARCHMENT);
         String source = String.format(Locale.ROOT, menu.sourcePerSecond() == Math.rint(menu.sourcePerSecond()) ? "%.0f" : "%.1f",
                 menu.sourcePerSecond());
-        g.drawString(font, Component.translatable("gui.golem_logix.tower.source", source), x, y + 22, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.tower.source", source), x, y + 22, maxW, GolemGui.CYAN);
         // the co-processors: a small icon with their number
         g.pose().pushPose();
         g.pose().translate(x, y + 33, 0);
         g.pose().scale(0.625f, 0.625f, 1f);
         g.renderItem(COPROCESSOR.get(), 0, 0);
         g.pose().popPose();
-        g.drawString(font, Component.translatable("gui.golem_logix.tower.coprocessors", menu.coprocessors(), com.golemlogix.upgrade.UpgradeSpec.DISTILLATION.maxSpeed()), x + 12, y + 34,
-                0xFFA89880, false);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.tower.coprocessors", menu.coprocessors(), com.golemlogix.upgrade.UpgradeSpec.DISTILLATION.maxSpeed()), x + 12, y + 34,
+                maxW - 12, GolemGui.PARCHMENT_DIM);
         int status = menu.status();
         int color = status == 1 ? GolemGui.GREEN : status == 2 ? GolemGui.COPPER : GolemGui.RED;
-        g.drawString(font, Component.translatable("gui.golem_logix.tower.status." + status), x, y + 46, color, false);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.tower.status." + status), x, y + 46, maxW, color);
     }
 
     @Override
     protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
         super.renderTooltip(g, mouseX, mouseY);
         if (mouseX >= leftPos + 8 && mouseX < leftPos + 30 && mouseY >= topPos + 16 && mouseY < topPos + 78) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.tower.tank_tip"), mouseX, mouseY);
+            g.renderComponentTooltip(font, List.of(
+                    Component.translatable("gui.golem_logix.tower.blood", menu.blood(), menu.capacity()).withStyle(ChatFormatting.RED),
+                    Component.translatable("gui.golem_logix.tower.tank_tip").withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+            return;
+        }
+        if (mouseX >= leftPos + 34 && mouseX < leftPos + 169 && mouseY >= topPos + 62 && mouseY < topPos + 78) {
+            int status = menu.status();
+            Component tip = status == 2
+                    ? Component.translatable("gui.golem_logix.tower.status.2.tip")
+                    : Component.translatable("gui.golem_logix.tower.status." + status);
+            g.renderTooltip(font, tip, mouseX, mouseY);
         }
     }
 }

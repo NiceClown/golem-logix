@@ -88,7 +88,17 @@ public class ConcentratorScreen extends ScrollSearchScreen<ConcentratorMenu> {
             }
         }
         if (rows.isEmpty()) {
-            g.drawCenteredString(font, search.getValue().isBlank() ? LABEL_EMPTY : LABEL_NOT_FOUND, gx + 81, gy + 50, 0xFF8A7A60);
+            int insetX = leftPos + ConcentratorMenu.ICON_X - 3;
+            int insetW = gx - leftPos - ConcentratorMenu.ICON_X + 9 * 18 + 6;
+            int insetH = ConcentratorMenu.ROWS * 18 + 4;
+            Component msg = search.getValue().isBlank() ? LABEL_EMPTY : LABEL_NOT_FOUND;
+            var lines = font.split(msg, Math.max(40, insetW - 16));
+            int totalH = lines.size() * 9;
+            int startY = gy - 3 + (insetH - totalH) / 2;
+            for (int i = 0; i < lines.size(); i++) {
+                var line = lines.get(i);
+                g.drawString(font, line, insetX + (insetW - font.width(line)) / 2, startY + i * 9, GolemGui.PARCHMENT_DIM, false);
+            }
         }
     }
 

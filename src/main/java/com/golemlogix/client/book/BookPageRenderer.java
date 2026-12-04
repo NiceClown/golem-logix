@@ -48,10 +48,15 @@ final class BookPageRenderer {
     private static final Component PREV_TIP = Component.translatable("gui.golem_logix.book.prev");
     private static final Component NEXT_TIP = Component.translatable("gui.golem_logix.book.next");
     private static final Component MAP_TIP = Component.translatable("gui.golem_logix.book.map");
+    private static final Component BACK_TIP = Component.translatable("gui.golem_logix.book.back");
     private static final Component HAVE_ALL = Component.translatable("gui.golem_logix.book.have_all");
     private static final Component HAVE_NOT_ALL = Component.translatable("gui.golem_logix.book.have_not_all");
     private static final Component GHOST_HIDE = Component.translatable("gui.golem_logix.book.ghost_hide");
     private static final Component GHOST_SHOW = Component.translatable("gui.golem_logix.book.ghost_show");
+
+    private enum NavIcon {
+        PREV, NEXT, MAP, BACK
+    }
 
     private record Clickable(int x, int y, int w, int h, Runnable action) {
     }
@@ -78,7 +83,7 @@ final class BookPageRenderer {
     }
 
     void drawArticle(GuiGraphics g, Font font, List<BookLayout.View> views, int spread, int spreads,
-                     int mx, int my, Runnable closeBook, Consumer<String> openUrl,
+                     boolean hasBack, int mx, int my, Runnable closeBook, Consumer<String> openUrl,
                      Consumer<String> openEntry, UnaryOperator<String> entryTitle) {
         clickables.clear();
         // spine and pages
@@ -100,13 +105,17 @@ final class BookPageRenderer {
             drawView(g, font, views.get(li + 1), RIGHT_PAGE_X, PAGES_Y, mx, my, li + 2, closeBook, openUrl, openEntry, entryTitle);
         }
 
-        // navigation
-        navButton(g, font, mx, my, LEFT_PAGE_X, "◀", spread > 0, PREV_TIP);
-        navButton(g, font, mx, my, RIGHT_PAGE_X + PAGE_W - 40, "▶", spread < spreads - 1, NEXT_TIP);
-        navButton(g, font, mx, my, W / 2 - 20, "☰", true, MAP_TIP);
+        // pixel-drawn navigation buttons
+        navButton(g, mx, my, LEFT_PAGE_X, 40, NavIcon.PREV, spread > 0, PREV_TIP);
+        if (hasBack) {
+            navButton(g, mx, my, LEFT_PAGE_X + 46, 28, NavIcon.BACK, true, BACK_TIP);
+        }
+        navButton(g, mx, my, RIGHT_PAGE_X + PAGE_W - 40, 40, NavIcon.NEXT, spread < spreads - 1, NEXT_TIP);
+        navButton(g, mx, my, W / 2 - 20, 40, NavIcon.MAP, true, MAP_TIP);
     }
 
-    boolean clickArticle(double bx, double by, int spread, int spreads, IntConsumer setSpread, Runnable closeEntry) {
+    boolean clickArticle(double bx, double by, int spread, int spreads, boolean hasBack,
+                         IntConsumer setSpread, Runnable goBack, Runnable closeEntry) {
         for (Clickable c : clickables) {
             if (bx >= c.x() && bx < c.x() + c.w() && by >= c.y() && by < c.y() + c.h()) {
                 c.action().run();
@@ -117,6 +126,10 @@ final class BookPageRenderer {
         if (by >= ny && by < ny + 14) {
             if (bx >= LEFT_PAGE_X && bx < LEFT_PAGE_X + 40 && spread > 0) {
                 setSpread.accept(spread - 1);
+                return true;
+            }
+            if (hasBack && bx >= LEFT_PAGE_X + 46 && bx < LEFT_PAGE_X + 74) {
+                goBack.run();
                 return true;
             }
             if (bx >= RIGHT_PAGE_X + PAGE_W - 40 && bx < RIGHT_PAGE_X + PAGE_W && spread < spreads - 1) {
@@ -135,13 +148,43 @@ final class BookPageRenderer {
         return PAGES_Y + PAGE_H + 6;
     }
 
-    private void navButton(GuiGraphics g, Font font, int mx, int my, int x, String label, boolean enabled, Component tip) {
-        int w = 40, h = 14, y = navY();
+    private void navButton(GuiGraphics g, int mx, int my, int x, int w, NavIcon icon, boolean enabled, Component tip) {
+        int h = 14, y = navY();
         boolean hover = enabled && mx >= x && mx < x + w && my >= y && my < y + h;
         g.fill(x, y, x + w, y + h, 0xFF1A0F08);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, !enabled ? 0xFF2C1D12 : hover ? GolemGui.BRASS_L : GolemGui.BRASS);
-        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, !enabled ? 0xFF33241A : 0xFF3A2314);
-        g.drawCenteredString(font, label, x + w / 2, y + 3, !enabled ? 0xFF6A5640 : hover ? 0xFFFFE9A8 : GolemGui.PARCHMENT);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, !enabled ? GolemGui.BRASS_DARK : hover ? GolemGui.BRASS_L : GolemGui.BRASS);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, !enabled ? GolemGui.WOOD_DISABLED : hover ? GolemGui.WOOD_LIGHT : 0xFF3A2314);
+        int col = !enabled ? 0xFF6A5640 : hover ? 0xFFFFE9A8 : GolemGui.PARCHMENT;
+        int cx = x + w / 2;
+        int cy = y + h / 2;
+        switch (icon) {
+            case PREV -> {
+                for (int i = 0; i < 4; i++) {
+                    g.fill(cx - 3 + i, cy - i, cx - 2 + i, cy + i + 1, col);
+                }
+                g.fill(cx + 1, cy - 1, cx + 4, cy + 2, col);
+            }
+            case NEXT -> {
+                g.fill(cx - 4, cy - 1, cx - 1, cy + 2, col);
+                for (int i = 0; i < 4; i++) {
+                    g.fill(cx + 3 - i, cy - i, cx + 4 - i, cy + i + 1, col);
+                }
+            }
+            case MAP -> {
+                g.fill(cx - 5, cy - 3, cx + 5, cy - 2, col);
+                g.fill(cx - 5, cy, cx + 5, cy + 1, col);
+                g.fill(cx - 5, cy + 3, cx + 5, cy + 4, col);
+            }
+            case BACK -> {
+                // Curved return arrow (points left with a small vertical stem on the right)
+                for (int i = 0; i < 3; i++) {
+                    g.fill(cx - 4 + i, cy - 1 - i, cx - 3 + i, cy + i, col);
+                }
+                g.fill(cx - 1, cy - 2, cx + 4, cy, col);
+                g.fill(cx + 2, cy, cx + 4, cy + 3, col);
+                g.fill(cx - 2, cy + 2, cx + 4, cy + 3, col);
+            }
+        }
         if (hover) {
             hoverText = tip;
         }
@@ -397,8 +440,7 @@ final class BookPageRenderer {
                     default -> center ? bpCore : bpCasing;
                 };
                 int sx = gx + c * cell + 3, sy = gy + r * cell + 3;
-                g.fill(sx - 3, sy - 3, sx + cell - 3, sy + cell - 3, 0xFF2A1A0E);
-                g.fill(sx - 2, sy - 2, sx + cell - 4, sy + cell - 4, 0xFF16222B);
+                GolemGui.inset(g, sx - 3, sy - 3, cell - 2, cell - 2);
                 g.renderItem(s, sx, sy);
                 if (mx >= sx && mx < sx + 16 && my >= sy && my < sy + 16) {
                     hoverStack = s;
@@ -493,8 +535,7 @@ final class BookPageRenderer {
             boolean ok = have >= row.need();
             all &= ok;
             String counts = have + "/" + row.need();
-            g.fill(x + 6, yy, x + 24, yy + 18, 0xFF2A1A0E);
-            g.fill(x + 7, yy + 1, x + 23, yy + 17, 0xFF16222B);
+            GolemGui.slot(g, x + 6, yy);
             g.renderItem(row.icon(), x + 7, yy + 1);
             g.drawString(font, font.plainSubstrByWidth(row.name(), PAGE_W - 28 - 24 - font.width(counts) - 4),
                     x + 28, yy + 5, INK, false);
@@ -506,8 +547,7 @@ final class BookPageRenderer {
             yy += 20;
         }
         if (cl.optionalIcon() != null) {
-            g.fill(x + 6, yy, x + 24, yy + 18, 0xFF2A1A0E);
-            g.fill(x + 7, yy + 1, x + 23, yy + 17, 0xFF16222B);
+            GolemGui.slot(g, x + 6, yy);
             g.renderItem(cl.optionalIcon(), x + 7, yy + 1);
             String counts = Integer.toString(inventoryCounts.getOrDefault(cl.optionalIcon().getItem(), 0));
             g.drawString(font, font.plainSubstrByWidth(cl.optionalName(), PAGE_W - 28 - 24 - font.width(counts) - 4),
@@ -520,7 +560,7 @@ final class BookPageRenderer {
         }
         // total
         drawCheck(g, x + 8, yy + 4, all);
-        g.drawString(font, all ? HAVE_ALL : HAVE_NOT_ALL, x + 24, yy + 5, all ? 0xFF2E7D32 : 0xFF9B2C2C, false);
+        GolemGui.drawFitted(g, font, all ? HAVE_ALL : HAVE_NOT_ALL, x + 24, yy + 5, PAGE_W - 30, all ? 0xFF2E7D32 : 0xFF9B2C2C, false);
         yy += 18;
         // ghost button
         AtlasBlueprint.Variant var = cl.variant();
@@ -530,7 +570,7 @@ final class BookPageRenderer {
         g.fill(bx, yy, bx + bw, yy + bh, 0xFF1A0F08);
         g.fill(bx + 1, yy + 1, bx + bw - 1, yy + bh - 1, hover ? GolemGui.CYAN : GolemGui.BRASS);
         g.fill(bx + 2, yy + 2, bx + bw - 2, yy + bh - 2, showing ? 0xFF1B4A48 : 0xFF3A2314);
-        g.drawCenteredString(font, showing ? GHOST_HIDE : GHOST_SHOW, bx + bw / 2, yy + 4, hover ? 0xFFFFE9A8 : GolemGui.PARCHMENT);
+        GolemGui.drawFittedCentered(g, font, showing ? GHOST_HIDE : GHOST_SHOW, bx + bw / 2, yy + 4, bw - 8, hover ? 0xFFFFE9A8 : GolemGui.PARCHMENT, false);
         clickables.add(new Clickable(bx, yy, bw, bh, () -> {
             if (showing) {
                 GhostProjection.clear();
@@ -584,7 +624,7 @@ final class BookPageRenderer {
             g.fill(bx, yy, bx + bw, yy + bh, 0xFF1A0F08);
             g.fill(bx + 1, yy + 1, bx + bw - 1, yy + bh - 1, hover ? GolemGui.CYAN : GolemGui.BRASS);
             g.fill(bx + 2, yy + 2, bx + bw - 2, yy + bh - 2, hover ? 0xFF1B4A48 : 0xFF3A2314);
-            g.drawCenteredString(font, btn.label(), bx + bw / 2, yy + 5, hover ? 0xFFFFE9A8 : GolemGui.PARCHMENT);
+            GolemGui.drawFittedCentered(g, font, btn.label(), bx + bw / 2, yy + 5, bw - 8, hover ? 0xFFFFE9A8 : GolemGui.PARCHMENT, false);
             if (hover) {
                 hoverText = Component.literal(btn.url()).withStyle(ChatFormatting.AQUA);
             }
