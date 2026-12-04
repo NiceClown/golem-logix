@@ -69,17 +69,7 @@ abstract class ScrollSearchScreen<T extends AbstractContainerMenu> extends Golem
         int sx = leftPos + scrollBarX();
         int gy = topPos + gridY();
         int h = visibleRows() * 18;
-        GolemGui.inset(g, sx - 1, gy - 1, 8, h + 2);
-        int max = maxRow();
-        if (max > 0) {
-            int handle = Math.max(12, h * visibleRows() / Math.max(1, totalRows()));
-            int hy = gy + (h - handle) * Math.min(displayRow, max) / max;
-            g.fill(sx, hy, sx + 6, hy + handle, GolemGui.BRASS);
-            g.fill(sx, hy, sx + 6, hy + 1, GolemGui.BRASS_L);
-            g.fill(sx, hy + handle - 1, sx + 6, hy + handle, GolemGui.BRASS_DARK);
-        } else {
-            g.fill(sx, gy, sx + 6, gy + h, GolemGui.BRASS_DARK);
-        }
+        GolemGui.scrollbar(g, sx - 1, gy - 1, 8, h + 2, displayRow, maxRow(), visibleRows(), totalRows());
     }
 
     @Override

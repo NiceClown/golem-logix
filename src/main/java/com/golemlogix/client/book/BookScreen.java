@@ -16,7 +16,9 @@ import org.lwjgl.glfw.GLFW;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -40,11 +42,15 @@ public class BookScreen extends Screen {
     /** Last place opened in the book (section, entry, spread): persists across reopenings and restarts. */
     private static String[] lastState = null;
 
+    private record HistoryItem(BookModel.Entry entry, int spread) {
+    }
+
     private final BookModel book = BookModel.get();
     private final BookMapView mapView = new BookMapView(book);
     private final BookPageRenderer pageRenderer = new BookPageRenderer();
     private final Set<String> visited = new HashSet<>();
     private final List<Integer> visibleTabs = new ArrayList<>();
+    private final Deque<HistoryItem> history = new ArrayDeque<>();
 
     private int categoryIndex = 0;
     private BookModel.Entry openEntry = null;
@@ -184,7 +190,10 @@ public class BookScreen extends Screen {
         ox = Math.round((width - W * k) / 2f + 14f * k);
         oy = Math.round((height - H * k) / 2f);
         String oldSearch = search != null ? search.getValue() : "";
-        search = new EditBox(font, Math.round(ox + (W - 126) * k), Math.round(oy + 9 * k), Math.round(106 * k), 12,
+        int searchX = Math.round(ox + (W - 126) * k);
+        int searchCenterY = Math.round(oy + 14 * k);
+        int searchW = Math.max(48, Math.round(106 * k));
+        search = new EditBox(font, searchX, searchCenterY - 4, searchW, 10,
                 Component.translatable("gui.golem_logix.search"));
         search.setBordered(false);
         search.setMaxLength(40);
@@ -213,6 +222,15 @@ public class BookScreen extends Screen {
     }
 
     private void open(BookModel.Entry entry) {
+        open(entry, false);
+    }
+
+    private void open(BookModel.Entry entry, boolean pushHistory) {
+        if (pushHistory && openEntry != null && openEntry != entry) {
+            history.push(new HistoryItem(openEntry, spread));
+        } else if (!pushHistory) {
+            history.clear();
+        }
         categoryIndex = book.categories.indexOf(entry.category);
         openEntry = entry;
         views = BookLayout.buildViews(font, entry);
@@ -225,7 +243,21 @@ public class BookScreen extends Screen {
         syncSearchVisibility();
     }
 
+    private void goBack() {
+        if (!history.isEmpty()) {
+            HistoryItem prev = history.pop();
+            categoryIndex = book.categories.indexOf(prev.entry().category);
+            openEntry = prev.entry();
+            views = BookLayout.buildViews(font, prev.entry());
+            spread = Mth.clamp(prev.spread(), 0, spreads() - 1);
+            syncSearchVisibility();
+            return;
+        }
+        closeEntry();
+    }
+
     private void closeEntry() {
+        history.clear();
         openEntry = null;
         views = new ArrayList<>();
         mapView.invalidateSearch();
@@ -248,7 +280,7 @@ public class BookScreen extends Screen {
         }
         BookModel.Entry e = book.byId.get(target);
         if (e != null && e.visible()) {
-            open(e);
+            open(e, true);
         }
     }
 
@@ -283,13 +315,19 @@ public class BookScreen extends Screen {
         if (openEntry == null) {
             mapView.drawMap(g, font, book, category(), categoryIndex, visited, searchQuery(), (int) bx, (int) by, partial);
         } else {
-            pageRenderer.drawArticle(g, font, views, spread, spreads(), (int) bx, (int) by, this::onClose,
+            pageRenderer.drawArticle(g, font, views, spread, spreads(), !history.isEmpty(), (int) bx, (int) by, this::onClose,
                     this::openExternalLink, this::openInlineTarget, this::inlineTargetTitle);
         }
         drawCorners(g);
         g.pose().popMatrix();
 
         if (openEntry == null && search != null) {
+            int fx = search.getX() - 4;
+            int fy = search.getY() - 3;
+            int fw = search.getWidth() + 8;
+            int fh = Math.max(15, Math.round(16 * k));
+            g.fill(fx, fy, fx + fw, fy + fh, 0xFF1A0F08);
+            g.fill(fx + 1, fy + 1, fx + fw - 1, fy + fh - 1, 0xFF0B1620);
             search.extractRenderState(g, mouseX, mouseY, partial);
         }
         ItemStack hoverStack = pageRenderer.hoverStack();
@@ -402,7 +440,8 @@ public class BookScreen extends Screen {
             }
         }
         if (openEntry != null) {
-            return (button == 0 && pageRenderer.clickArticle(bx, by, spread, spreads(), s -> spread = s, this::closeEntry))
+            return (button == 0 && pageRenderer.clickArticle(bx, by, spread, spreads(), !history.isEmpty(),
+                    s -> spread = s, this::goBack, this::closeEntry))
                     || super.mouseClicked(event, doubleClick);
         }
 
@@ -410,6 +449,9 @@ public class BookScreen extends Screen {
             return true;
         }
         if (button == 0 && mapView.clickNoMagicBanner(book, bx, by, this::open)) {
+            return true;
+        }
+        if (button == 0 && mapView.clickZoomReset(book, categoryIndex, bx, by)) {
             return true;
         }
 
@@ -473,7 +515,7 @@ public class BookScreen extends Screen {
         int key = event.key();
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             if (openEntry != null) {
-                closeEntry();
+                goBack();
                 return true;
             }
             if (search != null && search.isFocused() && !search.getValue().isEmpty()) {
@@ -492,7 +534,7 @@ public class BookScreen extends Screen {
                 return true;
             }
             if (key == GLFW.GLFW_KEY_BACKSPACE) {
-                closeEntry();
+                goBack();
                 return true;
             }
             return super.keyPressed(event);

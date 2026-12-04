@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 public class CryoMixerScreen extends GolemScreen<CryoMixerMenu> {
     private static final int WATER = 0xFF2A62B4, WATER_LIGHT = 0xFF62A0E6, CRYO = 0xFF38C8D6, CRYO_LIGHT = 0xFFB8F4FA;
     private static final int TANK_Y = 18, TANK_H = 58;
+    public static final int ARROW_X = 137, ARROW_Y = CryoMixerMenu.OUT_Y + 3, ARROW_W = 11, ARROW_H = 10;
     private static final Supplier<ItemStack> COPROCESSOR = Suppliers.memoize(() -> new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get()));
     private static final Supplier<ItemStack> ICON_HOPPER = Suppliers.memoize(() -> new ItemStack(Items.HOPPER));
     private static final Supplier<ItemStack> ICON_CHEST = Suppliers.memoize(() -> new ItemStack(Items.CHEST));
@@ -66,13 +67,9 @@ public class CryoMixerScreen extends GolemScreen<CryoMixerMenu> {
         flask(g, leftPos + 10, menu.water(), CryoMixerBlockEntity.WATER_TANK, WATER, WATER_LIGHT);
         flask(g, leftPos + 30, menu.cryo(), CryoMixerBlockEntity.CRYO_TANK, CRYO, CRYO_LIGHT);
         GolemGui.inset(g, leftPos + 50, topPos + 16, 119, 44);
-        // progress into the tray: a bar that fills while the block freezes
-        int x = leftPos + 139, y = topPos + CryoMixerMenu.OUT_Y + 7, w = 9;
-        g.fill(x, y, x + w, y + 3, 0xFF2A2018);
-        int done = (int) Math.round(w * Math.min(1.0, menu.progress() / (double) menu.ticksPerBlock()));
-        if (done > 0) {
-            g.fill(x, y, x + done, y + 3, GolemGui.CYAN);
-        }
+        // progress arrow into the tray (also a JEI recipe click area)
+        double frac = Math.clamp(menu.progress() / (double) Math.max(1, menu.ticksPerBlock()), 0.0, 1.0);
+        GolemGui.craftingArrow(g, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_W, ARROW_H, frac);
     }
 
     @Override
@@ -80,37 +77,22 @@ public class CryoMixerScreen extends GolemScreen<CryoMixerMenu> {
         super.extractLabels(g, mouseX, mouseY);
         int x = 54, y = 19, right = 167;
         CryoMixerBlockEntity.Mode mode = menu.mode();
-        fitted(g, Component.translatable("gui.golem_logix.mixer.makes", Component.translatable(
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.mixer.makes", Component.translatable(
                 mode == CryoMixerBlockEntity.Mode.SNOW ? Items.SNOW_BLOCK.getDescriptionId() : Items.ICE.getDescriptionId())),
                 x, y, right - x, GolemGui.PARCHMENT);
         String seconds = String.format(Locale.ROOT, "%.1f", menu.ticksPerBlock() / 20f);
-        fitted(g, Component.translatable("gui.golem_logix.mixer.pace", seconds, mode.water(), mode.cryo()), x, y + 10, right - x,
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.mixer.pace", seconds, mode.water(), mode.cryo()), x, y + 10, right - x,
                 GolemGui.CYAN);
         g.pose().pushMatrix();
         g.pose().translate(x, y + 20);
         g.pose().scale(0.625f, 0.625f);
         g.item(COPROCESSOR.get(), 0, 0);
         g.pose().popMatrix();
-        fitted(g, Component.translatable("gui.golem_logix.tower.coprocessors", menu.coprocessors(), com.golemlogix.upgrade.UpgradeSpec.MIXER.maxSpeed()), x + 12, y + 21, right - x - 12, 0xFFA89880);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.tower.coprocessors", menu.coprocessors(), com.golemlogix.upgrade.UpgradeSpec.MIXER.maxSpeed()), x + 12, y + 21, right - x - 12, GolemGui.PARCHMENT_DIM);
         int status = menu.status();
         int color = status == CryoMixerBlockEntity.WORKING ? GolemGui.GREEN
                 : status == CryoMixerBlockEntity.TRAY_FULL || status == CryoMixerBlockEntity.PAUSED ? GolemGui.COPPER : GolemGui.RED;
-        fitted(g, Component.translatable("gui.golem_logix.mixer.status." + status), x, y + 31, right - x, color);
-    }
-
-    /** A line of the inset, squeezed to its width when it is too long (the ice pace, longer translations). */
-    private void fitted(GuiGraphicsExtractor g, Component text, int x, int y, int maxWidth, int color) {
-        int w = font.width(text);
-        if (w <= maxWidth) {
-            g.text(font, text, x, y, color, false);
-            return;
-        }
-        float s = maxWidth / (float) w;
-        g.pose().pushMatrix();
-        g.pose().translate(x, y + (1 - s) * 4);
-        g.pose().scale(s, s);
-        g.text(font, text, 0, 0, color, false);
-        g.pose().popMatrix();
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.mixer.status." + status), x, y + 31, right - x, color);
     }
 
     @Override

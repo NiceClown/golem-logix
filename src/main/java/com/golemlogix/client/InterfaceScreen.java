@@ -148,7 +148,7 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
         for (int i = 0; i < InterfaceBlockEntity.SLOTS; i++) {
             if (hasGear(i)) {
                 box(g, gearX(i), ty, gearHover == i);
-                gear(g, gearX(i) + 1, ty + 1, gearHover == i ? GolemGui.CYAN : 0xFFD8DEE6);
+                gear(g, gearX(i) + 1, ty + 1, gearHover == i ? GolemGui.CYAN : GolemGui.PARCHMENT);
             }
             if (hasToggle(i)) {
                 drawModeToggle(g, toggleX(i), ty, toggleHover == i, !menu.itemMode(i));
@@ -166,9 +166,9 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
             g.fill(x + 2, ty + 6, x + 6, ty + 7, 0xFF2A68C8);
             g.fill(x + 2, ty + 4, x + 3, ty + 6, 0xFFCFE4FF);
         } else {
-            // item: the dark square of a slot
-            g.fill(x + 1, ty + 1, x + 7, ty + 7, 0xFF16222B);
-            g.fill(x + 2, ty + 2, x + 6, ty + 6, 0xFF9AA4B4);
+            // item: the warm walnut square of a slot
+            g.fill(x + 1, ty + 1, x + 7, ty + 7, GolemGui.SLOT_BG);
+            g.fill(x + 2, ty + 2, x + 6, ty + 6, GolemGui.PARCHMENT);
         }
     }
 
@@ -203,7 +203,7 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
                 g.item(icon.getCount() == 1 ? icon : icon.copyWithCount(1), x, y);
             }
             String text = amount >= 1000 ? SlotAmountHelper.bucketText(amount) : Integer.toString(amount);
-            small(g, text, x, y, amount > 0 ? 0xFF96F2EE : 0xFF6A7480);
+            small(g, text, x, y, amount > 0 ? 0xFF96F2EE : GolemGui.PARCHMENT_DIM);
         }
     }
 
@@ -224,9 +224,9 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
-        g.text(font, LABEL_KEEP, 8, InterfaceMenu.CONFIG_Y - 11, GolemGui.CYAN, false);
-        g.text(font, LABEL_STOCK, 8, InterfaceMenu.STOCK_Y - 11, GolemGui.CYAN, false);
-        g.text(font, LABEL_INBOX, 8, InterfaceMenu.INBOX_Y - 11, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, LABEL_KEEP, 8, InterfaceMenu.CONFIG_Y - 11, 160, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, LABEL_STOCK, 8, InterfaceMenu.STOCK_Y - 11, 160, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, LABEL_INBOX, 8, InterfaceMenu.INBOX_Y - 11, 160, GolemGui.CYAN, false);
         // how much to keep, as a number on the config slot (the ghost itself is always 1)
         for (int i = 0; i < InterfaceBlockEntity.SLOTS; i++) {
             if (menu.configItem(i).isEmpty()) {
