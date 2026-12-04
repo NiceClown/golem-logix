@@ -6,6 +6,7 @@ import com.golemlogix.blocks.CopperDriveBayBlock;
 import com.golemlogix.blocks.GolemProperties;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -81,11 +82,37 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
     /** Distance within which sub-pixel spinning reels, swinging saloon doors, and 0.115-scale internal archivists animate. */
     private static final double DETAIL_SIGHT_SQ = 22.0 * 22.0;
 
-    private record StaticMeshes(int epoch, boolean detail, TextureAtlasSprite atlasMark,
+    private static RenderType cassetteType, whiteType, tapeType, tapeGlowType, reelType, runesType;
+
+    private static RenderType cassetteType() {
+        return cassetteType != null ? cassetteType : (cassetteType = RenderType.entityCutoutNoCull(CASSETTE));
+    }
+
+    private static RenderType whiteType() {
+        return whiteType != null ? whiteType : (whiteType = RenderType.entityCutoutNoCull(WHITE));
+    }
+
+    private static RenderType tapeType() {
+        return tapeType != null ? tapeType : (tapeType = RenderType.entityCutoutNoCull(TAPE));
+    }
+
+    private static RenderType tapeGlowType() {
+        return tapeGlowType != null ? tapeGlowType : (tapeGlowType = RenderType.eyes(TAPE_GLOW));
+    }
+
+    private static RenderType reelType() {
+        return reelType != null ? reelType : (reelType = RenderType.entityCutoutNoCull(REEL));
+    }
+
+    private static RenderType runesType() {
+        return runesType != null ? runesType : (runesType = RenderType.eyes(RUNES));
+    }
+
+    private record StaticMeshes(int epoch, boolean detail, int atlasEpoch,
                                 Baked fronts, Baked bodiesAndTubes, Baked litFluid) {
     }
 
-    private record ClosedDoorMeshes(TextureAtlasSprite atlasMark, Baked closedDoorBrass, Baked closedDoorGlass) {
+    private record ClosedDoorMeshes(int atlasEpoch, Baked closedDoorBrass, Baked closedDoorGlass) {
     }
 
     private static ClosedDoorMeshes closedDoors;
@@ -95,22 +122,23 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
     }
 
     private static ClosedDoorMeshes closedDoors() {
-        TextureAtlasSprite mark = PixelMesh.sprite(SAT_BRASS);
-        if (closedDoors == null || closedDoors.atlasMark() != mark) {
+        int atlasEpoch = Sprites.atlasEpoch();
+        if (closedDoors == null || closedDoors.atlasEpoch() != atlasEpoch) {
+            TextureAtlasSprite brassSprite = PixelMesh.sprite(SAT_BRASS);
             var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
             TextureAtlasSprite displayGlass = atlas.apply(GLASS_DISPLAY);
             TextureAtlasSprite gaugeGlass = atlas.apply(GLASS_GAUGE);
             Baked brassMesh = Baked.bake((vc, pose) -> {
                 PoseStack.Pose p = pose.last();
-                emitGlassDoorBrass(vc, p, 0, 7.5f, 16f, 1f, mark, 0f);
-                emitGlassDoorBrass(vc, p, 0, 29.5f, 4f, -1f, mark, 0f);
+                emitGlassDoorBrass(vc, p, 0, 7.5f, 16f, 1f, brassSprite, 0f);
+                emitGlassDoorBrass(vc, p, 0, 29.5f, 4f, -1f, brassSprite, 0f);
             });
             Baked glassMesh = Baked.bake((vc, pose) -> {
                 PoseStack.Pose p = pose.last();
                 emitGlassDoorPane(vc, p, 0, 7.5f, 16f, 1f, displayGlass, 0f);
                 emitGlassDoorPane(vc, p, 0, 29.5f, 4f, -1f, gaugeGlass, 0f);
             });
-            closedDoors = new ClosedDoorMeshes(mark, brassMesh, glassMesh);
+            closedDoors = new ClosedDoorMeshes(atlasEpoch, brassMesh, glassMesh);
         }
         return closedDoors;
     }
@@ -186,15 +214,15 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             // pulsing runes on the plinth and top beam
             float pulse = 0.55f + 0.45f * Mth.sin(time * 0.09f);
             int a = (int) (255 * pulse);
-            front(buffers.getBuffer(RenderType.eyes(RUNES)), p, 0f, 0f, 32f, 32f, -0.03f, 0f, 0f, 1f, 1f,
+            front(buffers.getBuffer(runesType()), p, 0f, 0f, 32f, 32f, -0.03f, 0f, 0f, 1f, 1f,
                     (a << 24) | 0xFFFFFF, LightTexture.FULL_BRIGHT);
         }
         // hinged display and gauge glass doors
         float ease = smoothstep(Mth.lerp(partialTick, be.doorPrev, be.door));
         if (ease <= 0.001f) {
             ClosedDoorMeshes doors = closedDoors();
-            doors.closedDoorBrass().draw(buffers, RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS), p, light, 0);
-            doors.closedDoorGlass().draw(buffers, RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS), p, light, 0);
+            doors.closedDoorBrass().draw(buffers, Sprites.blocksCutoutNoCull(), p, light, 0);
+            doors.closedDoorGlass().draw(buffers, Sprites.blocksTranslucent(), p, light, 0);
         } else {
             renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, GLASS_DISPLAY, ease * 105f);
             renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, GLASS_GAUGE, ease * 100f);
@@ -213,12 +241,12 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
 
     /** Builds or returns cached static cassette geometry (fronts, bodies+trough/caps, and lit cryo column) for this BE. */
     private static StaticMeshes staticMeshes(CopperDriveBayBlockEntity be, boolean detail) {
-        TextureAtlasSprite mark = PixelMesh.sprite(SAT_BRASS);
+        int atlasEpoch = Sprites.atlasEpoch();
         int epoch = be.clientCacheEpoch;
         if (be.clientBakedCache instanceof StaticMeshes cached
                 && cached.epoch() == epoch
                 && cached.detail() == detail
-                && cached.atlasMark() == mark) {
+                && cached.atlasEpoch() == atlasEpoch) {
             return cached;
         }
         Baked fronts = Baked.bake((vc, pose) -> {
@@ -272,7 +300,7 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
                         tubeColor(fill), LightTexture.FULL_BRIGHT);
             }
         });
-        StaticMeshes meshes = new StaticMeshes(epoch, detail, mark, fronts, bodiesAndTubes, litFluid);
+        StaticMeshes meshes = new StaticMeshes(epoch, detail, atlasEpoch, fronts, bodiesAndTubes, litFluid);
         be.clientBakedCache = meshes;
         return meshes;
     }
@@ -281,16 +309,16 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
     private static void renderCassettes(CopperDriveBayBlockEntity be, PoseStack.Pose p, MultiBufferSource buffers,
                                         int light, boolean active, boolean detail, float time) {
         StaticMeshes meshes = staticMeshes(be, detail);
-        meshes.fronts().draw(buffers, RenderType.entityCutoutNoCull(CASSETTE), p, light, 0);
-        RenderType whiteType = RenderType.entityCutoutNoCull(WHITE);
-        meshes.bodiesAndTubes().draw(buffers, whiteType, p, light, 0);
-        meshes.litFluid().draw(buffers, whiteType, p, LightTexture.FULL_BRIGHT, 0);
+        meshes.fronts().draw(buffers, cassetteType(), p, light, 0);
+        RenderType wt = whiteType();
+        meshes.bodiesAndTubes().draw(buffers, wt, p, light, 0);
+        meshes.litFluid().draw(buffers, wt, p, LightTexture.FULL_BRIGHT, 0);
         if (detail) {
-            renderTapeWindings(be, p, buffers.getBuffer(RenderType.entityCutoutNoCull(TAPE)), light, active, time);
+            renderTapeWindings(be, p, buffers.getBuffer(tapeType()), light, active, time);
             if (active) {
-                renderTapeGlow(be, p, buffers.getBuffer(RenderType.eyes(TAPE_GLOW)), time);
+                renderTapeGlow(be, p, buffers.getBuffer(tapeGlowType()), time);
             }
-            renderReels(be, p, buffers.getBuffer(RenderType.entityCutoutNoCull(REEL)), light, active, time);
+            renderReels(be, p, buffers.getBuffer(reelType()), light, active, time);
         }
     }
 
@@ -348,7 +376,7 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
 
     /** Brass saloon doors in the centre partition between columns: swing open as a patrolling archivist approaches. */
     private static void renderSaloonDoors(PoseStack.Pose p, MultiBufferSource buffers, int light, boolean walking, float time) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+        VertexConsumer vc = buffers.getBuffer(whiteType());
         float half = (DOOR_Z1 - DOOR_Z0) / 2f;
         for (int r = 0; r < 5; r++) {
             float yb = shelfBottomY(r);
@@ -398,9 +426,9 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
         var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
         TextureAtlasSprite glass = atlas.apply(glassTex);
         TextureAtlasSprite brass = atlas.apply(SAT_BRASS);
-        emitGlassDoorBrass(buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS)),
+        emitGlassDoorBrass(buffers.getBuffer(Sprites.blocksCutoutNoCull()),
                 p, light, hinge, width, dir, brass, angle);
-        emitGlassDoorPane(buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS)),
+        emitGlassDoorPane(buffers.getBuffer(Sprites.blocksTranslucent()),
                 p, light, hinge, width, dir, glass, angle);
     }
 

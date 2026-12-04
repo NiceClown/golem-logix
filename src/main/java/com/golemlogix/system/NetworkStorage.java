@@ -1,17 +1,23 @@
 package com.golemlogix.system;
 
 import com.golemlogix.blockentity.CopperDriveBayBlockEntity;
+import com.golemlogix.blockentity.PeriscopeBlockEntity;
 import com.golemlogix.blocks.CryoMixerBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.integration.occultism.OccultismCompat;
+import com.golemlogix.items.FluidGhostItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -38,6 +44,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Item, fluid, Cryo-Source, and Source storage operations over a {@link GolemNetwork}'s drive bays, periscopes, and Source suppliers.
@@ -103,19 +110,20 @@ final class NetworkStorage {
     }
 
     /**
-     * Per-network cached snapshot of mounted disks, priority tiers, capacities, and a lazily-built inverted item index.
-     * Validated cheaply against drive-bay slot ItemStack references, bay priorities/removal, periscope removal, and
-     * {@link DiskStorage#diskAllocEpoch()} so slot or priority mutations in a cabinet never read stale data.
+     * Per-network cached snapshot of mounted disks, priority tiers, capacities, an inverted item-location index,
+     * and an incrementally maintained {@code Item -> List<ItemKey>} secondary index for O(variants) / O(|tag|) fuzzy queries.
+     * Validated in O(1) via {@link DiskStorage#diskAllocEpoch()}, {@link CopperDriveBayBlockEntity#bayMutationEpoch()},
+     * and {@link PeriscopeBlockEntity#extMutationEpoch()}.
      */
     static final class DiskIndex {
         @Nullable
         final DiskStore store;
-        final long diskAllocEpoch;
-        final int[] bayPriorities;
-        final boolean[] bayRemoved;
-        final ItemStack[] slotStacks;
-        final boolean[] slotEmpty;
-        final boolean[] extRemoved;
+        long diskAllocEpoch;
+        long bayMutationEpoch;
+        long extMutationEpoch;
+        final long localBayEpochSum;
+        final long localExtEpochSum;
+        final boolean hasUnallocatedDisk;
 
         final List<DiskEntry> itemDisks;
         final List<DiskEntry> fluidDisks;
@@ -127,25 +135,31 @@ final class NetworkStorage {
         /** Lazily built ItemKey -> DiskEntry (single disk) or List<DiskEntry> (sorted by tierIndexHigh ASC, orderIndex ASC). */
         @Nullable
         Map<ItemKey, Object> itemLocations;
+        /** Secondary Item -> distinct ItemKeys currently present in itemLocations (incrementally maintained). */
+        @Nullable
+        Map<Item, List<ItemKey>> itemsByItem;
         long itemLocationsEpoch = -1;
+
+        long cachedDiskItemEpochSum;
+        long lastGlobalItemMutationEpoch = -1;
 
         long cachedItemsStored;
         long cachedItemsStoredEpoch = -1;
         long cachedFluidsStored;
         long cachedFluidsStoredEpoch = -1;
 
-        DiskIndex(@Nullable DiskStore store, long diskAllocEpoch, int[] bayPriorities, boolean[] bayRemoved,
-                  ItemStack[] slotStacks, boolean[] slotEmpty, boolean[] extRemoved,
+        DiskIndex(@Nullable DiskStore store, long diskAllocEpoch, long bayMutationEpoch, long extMutationEpoch,
+                  long localBayEpochSum, long localExtEpochSum, boolean hasUnallocatedDisk,
                   List<DiskEntry> itemDisks, List<DiskEntry> fluidDisks,
                   List<Tier> tiersHigh, List<Tier> tiersLow,
                   long itemCapacity, long fluidCapacity) {
             this.store = store;
             this.diskAllocEpoch = diskAllocEpoch;
-            this.bayPriorities = bayPriorities;
-            this.bayRemoved = bayRemoved;
-            this.slotStacks = slotStacks;
-            this.slotEmpty = slotEmpty;
-            this.extRemoved = extRemoved;
+            this.bayMutationEpoch = bayMutationEpoch;
+            this.extMutationEpoch = extMutationEpoch;
+            this.localBayEpochSum = localBayEpochSum;
+            this.localExtEpochSum = localExtEpochSum;
+            this.hasUnallocatedDisk = hasUnallocatedDisk;
             this.itemDisks = itemDisks;
             this.fluidDisks = fluidDisks;
             this.tiersHigh = tiersHigh;
@@ -155,80 +169,140 @@ final class NetworkStorage {
         }
 
         boolean isValid(GolemNetwork net, @Nullable DiskStore st) {
-            if (store != st || diskAllocEpoch != DiskStorage.diskAllocEpoch()) {
+            if (store != st) {
                 return false;
             }
-            int slotOffset = 0;
-            for (int b = 0; b < net.bays.size(); b++) {
-                CopperDriveBayBlockEntity bay = net.bays.get(b);
-                boolean removed = bay.isRemoved();
-                if (removed != bayRemoved[b]) {
-                    return false;
-                }
-                if (!removed) {
-                    if (bay.getPriority() != bayPriorities[b]) {
-                        return false;
-                    }
-                    List<ItemStack> disks = bay.getDisks();
-                    for (int s = 0; s < disks.size(); s++) {
-                        ItemStack cur = disks.get(s);
-                        if (cur != slotStacks[slotOffset + s] || cur.isEmpty() != slotEmpty[slotOffset + s]) {
-                            return false;
-                        }
-                    }
-                }
-                slotOffset += CopperDriveBayBlockEntity.SLOTS;
+            long gAlloc = DiskStorage.diskAllocEpoch();
+            long gBay = CopperDriveBayBlockEntity.bayMutationEpoch();
+            long gExt = PeriscopeBlockEntity.extMutationEpoch();
+            if (gAlloc == diskAllocEpoch && gBay == bayMutationEpoch && gExt == extMutationEpoch) {
+                return true;
             }
-            for (int e = 0; e < net.externals.size(); e++) {
-                if (isRemoved(net.externals.get(e)) != extRemoved[e]) {
+            // Fast isolation check: ignore mutations that happened in other independent networks
+            if (gAlloc != diskAllocEpoch) {
+                if (hasUnallocatedDisk) {
                     return false;
                 }
+                diskAllocEpoch = gAlloc;
+            }
+            if (gBay != bayMutationEpoch) {
+                if (sumBayEpochs(net.bays) != localBayEpochSum) {
+                    return false;
+                }
+                bayMutationEpoch = gBay;
+            }
+            if (gExt != extMutationEpoch) {
+                if (sumExtEpochs(net.externals) != localExtEpochSum) {
+                    return false;
+                }
+                extMutationEpoch = gExt;
             }
             return true;
         }
 
-        long diskItemEpochSum() {
+        static long sumBayEpochs(List<CopperDriveBayBlockEntity> bays) {
             long sum = 0;
-            for (DiskEntry d : itemDisks) {
-                if (d.data != null) {
-                    sum += d.data.itemEpoch;
-                }
+            for (int i = 0, n = bays.size(); i < n; i++) {
+                CopperDriveBayBlockEntity bay = bays.get(i);
+                sum = sum * 31L + (bay.localMutationEpoch() << 1) + (bay.isRemoved() ? 1L : 0L);
             }
             return sum;
         }
 
-        Map<ItemKey, Object> itemLocations() {
+        static long sumExtEpochs(List<GolemNetwork.External> exts) {
+            long sum = 0;
+            for (int i = 0, n = exts.size(); i < n; i++) {
+                GolemNetwork.External ex = exts.get(i);
+                long e = ex.owner() != null ? ex.owner().localMutationEpoch() : 0L;
+                sum = sum * 31L + (e << 1) + (isRemoved(ex) ? 1L : 0L);
+            }
+            return sum;
+        }
+
+        long diskItemEpochSum() {
+            long global = DiskStorage.itemMutationEpoch();
+            if (lastGlobalItemMutationEpoch == global) {
+                return cachedDiskItemEpochSum;
+            }
+            long sum = 0;
+            for (int i = 0, n = itemDisks.size(); i < n; i++) {
+                DiskEntry d = itemDisks.get(i);
+                if (d.data != null) {
+                    sum += d.data.itemEpoch;
+                }
+            }
+            cachedDiskItemEpochSum = sum;
+            lastGlobalItemMutationEpoch = global;
+            return sum;
+        }
+
+        /** O(1) epoch sum advance when this network itself just mutated one mounted disk. */
+        long advanceEpochSum(long prevGlobal, long prevSum, long delta) {
+            long curGlobal = DiskStorage.itemMutationEpoch();
+            if (lastGlobalItemMutationEpoch == prevGlobal && curGlobal == prevGlobal + delta) {
+                cachedDiskItemEpochSum = prevSum + delta;
+                lastGlobalItemMutationEpoch = curGlobal;
+                return cachedDiskItemEpochSum;
+            }
+            return diskItemEpochSum();
+        }
+
+        private void ensureItemMaps() {
             long epoch = diskItemEpochSum();
             if (itemLocations == null || itemLocationsEpoch != epoch) {
-                Map<ItemKey, Object> map = new HashMap<>();
+                int est = 0;
+                for (int i = 0, n = itemDisks.size(); i < n; i++) {
+                    DiskEntry d = itemDisks.get(i);
+                    if (d.data != null) {
+                        est += d.data.items.size();
+                    }
+                }
+                Map<ItemKey, Object> map = new HashMap<>(Math.max(16, est * 4 / 3 + 1));
+                Map<Item, List<ItemKey>> byItem = new HashMap<>(Math.max(16, est));
                 for (Tier tier : tiersHigh) {
                     for (DiskEntry d : tier.itemDisks) {
                         if (d.data == null || d.data.items.isEmpty()) {
                             continue;
                         }
                         for (ItemKey k : d.data.items.keySet()) {
-                            addLocationUnordered(map, k, d);
+                            if (addLocationUnordered(map, k, d) && !Ingredients.isFluid(k)) {
+                                byItem.computeIfAbsent(k.stack().getItem(), it -> new ArrayList<>(1)).add(k);
+                            }
                         }
                     }
                 }
                 itemLocations = map;
+                itemsByItem = byItem;
                 itemLocationsEpoch = epoch;
             }
+        }
+
+        Map<ItemKey, Object> itemLocations() {
+            ensureItemMaps();
             return itemLocations;
         }
 
+        Map<Item, List<ItemKey>> itemsByItem() {
+            ensureItemMaps();
+            return itemsByItem;
+        }
+
+        /** Returns true if {@code key} was newly inserted into {@code map}. */
         @SuppressWarnings("unchecked")
-        private static void addLocationUnordered(Map<ItemKey, Object> map, ItemKey key, DiskEntry d) {
+        private static boolean addLocationUnordered(Map<ItemKey, Object> map, ItemKey key, DiskEntry d) {
             Object existing = map.get(key);
             if (existing == null) {
                 map.put(key, d);
+                return true;
             } else if (existing instanceof DiskEntry first) {
                 List<DiskEntry> list = new ArrayList<>(2);
                 list.add(first);
                 list.add(d);
                 map.put(key, list);
+                return false;
             } else {
                 ((List<DiskEntry>) existing).add(d);
+                return false;
             }
         }
 
@@ -241,6 +315,9 @@ final class NetworkStorage {
             Object existing = itemLocations.get(key);
             if (existing == null) {
                 itemLocations.put(key, d);
+                if (itemsByItem != null && !Ingredients.isFluid(key)) {
+                    itemsByItem.computeIfAbsent(key.stack().getItem(), it -> new ArrayList<>(1)).add(key);
+                }
             } else if (existing instanceof DiskEntry first) {
                 if (first == d) {
                     return;
@@ -277,15 +354,35 @@ final class NetworkStorage {
                 return;
             }
             Object existing = itemLocations.get(key);
+            boolean removedKey = false;
             if (existing == d) {
                 itemLocations.remove(key);
+                removedKey = true;
             } else if (existing instanceof List<?> raw) {
                 List<DiskEntry> list = (List<DiskEntry>) raw;
                 list.remove(d);
                 if (list.isEmpty()) {
                     itemLocations.remove(key);
+                    removedKey = true;
                 } else if (list.size() == 1) {
                     itemLocations.put(key, list.get(0));
+                }
+            }
+            if (removedKey && itemsByItem != null && !Ingredients.isFluid(key)) {
+                Item item = key.stack().getItem();
+                List<ItemKey> vars = itemsByItem.get(item);
+                if (vars != null) {
+                    int idx = vars.indexOf(key);
+                    if (idx >= 0) {
+                        int last = vars.size() - 1;
+                        if (idx < last) {
+                            vars.set(idx, vars.get(last));
+                        }
+                        vars.remove(last);
+                    }
+                    if (vars.isEmpty()) {
+                        itemsByItem.remove(item);
+                    }
                 }
             }
         }
@@ -347,13 +444,10 @@ final class NetworkStorage {
 
     private static DiskIndex buildIndex(GolemNetwork net, @Nullable DiskStore st) {
         long allocEpoch = DiskStorage.diskAllocEpoch();
+        long bayEpoch = CopperDriveBayBlockEntity.bayMutationEpoch();
+        long extEpoch = PeriscopeBlockEntity.extMutationEpoch();
         int bayCount = net.bays.size();
         int extCount = net.externals.size();
-        int[] bayPriorities = new int[bayCount];
-        boolean[] bayRemoved = new boolean[bayCount];
-        ItemStack[] slotStacks = new ItemStack[bayCount * CopperDriveBayBlockEntity.SLOTS];
-        boolean[] slotEmpty = new boolean[slotStacks.length];
-        boolean[] extRemoved = new boolean[extCount];
 
         List<DiskEntry> itemDisks = new ArrayList<>();
         List<DiskEntry> fluidDisks = new ArrayList<>();
@@ -368,18 +462,16 @@ final class NetworkStorage {
 
         boolean hasAny = false;
         boolean singlePriority = true;
+        boolean hasUnallocatedDisk = false;
         int firstPriority = 0;
         int orderIndex = 0;
 
         for (int b = 0; b < bayCount; b++) {
             CopperDriveBayBlockEntity bay = net.bays.get(b);
-            boolean removed = bay.isRemoved();
-            bayRemoved[b] = removed;
-            if (removed) {
+            if (bay.isRemoved()) {
                 continue;
             }
             int p = bay.getPriority();
-            bayPriorities[b] = p;
             if (!hasAny) {
                 hasAny = true;
                 firstPriority = p;
@@ -387,13 +479,9 @@ final class NetworkStorage {
                 singlePriority = false;
             }
             List<ItemStack> disks = bay.getDisks();
-            int base = b * CopperDriveBayBlockEntity.SLOTS;
             for (int s = 0; s < disks.size(); s++) {
                 ItemStack disk = disks.get(s);
-                boolean empty = disk.isEmpty();
-                slotStacks[base + s] = disk;
-                slotEmpty[base + s] = empty;
-                if (empty) {
+                if (disk.isEmpty()) {
                     continue;
                 }
                 boolean isItem = DiskStorage.isItemDisk(disk);
@@ -402,6 +490,9 @@ final class NetworkStorage {
                     continue;
                 }
                 UUID id = DiskStorage.diskId(disk);
+                if (id == null) {
+                    hasUnallocatedDisk = true;
+                }
                 if (isItem) {
                     if (id != null) {
                         if (seenItemIds != null) {
@@ -449,9 +540,7 @@ final class NetworkStorage {
         List<GolemNetwork.External> liveExts = null;
         for (int e = 0; e < extCount; e++) {
             GolemNetwork.External ex = net.externals.get(e);
-            boolean removed = isRemoved(ex);
-            extRemoved[e] = removed;
-            if (removed) {
+            if (isRemoved(ex)) {
                 continue;
             }
             if (liveExts == null) {
@@ -507,7 +596,8 @@ final class NetworkStorage {
             }
         }
 
-        return new DiskIndex(st, allocEpoch, bayPriorities, bayRemoved, slotStacks, slotEmpty, extRemoved,
+        return new DiskIndex(st, allocEpoch, bayEpoch, extEpoch,
+                DiskIndex.sumBayEpochs(net.bays), DiskIndex.sumExtEpochs(net.externals), hasUnallocatedDisk,
                 itemDisks, fluidDisks, tiersHigh, tiersLow, itemCap, fluidCap);
     }
 
@@ -522,14 +612,13 @@ final class NetworkStorage {
         }
     }
 
-    /** Only the cabinets whose disks really changed are marked (rather than every cabinet in the network). */
+    /** Only the cabinets whose disks really changed are marked (coalesced per tick to avoid redundant chunk/visual work). */
     private static void markBaysChanged(@Nullable Set<CopperDriveBayBlockEntity> touched) {
         if (touched == null) {
             return;
         }
         for (CopperDriveBayBlockEntity bay : touched) {
-            bay.setChanged();
-            bay.refreshVisuals();
+            bay.markContentsChanged();
         }
     }
 
@@ -783,6 +872,142 @@ final class NetworkStorage {
         return null;
     }
 
+    // --------------------------------------------------------- indexed fuzzy
+
+    private static Map<Item, List<ItemKey>> activeByItem(GolemNetwork net) {
+        if (net.externals.isEmpty()) {
+            return index(net, DiskStorage.store()).itemsByItem();
+        }
+        return net.sharedListByItem();
+    }
+
+    static List<ItemKey> itemVariants(GolemNetwork net, Item item) {
+        List<ItemKey> vars = activeByItem(net).get(item);
+        return vars == null ? List.of() : vars;
+    }
+
+    static List<ItemKey> fuzzyCandidates(GolemNetwork net, ItemStack ghost) {
+        if (ghost.isEmpty() || FluidGhostItem.is(ghost)) {
+            return List.of();
+        }
+        Map<Item, List<ItemKey>> byItem = activeByItem(net);
+        ItemStack plain = Fuzzy.plain(ghost);
+        ItemKey exact = ItemKey.of(plain);
+        List<ItemKey> out = new ArrayList<>(4);
+        List<ItemKey> exactVars = byItem.get(plain.getItem());
+        if (exactVars != null && exactVars.contains(exact)) {
+            out.add(exact);
+        }
+        TagKey<Item> tag = Fuzzy.tag(ghost);
+        if (tag == null) {
+            if (exactVars != null) {
+                for (int i = 0, n = exactVars.size(); i < n; i++) {
+                    ItemKey k = exactVars.get(i);
+                    if (!k.equals(exact)) {
+                        out.add(k);
+                    }
+                }
+            }
+        } else {
+            BuiltInRegistries.ITEM.getTag(tag).ifPresent(holders -> {
+                for (Holder<Item> h : holders) {
+                    List<ItemKey> vars = byItem.get(h.value());
+                    if (vars == null) {
+                        continue;
+                    }
+                    for (int i = 0, n = vars.size(); i < n; i++) {
+                        ItemKey k = vars.get(i);
+                        if (!k.equals(exact)) {
+                            out.add(k);
+                        }
+                    }
+                }
+            });
+        }
+        return out;
+    }
+
+    static long fuzzyItemCount(GolemNetwork net, ItemStack ghost) {
+        List<ItemKey> candidates = fuzzyCandidates(net, ghost);
+        if (candidates.isEmpty()) {
+            return 0L;
+        }
+        long total = 0L;
+        if (net.externals.isEmpty()) {
+            for (int i = 0, n = candidates.size(); i < n; i++) {
+                total += itemCountOf(net, candidates.get(i));
+            }
+        } else {
+            Map<ItemKey, Long> snap = net.listItemsShared();
+            for (int i = 0, n = candidates.size(); i < n; i++) {
+                total += snap.getOrDefault(candidates.get(i), 0L);
+            }
+        }
+        return total;
+    }
+
+    @Nullable
+    static List<ItemKey> matchingItemKeys(GolemNetwork net, Predicate<ItemStack> alt, ItemKey encoded) {
+        Map<Item, List<ItemKey>> byItem = activeByItem(net);
+        if (alt instanceof Fuzzy.ItemMatcher m) {
+            List<ItemKey> vars = byItem.get(m.item());
+            if (vars == null || vars.isEmpty()) {
+                return List.of();
+            }
+            List<ItemKey> out = new ArrayList<>(vars.size());
+            for (int i = 0, n = vars.size(); i < n; i++) {
+                ItemKey k = vars.get(i);
+                if (!k.equals(encoded)) {
+                    out.add(k);
+                }
+            }
+            return out;
+        }
+        if (alt instanceof Fuzzy.TagMatcher m) {
+            List<ItemKey> out = new ArrayList<>(8);
+            BuiltInRegistries.ITEM.getTag(m.tag()).ifPresent(holders -> {
+                for (Holder<Item> h : holders) {
+                    List<ItemKey> vars = byItem.get(h.value());
+                    if (vars == null) {
+                        continue;
+                    }
+                    for (int i = 0, n = vars.size(); i < n; i++) {
+                        ItemKey k = vars.get(i);
+                        if (!k.equals(encoded)) {
+                            out.add(k);
+                        }
+                    }
+                }
+            });
+            return out;
+        }
+        if (alt instanceof Fuzzy.RecipeMatcher m) {
+            List<ItemKey> out = new ArrayList<>(8);
+            Set<Item> seenItems = null;
+            for (ItemStack s : m.ingredient().getItems()) {
+                Item item = s.getItem();
+                if (seenItems == null) {
+                    seenItems = new HashSet<>(8);
+                }
+                if (!seenItems.add(item)) {
+                    continue;
+                }
+                List<ItemKey> vars = byItem.get(item);
+                if (vars == null) {
+                    continue;
+                }
+                for (int i = 0, n = vars.size(); i < n; i++) {
+                    ItemKey k = vars.get(i);
+                    if (!k.equals(encoded) && alt.test(k.stack())) {
+                        out.add(k);
+                    }
+                }
+            }
+            return out;
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------ items
 
     static Map<ItemKey, Long> listItems(GolemNetwork net) {
@@ -940,7 +1165,7 @@ final class NetworkStorage {
         }
         markBaysChanged(touched);
         if (remaining.getCount() != input.getCount()) {
-            net.bumpEpoch();
+            net.recordItemInserted(input.getItem());
         }
         return remaining;
     }
@@ -949,6 +1174,7 @@ final class NetworkStorage {
     private static Set<CopperDriveBayBlockEntity> insertIntoDisk(@Nullable DiskStore st, DiskIndex idx, DiskEntry d,
                                                                  ItemKey key, int cost, ItemStack remaining,
                                                                  @Nullable Set<CopperDriveBayBlockEntity> touched) {
+        long prevGlobal = DiskStorage.itemMutationEpoch();
         long prevEpoch = idx.diskItemEpochSum();
         long prevStored = d.data == null ? 0L : d.data.storedItems;
         int n = DiskStorage.insertItemDirect(st, d.disk, d.data, d.capacity, key, cost, remaining.getCount(), false);
@@ -959,7 +1185,7 @@ final class NetworkStorage {
             }
             touched.add(d.bay);
             if (idx.diskAllocEpoch == DiskStorage.diskAllocEpoch()) {
-                long newEpoch = idx.diskItemEpochSum();
+                long newEpoch = idx.advanceEpochSum(prevGlobal, prevEpoch, 1L);
                 if (idx.itemLocationsEpoch == prevEpoch) {
                     idx.recordPresent(key, d);
                     idx.itemLocationsEpoch = newEpoch;
@@ -1073,6 +1299,7 @@ final class NetworkStorage {
         // Fast path when no external periscopes exist: extract directly from the 1+ disks holding key
         if (net.externals.isEmpty()) {
             if (loc instanceof DiskEntry d) {
+                long prevGlobal = DiskStorage.itemMutationEpoch();
                 long prevEpoch = idx.diskItemEpochSum();
                 long prevStored = d.data == null ? 0L : d.data.storedItems;
                 int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
@@ -1081,7 +1308,7 @@ final class NetworkStorage {
                     if (!simulate) {
                         touched = new HashSet<>(2);
                         touched.add(d.bay);
-                        updateIndexAfterExtract(idx, d, key, prevEpoch, prevStored);
+                        updateIndexAfterExtract(idx, d, key, prevGlobal, prevEpoch, prevStored);
                     }
                 }
             } else if (loc instanceof List<?> raw) {
@@ -1089,6 +1316,7 @@ final class NetworkStorage {
                 if (idx.tiersLow.size() == 1) {
                     for (int i = 0; i < holders.size() && left > 0; i++) {
                         DiskEntry d = holders.get(i);
+                        long prevGlobal = DiskStorage.itemMutationEpoch();
                         long prevEpoch = idx.diskItemEpochSum();
                         long prevStored = d.data == null ? 0L : d.data.storedItems;
                         int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
@@ -1099,7 +1327,7 @@ final class NetworkStorage {
                                     touched = new HashSet<>();
                                 }
                                 touched.add(d.bay);
-                                if (updateIndexAfterExtract(idx, d, key, prevEpoch, prevStored)) {
+                                if (updateIndexAfterExtract(idx, d, key, prevGlobal, prevEpoch, prevStored)) {
                                     i--;
                                 }
                             }
@@ -1115,6 +1343,7 @@ final class NetworkStorage {
                             if (d.tierIndexHigh != tier.indexHigh) {
                                 continue;
                             }
+                            long prevGlobal = DiskStorage.itemMutationEpoch();
                             long prevEpoch = idx.diskItemEpochSum();
                             long prevStored = d.data == null ? 0L : d.data.storedItems;
                             int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
@@ -1125,7 +1354,7 @@ final class NetworkStorage {
                                         touched = new HashSet<>();
                                     }
                                     touched.add(d.bay);
-                                    if (updateIndexAfterExtract(idx, d, key, prevEpoch, prevStored)) {
+                                    if (updateIndexAfterExtract(idx, d, key, prevGlobal, prevEpoch, prevStored)) {
                                         i--;
                                     }
                                 }
@@ -1137,7 +1366,7 @@ final class NetworkStorage {
             if (!simulate) {
                 markBaysChanged(touched);
                 if (left != amount) {
-                    net.bumpEpoch();
+                    net.recordExtracted();
                 }
             }
             int taken = amount - left;
@@ -1153,6 +1382,7 @@ final class NetworkStorage {
             }
             if (loc instanceof DiskEntry d) {
                 if (d.tierIndexHigh == tier.indexHigh) {
+                    long prevGlobal = DiskStorage.itemMutationEpoch();
                     long prevEpoch = idx.diskItemEpochSum();
                     long prevStored = d.data == null ? 0L : d.data.storedItems;
                     int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
@@ -1163,7 +1393,7 @@ final class NetworkStorage {
                                 touched = new HashSet<>();
                             }
                             touched.add(d.bay);
-                            updateIndexAfterExtract(idx, d, key, prevEpoch, prevStored);
+                            updateIndexAfterExtract(idx, d, key, prevGlobal, prevEpoch, prevStored);
                         }
                     }
                 }
@@ -1174,6 +1404,7 @@ final class NetworkStorage {
                     if (d.tierIndexHigh != tier.indexHigh) {
                         continue;
                     }
+                    long prevGlobal = DiskStorage.itemMutationEpoch();
                     long prevEpoch = idx.diskItemEpochSum();
                     long prevStored = d.data == null ? 0L : d.data.storedItems;
                     int n = DiskStorage.extractItemDirect(st, d.disk, d.data, key, cost, left, simulate);
@@ -1184,7 +1415,7 @@ final class NetworkStorage {
                                 touched = new HashSet<>();
                             }
                             touched.add(d.bay);
-                            if (updateIndexAfterExtract(idx, d, key, prevEpoch, prevStored)) {
+                            if (updateIndexAfterExtract(idx, d, key, prevGlobal, prevEpoch, prevStored)) {
                                 i--;
                             }
                         }
@@ -1232,7 +1463,7 @@ final class NetworkStorage {
         if (!simulate) {
             markBaysChanged(touched);
             if (left != amount) {
-                net.bumpEpoch();
+                net.recordExtracted();
             }
         }
         int taken = amount - left;
@@ -1240,8 +1471,9 @@ final class NetworkStorage {
     }
 
     /** Returns true if d was removed from a multi-disk holders list (so callers iterating by index adjust their cursor). */
-    private static boolean updateIndexAfterExtract(DiskIndex idx, DiskEntry d, ItemKey key, long prevEpoch, long prevStored) {
-        long newEpoch = idx.diskItemEpochSum();
+    private static boolean updateIndexAfterExtract(DiskIndex idx, DiskEntry d, ItemKey key,
+                                                   long prevGlobal, long prevEpoch, long prevStored) {
+        long newEpoch = idx.advanceEpochSum(prevGlobal, prevEpoch, 1L);
         boolean removedFromList = false;
         if (idx.itemLocationsEpoch == prevEpoch) {
             if (d.data == null || !d.data.items.containsKey(key)) {
@@ -1416,7 +1648,7 @@ final class NetworkStorage {
         if (!simulate) {
             markBaysChanged(touched);
             if (left != input.getAmount()) {
-                net.bumpEpoch();
+                net.recordFluidInserted(input.getFluid());
             }
         }
         return input.getAmount() - left;
@@ -1484,7 +1716,7 @@ final class NetworkStorage {
         if (!simulate) {
             markBaysChanged(touched);
             if (left != amount) {
-                net.bumpEpoch();
+                net.recordExtracted();
             }
         }
         int taken = amount - left;

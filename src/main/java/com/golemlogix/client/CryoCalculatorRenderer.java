@@ -3,6 +3,7 @@ package com.golemlogix.client;
 import com.golemlogix.blockentity.CryoCalculatorBlockEntity;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.Map;
@@ -55,15 +57,21 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
     private static final float[] PINION_Y = {5.58f, 7.72f};
     private static final float[] SIDE_X = {2.72f, 13.28f};
 
+    private static final Direction[] DIRS = Direction.values();
+    private static final double DETAIL_SIGHT_SQ = 32.0 * 32.0;
     private static final Vector3f PROJ = new Vector3f();
+    private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final BlockPos.MutableBlockPos LIGHT_POS = new BlockPos.MutableBlockPos();
     private static final Map<CryoCalculatorBlockEntity, ClockworkState> CLOCKWORK = new WeakHashMap<>();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked countingDrum, Baked sideGear) {
+    private record Meshes(int atlasEpoch, Baked countingDrum, Baked sideGear) {
     }
 
     private static final class ClockworkState {
         long lastTick = Long.MIN_VALUE;
+        long lightTick = Long.MIN_VALUE;
+        int cachedBayLight;
+        int cachedTopLight;
         float angle;
     }
 
@@ -78,10 +86,10 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
-                    mark,
+                    epoch,
                     Baked.bake(CryoCalculatorRenderer::bakeCountingDrum),
                     Baked.bake(CryoCalculatorRenderer::bakeSideGear)
             );
@@ -151,16 +159,26 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
         float time = (gameTime % 72000L) + partialTick;
         float spin = Mth.lerp(partialTick, be.spinPrev, be.spin);
         float foreman = Mth.lerp(partialTick, be.foremanPrev, be.foreman);
-        int topLight = LevelRenderer.getLightColor(level, be.getBlockPos().above());
-        int bayLight = bayLight(level, be.getBlockPos(), spin);
+        boolean showDetail = MachineParts.cameraDistSq(pose, 0.5f, 0.75f, 0.5f) < DETAIL_SIGHT_SQ;
 
-        float drumAngle = advanceClockwork(be, gameTime, partialTick, spin);
-        renderClockwork(pose, buffers, bayLight, drumAngle);
+        ClockworkState st = CLOCKWORK.computeIfAbsent(be, k -> new ClockworkState());
+        if (showDetail) {
+            if (st.lightTick != gameTime) {
+                BlockPos pos = be.getBlockPos();
+                st.cachedTopLight = LevelRenderer.getLightColor(level, pos.above());
+                st.cachedBayLight = bayLight(level, pos, spin);
+                st.lightTick = gameTime;
+            }
+            float drumAngle = advanceClockwork(st, gameTime, partialTick, spin);
+            renderClockwork(pose, buffers, st.cachedBayLight, drumAngle);
+        }
 
         float appear = PixelMesh.smoothstep(spin);
         float bob = Mth.sin(time * 0.1f) * 0.03f;
         PROJ.set(0.5f, 1.0f + 0.78f * appear + bob, 0.5f);
-        SnowCrew.render(pose, buffers, topLight, time, be.getBlockPos().asLong(), 1.0f, spin, foreman, PROJ);
+        if (showDetail) {
+            SnowCrew.render(pose, buffers, st.cachedTopLight, time, be.getBlockPos().asLong(), 1.0f, spin, foreman, PROJ);
+        }
 
         // mini model of the current item: floats above the roof while the calculator works (held by the visual window)
         ItemStack current = be.clientDisplayItem();
@@ -168,7 +186,7 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
             float size = (current.getItem() instanceof BlockItem ? 0.5f : 0.42f) * appear;
             pose.pushPose();
             pose.translate(PROJ.x, PROJ.y, PROJ.z);
-            pose.mulPose(Axis.YP.rotationDegrees(time * 3f));
+            pose.mulPose(SCRATCH_QUAT.rotationY(time * 3f * Mth.DEG_TO_RAD));
             pose.scale(size, size, size);
             Minecraft.getInstance().getItemRenderer().renderStatic(current, ItemDisplayContext.FIXED, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                     pose, buffers, level, 0);
@@ -176,9 +194,8 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
         }
     }
 
-    private static float advanceClockwork(CryoCalculatorBlockEntity be, long gameTime, float partialTick, float spin) {
+    private static float advanceClockwork(ClockworkState st, long gameTime, float partialTick, float spin) {
         float speed = 0.25f + 4.5f * spin;
-        ClockworkState st = CLOCKWORK.computeIfAbsent(be, k -> new ClockworkState());
         if (st.lastTick == Long.MIN_VALUE) {
             st.lastTick = gameTime;
         } else if (gameTime != st.lastTick) {
@@ -193,7 +210,7 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
 
     private static void renderClockwork(PoseStack pose, MultiBufferSource buffers, int light, float angle) {
         Meshes m = meshes();
-        RenderType cutout = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType cutout = Sprites.blocksCutoutNoCull();
 
         // 1. 3 horizontal brass toothed counting drums inside front & back bays
         for (int b = 0; b < DRUM_Z.length; b++) {
@@ -202,7 +219,7 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
             for (int i = 0; i < DRUM_Y.length; i++) {
                 pose.pushPose();
                 pose.translate(8.0f * PIXEL, DRUM_Y[i] * PIXEL, z * PIXEL);
-                pose.mulPose(Axis.XP.rotationDegrees(angle * DRUM_RATIO[i] * dir));
+                pose.mulPose(SCRATCH_QUAT.rotationX(angle * DRUM_RATIO[i] * dir * Mth.DEG_TO_RAD));
                 m.countingDrum().draw(buffers, cutout, pose.last(), light, 0);
                 pose.popPose();
             }
@@ -215,7 +232,7 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
                     pose.pushPose();
                     pose.translate(PINION_X[px] * PIXEL, PINION_Y[py] * PIXEL, z * PIXEL);
                     pose.scale(0.85f, 0.85f, 0.85f);
-                    pose.mulPose(Axis.XP.rotationDegrees(angle * gearDir + phaseOffset));
+                    pose.mulPose(SCRATCH_QUAT.rotationX((angle * gearDir + phaseOffset) * Mth.DEG_TO_RAD));
                     m.sideGear().draw(buffers, cutout, pose.last(), light, 0);
                     pose.popPose();
                 }
@@ -237,7 +254,7 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
         pose.pushPose();
         pose.translate(x * PIXEL, y * PIXEL, z * PIXEL);
         pose.scale(scale, scale, scale);
-        pose.mulPose(Axis.XP.rotationDegrees(deg));
+        pose.mulPose(SCRATCH_QUAT.rotationX(deg * Mth.DEG_TO_RAD));
         gear.draw(buffers, cutout, pose.last(), light, 0);
         pose.popPose();
     }
@@ -245,7 +262,7 @@ public class CryoCalculatorRenderer implements BlockEntityRenderer<CryoCalculato
     private static int bayLight(Level level, BlockPos pos, float spin) {
         int block = spin > 0.05f ? 8 : 5;
         int sky = 0;
-        for (Direction d : Direction.values()) {
+        for (Direction d : DIRS) {
             LIGHT_POS.setWithOffset(pos, d);
             int c = LevelRenderer.getLightColor(level, LIGHT_POS);
             block = Math.max(block, LightTexture.block(c));

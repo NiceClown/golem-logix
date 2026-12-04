@@ -1,5 +1,6 @@
 package com.golemlogix.client;
 
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -68,10 +69,33 @@ final class GigaJarRenderer {
         bakeGearboxAndControls(vc, p, detail, light);
     }
 
+    /** Bakes the rotating brass counterweight lobe for the Giga Jar pumpjack. */
+    static void bakeCounterweight(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose cw = pose.last();
+        box(vc, cw, -4.2f, -1.1f, -0.5f, 0f, 1.1f, 0.5f, BRASS, WHITE, 0);
+        box(vc, cw, -7.6f, -3f, -0.8f, -4.2f, 3f, 0.8f, BRASS, LIGHT_BRASS, 0);
+        box(vc, cw, -8.6f, -2f, -0.8f, -7.6f, 2f, 0.8f, BRASS, WHITE, 0);
+    }
+
+    /** Bakes the walking beam, snowy ridge, saddle hub, and curved brass horse head. */
+    static void bakeWalkingBeam(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose b = pose.last();
+        box(vc, b, -HEAD_ARM + 1f, -1.2f, -1.7f, TAIL_ARM + 1f, 1.2f, 1.7f, FRAME, WHITE, 0);
+        box(vc, b, -HEAD_ARM + 1f, 1.2f, -1.2f, TAIL_ARM + 1f, 1.7f, 1.2f, SNOW, WHITE, 0);
+        box(vc, b, -1.2f, -1.6f, -2f, 1.2f, 1.6f, 2f, BRASS, LIGHT_BRASS, 0);
+        box(vc, b, TAIL_ARM - 1f, -1.6f, -2.8f, TAIL_ARM + 1.4f, 1.6f, 3.6f, BRASS, WHITE, 0);
+        for (int i = 0; i < 7; i++) {
+            float k = i / 6f * 2f - 1f;
+            float x = -HEAD_ARM - 1.4f * Mth.sqrt(Math.max(0f, 1f - k * k)) - 0.3f;
+            box(vc, b, x - 0.9f, k * 5.6f - 0.9f, -1.5f, -HEAD_ARM + 1.2f, k * 5.6f + 0.9f, 1.5f,
+                    BRASS, i % 3 == 0 ? LIGHT_BRASS : WHITE, 0);
+        }
+    }
+
     /** Renders the Giga Jar: baked structure, glowing runes, pumpjack mechanism, crew, Source fluid, and glass. */
     static void render(PoseStack pose, MultiBufferSource buffers, JarWholeRenderer.Meshes meshes, int light,
                        float time, float fill, boolean on, boolean crew, boolean detail, float ambient) {
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutoutNoCull();
         (detail ? meshes.gigaNear() : meshes.gigaFar()).draw(buffers, solid, pose.last(), light, 0);
 
         VertexConsumer vc = buffers.getBuffer(solid);
@@ -83,7 +107,7 @@ final class GigaJarRenderer {
                     tubeColor, on, time * 0.85f, 0f, light, detail);
             pose.popPose();
         }
-        renderPumpjack(vc, pose, light, time, on);
+        renderPumpjack(vc, pose, buffers, solid, meshes, light, time, on);
 
         float turn = MachineParts.valveTurnAngle(time, on);
         if (detail) {
@@ -172,21 +196,19 @@ final class GigaJarRenderer {
     }
 
     /** Moving pumpjack parts: crank wheel, counterweight, pitman arm, nodding walking beam with horse head, rod, and piston. */
-    private static void renderPumpjack(VertexConsumer vc, PoseStack pose, int light, float time, boolean on) {
+    private static void renderPumpjack(VertexConsumer vc, PoseStack pose, MultiBufferSource buffers, RenderType solid,
+                                       JarWholeRenderer.Meshes meshes, int light, float time, boolean on) {
         PoseStack.Pose p = pose.last();
         float crank = on ? time * 0.075f : 0.6f;
         float tailRise = CRANK_RADIUS * Mth.sin(crank);
         float beamAngle = (float) Math.atan2(tailRise, TAIL_ARM);
 
-        // crank wheel and brass counterweight lobe on the front of the gearbox
+        // crank wheel and baked brass counterweight lobe on the front of the gearbox
         MachineParts.wheelZ(vc, pose, CRANK_X, CRANK_Y, CRANK_Z, 4f, crank * Mth.RAD_TO_DEG, light);
         pose.pushPose();
         pose.translate(CRANK_X * PIXEL, CRANK_Y * PIXEL, (CRANK_Z - 1f) * PIXEL);
         pose.mulPose(Axis.ZP.rotation(crank));
-        PoseStack.Pose cw = pose.last();
-        box(vc, cw, -4.2f, -1.1f, -0.5f, 0f, 1.1f, 0.5f, BRASS, WHITE, light);
-        box(vc, cw, -7.6f, -3f, -0.8f, -4.2f, 3f, 0.8f, BRASS, LIGHT_BRASS, light);
-        box(vc, cw, -8.6f, -2f, -0.8f, -7.6f, 2f, 0.8f, BRASS, WHITE, light);
+        meshes.gigaCounterweight().draw(buffers, solid, pose.last(), light, 0);
         pose.popPose();
 
         // pitman arm linking crank pin to walking beam tail
@@ -198,21 +220,11 @@ final class GigaJarRenderer {
         limb(vc, pose, pinX, pinY, pinZ, tailX, tailY, 19.6f, 0.9f, BRASS, light);
         box(vc, p, pinX - 0.7f, pinY - 0.7f, pinZ - 0.9f, pinX + 0.7f, pinY + 0.7f, pinZ + 0.5f, DARK, WHITE, light);
 
-        // walking beam, snowy ridge, saddle hub, and curved brass horse head
+        // baked walking beam, snowy ridge, saddle hub, and curved brass horse head
         pose.pushPose();
         pose.translate(BEAM_PIVOT_X * PIXEL, BEAM_PIVOT_Y * PIXEL, 16f * PIXEL);
         pose.mulPose(Axis.ZP.rotation(beamAngle));
-        PoseStack.Pose b = pose.last();
-        box(vc, b, -HEAD_ARM + 1f, -1.2f, -1.7f, TAIL_ARM + 1f, 1.2f, 1.7f, FRAME, WHITE, light);
-        box(vc, b, -HEAD_ARM + 1f, 1.2f, -1.2f, TAIL_ARM + 1f, 1.7f, 1.2f, SNOW, WHITE, light);
-        box(vc, b, -1.2f, -1.6f, -2f, 1.2f, 1.6f, 2f, BRASS, LIGHT_BRASS, light);
-        box(vc, b, TAIL_ARM - 1f, -1.6f, -2.8f, TAIL_ARM + 1.4f, 1.6f, 3.6f, BRASS, WHITE, light);
-        for (int i = 0; i < 7; i++) {
-            float k = i / 6f * 2f - 1f;
-            float x = -HEAD_ARM - 1.4f * Mth.sqrt(Math.max(0f, 1f - k * k)) - 0.3f;
-            box(vc, b, x - 0.9f, k * 5.6f - 0.9f, -1.5f, -HEAD_ARM + 1.2f, k * 5.6f + 0.9f, 1.5f,
-                    BRASS, i % 3 == 0 ? LIGHT_BRASS : WHITE, light);
-        }
+        meshes.gigaWalkingBeam().draw(buffers, solid, pose.last(), light, 0);
         pose.popPose();
 
         // polished rod and submerged piston hanging straight down from the horse head into the tank

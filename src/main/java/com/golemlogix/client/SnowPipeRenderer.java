@@ -6,6 +6,7 @@ import com.golemlogix.blocks.GolemProperties;
 import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -178,11 +179,12 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
 
     private static void bakeLanternCores(PoseStack.Pose p, VertexConsumer vc, boolean dense, boolean wide) {
         float bx = dense ? 15.35f : 13.25f;
+        float dy = dense ? 2.20f : 0f;
         float dz = wide ? 1.60f : 0f;
         TextureAtlasSprite s = sprite(TALLY_LANTERN);
         float u0 = s.getU0(), v0 = s.getV0(), u1 = s.getU1(), v1 = s.getV1();
         float x0 = bx + 0.98f, x1 = bx + 1.78f;
-        float y0 = 5.18f, y1 = 6.22f;
+        float y0 = 5.18f + dy, y1 = 6.22f + dy;
         for (int sideSign : new int[]{-1, 1}) {
             float z0 = (sideSign > 0 ? 12.08f + dz : 3.04f - dz) + 0.08f;
             float z1 = (sideSign > 0 ? 12.96f + dz : 3.92f - dz) - 0.08f;
@@ -392,32 +394,52 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
         }
 
         float bx = dense ? 15.35f : 13.25f;
+        float rx = dense ? -0.38f : 1.72f;
+        float dy = dense ? 2.20f : 0f;
         boolean active = state.hasProperty(GolemProperties.ACTIVE) && state.getValue(GolemProperties.ACTIVE);
         int cap = Math.max(1, be.lampCapacity());
         float ratio = active && load > 0 ? Mth.clamp(load / (float) cap, 0f, 1f) : 0f;
+        int digitLight = LightTexture.pack(Math.max(LightTexture.block(light), 8), LightTexture.sky(light));
+        RenderType blocksNoCull = Sprites.blocksCutoutNoCull();
 
+        // Front (+X: SOUTH on X-axis pipe, EAST on Z-axis pipe)
         if (MachineParts.isFaceVisible(pose, 0.5f, 0.5f, 0.5f, axisX ? Direction.SOUTH : Direction.EAST, -0.35f)) {
             if (active || load > 0) {
-                int digitLight = LightTexture.pack(Math.max(LightTexture.block(light), 8), LightTexture.sky(light));
                 VertexConsumer digits = buffers.getBuffer(RenderType.entityCutout(PIPE_FLAP_DIGITS));
                 if (wide) {
-                    flapDigit(localPose, digits, load / 100, bx + 3.08f, 7.50f, 11.15f, 2.48f, 3.42f, digitLight);
-                    flapDigit(localPose, digits, (load / 10) % 10, bx + 3.08f, 7.50f, 8.00f, 2.48f, 3.42f, digitLight);
-                    flapDigit(localPose, digits, load % 10, bx + 3.08f, 7.50f, 4.85f, 2.48f, 3.42f, digitLight);
+                    flapDigit(localPose, digits, load / 100, bx + 3.08f, 7.50f + dy, 11.15f, 2.48f, 3.42f, digitLight);
+                    flapDigit(localPose, digits, (load / 10) % 10, bx + 3.08f, 7.50f + dy, 8.00f, 2.48f, 3.42f, digitLight);
+                    flapDigit(localPose, digits, load % 10, bx + 3.08f, 7.50f + dy, 4.85f, 2.48f, 3.42f, digitLight);
                 } else {
-                    flapDigit(localPose, digits, load / 10, bx + 3.08f, 7.50f, 9.55f, 2.48f, 3.42f, digitLight);
-                    flapDigit(localPose, digits, load % 10, bx + 3.08f, 7.50f, 6.45f, 2.48f, 3.42f, digitLight);
+                    flapDigit(localPose, digits, load / 10, bx + 3.08f, 7.50f + dy, 9.55f, 2.48f, 3.42f, digitLight);
+                    flapDigit(localPose, digits, load % 10, bx + 3.08f, 7.50f + dy, 6.45f, 2.48f, 3.42f, digitLight);
                 }
             }
-            renderCrystalLoadStrip(localPose, buffers.getBuffer(RenderType.entityCutoutNoCull(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)), bx, active ? load : 0, ratio, wide, light);
+            renderCrystalLoadStrip(localPose, buffers.getBuffer(blocksNoCull), bx, dy, active ? load : 0, ratio, wide, light);
+        }
+
+        // Rear (-X: NORTH on X-axis pipe, WEST on Z-axis pipe)
+        if (MachineParts.isFaceVisible(pose, 0.5f, 0.5f, 0.5f, axisX ? Direction.NORTH : Direction.WEST, -0.35f)) {
+            if (active || load > 0) {
+                VertexConsumer digits = buffers.getBuffer(RenderType.entityCutout(PIPE_FLAP_DIGITS));
+                if (wide) {
+                    flapDigitRear(localPose, digits, load / 100, rx, 7.50f + dy, 4.85f, 2.48f, 3.42f, digitLight);
+                    flapDigitRear(localPose, digits, (load / 10) % 10, rx, 7.50f + dy, 8.00f, 2.48f, 3.42f, digitLight);
+                    flapDigitRear(localPose, digits, load % 10, rx, 7.50f + dy, 11.15f, 2.48f, 3.42f, digitLight);
+                } else {
+                    flapDigitRear(localPose, digits, load / 10, rx, 7.50f + dy, 6.45f, 2.48f, 3.42f, digitLight);
+                    flapDigitRear(localPose, digits, load % 10, rx, 7.50f + dy, 9.55f, 2.48f, 3.42f, digitLight);
+                }
+            }
+            renderCrystalLoadStripRear(localPose, buffers.getBuffer(blocksNoCull), rx, dy, active ? load : 0, ratio, wide, light);
         }
 
         // Cupola Snowman + animated semaphore flag (visible from front and sides)
         PoseStack.Pose bodyPose = LAMP_POSE.last();
         copyPose(bodyPose, basePose);
         orientLampPose(bodyPose, axisX);
-        bodyPose.pose().translate((bx + 1.80f) * PIXEL, 10.84f * PIXEL, 8.00f * PIXEL);
-        meshes.snowman().draw(buffers, RenderType.entityCutoutNoCull(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS), bodyPose, light, 0);
+        bodyPose.pose().translate((bx + 1.80f) * PIXEL, (10.84f + dy) * PIXEL, 8.00f * PIXEL);
+        meshes.snowman().draw(buffers, blocksNoCull, bodyPose, light, 0);
 
         float wave = 0f;
         float flagAngle = -8f;
@@ -431,9 +453,9 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
         Quaternionf pitch = Axis.XP.rotationDegrees(flagAngle);
         copyPose(bodyPose, basePose);
         orientLampPose(bodyPose, axisX);
-        bodyPose.pose().translate((bx + 1.95f) * PIXEL, 11.86f * PIXEL, 7.52f * PIXEL).rotate(ROT_FLAG_YAW).rotate(pitch);
+        bodyPose.pose().translate((bx + 1.95f) * PIXEL, (11.86f + dy) * PIXEL, 7.52f * PIXEL).rotate(ROT_FLAG_YAW).rotate(pitch);
         bodyPose.normal().rotate(ROT_FLAG_YAW).rotate(pitch);
-        meshes.flagArm().draw(buffers, RenderType.entityCutoutNoCull(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS), bodyPose, light, 0);
+        meshes.flagArm().draw(buffers, blocksNoCull, bodyPose, light, 0);
     }
 
     private static void copyPose(PoseStack.Pose dst, PoseStack.Pose src) {
@@ -453,21 +475,51 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
                 u0, 0f, u1, 1f, WHITE, light, 1f, 0f, 0f);
     }
 
-    private static void renderCrystalLoadStrip(PoseStack.Pose p, VertexConsumer vc, float bx, int load, float ratio,
+    private static void flapDigitRear(PoseStack.Pose p, VertexConsumer vc, int digit,
+                                      float x, float cy, float cz, float w, float h, int light) {
+        if (digit < 0 || digit > 9) {
+            return;
+        }
+        float u0 = digit / 10f, u1 = (digit + 1) / 10f;
+        float hw = w * 0.5f, hh = h * 0.5f;
+        // West-facing (-X): viewer's left is -Z, viewer's right is +Z
+        quad(vc, p, x, cy - hh, cz - hw, x, cy - hh, cz + hw, x, cy + hh, cz + hw, x, cy + hh, cz - hw,
+                u0, 0f, u1, 1f, WHITE, light, -1f, 0f, 0f);
+    }
+
+    private static void renderCrystalLoadStrip(PoseStack.Pose p, VertexConsumer vc, float bx, float dy, int load, float ratio,
                                                boolean wide, int light) {
         TextureAtlasSprite crystal = sprite(TALLY_CRYSTAL);
         float z0 = wide ? 3.76f : 5.36f;
         float z1 = wide ? 12.24f : 10.64f;
         if (load <= 0) {
-            box(vc, p, bx + 2.88f, 3.78f, z0, bx + 3.10f, 4.44f, z1, crystal, CRYSTAL_DIM, light);
+            box(vc, p, bx + 2.88f, 3.78f + dy, z0, bx + 3.10f, 4.44f + dy, z1, crystal, CRYSTAL_DIM, light);
             return;
         }
         float filledW = Math.max(0.32f, (z1 - z0) * ratio);
         float splitZ = z1 - filledW;
         int color = ratio < 0.50f ? CRYSTAL_CYAN : ratio <= 0.85f ? CRYSTAL_AMBER : CRYSTAL_CRIMSON;
-        box(vc, p, bx + 2.88f, 3.78f, splitZ, bx + 3.14f, 4.44f, z1, crystal, color, LightTexture.FULL_BRIGHT);
+        box(vc, p, bx + 2.88f, 3.78f + dy, splitZ, bx + 3.14f, 4.44f + dy, z1, crystal, color, LightTexture.FULL_BRIGHT);
         if (splitZ > z0 + 0.02f) {
-            box(vc, p, bx + 2.88f, 3.80f, z0, bx + 3.06f, 4.42f, splitZ, crystal, CRYSTAL_DIM, light);
+            box(vc, p, bx + 2.88f, 3.80f + dy, z0, bx + 3.06f, 4.42f + dy, splitZ, crystal, CRYSTAL_DIM, light);
+        }
+    }
+
+    private static void renderCrystalLoadStripRear(PoseStack.Pose p, VertexConsumer vc, float rx, float dy, int load, float ratio,
+                                                   boolean wide, int light) {
+        TextureAtlasSprite crystal = sprite(TALLY_CRYSTAL);
+        float z0 = wide ? 3.76f : 5.36f;
+        float z1 = wide ? 12.24f : 10.64f;
+        if (load <= 0) {
+            box(vc, p, rx - 0.02f, 3.78f + dy, z0, rx + 0.20f, 4.44f + dy, z1, crystal, CRYSTAL_DIM, light);
+            return;
+        }
+        float filledW = Math.max(0.32f, (z1 - z0) * ratio);
+        float splitZ = z0 + filledW;
+        int color = ratio < 0.50f ? CRYSTAL_CYAN : ratio <= 0.85f ? CRYSTAL_AMBER : CRYSTAL_CRIMSON;
+        box(vc, p, rx - 0.06f, 3.78f + dy, z0, rx + 0.20f, 4.44f + dy, splitZ, crystal, color, LightTexture.FULL_BRIGHT);
+        if (splitZ < z1 - 0.02f) {
+            box(vc, p, rx + 0.02f, 3.80f + dy, splitZ, rx + 0.20f, 4.42f + dy, z1, crystal, CRYSTAL_DIM, light);
         }
     }
 

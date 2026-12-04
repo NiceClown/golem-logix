@@ -4,6 +4,7 @@ import com.google.common.base.Suppliers;
 import com.golemlogix.blockentity.CardCatalogBlockEntity;
 import com.golemlogix.blocks.CardCatalogBlock;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.system.CatalogStructure;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.function.Consumer;
@@ -65,6 +67,19 @@ public class CardCatalogRenderer implements BlockEntityRenderer<CardCatalogBlock
     public CardCatalogRenderer(BlockEntityRendererProvider.Context context) {
     }
 
+    public static void clearBaked() {
+        CatalogCabinetMesh.clearBaked();
+    }
+
+    @Override
+    public boolean shouldRender(CardCatalogBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(CardCatalogBlock.FORMED) || !state.getValue(CardCatalogBlock.FORMED)) {
+            return false;
+        }
+        return BlockEntityRenderer.super.shouldRender(be, cameraPos);
+    }
+
     @Override
     public AABB getRenderBoundingBox(CardCatalogBlockEntity be) {
         BlockPos pos = be.getBlockPos();
@@ -73,11 +88,20 @@ public class CardCatalogRenderer implements BlockEntityRenderer<CardCatalogBlock
             return new AABB(pos);
         }
         Direction f = s.getValue(CardCatalogBlock.FACING);
-        AABB box = new AABB(pos);
-        for (int i = 0; i < CatalogStructure.CELLS.length; i++) {
-            box = box.minmax(new AABB(CatalogStructure.cellPos(pos, f, i)));
-        }
-        return box.inflate(1.5);
+        Direction cw = f.getClockWise();
+        Direction back = f.getOpposite();
+        int dxA = Math.abs(cw.getStepX()) * 2;
+        int dzA = Math.abs(cw.getStepZ()) * 2;
+        int dxD = back.getStepX();
+        int dzD = back.getStepZ();
+        return new AABB(
+                pos.getX() - dxA + Math.min(0, dxD) - 1.5,
+                pos.getY() - 1.5,
+                pos.getZ() - dzA + Math.min(0, dzD) - 1.5,
+                pos.getX() + 1 + dxA + Math.max(0, dxD) + 1.5,
+                pos.getY() + 2.0 + 1.5,
+                pos.getZ() + 1 + dzA + Math.max(0, dzD) + 1.5
+        );
     }
 
     @Override
@@ -110,7 +134,7 @@ public class CardCatalogRenderer implements BlockEntityRenderer<CardCatalogBlock
         int cap = Math.max(1, be.clientCapacity());
         float fill = be.clientCapacity() == 0 ? 0f : Math.min(1f, be.clientCards() / (float) cap);
         CatalogCabinetMesh.Meshes baked = CatalogCabinetMesh.get();
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutoutNoCull();
 
         pose.pushPose();
         Quads.faceModel(pose, facing);

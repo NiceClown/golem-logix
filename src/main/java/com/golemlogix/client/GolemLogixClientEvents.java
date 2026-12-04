@@ -148,9 +148,11 @@ public class GolemLogixClientEvents {
     @SubscribeEvent
     public static void registerReloadListeners(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) rm -> {
+            com.golemlogix.client.render.Sprites.onAtlasReload();
             CopperGolemPuppet.clearCache();
             SnowmanPuppet.invalidate();
             SnowPipeRenderer.clearBaked();
+            PipeRunnerRenderer.clearBaked();
             InterfaceRenderer.clearBaked();
             AtlasCoreRenderer.clearBaked();
             DriveBayRenderer.clearBaked();
@@ -158,6 +160,11 @@ public class GolemLogixClientEvents {
             CoolingCoprocessorRenderer.clearBaked();
             CryoDiodeRenderer.clearBaked();
             CryoJarRenderer.clearBaked();
+            JarWholeRenderer.clearBaked();
+            CryoMixerRenderer.clearBaked();
+            ChannelCounterRenderer.clearBaked();
+            TelegraphRenderer.clearBaked();
+            CardCatalogRenderer.clearBaked();
             DistillationTowerRenderer.clearBaked();
             ManaSaturatorRenderer.clearBaked();
             CatalogCabinetMesh.clearBaked();

@@ -77,6 +77,26 @@ public class StockManometerRenderer implements BlockEntityRenderer<StockManomete
     private static final float[] BRIDGE_ALONG_X = new float[6], BRIDGE_ALONG_Y = new float[6], BRIDGE_ALONG_Z = new float[6];
     private static final float[] BRIDGE_SPEED = new float[6];
     private static ItemStack redstoneStack;
+    private static RenderType needleType;
+    private static RenderType copperType;
+
+    private static RenderType needleType() {
+        RenderType rt = needleType;
+        if (rt == null) {
+            rt = RenderType.entityCutoutNoCull(NEEDLE);
+            needleType = rt;
+        }
+        return rt;
+    }
+
+    private static RenderType copperType() {
+        RenderType rt = copperType;
+        if (rt == null) {
+            rt = RenderType.entityCutoutNoCull(COPPER);
+            copperType = rt;
+        }
+        return rt;
+    }
 
     public StockManometerRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -114,7 +134,7 @@ public class StockManometerRenderer implements BlockEntityRenderer<StockManomete
         float targetAngle = (float) (-135.0 + Math.clamp(ratio, 0.0, 1.0) * 270.0);
         pose.mulPose(Axis.ZP.rotationDegrees(-targetAngle));
 
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(NEEDLE));
+        VertexConsumer vc = buffers.getBuffer(needleType());
         float r = 4.1f * PIXEL;
         PoseStack.Pose p = pose.last();
         vertex(vc, p, r, -r, 0f, 0f, 1f, light);
@@ -138,24 +158,20 @@ public class StockManometerRenderer implements BlockEntityRenderer<StockManomete
         int signal = be.getSignal();
         boolean near = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < TINY_SIGHT * TINY_SIGHT;
 
-        boolean anyNear = renderBridgeDecks(be, level, pos, steps, signal, near, pose, buffers, light);
+        boolean anyNear = renderBridgeDecks(be, level, pos, now, steps, signal, near, pose, buffers, light);
         if (anyNear) {
             renderBridgeGolems(be, level, now, partialTick, signal, pose, buffers, light);
         }
     }
 
-    private static boolean renderBridgeDecks(StockManometerBlockEntity be, Level level, BlockPos pos, int steps, int signal,
-                                             boolean near, PoseStack pose, MultiBufferSource buffers, int light) {
-        int facingOrd = be.getFacing().ordinal();
+    private static void refreshBridgeCache(StockManometerBlockEntity be, Level level, BlockPos pos, int facingOrd, long now) {
         Quaternionf q = FACING_TURN[facingOrd];
         Quaternionf invQ = FACING_INV[facingOrd];
-        VertexConsumer copper = null;
-        boolean anyNear = false;
+        int mask = 0;
         for (int i = 0; i < DIRS.length; i++) {
             Direction d = DIRS[i];
-            BRIDGE_ACTIVE[i] = false;
             if (!be.hasBridge(d)) {
-                be.bridgePhase[i] = 0f;
+                be.clientBridgeLen[i] = 0f;
                 continue;
             }
             rim(q, invQ, d, SCRATCH_FROM);
@@ -163,11 +179,49 @@ public class StockManometerRenderer implements BlockEntityRenderer<StockManomete
             SCRATCH_ALONG.set(SCRATCH_TO).sub(SCRATCH_FROM);
             float length = SCRATCH_ALONG.length();
             if (length < 1e-3f) {
+                be.clientBridgeLen[i] = 0f;
                 continue;
             }
-            if (copper == null) {
-                copper = buffers.getBuffer(RenderType.entityCutoutNoCull(COPPER));
+            mask |= (1 << i);
+            be.clientBridgeFromX[i] = SCRATCH_FROM.x;
+            be.clientBridgeFromY[i] = SCRATCH_FROM.y;
+            be.clientBridgeFromZ[i] = SCRATCH_FROM.z;
+            be.clientBridgeAlongX[i] = SCRATCH_ALONG.x;
+            be.clientBridgeAlongY[i] = SCRATCH_ALONG.y;
+            be.clientBridgeAlongZ[i] = SCRATCH_ALONG.z;
+            be.clientBridgeLen[i] = length;
+        }
+        be.clientBridgeMask = mask;
+        be.clientBridgeFacing = facingOrd;
+        be.clientBridgeTick = now;
+    }
+
+    private static boolean renderBridgeDecks(StockManometerBlockEntity be, Level level, BlockPos pos, long now, int steps, int signal,
+                                             boolean near, PoseStack pose, MultiBufferSource buffers, int light) {
+        int facingOrd = be.getFacing().ordinal();
+        if (be.clientBridgeMask < 0 || be.clientBridgeFacing != facingOrd
+                || be.clientBridgeTick == Long.MIN_VALUE || Math.abs(now - be.clientBridgeTick) >= 20L) {
+            refreshBridgeCache(be, level, pos, facingOrd, now);
+        }
+        int mask = be.clientBridgeMask;
+        if (mask == 0) {
+            for (int i = 0; i < DIRS.length; i++) {
+                be.bridgePhase[i] = 0f;
+                BRIDGE_ACTIVE[i] = false;
             }
+            return false;
+        }
+        VertexConsumer copper = buffers.getBuffer(copperType());
+        boolean anyNear = false;
+        for (int i = 0; i < DIRS.length; i++) {
+            BRIDGE_ACTIVE[i] = false;
+            if ((mask & (1 << i)) == 0) {
+                be.bridgePhase[i] = 0f;
+                continue;
+            }
+            float length = be.clientBridgeLen[i];
+            SCRATCH_FROM.set(be.clientBridgeFromX[i], be.clientBridgeFromY[i], be.clientBridgeFromZ[i]);
+            SCRATCH_ALONG.set(be.clientBridgeAlongX[i], be.clientBridgeAlongY[i], be.clientBridgeAlongZ[i]);
             deck(copper, pose, SCRATCH_FROM, SCRATCH_ALONG, length, light);
             float speed = (0.05f + 0.006f * signal) * PIXEL / length;
             float phase = be.bridgePhase[i];

@@ -36,6 +36,12 @@ public class TerminalRenderer implements BlockEntityRenderer<TerminalBlockEntity
         }
         boolean active = state.getValue(GolemProperties.ACTIVE);
         Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);
+        // Terminal booth back wall is solid opaque: skip interior BER draws when viewing strictly from behind.
+        if (!MachineParts.isFaceVisible(pose,
+                0.5f + 0.5f * facing.getStepX(), 0.5f, 0.5f + 0.5f * facing.getStepZ(),
+                facing.getStepX(), 0f, facing.getStepZ(), -0.25f)) {
+            return;
+        }
         if (state.getBlock() instanceof AnalogTerminalBlock) {
             HoistTerminalRenderer.render(be, partialTick, pose, buffers, light, facing, active);
         } else if (state.getBlock() instanceof CraftingTerminalBlock) {

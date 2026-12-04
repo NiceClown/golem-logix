@@ -104,12 +104,9 @@ public class ModCreativeTabs {
                         output.accept(ModBlocks.CRAFTING_TERMINAL.get());
                         output.accept(ModBlocks.SECURITY_TERMINAL.get());
                         output.accept(ModItems.IDENTITY_PUNCH_CARD.get());
+                        // Base chronometer only (upgraded tiers are crafted via ChronometerUpgradeRecipe;
+                        // emitting multiple stacks of the same item causes JEI's ItemStackListFactory to warn about duplicates)
                         output.accept(ModItems.PORTABLE_CHRONOMETER.get());
-                        for (int tier = 1; tier <= 2; tier++) {
-                            ItemStack upgraded = new ItemStack(ModItems.PORTABLE_CHRONOMETER.get());
-                            upgraded.set(ModDataComponents.WIRELESS_TIER.get(), tier);
-                            output.accept(upgraded);
-                        }
 
                         // Autocrafting
                         output.accept(ModBlocks.PATTERN_ENCODER.get());
