@@ -6,6 +6,7 @@ import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.PrometheusCageBlock;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.integration.occultism.OccultismClientCompat;
 import com.golemlogix.integration.occultism.OccultismCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -29,6 +30,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -101,16 +103,20 @@ public class PrometheusCageRenderer extends LegacyBer<PrometheusCageBlockEntity>
     private static final Quaternionf SCRATCH_ARM_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_LIMB_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked cageFrame,
+    private record Meshes(int atlasEpoch, BerBuffers.Baked cageFrame,
                           BerBuffers.Baked sidePedestalRight, BerBuffers.Baked sidePedestalLeft) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BASE_TEX);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     BerBuffers.bake(PrometheusCageRenderer::bakeCageFrame),
                     BerBuffers.bake(PrometheusCageRenderer::bakeSidePedestalRight),
                     BerBuffers.bake(PrometheusCageRenderer::bakeSidePedestalLeft));
@@ -119,6 +125,16 @@ public class PrometheusCageRenderer extends LegacyBer<PrometheusCageBlockEntity>
     }
 
     public PrometheusCageRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(PrometheusCageBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(PrometheusCageBlock.FACING) || !state.hasProperty(PrometheusCageBlock.HALF)
+                || state.getValue(PrometheusCageBlock.HALF) != DoubleBlockHalf.LOWER) {
+            return false;
+        }
+        return super.shouldRender(be, cameraPos);
     }
 
     @Override

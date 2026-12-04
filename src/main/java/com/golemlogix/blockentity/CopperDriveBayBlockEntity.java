@@ -39,9 +39,15 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     public static final int EVENT_VIEWERS = ViewerTracker.EVENT_VIEWERS;
     /** Monotonic server counter bumped on physical disk insert, remove, or swap in any cabinet. */
     private static long diskChangeEpoch;
+    /** Monotonic server counter bumped on any cabinet slot, priority, load, or removal change (O(1) DiskIndex validation). */
+    private static long bayMutationEpoch;
 
-    static long diskChangeEpoch() {
+    public static long diskChangeEpoch() {
         return diskChangeEpoch;
+    }
+
+    public static long bayMutationEpoch() {
+        return bayMutationEpoch;
     }
 
     private final ViewerTracker viewerTracker = new ViewerTracker();
@@ -57,7 +63,8 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
                     core.onDiskChanged();
                 }
                 diskChangeEpoch++;
-                GolemNetwork.clearCache();
+                bayMutationEpoch++;
+                GolemNetwork.invalidateAt(level, worldPosition);
             }
         }
 
@@ -84,6 +91,8 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     private int mask = 0;
     /** Quantized signature of visible disk states so redundant updates are skipped. */
     private int visualSig = 0;
+    /** Coalesces high-throughput disk IO dirty/visual checks to at most once per server tick per cabinet. */
+    private long lastContentsMarkTick = Long.MIN_VALUE;
     /** Higher-priority cabinets fill earlier and empty later. */
     private int priority = 0;
 
@@ -125,7 +134,8 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         this.priority = Mth.clamp(value, -Priority.MAX, Priority.MAX);
         setChanged();
         if (level != null && !level.isClientSide()) {
-            GolemNetwork.clearCache();
+            bayMutationEpoch++;
+            GolemNetwork.invalidateAt(level, worldPosition);
         }
     }
 
@@ -141,6 +151,44 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     public void clearContent() {
         // Clears only slot references so ship assembly does not duplicate disks; DiskStore data is untouched.
         BlockEntities.clearContainers(container);
+        if (level == null || !level.isClientSide()) {
+            bayMutationEpoch++;
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level == null || !level.isClientSide()) {
+            bayMutationEpoch++;
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        if (level == null || !level.isClientSide()) {
+            bayMutationEpoch++;
+        }
+    }
+
+    /** Coalesced dirty/visual notification for high-throughput disk item/fluid transfers. */
+    public void markContentsChanged() {
+        if (level != null && !level.isClientSide()) {
+            long now = level.getGameTime();
+            if (lastContentsMarkTick == now) {
+                return;
+            }
+            lastContentsMarkTick = now;
+        }
+        int prevMask = mask;
+        int prevSig = visualSig;
+        refreshVisuals();
+        if (mask != prevMask || visualSig != prevSig) {
+            setChanged();
+        } else if (level != null) {
+            level.blockEntityChanged(worldPosition);
+        }
     }
 
     public NonNullList<ItemStack> getDisks() {
@@ -210,7 +258,8 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
                 setChanged();
                 refreshVisuals();
                 diskChangeEpoch++;
-                GolemNetwork.clearCache();
+                bayMutationEpoch++;
+                GolemNetwork.invalidateAt(level, worldPosition);
             }
         }
     }
@@ -223,6 +272,9 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     protected void loadTag(CompoundTag tag, HolderLookup.Provider registries) {
         container.fromTag(tag.getListOrEmpty("Disks"), registries);
         priority = tag.getIntOr("Priority", 0);
+        if (level == null || !level.isClientSide()) {
+            bayMutationEpoch++;
+        }
         refreshVisuals();
         if (level == null || level.isClientSide()) {
             rebuildClientSlotCache();
