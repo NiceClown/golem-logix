@@ -74,7 +74,7 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
         String sourceStr = String.format(Locale.ROOT,
                 menu.sourcePerSecond() == Math.rint(menu.sourcePerSecond()) ? "%.0f" : "%.1f",
                 menu.sourcePerSecond());
-        fitted(g, Component.translatable("gui.golem_logix.cauldron.source", sourceStr), x, 20, right - x, GolemGui.CYAN);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.cauldron.source", sourceStr), x, 20, right - x, GolemGui.CYAN);
 
         // Co-processor count with icon (matching DistillationTowerScreen / CryoMixerScreen)
         g.pose().pushPose();
@@ -82,8 +82,8 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
         g.pose().scale(0.625f, 0.625f, 1f);
         g.renderItem(COPROCESSOR.get(), 0, 0);
         g.pose().popPose();
-        fitted(g, Component.translatable("gui.golem_logix.tower.coprocessors",
-                menu.coprocessors(), UpgradeSpec.ESSENTIA_CAULDRON.maxSpeed()), x + 12, 32, right - x - 12, 0xFFA89880);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.tower.coprocessors",
+                menu.coprocessors(), UpgradeSpec.ESSENTIA_CAULDRON.maxSpeed()), x + 12, 32, right - x - 12, GolemGui.PARCHMENT_DIM);
 
         int status = menu.status();
         int statusColor = switch (status) {
@@ -95,7 +95,7 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
         Component statusText = menu.boilOff()
                 ? Component.translatable("gui.golem_logix.cauldron.boil_warn")
                 : Component.translatable("gui.golem_logix.cauldron.status." + status);
-        fitted(g, statusText, x, 46, right - x, statusColor);
+        GolemGui.drawFitted(g, font, statusText, x, 46, right - x, statusColor);
 
         // Ice cooling status line above bar
         int tier = menu.iceTier();
@@ -108,7 +108,7 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
         Component iceText = tier > 0
                 ? Component.translatable("gui.golem_logix.cauldron.ice." + tier, menu.icePercent())
                 : Component.translatable("gui.golem_logix.cauldron.ice.0");
-        fitted(g, iceText, x, 64, right - x, tierColor);
+        GolemGui.drawFitted(g, font, iceText, x, 64, right - x, tierColor);
     }
 
     @Override
@@ -119,27 +119,22 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
             if (mouseX >= leftPos + 8 && mouseX < leftPos + 26) {
                 g.renderTooltip(font, Component.translatable("gui.golem_logix.cauldron.auram_tip",
                         menu.auram(), menu.capacity()), mouseX, mouseY);
+                return;
             } else if (mouseX >= leftPos + 28 && mouseX < leftPos + 46) {
                 g.renderTooltip(font, Component.translatable("gui.golem_logix.cauldron.gelum_tip",
                         menu.gelum(), menu.capacity()), mouseX, mouseY);
+                return;
             }
+        }
+        if (mouseX >= leftPos + 50 && mouseX < leftPos + 169 && mouseY >= topPos + 16 && mouseY < topPos + 60) {
+            Component tip = menu.boilOff()
+                    ? Component.translatable("gui.golem_logix.cauldron.boil_warn_tip")
+                    : Component.translatable("gui.golem_logix.cauldron.status." + menu.status());
+            g.renderTooltip(font, tip, mouseX, mouseY);
+            return;
         }
         if (mouseX >= leftPos + 50 && mouseX < leftPos + 169 && mouseY >= topPos + 62 && mouseY < topPos + 84) {
             g.renderTooltip(font, Component.translatable("gui.golem_logix.cauldron.ice_tip"), mouseX, mouseY);
         }
-    }
-
-    private void fitted(GuiGraphics g, Component text, int x, int y, int maxWidth, int color) {
-        int w = font.width(text);
-        if (w <= maxWidth) {
-            g.drawString(font, text, x, y, color, false);
-            return;
-        }
-        float s = maxWidth / (float) w;
-        g.pose().pushPose();
-        g.pose().translate(x, y + (1 - s) * 4, 0);
-        g.pose().scale(s, s, 1f);
-        g.drawString(font, text, 0, 0, color, false);
-        g.pose().popPose();
     }
 }

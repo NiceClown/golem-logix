@@ -25,8 +25,8 @@ import java.util.function.Supplier;
  */
 public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
     private static final int FIRE_BAR_X = 10, FIRE_BAR_Y = 21, FIRE_BAR_W = 10, FIRE_BAR_H = 48;
-    private static final int ARROW_X = 83, ARROW_Y = 39, ARROW_W = 38, ARROW_H = 12;
-    private static final int INFO_X = 81, INFO_Y = 17, INFO_W = 87, INFO_H = 18;
+    public static final int ARROW_X = 83, ARROW_Y = 39, ARROW_W = 38, ARROW_H = 12;
+    private static final int INFO_X = 81, INFO_Y = 16, INFO_W = 87, INFO_H = 20;
     private static final int STATUS_X = 8, STATUS_Y = 72, STATUS_W = 160, STATUS_H = 13;
 
     private static final int SPIRIT_FIRE_DARK = 0xFF1A6C98;
@@ -108,27 +108,8 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
         }
 
         // Craft progress arrow between Input (62,37) and Output (126,37)
-        int ax = leftPos + ARROW_X, ay = topPos + ARROW_Y;
-        GolemGui.inset(g, ax, ay + 2, ARROW_W - 6, ARROW_H - 4);
-        // Arrowhead outline
-        for (int s = 0; s < 6; s++) {
-            g.fill(ax + ARROW_W - 6 + s, ay + s, ax + ARROW_W - 5 + s, ay + ARROW_H - s, GolemGui.BRASS);
-        }
         double progFrac = Math.clamp(menu.progress() / (double) menu.maxProgress(), 0.0, 1.0);
-        int fillW = (int) Math.round(ARROW_W * progFrac);
-        if (fillW > 0) {
-            int shaftFill = Math.min(fillW, ARROW_W - 6);
-            if (shaftFill > 0) {
-                g.fill(ax + 1, ay + 3, ax + shaftFill, ay + ARROW_H - 3, SPIRIT_FIRE_BRIGHT);
-                g.fill(ax + 1, ay + 3, ax + shaftFill, ay + 5, SPIRIT_FIRE_CORE);
-            }
-            if (fillW > ARROW_W - 6) {
-                int headSteps = Math.min(6, fillW - (ARROW_W - 6));
-                for (int s = 0; s < headSteps; s++) {
-                    g.fill(ax + ARROW_W - 6 + s, ay + s, ax + ARROW_W - 5 + s, ay + ARROW_H - s, SPIRIT_FIRE_CORE);
-                }
-            }
-        }
+        GolemGui.craftingArrow(g, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_W, ARROW_H, progFrac);
 
         // Bottom status banner
         GolemGui.inset(g, leftPos + STATUS_X, topPos + STATUS_Y, STATUS_W, STATUS_H);
@@ -167,11 +148,11 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
                 : 0;
         Component costComp = Component.translatable("gui.golem_logix.ouija_board.source_cost", sourceCost);
         int costColor = menu.sourceShortage() ? GolemGui.RED : GolemGui.CYAN;
-        fitted(g, costComp, INFO_X + 4, INFO_Y + 2, INFO_W - 8, costColor, false);
+        GolemGui.drawFitted(g, font, costComp, INFO_X + 4, INFO_Y + 2, INFO_W - 8, costColor, false);
 
         String paceSec = String.format(Locale.ROOT, "%.1f", menu.maxProgress() / 20.0);
         Component paceComp = Component.translatable("gui.golem_logix.ouija_board.pace", paceSec);
-        fitted(g, paceComp, INFO_X + 4, INFO_Y + 10, INFO_W - 8, 0xFFA89880, false);
+        GolemGui.drawFitted(g, font, paceComp, INFO_X + 4, INFO_Y + 11, INFO_W - 8, GolemGui.PARCHMENT_DIM, false);
 
         int status = menu.status();
         int statusColor = switch (status) {
@@ -179,7 +160,7 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
             case OuijaBoardBlockEntity.STATUS_NO_INPUT, OuijaBoardBlockEntity.STATUS_REDSTONE -> GolemGui.COPPER;
             default -> GolemGui.RED;
         };
-        fitted(g, Component.translatable("gui.golem_logix.ouija_board.status." + status),
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.ouija_board.status." + status),
                 STATUS_X + 4, STATUS_Y + 3, STATUS_W - 8, statusColor, false);
     }
 
@@ -199,6 +180,27 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
             ), mouseX, mouseY);
             return;
         }
+        if (mouseX >= leftPos + INFO_X && mouseX < leftPos + INFO_X + INFO_W
+                && mouseY >= topPos + INFO_Y && mouseY < topPos + INFO_Y + INFO_H) {
+            int sourceCost = SourceHelper.sourceRequired()
+                    ? (GolemConfig.SPEC.isLoaded() ? GolemConfig.OUIJA_SOURCE_PER_CRAFT.get() : 200)
+                    : 0;
+            String paceSec = String.format(Locale.ROOT, "%.1f", menu.maxProgress() / 20.0);
+            g.renderComponentTooltip(font, List.of(
+                    Component.translatable("gui.golem_logix.ouija_board.source_cost", sourceCost).withStyle(ChatFormatting.AQUA),
+                    Component.translatable("gui.golem_logix.ouija_board.pace", paceSec).withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+            return;
+        }
+        if (mouseX >= leftPos + ARROW_X && mouseX < leftPos + ARROW_X + ARROW_W
+                && mouseY >= topPos + ARROW_Y && mouseY < topPos + ARROW_Y + ARROW_H) {
+            int pct = (int) Math.round(100.0 * Math.clamp(menu.progress() / (double) Math.max(1, menu.maxProgress()), 0.0, 1.0));
+            g.renderComponentTooltip(font, List.of(
+                    Component.translatable("gui.golem_logix.ouija_board.status." + menu.status()).withStyle(ChatFormatting.GOLD),
+                    Component.literal(pct + "%").withStyle(ChatFormatting.AQUA)
+            ), mouseX, mouseY);
+            return;
+        }
         if (hoveredSlot != null && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
             Component tip = switch (hoveredSlot.index) {
                 case OuijaBoardBlockEntity.SLOT_IGNITER ->
@@ -215,19 +217,5 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
                 g.renderTooltip(font, tip, mouseX, mouseY);
             }
         }
-    }
-
-    private void fitted(GuiGraphics g, Component text, int x, int y, int maxWidth, int color, boolean shadow) {
-        int w = font.width(text);
-        if (w <= maxWidth) {
-            g.drawString(font, text, x, y, color, shadow);
-            return;
-        }
-        float s = maxWidth / (float) w;
-        g.pose().pushPose();
-        g.pose().translate(x, y + (1f - s) * 4f, 0);
-        g.pose().scale(s, s, 1f);
-        g.drawString(font, text, 0, 0, color, shadow);
-        g.pose().popPose();
     }
 }

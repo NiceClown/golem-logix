@@ -1,6 +1,7 @@
 package com.golemlogix.integration.jei;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.client.GolemGui;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -123,7 +124,7 @@ public class AnvilCrushCategory implements IRecipeCategory<AnvilCrushRecipe> {
         Font font = mc.font;
         float t = (float) ((System.currentTimeMillis() / 50.0) % LOOP);
 
-        g.drawString(font, recipe.golemName(), 4, 3, BROWN, false);
+        GolemGui.drawFitted(g, font, recipe.golemName(), 4, 3, GX - 16, BROWN, false);
 
         float squash = t < IMPACT ? 1f : t < FLAT ? 1f - 0.75f * (t - IMPACT) / (FLAT - IMPACT) : 0f;
         float top = FEET_Y - GOLEM_H * squash;
@@ -197,7 +198,7 @@ public class AnvilCrushCategory implements IRecipeCategory<AnvilCrushRecipe> {
             int x = hearts(g, 4, midY - 5, Mth.ceil(recipe.minHealth()));
             g.drawString(font, "–", x + 1, midY - 4, BROWN, false);
             hearts(g, x + 8, midY - 5, Mth.floor(recipe.maxHealth()));
-            g.drawString(font, recipe.healthCondition(), 4, midY + 7, 0xFFB0581A, false);
+            GolemGui.drawFitted(g, font, recipe.healthCondition(), 4, midY + 7, GX - 26, 0xFFB0581A, false);
         }
     }
 

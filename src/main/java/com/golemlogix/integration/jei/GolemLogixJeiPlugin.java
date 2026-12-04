@@ -6,8 +6,10 @@ import com.golemlogix.client.AnnihilationBusScreen;
 import com.golemlogix.client.BusScreen;
 import com.golemlogix.client.ClientHooks;
 import com.golemlogix.client.ClientSecrets;
+import com.golemlogix.client.CryoMixerScreen;
 import com.golemlogix.client.GolemScreen;
 import com.golemlogix.client.InterfaceScreen;
+import com.golemlogix.client.OuijaBoardScreen;
 import com.golemlogix.client.PatternEncoderScreen;
 import com.golemlogix.client.RecipeMonitorScreen;
 import com.golemlogix.client.StockManometerScreen;
@@ -27,6 +29,7 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.builder.IClickableIngredientFactory;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -63,6 +66,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -333,7 +337,28 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                 TerminalScreen.Hit hit = screen.ingredientAt(mouseX, mouseY);
                 return hit == null ? Optional.empty() : clickable(factory, hit.ingredient(), hit.area());
             }
+
+            @Override
+            public Collection<IGuiClickableArea> getGuiClickableAreas(TerminalScreen screen, double guiMouseX, double guiMouseY) {
+                Rect2i arrow = screen.craftingArrowArea();
+                if (arrow == null) {
+                    return List.of();
+                }
+                return List.of(IGuiClickableArea.createBasic(arrow.getX(), arrow.getY(), arrow.getWidth(), arrow.getHeight(), RecipeTypes.CRAFTING));
+            }
         });
+        // recipe click areas on machine / crafting progress arrows
+        registration.addRecipeClickArea(CryoMixerScreen.class,
+                CryoMixerScreen.ARROW_X, CryoMixerScreen.ARROW_Y, CryoMixerScreen.ARROW_W, CryoMixerScreen.ARROW_H,
+                CryoMixerCategory.TYPE);
+        registration.addRecipeClickArea(PatternEncoderScreen.class,
+                PatternEncoderScreen.ARROW_X, PatternEncoderScreen.ARROW_Y, PatternEncoderScreen.ARROW_W, PatternEncoderScreen.ARROW_H,
+                RecipeTypes.CRAFTING);
+        if (OccultismCompat.isLoaded()) {
+            registration.addRecipeClickArea(OuijaBoardScreen.class,
+                    OuijaBoardScreen.ARROW_X, OuijaBoardScreen.ARROW_Y, OuijaBoardScreen.ARROW_W, OuijaBoardScreen.ARROW_H,
+                    OuijaRecipeCategory.TYPE);
+        }
         registration.addGuiContainerHandler(RecipeMonitorScreen.class, new IGuiContainerHandler<>() {
             @Override
             public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(IClickableIngredientFactory factory,
