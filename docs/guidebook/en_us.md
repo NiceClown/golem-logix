@@ -2639,7 +2639,7 @@ Requires a **Dimension**-tier Chronometer; you cannot skip straight past it. As 
 
 <!-- {"type": "crafting", "recipe": "golem_logix:eternal_frost_resonator"} -->
 
-A weathered copper housing in brass framing with a turquoise dial beneath a glass snow-vortex chimney. Places facing you; binds a clock (for linked chronometers) with an **Interdimensional Occult Matrix**.
+Weathered copper and brass housing with a turquoise dial under a snow-vortex chimney. Faces you; pairs a clock with an **Interdimensional Occult Matrix**.
 
 #### Source through the aether
 
