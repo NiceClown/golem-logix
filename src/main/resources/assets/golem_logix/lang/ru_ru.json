@@ -911,5 +911,7 @@
   "gui.golem_logix.requester.empty_hint": "Положите предмет или перетащите из JEI; средний клик задаёт нужный запас",
   "gui.golem_logix.vis_condenser.step_tip": "Изменить порог остановки на %s",
   "gui.golem_logix.book.back": "К предыдущей статье",
-  "gui.golem_logix.book.zoom_reset": "Нажмите, чтобы сбросить вид и масштаб"
+  "gui.golem_logix.book.zoom_reset": "Нажмите, чтобы сбросить вид и масштаб",
+  "gui.golem_logix.planning_deferred": "Планирование отложено",
+  "jade.golem_logix.planning_deferred": "Планирование отложено (лимит автокрафта)"
 }

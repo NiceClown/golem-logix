@@ -8,12 +8,19 @@ import com.golemlogix.system.GolemNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -166,6 +173,126 @@ public final class BusSleepWakeStormGameTest {
                     "offline bus must back off toward MAX_IDLE_TICKS=200 (period=" + offlineBus.currentPeriod() + ")");
             helper.succeed();
         });
+    }
+
+    /**
+     * Verifies an Export Bus sleeping on SLEEP_TARGET_FULL recovers cleanly across all 3 real triggers:
+     * (a) vanilla Hopper pulls from the full barrel (no neighbor block change to the bus) -> exports within <= 200t;
+     * (b) full barrel replaced by a fresh empty chest -> wakes promptly (<= 20t via nudge/TargetCaps) and exports;
+     * (c) simulated BE/chunk reload (save + fresh BE load) -> exports immediately without getting stuck asleep.
+     */
+    public static void busWakeRecovery(GameTestHelper helper) {
+        buildArray(helper, 0, 0);
+        powered(helper);
+        putBay(helper, BAY);
+        CopperDriveBayBlockEntity bay = helper.getBlockEntity(BAY, CopperDriveBayBlockEntity.class);
+        bay.getContainer().setItem(0, new ItemStack(ModItems.COPPER_DISK_1K.get()));
+
+        // Trigger (a): busA -> barrelA (slot 0 has 1 stone, rest full) above a locked vanilla Hopper
+        BlockPos busAPos = new BlockPos(3, 2, 4);
+        BlockPos barrelAPos = new BlockPos(2, 2, 4);
+        BlockPos hopperPos = new BlockPos(2, 1, 4);
+        BlockPos lockPos = new BlockPos(1, 1, 4);
+        put(helper, new BlockPos(3, 1, 4), ModBlocks.BASIC_SNOW_PIPE.get());
+        helper.setBlock(busAPos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.WEST));
+        helper.setBlock(barrelAPos, Blocks.BARREL.defaultBlockState());
+        helper.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState());
+        helper.setBlock(lockPos, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        fillBarrel(helper.getBlockEntity(barrelAPos, BarrelBlockEntity.class), 1);
+        BusBlockEntity busA = helper.getBlockEntity(busAPos, BusBlockEntity.class);
+        busA.getFilters().setItem(0, new ItemStack(Items.COBBLESTONE));
+
+        // Trigger (b): busB -> full barrelB, later replaced by an empty chest
+        BlockPos busBPos = new BlockPos(3, 2, 6);
+        BlockPos barrelBPos = new BlockPos(2, 2, 6);
+        put(helper, new BlockPos(3, 1, 6), ModBlocks.BASIC_SNOW_PIPE.get());
+        helper.setBlock(busBPos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.WEST));
+        helper.setBlock(barrelBPos, Blocks.BARREL.defaultBlockState());
+        fillBarrel(helper.getBlockEntity(barrelBPos, BarrelBlockEntity.class), 64);
+        BusBlockEntity busB = helper.getBlockEntity(busBPos, BusBlockEntity.class);
+        busB.getFilters().setItem(0, new ItemStack(Items.COBBLESTONE));
+
+        // Trigger (c): busC -> full barrelC, later simulated BE/chunk reload with empty barrel
+        BlockPos busCPos = new BlockPos(6, 2, 3);
+        BlockPos barrelCPos = new BlockPos(6, 2, 2);
+        put(helper, new BlockPos(6, 1, 3), ModBlocks.BASIC_SNOW_PIPE.get());
+        helper.setBlock(busCPos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.NORTH));
+        helper.setBlock(barrelCPos, Blocks.BARREL.defaultBlockState());
+        fillBarrel(helper.getBlockEntity(barrelCPos, BarrelBlockEntity.class), 64);
+        BusBlockEntity busC = helper.getBlockEntity(busCPos, BusBlockEntity.class);
+        busC.getFilters().setItem(0, new ItemStack(Items.COBBLESTONE));
+
+        helper.runAfterDelay(2, () -> {
+            GolemNetwork net = GolemNetwork.refresh(helper.getLevel(), helper.absolutePos(BAY));
+            net.insertItem(new ItemStack(Items.COBBLESTONE, 512), false);
+        });
+
+        // After 100t all 3 buses have entered SLEEP_TARGET_FULL; fire all 3 recovery triggers
+        helper.runAfterDelay(100, () -> {
+            ServerLevel level = helper.getLevel();
+            helper.assertTrue(busA.idle() && busB.idle() && busC.idle(),
+                    "all 3 full-target export buses must be sleeping before recovery triggers");
+            helper.assertTrue(countItem(helper.getBlockEntity(barrelAPos, BarrelBlockEntity.class), Items.COBBLESTONE) == 0
+                            && countItem(helper.getBlockEntity(barrelBPos, BarrelBlockEntity.class), Items.COBBLESTONE) == 0
+                            && countItem(helper.getBlockEntity(barrelCPos, BarrelBlockEntity.class), Items.COBBLESTONE) == 0,
+                    "no cobblestone may be exported while barrels are full");
+
+            // (a) Unlock hopper beneath barrelA (zero neighbor block change on busA)
+            helper.setBlock(lockPos, Blocks.AIR.defaultBlockState());
+
+            // (b) Replace barrelB with a fresh empty chest
+            helper.setBlock(barrelBPos, Blocks.CHEST.defaultBlockState());
+
+            // (c) Simulate BE/chunk reload: save sleeping busC, replace target with empty barrel, reload fresh busC
+            CompoundTag savedC = busC.saveWithFullMetadata(level.registryAccess());
+            helper.setBlock(busCPos, Blocks.AIR.defaultBlockState());
+            helper.setBlock(barrelCPos, Blocks.AIR.defaultBlockState());
+            helper.setBlock(barrelCPos, Blocks.BARREL.defaultBlockState());
+            helper.setBlock(busCPos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                    .setValue(DirectionalBlock.FACING, Direction.NORTH));
+            BusBlockEntity reloadedC = helper.getBlockEntity(busCPos, BusBlockEntity.class);
+            reloadedC.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), savedC));
+            helper.assertTrue(!reloadedC.idle(), "reloaded busC must not be stuck asleep");
+        });
+
+        // (b) and (c) must recover promptly within <= 20 ticks
+        helper.runAfterDelay(120, () -> {
+            int inChestB = countItem(helper.getBlockEntity(barrelBPos, ChestBlockEntity.class), Items.COBBLESTONE);
+            helper.assertTrue(inChestB > 0, "(b) busB must wake promptly (<=20t) and export into replacement chest, got " + inChestB);
+            int inBarrelC = countItem(helper.getBlockEntity(barrelCPos, BarrelBlockEntity.class), Items.COBBLESTONE);
+            helper.assertTrue(inBarrelC > 0, "(c) reloaded busC must export immediately (<=20t) into barrelC, got " + inBarrelC);
+        });
+
+        // (a) must recover within <= 200 ticks after the hopper pulls space out of barrelA
+        helper.runAfterDelay(300, () -> {
+            int inBarrelA = countItem(helper.getBlockEntity(barrelAPos, BarrelBlockEntity.class), Items.COBBLESTONE);
+            int inHopperA = countItem(helper.getBlockEntity(hopperPos, HopperBlockEntity.class), Items.COBBLESTONE);
+            helper.assertTrue(inBarrelA + inHopperA > 0,
+                    "(a) busA must wake within <=200t after vanilla hopper drains full barrel (barrel="
+                            + inBarrelA + ", hopper=" + inHopperA + ")");
+            helper.succeed();
+        });
+    }
+
+    private static void fillBarrel(BarrelBlockEntity barrel, int slot0Count) {
+        barrel.setItem(0, new ItemStack(Items.STONE, slot0Count));
+        for (int s = 1; s < barrel.getContainerSize(); s++) {
+            barrel.setItem(s, new ItemStack(Items.STONE, 64));
+        }
+    }
+
+    private static int countItem(Container container, Item item) {
+        int total = 0;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack st = container.getItem(i);
+            if (st.is(item)) {
+                total += st.getCount();
+            }
+        }
+        return total;
     }
 
     private static void denseLine(GameTestHelper helper, int x0, int y0, int z0, int x1, int y1, int z1) {

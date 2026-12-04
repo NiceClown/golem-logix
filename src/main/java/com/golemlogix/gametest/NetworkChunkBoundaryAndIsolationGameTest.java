@@ -158,4 +158,195 @@ public final class NetworkChunkBoundaryAndIsolationGameTest {
             helper.succeed();
         });
     }
+
+    /**
+     * Verifies:
+     * (a) A pipe run crossing an actual chunk border ((absX &amp; 15) == 15 to (absX &amp; 15) == 0):
+     *     breaking the border pipe drops the remote side offline immediately, restoring recovers immediately,
+     *     ChunkEvent.Unload invalidates immediately, and ChunkEvent.Load on a neighbor chunk with no nodes
+     *     in byChunk invalidates immediately via borderNeighbors.
+     * (b) Cross-dimension Telegraph (Overworld &lt;-&gt; Nether): breaking a pipe on either side and firing
+     *     ChunkEvent.Unload on the remote Nether chunk immediately invalidates the OTHER dimension's
+     *     cached GolemNetwork via the shared InvalidationFlag, and recovers when restored.
+     */
+    public static void chunkBorderAndCrossDimInvalidation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerLevel nether = level.getServer().getLevel(Level.NETHER);
+
+        // Compute an actual chunk border (absX & 15 == 15 -> 0) at y = 200 to stay clear of all ground test boxes
+        BlockPos base = helper.absolutePos(BlockPos.ZERO);
+        int cx = base.getX() >> 4;
+        int cz = base.getZ() >> 4;
+        int borderX = (cx << 4) + 15;
+        int nextX = borderX + 1;
+        int y = 200;
+        int z = (cz << 4) + 8;
+
+        helper.assertTrue((borderX & 15) == 15 && (nextX & 15) == 0 && (borderX >> 4) != (nextX >> 4),
+                "computed coordinates must straddle an actual chunk border: " + borderX + " -> " + nextX);
+
+        BlockPos corePos = new BlockPos(borderX - 2, y + 1, z);
+        BlockPos hubPos = new BlockPos(borderX - 2, y, z);
+        BlockPos jarPos = new BlockPos(borderX - 2, y - 1, z);
+        BlockPos pipe1Pos = new BlockPos(borderX - 1, y, z);
+        BlockPos borderPipePos = new BlockPos(borderX, y, z);
+        BlockPos eastPipePos = new BlockPos(nextX, y, z);
+        BlockPos remotePipePos = new BlockPos(nextX + 1, y, z);
+        BlockPos owTelePipePos = new BlockPos(borderX - 3, y, z);
+        BlockPos localTelePos = new BlockPos(borderX - 4, y, z);
+        BlockPos remoteTelePos = new BlockPos(borderX, 110, z);
+        BlockPos netherPipePos = remoteTelePos.south();
+
+        level.setChunkForced(cx, cz, true);
+        level.setChunkForced(cx + 1, cz, true);
+        if (nether != null) {
+            nether.setChunkForced(remoteTelePos.getX() >> 4, remoteTelePos.getZ() >> 4, true);
+        }
+        helper.runBeforeTestEnd(() -> {
+            for (BlockPos p : BlockPos.betweenClosed(
+                    new BlockPos(borderX - 6, y - 2, z - 3), new BlockPos(nextX + 2, y + 4, z + 3))) {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+            }
+            level.setChunkForced(cx, cz, false);
+            level.setChunkForced(cx + 1, cz, false);
+            if (nether != null) {
+                for (BlockPos p : BlockPos.betweenClosed(
+                        remoteTelePos.offset(-2, -1, -2), remoteTelePos.offset(3, 4, 3))) {
+                    nether.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                }
+                nether.setChunkForced(remoteTelePos.getX() >> 4, remoteTelePos.getZ() >> 4, false);
+            }
+        });
+
+        // Build chunk-border network in Overworld
+        level.setBlock(jarPos, ModBlocks.CREATIVE_SOURCE_JAR.get().defaultBlockState(), 3);
+        level.setBlock(hubPos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+        level.setBlock(corePos, ModBlocks.ATLAS_CORE.get().defaultBlockState(), 3);
+        level.setBlock(pipe1Pos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+        level.setBlock(borderPipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+        level.setBlock(eastPipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+        level.setBlock(remotePipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+
+        if (nether != null) {
+            level.setBlock(owTelePipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+            TelegraphBlock.place(level, localTelePos, Direction.EAST);
+            for (BlockPos p : BlockPos.betweenClosed(
+                    remoteTelePos.offset(-2, -1, -2), remoteTelePos.offset(3, 4, 3))) {
+                nether.setBlock(p, p.getY() == remoteTelePos.getY() - 1
+                        ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+            }
+            TelegraphBlock.place(nether, remoteTelePos, Direction.SOUTH);
+            nether.setBlock(netherPipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+        }
+
+        helper.runAfterDelay(25, () -> {
+            if (nether != null) {
+                TelegraphBlockEntity localTele = (TelegraphBlockEntity) level.getBlockEntity(localTelePos);
+                TelegraphBlockEntity remoteTele = (TelegraphBlockEntity) nether.getBlockEntity(remoteTelePos);
+                helper.assertTrue(localTele != null && remoteTele != null, "both cross-dim telegraphs must exist");
+                localTele.slots().setItem(TelegraphBlockEntity.SLOT_WRITE, new ItemStack(ModItems.AETHERIAL_LINKAGE.get()));
+                ItemStack card = localTele.slots().removeItem(TelegraphBlockEntity.SLOT_WRITE, 1);
+                remoteTele.slots().setItem(TelegraphBlockEntity.SLOT_MEMORY, card);
+                localTele.slots().setItem(TelegraphBlockEntity.SLOT_RANGE, new ItemStack(ModItems.VOID_GLASS_PRISM.get()));
+            }
+
+            // (a) Chunk-border pipe break, restore, ChunkEvent.Unload, and borderNeighbors ChunkEvent.Load
+            GolemNetwork full0 = GolemNetwork.refresh(level, corePos);
+            GolemNetwork remote0 = GolemNetwork.get(level, remotePipePos);
+            helper.assertTrue(full0.isOnline() && remote0.isOnline() && remote0.contains(corePos),
+                    "(a) chunk-border network must span both chunks online");
+
+            // Break pipe directly on the chunk border ((absX & 15) == 15)
+            level.setBlock(borderPipePos, Blocks.AIR.defaultBlockState(), 3);
+            GolemNetwork remoteAfterBreak = GolemNetwork.get(level, remotePipePos);
+            helper.assertTrue(!remoteAfterBreak.isOnline() && !remoteAfterBreak.hasCore(),
+                    "(a) breaking chunk-border pipe must drop remote side offline immediately");
+
+            // Restore border pipe -> immediate recovery
+            level.setBlock(borderPipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+            GolemNetwork remoteRestored = GolemNetwork.get(level, remotePipePos);
+            helper.assertTrue(remoteRestored.isOnline() && remoteRestored.contains(corePos),
+                    "(a) restoring chunk-border pipe must recover remote side immediately");
+
+            // ChunkEvent.Unload on neighboring chunk (cx + 1, cz) invalidates cached network immediately
+            GolemNetwork beforeUnload = GolemNetwork.get(level, corePos);
+            LevelChunk neighborChunk = level.getChunk(cx + 1, cz);
+            NeoForge.EVENT_BUS.post(new ChunkEvent.Unload(neighborChunk));
+            GolemNetwork afterUnload = GolemNetwork.get(level, corePos);
+            helper.assertTrue(afterUnload != beforeUnload && afterUnload.isOnline(),
+                    "(a) ChunkEvent.Unload on neighboring chunk must invalidate cached network immediately");
+
+            // Remove nodes in (cx + 1, cz) so the network ends at (absX & 15) == 15 -> ONLY borderNeighbors tracks (cx + 1, cz)
+            level.setBlock(eastPipePos, Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(remotePipePos, Blocks.AIR.defaultBlockState(), 3);
+            GolemNetwork borderOnly = GolemNetwork.get(level, corePos);
+            helper.assertTrue(borderOnly.isOnline() && !borderOnly.contains(eastPipePos),
+                    "(a) border-only network must be online with no nodes in neighbor chunk");
+            long scansBeforeBorderLoad = GolemNetwork.scanCountFor(level, corePos);
+            NeoForge.EVENT_BUS.post(new ChunkEvent.Load(neighborChunk, false));
+            GolemNetwork afterBorderLoad = GolemNetwork.get(level, corePos);
+            helper.assertTrue(afterBorderLoad != borderOnly
+                            && GolemNetwork.scanCountFor(level, corePos) > scansBeforeBorderLoad
+                            && afterBorderLoad.isOnline(),
+                    "(a) ChunkEvent.Load on empty neighbor chunk must invalidate via borderNeighbors immediately");
+
+            // Restore east pipes and verify full recovery
+            level.setBlock(eastPipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+            level.setBlock(remotePipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+            helper.assertTrue(GolemNetwork.get(level, remotePipePos).isOnline(),
+                    "(a) network across chunk border must recover after restoring east pipes");
+
+            // (b) Cross-dimension Telegraph (Overworld <-> Nether) shared InvalidationFlag checks
+            if (nether != null) {
+                GolemNetwork ow0 = GolemNetwork.refresh(level, corePos);
+                GolemNetwork ne0 = GolemNetwork.get(nether, remoteTelePos);
+                helper.assertTrue(ow0.isOnline() && ne0.isOnline()
+                                && ow0.contains(nether, netherPipePos) && ne0.contains(level, corePos),
+                        "(b) cross-dimension Telegraph network must be online in both Overworld and Nether");
+
+                // Break pipe in Nether -> Overworld cached GolemNetwork must invalidate immediately
+                nether.setBlock(netherPipePos, Blocks.AIR.defaultBlockState(), 3);
+                GolemNetwork owAfterNetherBreak = GolemNetwork.get(level, corePos);
+                helper.assertTrue(owAfterNetherBreak != ow0 && !owAfterNetherBreak.contains(nether, netherPipePos),
+                        "(b) breaking Nether pipe must immediately invalidate Overworld cached GolemNetwork");
+
+                // Restore pipe in Nether -> Overworld recovers immediately
+                nether.setBlock(netherPipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                GolemNetwork owRestored = GolemNetwork.get(level, corePos);
+                helper.assertTrue(owRestored != owAfterNetherBreak && owRestored.isOnline()
+                                && owRestored.contains(nether, netherPipePos),
+                        "(b) restoring Nether pipe must recover Overworld view immediately");
+
+                // Break pipe in Overworld -> Nether cached GolemNetwork must invalidate immediately & drop offline
+                GolemNetwork neBeforeOwBreak = GolemNetwork.get(nether, remoteTelePos);
+                level.setBlock(owTelePipePos, Blocks.AIR.defaultBlockState(), 3);
+                GolemNetwork neAfterOwBreak = GolemNetwork.get(nether, remoteTelePos);
+                helper.assertTrue(neAfterOwBreak != neBeforeOwBreak && !neAfterOwBreak.isOnline(),
+                        "(b) breaking Overworld telegraph pipe must immediately invalidate Nether cached GolemNetwork");
+
+                // Restore Overworld pipe -> Nether recovers immediately
+                level.setBlock(owTelePipePos, ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                GolemNetwork neRestored = GolemNetwork.get(nether, remoteTelePos);
+                helper.assertTrue(neRestored.isOnline() && neRestored.contains(level, corePos),
+                        "(b) restoring Overworld pipe must recover Nether view immediately");
+
+                // Fire ChunkEvent.Unload on remote Nether chunk -> Overworld cached GolemNetwork must invalidate immediately
+                GolemNetwork owBeforeNetherUnload = GolemNetwork.get(level, corePos);
+                LevelChunk netherChunk = nether.getChunkAt(remoteTelePos);
+                NeoForge.EVENT_BUS.post(new ChunkEvent.Unload(netherChunk));
+                GolemNetwork owAfterNetherUnload = GolemNetwork.get(level, corePos);
+                helper.assertTrue(owAfterNetherUnload != owBeforeNetherUnload && owAfterNetherUnload.isOnline(),
+                        "(b) ChunkEvent.Unload on remote Nether chunk must immediately invalidate Overworld cache via shared InvalidationFlag");
+
+                // Fire ChunkEvent.Load on remote Nether chunk -> Overworld & Nether recover cleanly
+                NeoForge.EVENT_BUS.post(new ChunkEvent.Load(netherChunk, false));
+                GolemNetwork owAfterNetherLoad = GolemNetwork.get(level, corePos);
+                GolemNetwork neAfterNetherLoad = GolemNetwork.get(nether, remoteTelePos);
+                helper.assertTrue(owAfterNetherLoad != owAfterNetherUnload && owAfterNetherLoad.isOnline()
+                                && neAfterNetherLoad.isOnline(),
+                        "(b) ChunkEvent.Load on remote Nether chunk must recover both dimensions cleanly");
+            }
+            helper.succeed();
+        });
+    }
 }

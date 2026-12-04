@@ -64,10 +64,12 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     public static final int MB_PER_BUCKET = 1000;
     public static final int MAX_FLUID = 256_000;
     public static final int EVENT_WORK = 1;
-    public static final int DATA_SIZE = 2 + 3 * SLOTS;
     public static final int DATA_FLUID = 2, DATA_AMOUNT_LO = 2 + SLOTS, DATA_AMOUNT_HI = 2 + 2 * SLOTS;
+    public static final int DATA_PLANNING_DEFERRED = 2 + 3 * SLOTS;
+    public static final int DATA_SIZE = DATA_PLANNING_DEFERRED + 1;
 
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
+    private static final long PLANNING_DEFERRED_TICKS = 600L;
     private static final int SOUND_COOLDOWN = 12;
     private static final int EVENT_COOLDOWN = 8;
     private static final int INTAKE_RETRY = 5;
@@ -163,6 +165,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     private long lastSound = -1000;
     private long lastEvent = -1000;
     private long lastCraftRequest = -1000;
+    private long planningDeferredUntil;
 
     /** Client animation state. */
     private long clientLastWork = -1000;
@@ -368,6 +371,10 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         return BusSpeed.fluid(upgrades.count(UpgradeType.SPEED));
     }
 
+    public boolean isPlanningDeferred(long now) {
+        return planningDeferredUntil > now;
+    }
+
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
@@ -377,6 +384,9 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
                 }
                 if (index == 1) {
                     return itemModeMask;
+                }
+                if (index == DATA_PLANNING_DEFERRED) {
+                    return level != null && isPlanningDeferred(level.getGameTime()) ? 1 : 0;
                 }
                 if (index < DATA_AMOUNT_LO) {
                     return Math.min(32767, fluidStock.getAmountAsInt(index - DATA_FLUID) / 10);
@@ -436,7 +446,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
                 stockDue = false;
             }
         } else {
-            stockDue = time >= be.nextRestock && Math.floorMod(time + pos.asLong(), be.interval()) == 0;
+            stockDue = be.nextRestock > 0 ? time >= be.nextRestock : Math.floorMod(time + pos.asLong(), be.interval()) == 0;
         }
         // in pulse mode run intake and restocking together so neither consumes the pulse from the other
         boolean intake = ((pulseMode && stockDue) || time >= be.nextIntake) && be.hasIntake();
@@ -814,7 +824,12 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         lastCraftRequest = now;
         GlobalPos busPos = GlobalPos.of(level.dimension(), worldPosition);
         for (Map.Entry<ItemKey, Long> e : toCraft.entrySet()) {
-            if (BlockEntities.requestCraft(net, busPos, e.getKey(), e.getValue()).type() == GolemNetwork.StartType.NO_CPU) {
+            GolemNetwork.StartType r = BlockEntities.requestCraft(net, busPos, e.getKey(), e.getValue()).type();
+            if (r == GolemNetwork.StartType.DEFERRED) {
+                planningDeferredUntil = now + PLANNING_DEFERRED_TICKS;
+            } else if (r == GolemNetwork.StartType.STARTED) {
+                planningDeferredUntil = 0L;
+            } else if (r == GolemNetwork.StartType.NO_CPU) {
                 break;
             }
         }

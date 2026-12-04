@@ -88,6 +88,11 @@ public class InterfaceMenu extends GolemMenu {
         return RedstoneMode.byId(data.get(0));
     }
 
+    public boolean planningDeferred() {
+        return data.getCount() > InterfaceBlockEntity.DATA_PLANNING_DEFERRED
+                && data.get(InterfaceBlockEntity.DATA_PLANNING_DEFERRED) != 0;
+    }
+
     /** Slot i is in "item" mode (keeps the buckets themselves), not "fluid". */
     public boolean itemMode(int i) {
         return (data.get(1) & (1 << i)) != 0;

@@ -89,7 +89,7 @@ public final class GolemNetwork {
     }
 
     public enum StartType {
-        STARTED, OFFLINE, NO_PATTERN, MISSING, NO_CPU, RESERVE_FAILED
+        STARTED, OFFLINE, NO_PATTERN, MISSING, NO_CPU, RESERVE_FAILED, DEFERRED
     }
 
     public record StartResult(StartType type, @Nullable CraftingPlan plan) {
