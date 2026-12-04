@@ -29,6 +29,7 @@ final class BookMapView {
     private static final ResourceLocation MAP_BG = BookLayout.tex("map_bg");
     private static final ResourceLocation NODES = BookLayout.tex("nodes");
     private static final int NODE = 26;
+    private static final int NODE_TEX_W = 128, NODE_TEX_H = 32;
     private static final int SPACING = 46;
     private static final double MIN_ZOOM = 0.4, MAX_ZOOM = 2.2;
     private static final int AX = 8, AY = 30, AW = W - 16, AH = H - 40;
@@ -37,6 +38,7 @@ final class BookMapView {
     private static final Component SEARCH_NOTHING = Component.translatable("gui.golem_logix.book.nothing");
     private static final Component TIP_READ = Component.translatable("gui.golem_logix.book.read").withStyle(ChatFormatting.DARK_GRAY);
     private static final Component TIP_NEW = Component.translatable("gui.golem_logix.book.new").withStyle(ChatFormatting.AQUA);
+    private static final Component TIP_ZOOM_RESET = Component.translatable("gui.golem_logix.book.zoom_reset").withStyle(ChatFormatting.AQUA);
     private static final Component NO_MAGIC_BANNER = Component.translatable("gui.golem_logix.book.no_magic_banner");
     private static final List<Component> NO_MAGIC_TIP = List.of(
             Component.translatable("gui.golem_logix.book.no_magic_tip.1").withStyle(ChatFormatting.GOLD),
@@ -59,6 +61,7 @@ final class BookMapView {
     private Language cachedZoomLang = null;
     private String cachedZoomText = "";
     private int lastBannerW = 0;
+    private int lastZoomX = 0, lastZoomY = 0, lastZoomW = 0;
 
     BookMapView(BookModel book) {
         int n = Math.max(1, book.categories.size());
@@ -123,9 +126,7 @@ final class BookMapView {
         if (blurbMaxW > 0 && cat.blurb != null && !cat.blurb.isEmpty()) {
             g.drawString(font, font.plainSubstrByWidth(cat.blurb, blurbMaxW), blurbX, 10, 0xFF9A8E78, false);
         }
-        // search field frame
-        g.fill(W - 130, 6, W - 16, 22, 0xFF1A0F08);
-        g.fill(W - 129, 7, W - 17, 21, 0xFF0B1620);
+        // search field frame is drawn in screen space by BookScreen so it stays aligned at all GUI scales
 
         // map background, tiled 256x256 (1.21.1 scissor is in screen coordinates)
         g.enableScissor(Math.round(ox + AX * k), Math.round(oy + AY * k),
@@ -152,9 +153,15 @@ final class BookMapView {
         g.disableScissor();
 
         String zoomText = zoomLabel(Math.round(zoom[categoryIndex] * 100));
-        g.drawString(font, zoomText, AX + AW - 6 - font.width(zoomText), AY + AH - 12, 0xFF6FA5B5, true);
+        lastZoomW = font.width(zoomText);
+        lastZoomX = AX + AW - 6 - lastZoomW;
+        lastZoomY = AY + AH - 12;
+        boolean hoverZoom = mx >= lastZoomX - 2 && mx < lastZoomX + lastZoomW + 2 && my >= lastZoomY - 2 && my < lastZoomY + 10;
+        g.drawString(font, zoomText, lastZoomX, lastZoomY, hoverZoom ? GolemGui.CYAN : 0xFF6FA5B5, true);
 
-        if (hovered != null) {
+        if (hoverZoom) {
+            hoverTip = List.of(TIP_ZOOM_RESET);
+        } else if (hovered != null) {
             boolean isVisited = visited.contains(hovered.id);
             if (hovered != cachedHoverEntry || isVisited != cachedHoverVisited) {
                 cachedHoverEntry = hovered;
@@ -226,13 +233,13 @@ final class BookMapView {
             g.pose().pushPose();
             g.pose().translate(ncx, ncy, 0);
             g.pose().scale(z, z, 1f);
-            g.blit(NODES, -NODE / 2, -NODE / 2, sprite * NODE, 0, NODE, NODE, NODE * 4, NODE);
+            g.blit(NODES, -NODE / 2, -NODE / 2, sprite * NODE, 0, NODE, NODE, NODE_TEX_W, NODE_TEX_H);
             g.renderItem(e.icon, -8, -8);
             if (!visited.contains(e.id)) {
                 float pulse = 0.35f + 0.35f * (float) Math.sin((time + partial) * 0.15 + e.x + e.y);
                 RenderSystem.enableBlend();
                 g.setColor(1f, 1f, 1f, pulse);
-                g.blit(NODES, -NODE / 2, -NODE / 2, 3 * NODE, 0, NODE, NODE, NODE * 4, NODE);
+                g.blit(NODES, -NODE / 2, -NODE / 2, 3 * NODE, 0, NODE, NODE, NODE_TEX_W, NODE_TEX_H);
                 g.setColor(1f, 1f, 1f, 1f);
                 RenderSystem.disableBlend();
             }
@@ -316,10 +323,21 @@ final class BookMapView {
             }
             g.fill(W - 200, y, W - 10, y + 16, hover ? 0xF0233444 : 0xF0101820);
             g.renderItem(e.icon, W - 198, y);
-            g.drawString(font, font.plainSubstrByWidth(e.title, 120), W - 178, y + 4, hover ? GolemGui.CYAN : GolemGui.PARCHMENT, false);
-            g.drawString(font, font.plainSubstrByWidth(e.category.title, 50), W - 56, y + 4, 0xFF6C7A86, false);
+            g.drawString(font, font.plainSubstrByWidth(e.title, 118), W - 178, y + 4, hover ? GolemGui.CYAN : GolemGui.PARCHMENT, false);
+            g.drawString(font, font.plainSubstrByWidth(e.category.title, 44), W - 56, y + 4, GolemGui.PARCHMENT_DIM, false);
             y += 16;
         }
+    }
+
+    boolean clickZoomReset(BookModel book, int categoryIndex, double bx, double by) {
+        if (lastZoomW > 0 && categoryIndex >= 0 && categoryIndex < zoom.length
+                && bx >= lastZoomX - 2 && bx < lastZoomX + lastZoomW + 2
+                && by >= lastZoomY - 2 && by < lastZoomY + 10) {
+            zoom[categoryIndex] = 1.0;
+            centerMap(book, categoryIndex);
+            return true;
+        }
+        return false;
     }
 
     boolean clickNoMagicBanner(BookModel book, double bx, double by, Consumer<BookModel.Entry> onOpen) {

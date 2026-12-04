@@ -5,6 +5,7 @@ import com.golemlogix.blockentity.PrometheusCageBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.PrometheusCageBlock;
 import com.golemlogix.client.render.Baked;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.integration.occultism.OccultismClientCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -96,7 +98,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
     private static final Quaternionf SCRATCH_ARM_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_LIMB_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked cageFrame,
+    private record Meshes(int atlasEpoch, Baked cageFrame,
                           Baked sidePedestalRight, Baked sidePedestalLeft) {
     }
 
@@ -107,9 +109,9 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BASE_TEX);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     Baked.bake(PrometheusCageRenderer::bakeCageFrame),
                     Baked.bake(PrometheusCageRenderer::bakeSidePedestalRight),
                     Baked.bake(PrometheusCageRenderer::bakeSidePedestalLeft));
@@ -118,6 +120,16 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
     }
 
     public PrometheusCageRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(PrometheusCageBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(PrometheusCageBlock.FACING) || !state.hasProperty(PrometheusCageBlock.HALF)
+                || state.getValue(PrometheusCageBlock.HALF) != DoubleBlockHalf.LOWER) {
+            return false;
+        }
+        return BlockEntityRenderer.super.shouldRender(be, cameraPos);
     }
 
     @Override
@@ -153,7 +165,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         Direction facing = state.getValue(PrometheusCageBlock.FACING);
 
         Meshes baked = meshes();
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutoutNoCull();
         VertexConsumer vc = buffers.getBuffer(solid);
 
         // Overhead Cryo-Source Jar pipes (world-aligned)
@@ -288,7 +300,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
 
     /** Single lightning rod held in the guard golem's inner casting hand, angled forward/upward toward the spirit. */
     private static void renderLightningRod(PoseStack pose, MultiBufferSource buffers, int light, boolean working, float time) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         pose.pushPose();
         pose.mulPose(Axis.XP.rotationDegrees(ROD_TILT_DEG));
         PoseStack.Pose p = pose.last();
@@ -415,7 +427,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         spiritBox(vc, p, 1.5f, 5.2f, -0.6f, 2.6f, 7.6f, 0.8f, 0xFFD8FCFF);
 
         // Rotating arcane ring orbiting its waist
-        VertexConsumer gvc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer gvc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         TextureAtlasSprite glowSprite = sprite(GLOW);
         pose.pushPose();
         pose.translate(0f, -1.0f * PIXEL, 0f);
@@ -454,7 +466,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         spiritBox(vc, p, 3.0f, 6.8f, 0.0f, 4.2f, 8.6f, 1.4f, 0xFFFFD060);
 
         // Pulsing crimson/flame aura + rising flame wisps
-        VertexConsumer gvc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer gvc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         TextureAtlasSprite glowSprite = sprite(GLOW);
         float pulse = 0.7f + 0.3f * Mth.sin(time * (working ? 0.38f : 0.14f));
         box(gvc, p, -1.3f, -0.4f, -2.5f, 1.3f, 1.8f, -2.2f, glowSprite, scaledRgb(0xFF4818, pulse), LightTexture.FULL_BRIGHT);
@@ -492,7 +504,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         spiritBox(vc, p, 2.0f, 6.4f, -0.4f, 3.4f, 9.8f, 1.2f, 0xFF84F4FF);
 
         // Regal 3-point crown + counter-rotating dual cryo rings
-        VertexConsumer gvc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer gvc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         TextureAtlasSprite glowSprite = sprite(GLOW);
         TextureAtlasSprite brassSprite = sprite(BRASS);
         box(gvc, p, -2.2f, 7.1f, -2.2f, 2.2f, 7.8f, 2.2f, brassSprite, LIGHT_BRASS, LightTexture.FULL_BRIGHT);
@@ -566,7 +578,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
     /** Crackling lightning arcs and blue/cyan cryo sparks jumping from each guard's single raised rod tip into the spirit. */
     private static void renderLightningAndSparks(PoseStack pose, MultiBufferSource buffers, boolean rightClear,
                                                  boolean leftClear, int tierId, float work, float phase, float time) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         TextureAtlasSprite glowSprite = sprite(GLOW);
         float chestBase = switch (tierId) {
             case 1 -> 14.5f;
@@ -643,7 +655,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
     }
 
     private static void renderCageGlassAndBars(PoseStack pose, MultiBufferSource buffers, int light) {
-        VertexConsumer tv = buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
         PoseStack.Pose p = pose.last();
         TextureAtlasSprite s = sprite(BARS_TEX);
         float u0 = s.getU0(), v0 = s.getV0(), u1 = s.getU1(), v1 = s.getV1();

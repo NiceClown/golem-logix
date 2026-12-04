@@ -283,13 +283,16 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         ensureTextCache();
-        g.drawString(font, title, 8, 6, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, title, 8, 6, imageWidth - 16, GolemGui.PARCHMENT, false);
         boolean analog = cachedMode == StockManometerBlockEntity.MODE_ANALOG;
-        g.drawString(font, analog ? LABEL_FULL : LABEL_ON, 48, 22, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, analog ? LABEL_FULL : LABEL_ON, 48, 22, 66, GolemGui.PARCHMENT, false);
         if (!analog) {
-            g.drawString(font, LABEL_OFF, 48, 40, GolemGui.PARCHMENT, false);
+            GolemGui.drawFitted(g, font, LABEL_OFF, 48, 40, 66, GolemGui.PARCHMENT, false);
         }
-        g.drawWordWrap(font, cachedRule, 8, 58, imageWidth - 16, GolemGui.CYAN_DARK);
-        g.drawString(font, cachedStatus, 8, 82, 0xFFA89880, false);
+        int wrapW = imageWidth - 16;
+        g.drawWordWrap(font, cachedRule, 8, 58, wrapW, GolemGui.HINT_TEXT);
+        int ruleLines = Math.max(1, font.split(cachedRule, wrapW).size());
+        int statusY = Math.min(imageHeight - 92, 58 + ruleLines * 9 + 3);
+        GolemGui.drawFitted(g, font, cachedStatus, 8, statusY, wrapW, GolemGui.PARCHMENT_DIM, false);
     }
 }

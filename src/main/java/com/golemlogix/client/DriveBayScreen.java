@@ -68,11 +68,28 @@ public class DriveBayScreen extends GolemScreen<DriveBayMenu> {
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         super.renderLabels(g, mouseX, mouseY);
         Summary s = frameSummary != null ? frameSummary : summary();
-        g.drawString(font, Component.translatable("gui.golem_logix.drive_bay.cassettes"), INFO_X, 20, GolemGui.PARCHMENT, false);
-        g.drawString(font, s.disks + " / " + CopperDriveBayBlockEntity.SLOTS, INFO_X, 31, GolemGui.CYAN, false);
-        g.drawString(font, Component.translatable("gui.golem_logix.drive_bay.items"), INFO_X, 47, GolemGui.PARCHMENT, false);
-        g.drawString(font, GolemGui.formatCount(s.itemStored) + " / " + GolemGui.formatCount(s.itemCapacity), INFO_X, 69, GolemGui.BRASS_L, false);
-        g.drawString(font, Component.translatable("gui.golem_logix.drive_bay.fluids"), INFO_X, 79, GolemGui.PARCHMENT, false);
-        g.drawString(font, GolemGui.formatCount(s.fluidStored) + " / " + GolemGui.formatCount(s.fluidCapacity) + " mB", INFO_X, 101, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.drive_bay.cassettes"), INFO_X, 20, INFO_W, GolemGui.PARCHMENT);
+        GolemGui.drawFitted(g, font, s.disks + " / " + CopperDriveBayBlockEntity.SLOTS, INFO_X, 31, INFO_W, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.drive_bay.items"), INFO_X, 47, INFO_W, GolemGui.PARCHMENT);
+        GolemGui.drawFitted(g, font, GolemGui.formatCount(s.itemStored) + "/" + GolemGui.formatCount(s.itemCapacity), INFO_X, 69, INFO_W, GolemGui.BRASS_L, false);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.drive_bay.fluids"), INFO_X, 79, INFO_W, GolemGui.PARCHMENT);
+        GolemGui.drawFitted(g, font, GolemGui.formatBuckets(s.fluidStored) + "/" + GolemGui.formatBuckets(s.fluidCapacity) + "B", INFO_X, 101, INFO_W, GolemGui.CYAN, false);
+    }
+
+    @Override
+    protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
+        super.renderTooltip(g, mouseX, mouseY);
+        if (mouseX >= leftPos + INFO_X && mouseX < leftPos + INFO_X + INFO_W) {
+            Summary s = frameSummary != null ? frameSummary : summary();
+            if (mouseY >= topPos + 46 && mouseY < topPos + 78) {
+                g.renderTooltip(font, Component.translatable("gui.golem_logix.info.items",
+                        String.format(java.util.Locale.ROOT, "%,d", s.itemStored),
+                        String.format(java.util.Locale.ROOT, "%,d", s.itemCapacity)), mouseX, mouseY);
+            } else if (mouseY >= topPos + 78 && mouseY < topPos + 111) {
+                g.renderTooltip(font, Component.translatable("gui.golem_logix.info.fluids",
+                        String.format(java.util.Locale.ROOT, "%,d", s.fluidStored),
+                        String.format(java.util.Locale.ROOT, "%,d", s.fluidCapacity)), mouseX, mouseY);
+            }
+        }
     }
 }

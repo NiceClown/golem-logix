@@ -48,6 +48,8 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
     /** Item under the cursor (for the tooltip and the JEI R/U keys). */
     private ItemStack hoverStack = ItemStack.EMPTY;
     private Rect2i hoverArea = null;
+    @Nullable
+    private Component hoverStatusTip = null;
 
     private MonitorPayload cachedSummaryData;
     private Language cachedSummaryLang;
@@ -109,6 +111,7 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
     protected void renderExtraBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         hoverStack = ItemStack.EMPTY;
         hoverArea = null;
+        hoverStatusTip = null;
         ensureSummaryCache();
         GolemGui.inset(g, leftPos + LIST_X - 1, topPos + LIST_Y - 1, LIST_W + 2, ROWS * ROW_H + 2);
         GolemGui.inset(g, leftPos + DX - 1, topPos + LIST_Y - 1, W - DX - 7, H - LIST_Y - 30);
@@ -133,10 +136,8 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
             drawRow(g, list.get(scroll + r), scroll + r == sel, leftPos + LIST_X, topPos + LIST_Y + r * ROW_H, mouseX, mouseY);
         }
         if (list.size() > ROWS) {
-            int sbX = leftPos + LIST_X + LIST_W - 3, sbY = topPos + LIST_Y, sbH = ROWS * ROW_H;
-            int handle = Math.max(10, sbH * ROWS / list.size());
-            int hy = sbY + (sbH - handle) * scroll / Math.max(1, list.size() - ROWS);
-            g.fill(sbX, hy, sbX + 2, hy + handle, GolemGui.BRASS);
+            int sbX = leftPos + LIST_X + LIST_W - 5, sbY = topPos + LIST_Y, sbH = ROWS * ROW_H;
+            GolemGui.scrollbar(g, sbX, sbY, 5, sbH, scroll, list.size() - ROWS, ROWS, list.size());
         }
         MonitorPayload.Cpu cpu = sel >= 0 ? list.get(sel) : null;
         cancel.active = cpu != null && cpu.state() >= 0;
@@ -154,28 +155,32 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
 
     private void drawRow(GuiGraphics g, MonitorPayload.Cpu c, boolean isSelected, int x, int y, int mx, int my) {
         if (isSelected) {
-            g.fill(x, y, x + LIST_W - 4, y + ROW_H, 0x60235A58);
+            g.fill(x, y, x + LIST_W - 5, y + ROW_H, 0x60235A58);
         }
         boolean idle = c.state() < 0;
-        int color = idle ? 0xFF5C6B70 : CalculatorScreen.statusColor(CalculatorScreen.status(c.state()));
+        boolean blocked = !idle && isBlocked(CalculatorScreen.status(c.state()));
+        int color = idle ? GolemGui.BRASS_DARK : CalculatorScreen.statusColor(CalculatorScreen.status(c.state()));
         g.fill(x + 1, y + 2, x + 3, y + ROW_H - 2, color);
         ItemStack icon = idle ? (c.core() > 0 ? ICON_MAINFRAME.get() : ICON_CALCULATOR.get())
                 : !c.current().isEmpty() ? c.current() : c.targets().isEmpty() ? ItemStack.EMPTY : c.targets().get(0).item();
-        g.renderItem(icon, x + 5, y + 3);
+        if (!FluidIcons.drawGhost(g, font, icon, x + 5, y + 3, false)) {
+            g.renderItem(icon, x + 5, y + 3);
+        }
         if (!idle) {
             recordHover(icon, x + 5, y + 3, mx, my);
         }
         String name = rowTitle(c, idle);
-        g.drawString(font, font.plainSubstrByWidth(name, LIST_W - 30), x + 24, y + 3, idle ? 0xFF8C9AA0 : GolemGui.PARCHMENT, false);
+        int titleMaxW = blocked ? LIST_W - 40 : LIST_W - 30;
+        g.drawString(font, font.plainSubstrByWidth(name, titleMaxW), x + 24, y + 3, idle ? GolemGui.PARCHMENT_DIM : GolemGui.PARCHMENT, false);
         if (!idle) {
             double frac = c.total() <= 0 ? 0 : (double) c.done() / c.total();
             GolemGui.bar(g, x + 24, y + 13, LIST_W - 32, 6, frac, GolemGui.CYAN_DARK);
-            if (isBlocked(CalculatorScreen.status(c.state()))) {
+            if (blocked) {
                 boolean lit = (System.currentTimeMillis() / 400) % 2 == 0;
-                g.fill(x + LIST_W - 14, y + 3, x + LIST_W - 8, y + 9, lit ? 0xFFFF2020 : 0xFF600000);
+                GolemGui.statusLamp(g, x + LIST_W - 14, y + 3, lit ? GolemGui.RED : GolemGui.RED_DARK, lit ? 0xFFFFB0A8 : GolemGui.RED);
             }
         } else {
-            g.drawString(font, font.plainSubstrByWidth(where(c), LIST_W - 30), x + 24, y + 12, 0xFF5C6B70, false);
+            g.drawString(font, font.plainSubstrByWidth(where(c), LIST_W - 30), x + 24, y + 12, GolemGui.PARCHMENT_DIM, false);
         }
     }
 
@@ -201,8 +206,8 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
 
     private void drawDetails(GuiGraphics g, MonitorPayload.Cpu c, int x, int y, int mx, int my) {
         int w = W - DX - 13;
-        g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.golem_logix.monitor.cpu", where(c)).getString(), w),
-                x, y, GolemGui.CYAN_DARK, false);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.monitor.cpu", where(c)),
+                x, y, w, GolemGui.HINT_TEXT, false);
         y += 11;
         // the calculator's coprocessors: an icon with a number at the right edge (the order line is under it)
         String cop = "×" + c.coprocessors();
@@ -214,7 +219,7 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
         }
         drawTargetsRow(g, c, x, y, copX, cop, mx, my);
         y += 19;
-        y = drawProgressSection(g, c, x, y, w);
+        y = drawProgressSection(g, c, x, y, w, mx, my);
         y = drawCurrentStep(g, c, x, y, w, mx, my);
         drawPendingSteps(g, c, x, y, w, mx, my);
     }
@@ -231,10 +236,13 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
         drawCoprocessors(g, cop, copX, y, mx, my);
     }
 
-    private int drawProgressSection(GuiGraphics g, MonitorPayload.Cpu c, int x, int y, int w) {
+    private int drawProgressSection(GuiGraphics g, MonitorPayload.Cpu c, int x, int y, int w, int mx, int my) {
         CraftingJob.Status st = CalculatorScreen.status(c.state());
-        g.drawString(font, Component.translatable("gui.golem_logix.calc.status." + st.name().toLowerCase(Locale.ROOT)), x, y,
-                CalculatorScreen.statusColor(st), false);
+        Component statusComp = Component.translatable("gui.golem_logix.calc.status." + st.name().toLowerCase(Locale.ROOT));
+        GolemGui.drawFitted(g, font, statusComp, x, y, w, CalculatorScreen.statusColor(st), false);
+        if (mx >= x && mx < x + w && my >= y && my < y + 10) {
+            hoverStatusTip = statusComp;
+        }
         y += 11;
         double frac = c.total() <= 0 ? 0 : (double) c.done() / c.total();
         GolemGui.bar(g, x, y, w, 10, frac, GolemGui.CYAN_DARK);
@@ -246,7 +254,9 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
         if (!c.current().isEmpty()) {
             g.drawString(font, LABEL_NOW, x, y + 4, GolemGui.PARCHMENT, false);
             int nx = x + font.width(LABEL_NOW) + 3;
-            g.renderItem(c.current(), nx, y);
+            if (!FluidIcons.drawGhost(g, font, c.current(), nx, y, false)) {
+                g.renderItem(c.current(), nx, y);
+            }
             recordHover(c.current(), nx, y, mx, my);
             g.drawString(font, font.plainSubstrByWidth(c.current().getHoverName().getString(), x + w - nx - 20), nx + 19, y + 4,
                     GolemGui.CYAN, false);
@@ -258,7 +268,8 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
         if (!c.steps().isEmpty()) {
             g.drawString(font, LABEL_STEPS, x, y, GolemGui.PARCHMENT, false);
             y += 10;
-            y = stepGrid(g, c.steps(), x, y, w, 3, mx, my);
+            int maxStepRows = c.waiting().isEmpty() ? 3 : 2;
+            y = stepGrid(g, c.steps(), x, y, w, maxStepRows, mx, my);
         }
         if (!c.waiting().isEmpty()) {
             g.drawString(font, LABEL_WAITING_STEPS, x, y, GolemGui.PARCHMENT, false);
@@ -291,7 +302,9 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
 
     private void stepIcon(GuiGraphics g, MonitorPayload.Step s, int x, int y, int mx, int my) {
         GolemGui.slot(g, x - 1, y - 1);
-        g.renderItem(s.item(), x, y);
+        if (!FluidIcons.drawGhost(g, font, s.item(), x, y, false)) {
+            g.renderItem(s.item(), x, y);
+        }
         String count = GolemGui.formatCount(s.left());
         g.pose().pushPose();
         g.pose().translate(0, 0, 200);
@@ -304,8 +317,10 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         ensureSummaryCache();
-        g.drawString(font, title, titleLabelX, titleLabelY, GolemGui.PARCHMENT, false);
-        g.drawString(font, cachedSummaryText, imageWidth - 8 - font.width(cachedSummaryText), titleLabelY, GolemGui.CYAN, false);
+        int sumW = font.width(cachedSummaryText);
+        int sumX = imageWidth - 11 - sumW;
+        GolemGui.drawFitted(g, font, title, titleLabelX, titleLabelY, Math.max(40, sumX - titleLabelX - 6), GolemGui.PARCHMENT, false);
+        g.drawString(font, cachedSummaryText, sumX, titleLabelY, GolemGui.CYAN, false);
     }
 
     @Override
@@ -313,6 +328,8 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
         super.render(g, mouseX, mouseY, partialTick);
         if (!hoverStack.isEmpty()) {
             g.renderTooltip(font, hoverStack, mouseX, mouseY);
+        } else if (hoverStatusTip != null) {
+            g.renderTooltip(font, hoverStatusTip, mouseX, mouseY);
         }
     }
 

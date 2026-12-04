@@ -46,10 +46,23 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
         };
     }
 
+    private static int tierBarColor(SpiritTier tier) {
+        if (tier == null) {
+            return 0xFF5A5048;
+        }
+        return switch (tier) {
+            case FOLIOT -> 0xFF288E46;
+            case DJINNI -> 0xFF1E8E90;
+            case AFRIT -> 0xFFB8541C;
+            case MARID -> 0xFF8238B8;
+        };
+    }
+
     @Override
     protected void renderExtraBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         SpiritTier tier = menu.activeTier();
         int tierCol = tierColor(tier);
+        int barCol = tierBarColor(tier);
         boolean disabled = menu.isDisabledByConfig();
 
         // Left tier badge inset
@@ -87,8 +100,8 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
         int innerW = BAR_W - 2;
         int fillW = (int) Math.round(innerW * frac);
         if (fillW > 0) {
-            g.fill(bx + 1, by + 1, bx + 1 + fillW, by + BAR_H - 1, tierCol);
-            g.fill(bx + 1, by + 1, bx + 1 + fillW, by + 3, 0x45FFFFFF);
+            g.fill(bx + 1, by + 1, bx + 1 + fillW, by + BAR_H - 1, barCol);
+            g.fill(bx + 1, by + 1, bx + 1 + fillW, by + 3, tierCol);
         }
         for (int k = 1; k < 4; k++) {
             int tx = bx + 1 + innerW * k / 4;
@@ -116,7 +129,7 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
 
         // Tier badge contents: name, durability %, and co-processor count
         Component tierText = Component.translatable("gui.golem_logix.prometheus_cage.tier." + tierId);
-        fitted(g, tierText, BADGE_X + 3, BADGE_Y + 5, BADGE_W - 6, tier != null ? tierCol : 0xFFA89880, false);
+        GolemGui.drawFitted(g, font, tierText, BADGE_X + 3, BADGE_Y + 5, BADGE_W - 6, tier != null ? tierCol : GolemGui.PARCHMENT_DIM, false);
 
         int dur = menu.activeDurability();
         int maxDur = menu.activeMaxDurability();
@@ -131,7 +144,7 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
         g.renderItem(COPROCESSOR.get(), 0, 0);
         g.pose().popPose();
         String copText = menu.coprocessors() + "/" + UpgradeSpec.PROMETHEUS_CAGE.maxSpeed();
-        fitted(g, Component.literal(copText), BADGE_X + 14, BADGE_Y + 26, BADGE_W - 17, 0xFFA89880, false);
+        GolemGui.drawFitted(g, font, copText, BADGE_X + 14, BADGE_Y + 26, BADGE_W - 17, GolemGui.PARCHMENT_DIM, false);
 
         // Status banner
         int status = menu.status();
@@ -141,32 +154,22 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
                  PrometheusCageBlockEntity.STATUS_NO_OCCULTISM -> GolemGui.RED;
             default -> GolemGui.COPPER;
         };
-        fitted(g, Component.translatable("gui.golem_logix.prometheus_cage.status." + status),
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.prometheus_cage.status." + status),
                 STATUS_X + 4, STATUS_Y + 3, STATUS_W - 8, statusColor, false);
 
-        // Output rate
+        // Output rate: compact "%s/s" in the 48px plate so it stays legible at ~1.0x (full Source/s in tooltip)
         double rate = menu.ratePerSecond();
         String rateNum = String.format(Locale.ROOT, rate == Math.rint(rate) ? "%.0f" : "%.1f", rate);
-        Component rateComp = Component.translatable("gui.golem_logix.prometheus_cage.source", rateNum);
-        int rateColor = menu.isWorking() ? GolemGui.CYAN : 0xFF8A9494;
-        int rw = font.width(rateComp);
-        if (rw <= RATE_W - 6) {
-            g.drawString(font, rateComp, RATE_X + (RATE_W - rw) / 2, RATE_Y + 6, rateColor, false);
-        } else {
-            fitted(g, rateComp, RATE_X + 3, RATE_Y + 6, RATE_W - 6, rateColor, false);
-        }
+        Component rateComp = Component.translatable("gui.golem_logix.prometheus_cage.source_short", rateNum);
+        int rateColor = menu.isWorking() ? GolemGui.CYAN : GolemGui.PARCHMENT_DIM;
+        GolemGui.drawFittedCentered(g, font, rateComp, RATE_X + RATE_W / 2, RATE_Y + 6, RATE_W - 6, rateColor, false);
 
         // Durability & Source remaining readout centered on the bottom bar
         long remSource = (long) dur * SpiritGemItem.sourcePerDurability();
         Component barText = Component.translatable("gui.golem_logix.prometheus_cage.charge",
                 dur, maxDur, GolemGui.formatCount(remSource));
-        int bw = font.width(barText);
         int textColor = dur > 0 ? 0xFFF4FCFF : GolemGui.PARCHMENT;
-        if (bw <= BAR_W - 8) {
-            g.drawString(font, barText, BAR_X + (BAR_W - bw) / 2, BAR_Y + 3, textColor, true);
-        } else {
-            fitted(g, barText, BAR_X + 4, BAR_Y + 3, BAR_W - 8, textColor, true);
-        }
+        GolemGui.drawFittedCentered(g, font, barText, BAR_X + BAR_W / 2, BAR_Y + 3, BAR_W - 8, textColor, true);
     }
 
     @Override
@@ -181,6 +184,19 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
                 g.renderTooltip(font, Component.translatable("gui.golem_logix.prometheus_cage.queue_slot"), mouseX, mouseY);
                 return;
             }
+        }
+        if (mouseX >= leftPos + STATUS_X && mouseX < leftPos + STATUS_X + STATUS_W
+                && mouseY >= topPos + STATUS_Y && mouseY < topPos + STATUS_Y + STATUS_H) {
+            g.renderTooltip(font, Component.translatable("gui.golem_logix.prometheus_cage.status." + menu.status()), mouseX, mouseY);
+            return;
+        }
+        if (mouseX >= leftPos + RATE_X && mouseX < leftPos + RATE_X + RATE_W
+                && mouseY >= topPos + RATE_Y && mouseY < topPos + RATE_Y + RATE_H) {
+            double rate = menu.ratePerSecond();
+            String rateNum = String.format(Locale.ROOT, rate == Math.rint(rate) ? "%.0f" : "%.1f", rate);
+            g.renderTooltip(font, Component.translatable("gui.golem_logix.prometheus_cage.source", rateNum)
+                    .withStyle(ChatFormatting.AQUA), mouseX, mouseY);
+            return;
         }
         if (mouseX >= leftPos + BAR_X && mouseX < leftPos + BAR_X + BAR_W
                 && mouseY >= topPos + BAR_Y && mouseY < topPos + BAR_Y + BAR_H) {
@@ -200,19 +216,5 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
             g.renderTooltip(font, Component.translatable("gui.golem_logix.tower.coprocessors",
                     menu.coprocessors(), UpgradeSpec.PROMETHEUS_CAGE.maxSpeed()), mouseX, mouseY);
         }
-    }
-
-    private void fitted(GuiGraphics g, Component text, int x, int y, int maxWidth, int color, boolean shadow) {
-        int w = font.width(text);
-        if (w <= maxWidth) {
-            g.drawString(font, text, x, y, color, shadow);
-            return;
-        }
-        float s = maxWidth / (float) w;
-        g.pose().pushPose();
-        g.pose().translate(x, y + (1f - s) * 4f, 0);
-        g.pose().scale(s, s, 1f);
-        g.drawString(font, text, 0, 0, color, shadow);
-        g.pose().popPose();
     }
 }

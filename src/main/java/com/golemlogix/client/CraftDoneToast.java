@@ -46,7 +46,7 @@ public class CraftDoneToast implements Toast {
             g.renderFakeItem(shown, 8, 8);
         }
         var font = toasts.getMinecraft().font;
-        g.drawString(font, TITLE, 30, 7, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, TITLE, 30, 7, w - 36, GolemGui.CYAN, false);
         if (!shown.isEmpty()) {
             int maxW = w - 36;
             if (fittedLabels == null || fittedWidth != maxW) {

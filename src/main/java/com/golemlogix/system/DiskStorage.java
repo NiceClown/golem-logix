@@ -34,8 +34,12 @@ public final class DiskStorage {
         return itemMutationEpoch;
     }
 
-    static long fluidMutationEpoch() {
+    public static long fluidMutationEpoch() {
         return fluidMutationEpoch;
+    }
+
+    static void markFluidsMutated() {
+        fluidMutationEpoch++;
     }
 
     static long diskAllocEpoch() {
@@ -290,16 +294,11 @@ public final class DiskStorage {
     }
 
     static long fluidCountDirect(@Nullable DiskStore.Disk d, FluidStack fluid) {
-        if (d == null) {
+        if (d == null || d.fluids.isEmpty()) {
             return 0L;
         }
-        long n = 0L;
-        for (FluidStack f : d.fluids) {
-            if (FluidStack.isSameFluidSameComponents(f, fluid)) {
-                n += f.getAmount();
-            }
-        }
-        return n;
+        int idx = d.findFluidIndex(fluid);
+        return idx >= 0 ? d.fluids.get(idx).getAmount() : 0L;
     }
 
     public static boolean containsFluid(ItemStack disk, FluidStack fluid) {
@@ -310,15 +309,7 @@ public final class DiskStorage {
     }
 
     static boolean containsFluidDirect(@Nullable DiskStore.Disk d, FluidStack fluid) {
-        if (d == null) {
-            return false;
-        }
-        for (FluidStack f : d.fluids) {
-            if (FluidStack.isSameFluidSameComponents(f, fluid)) {
-                return true;
-            }
-        }
-        return false;
+        return d != null && !d.fluids.isEmpty() && d.findFluidIndex(fluid) >= 0;
     }
 
     public static int insertFluid(ItemStack disk, FluidStack fluid, boolean simulate) {
@@ -345,17 +336,22 @@ public final class DiskStorage {
         if (d == null) {
             d = st.getOrCreate(ensureId(disk));
         }
-        boolean found = false;
-        for (int i = 0; i < d.fluids.size(); i++) {
-            FluidStack f = d.fluids.get(i);
-            if (FluidStack.isSameFluidSameComponents(f, fluid)) {
-                d.fluids.set(i, f.copyWithAmount(f.getAmount() + n));
-                found = true;
-                break;
+        int idx = d.findFluidIndex(fluid);
+        if (idx >= 0) {
+            FluidStack f = d.fluids.get(idx);
+            d.fluids.set(idx, f.copyWithAmount(f.getAmount() + n));
+            d.fluidEpoch++;
+            if (d.fluidIndex != null && d.fluidIndexEpoch == d.fluidEpoch - 1) {
+                d.fluidIndexEpoch = d.fluidEpoch;
             }
-        }
-        if (!found) {
+        } else {
+            int newIdx = d.fluids.size();
             d.fluids.add(fluid.copyWithAmount(n));
+            d.fluidEpoch++;
+            if (d.fluidIndex != null && d.fluidIndexEpoch == d.fluidEpoch - 1) {
+                d.fluidIndex.put(DiskStore.FluidKey.of(fluid), newIdx);
+                d.fluidIndexEpoch = d.fluidEpoch;
+            }
         }
         d.storedFluids += n;
         markStored(disk, d, d.storedFluids);
@@ -377,27 +373,32 @@ public final class DiskStorage {
 
     static int extractFluidDirect(@Nullable DiskStore st, ItemStack disk, @Nullable DiskStore.Disk d,
                                   FluidStack template, int max, boolean simulate) {
-        if (st == null || d == null || max <= 0) {
+        if (st == null || d == null || max <= 0 || d.fluids.isEmpty()) {
             return 0;
         }
-        for (int i = 0; i < d.fluids.size(); i++) {
-            FluidStack f = d.fluids.get(i);
-            if (FluidStack.isSameFluidSameComponents(f, template)) {
-                int take = Math.min(max, f.getAmount());
-                if (!simulate) {
-                    if (take >= f.getAmount()) {
-                        d.fluids.remove(i);
-                    } else {
-                        d.fluids.set(i, f.copyWithAmount(f.getAmount() - take));
-                    }
-                    d.storedFluids = Math.max(0, d.storedFluids - take);
-                    markStored(disk, d, d.storedFluids);
-                    st.setDirty();
-                    fluidMutationEpoch++;
-                }
-                return take;
-            }
+        int i = d.findFluidIndex(template);
+        if (i < 0) {
+            return 0;
         }
-        return 0;
+        FluidStack f = d.fluids.get(i);
+        int take = Math.min(max, f.getAmount());
+        if (!simulate) {
+            if (take >= f.getAmount()) {
+                d.fluids.remove(i);
+                d.invalidateFluidIndex();
+                d.fluidEpoch++;
+            } else {
+                d.fluids.set(i, f.copyWithAmount(f.getAmount() - take));
+                d.fluidEpoch++;
+                if (d.fluidIndex != null && d.fluidIndexEpoch == d.fluidEpoch - 1) {
+                    d.fluidIndexEpoch = d.fluidEpoch;
+                }
+            }
+            d.storedFluids = Math.max(0, d.storedFluids - take);
+            markStored(disk, d, d.storedFluids);
+            st.setDirty();
+            fluidMutationEpoch++;
+        }
+        return take;
     }
 }

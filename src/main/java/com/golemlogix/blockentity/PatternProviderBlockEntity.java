@@ -47,8 +47,18 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
     public static final int RETURN_SLOTS = 3;
     public static final int RETURN_TANKS = 3, RETURN_TANK_MB = 16_000;
     private static final int RETURN_RETRY = 5;
+    private static final int MAX_RETURN_RETRY = 80;
+
+    public enum PushOutcome {
+        PUSHED, BUSY, NO_MACHINE
+    }
 
     private long nextFlush = 0;
+    private int flushRetryTicks = RETURN_RETRY;
+    private boolean pendingReturnsDirty = true;
+    private boolean cachedPendingReturns = false;
+    private boolean upgradesDirty = true;
+    private boolean cachedHasRedstone = false;
 
     private final OwnedContainer container = new OwnedContainer(SLOTS, this,
             s -> s.has(ModDataComponents.PATTERN.get())) {
@@ -61,7 +71,15 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
             }
         }
     };
-    private final OwnedContainer returns = new OwnedContainer(RETURN_SLOTS, this, s -> true);
+    private final OwnedContainer returns = new OwnedContainer(RETURN_SLOTS, this, s -> true) {
+        @Override
+        public void setChanged() {
+            pendingReturnsDirty = true;
+            flushRetryTicks = RETURN_RETRY;
+            nextFlush = 0;
+            super.setChanged();
+        }
+    };
     private final FluidStack[] returnFluids = {FluidStack.EMPTY, FluidStack.EMPTY, FluidStack.EMPTY};
     /** Return tanks accept any fluid except Liquid Cryo-Source, stacking into matching tanks before empty ones. */
     private final IFluidHandler fluidReturns = new IFluidHandler() {
@@ -112,6 +130,9 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
                 }
             }
             if (inserted > 0 && action.execute()) {
+                pendingReturnsDirty = true;
+                flushRetryTicks = RETURN_RETRY;
+                nextFlush = 0;
                 setChanged();
             }
             return inserted;
@@ -178,7 +199,7 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
             return slot >= 0 && slot < RETURN_SLOTS;
         }
     };
-    private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.REDSTONE_ONLY, this);
+    private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.REDSTONE_ONLY, this, () -> upgradesDirty = true);
     private final RedstoneControl redstone = new RedstoneControl();
 
     private List<PatternData> patterns;
@@ -269,32 +290,58 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
         };
     }
 
+    private boolean hasRedstone() {
+        if (upgradesDirty) {
+            cachedHasRedstone = upgrades.has(UpgradeType.REDSTONE);
+            upgradesDirty = false;
+        }
+        return cachedHasRedstone;
+    }
+
     public boolean redstoneAllows(boolean consume) {
         if (level == null) {
             return true;
         }
-        boolean installed = upgrades.has(UpgradeType.REDSTONE);
+        boolean installed = hasRedstone();
         return redstone.allows(installed, installed && level.hasNeighborSignal(worldPosition), consume);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PatternProviderBlockEntity be) {
-        BlockEntities.pollRedstone(level, pos, be.upgrades.has(UpgradeType.REDSTONE), be.redstone);
+        if (be.hasRedstone()) {
+            BlockEntities.pollRedstone(level, pos, true, be.redstone);
+        }
+        if (!be.hasPendingReturns()) {
+            return;
+        }
         long now = level.getGameTime();
-        if (now >= be.nextFlush && !be.flushReturns(level, pos)) {
-            be.nextFlush = now + RETURN_RETRY;
+        if (now < be.nextFlush) {
+            return;
+        }
+        if (be.flushReturns(level, pos)) {
+            be.flushRetryTicks = RETURN_RETRY;
+            be.nextFlush = 0;
+        } else {
+            be.nextFlush = now + be.flushRetryTicks;
+            be.flushRetryTicks = Math.min(MAX_RETURN_RETRY, be.flushRetryTicks * 2);
         }
     }
 
     private boolean hasPendingReturns() {
-        if (!returns.isEmpty()) {
-            return true;
+        if (!pendingReturnsDirty) {
+            return cachedPendingReturns;
         }
-        for (int i = 0; i < RETURN_TANKS; i++) {
-            if (!returnFluids[i].isEmpty()) {
-                return true;
+        boolean pending = !returns.isEmpty();
+        if (!pending) {
+            for (int i = 0; i < RETURN_TANKS; i++) {
+                if (!returnFluids[i].isEmpty()) {
+                    pending = true;
+                    break;
+                }
             }
         }
-        return false;
+        cachedPendingReturns = pending;
+        pendingReturnsDirty = false;
+        return pending;
     }
 
     private boolean flushReturns(Level level, BlockPos pos) {
@@ -324,6 +371,7 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
                 int n = net.insertFluidFromMachine(f.copy(), null, self);
                 if (n > 0) {
                     returnFluids[i] = f.copyWithAmount(Math.max(0, f.getAmount() - n));
+                    pendingReturnsDirty = true;
                     setChanged();
                     moved = true;
                 }
@@ -380,8 +428,19 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
 
     /** Unloads items and fluids for one execution into an adjacent machine (round-robin across enabled sides). */
     public List<ItemStack> tryPush(PatternData pattern, List<ItemStack> stacks) {
+        List<ItemStack> rejected = new ArrayList<>();
+        return tryPushDetailed(pattern, stacks, rejected) == PushOutcome.PUSHED ? rejected : null;
+    }
+
+    /** Single-pass push returning tri-state outcome (eliminates separate {@link #hasMachine()} capability lookups). */
+    public PushOutcome tryPushDetailed(PatternData pattern, List<ItemStack> stacks) {
+        return tryPushDetailed(pattern, stacks, null);
+    }
+
+    /** Single-pass push returning tri-state outcome and optionally collecting any unexpectedly rejected remainder stacks. */
+    public PushOutcome tryPushDetailed(PatternData pattern, List<ItemStack> stacks, @Nullable List<ItemStack> rejectedOut) {
         if (level == null || level.isClientSide()) {
-            return null;
+            return PushOutcome.NO_MACHINE;
         }
         List<ItemStack> inputs = new ArrayList<>();
         List<FluidStack> fluids = new ArrayList<>();
@@ -397,6 +456,7 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
             }
         }
 
+        boolean sawMachine = false;
         Direction[] dirs = BlockEntities.directions(output().direction());
         for (int k = 0; k < dirs.length; k++) {
             Direction dir = dirs[(lastDirection + 1 + k) % dirs.length];
@@ -404,33 +464,32 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
             if (!level.isLoaded(target) || !isMachineBlock(level.getBlockState(target).getBlock())) {
                 continue;
             }
-            IItemHandler handler = inputs.isEmpty() ? null
-                    : level.getCapability(Capabilities.ItemHandler.BLOCK, target, dir.getOpposite());
-            if (!inputs.isEmpty() && (handler == null || !canAcceptAll(handler, inputs))) {
+            IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, target, dir.getOpposite());
+            IFluidHandler tanks = (handler == null || !fluids.isEmpty())
+                    ? level.getCapability(Capabilities.FluidHandler.BLOCK, target, dir.getOpposite()) : null;
+            if (handler != null || tanks != null) {
+                sawMachine = true;
+            }
+            if ((!inputs.isEmpty() && (handler == null || !canAcceptAll(handler, inputs)))
+                    || (!fluids.isEmpty() && (tanks == null || !canAcceptFluids(tanks, fluids)))) {
                 continue;
             }
-            IFluidHandler tanks = fluids.isEmpty() ? null
-                    : level.getCapability(Capabilities.FluidHandler.BLOCK, target, dir.getOpposite());
-            if (!fluids.isEmpty() && (tanks == null || !canAcceptFluids(tanks, fluids))) {
-                continue;
-            }
-            List<ItemStack> rejected = new ArrayList<>();
             for (ItemStack in : inputs) {
                 ItemStack rest = ItemHandlerHelper.insertItem(handler, in.copy(), false);
-                if (!rest.isEmpty()) {
-                    rejected.add(rest);
+                if (!rest.isEmpty() && rejectedOut != null) {
+                    rejectedOut.add(rest);
                 }
             }
             for (FluidStack f : fluids) {
                 int filled = tanks.fill(f.copy(), IFluidHandler.FluidAction.EXECUTE);
-                if (filled < f.getAmount()) {
-                    rejected.add(FluidGhostItem.of(f.copyWithAmount(f.getAmount() - filled)));
+                if (filled < f.getAmount() && rejectedOut != null) {
+                    rejectedOut.add(FluidGhostItem.of(f.copyWithAmount(f.getAmount() - filled)));
                 }
             }
             lastDirection = (lastDirection + 1 + k) % dirs.length;
-            return rejected;
+            return PushOutcome.PUSHED;
         }
-        return null;
+        return sawMachine ? PushOutcome.BUSY : PushOutcome.NO_MACHINE;
     }
 
     /** Every distinct fluid fits together: each passes fill(SIMULATE) and has its own tank capacity (not sharing one empty tank). */
@@ -562,5 +621,8 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
         blocking = tag.getBoolean("Blocking");
         redstone.load(tag);
         patterns = null;
+        pendingReturnsDirty = true;
+        upgradesDirty = true;
+        flushRetryTicks = RETURN_RETRY;
     }
 }

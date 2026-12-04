@@ -15,7 +15,9 @@ import com.golemlogix.upgrade.UpgradeSpec;
 import com.golemlogix.upgrade.UpgradeType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
@@ -23,8 +25,10 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -54,15 +58,16 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     public static final int MB_PER_BUCKET = 1000;
     public static final int MAX_FLUID = 256_000;
     public static final int EVENT_WORK = 1;
-    public static final int DATA_SIZE = 2 + 3 * SLOTS;
     public static final int DATA_FLUID = 2, DATA_AMOUNT_LO = 2 + SLOTS, DATA_AMOUNT_HI = 2 + 2 * SLOTS;
+    public static final int DATA_DEFERRED = 2 + 3 * SLOTS;
+    public static final int DATA_SIZE = DATA_DEFERRED + 1;
 
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
     private static final int SOUND_COOLDOWN = 12;
     private static final int EVENT_COOLDOWN = 8;
     private static final int INTAKE_RETRY = 5;
-    private static final int SATISFIED_TICKS = 200;
-    private static final int MAX_IDLE_TICKS = 120;
+    public static final int SATISFIED_TICKS = 200;
+    public static final int MAX_IDLE_TICKS = 120;
     private static final int MAX_IDLE_STEPS = 6;
     private static final int OFFLINE_RETRY_TICKS = 20;
 
@@ -130,13 +135,19 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     private boolean stockSatisfied = false;
     private long sleepEpoch = 0;
     private long sleepNetworkEpoch = 0;
+    private long sleepBulkEpoch = 0;
+    private long sleepExtractEpoch = 0;
     private long sleepDiskEpoch = 0;
     private long sleepNetworkDiskEpoch = 0;
     private boolean stockUnsatisfied = false;
+    private boolean stockNeedsRoom = false;
+    private boolean stockNeedsItems = false;
     private int restockRuns = 0;
     private long lastSound = -1000;
     private long lastEvent = -1000;
     private long lastCraftRequest = -1000;
+    /** Transient gameTime until which auto-craft planning is shown as deferred (cleared on STARTED). */
+    private long planningDeferredUntil = Long.MIN_VALUE;
 
     /** Client animation state. */
     private long clientLastWork = -1000;
@@ -342,6 +353,23 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         return BusSpeed.fluid(upgrades.count(UpgradeType.SPEED));
     }
 
+    /** True while auto-craft planning was recently deferred by the planner budget cap. */
+    public boolean isPlanningDeferred(long now) {
+        return now < planningDeferredUntil;
+    }
+
+    private boolean isPlanningDeferredNow() {
+        return level != null && isPlanningDeferred(level.getGameTime());
+    }
+
+    private void noteCraftStartResult(GolemNetwork.StartType result, long now) {
+        if (result == GolemNetwork.StartType.DEFERRED) {
+            planningDeferredUntil = now + BlockEntities.PLANNING_DEFERRED_TICKS;
+        } else if (result == GolemNetwork.StartType.STARTED) {
+            planningDeferredUntil = Long.MIN_VALUE;
+        }
+    }
+
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
@@ -357,6 +385,9 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
                 }
                 if (index < DATA_AMOUNT_HI) {
                     return amount(index - DATA_AMOUNT_LO) & 0x7FFF;
+                }
+                if (index == DATA_DEFERRED) {
+                    return isPlanningDeferredNow() ? 1 : 0;
                 }
                 return (amount(index - DATA_AMOUNT_HI) >> 15) & 0x7FFF;
             }
@@ -442,6 +473,8 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         }
         if (stockDue) {
             be.stockUnsatisfied = false;
+            be.stockNeedsRoom = false;
+            be.stockNeedsItems = false;
             be.restockRuns++;
             int restockMoved = be.restock(level, net, be.itemsPerOperation()) + be.restockFluids(net);
             moved += restockMoved;
@@ -462,16 +495,79 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         if (globalEpoch == sleepEpoch && globalDisk == sleepDiskEpoch) {
             return false;
         }
-        // only wake unsatisfied stock when our own network's storage or mounted disks changed
+        // only wake unsatisfied stock when our own network's relevant items/room or mounted disks changed
         sleepEpoch = globalEpoch;
         sleepDiskEpoch = globalDisk;
         GolemNetwork net = GolemNetwork.get(level, pos);
         long netDisk = net.core() != null ? net.core().diskEpoch() : 0L;
-        if (net.networkEpoch() == sleepNetworkEpoch && netDisk == sleepNetworkDiskEpoch) {
+        if (netDisk != sleepNetworkDiskEpoch || net.bulkInsertEpoch() != sleepBulkEpoch) {
+            wakeStock();
+            return true;
+        }
+        if (stockNeedsRoom && net.anyExtractEpoch() != sleepExtractEpoch) {
+            wakeStock();
+            return true;
+        }
+        long curNetEpoch = net.networkEpoch();
+        if (curNetEpoch == sleepNetworkEpoch) {
             return false;
         }
-        wakeStock();
-        return true;
+        if (stockNeedsItems && anyMissingConfigEnteredNetwork(net, sleepNetworkEpoch)) {
+            wakeStock();
+            return true;
+        }
+        sleepNetworkEpoch = curNetEpoch;
+        sleepExtractEpoch = net.anyExtractEpoch();
+        return false;
+    }
+
+    private boolean anyMissingConfigEnteredNetwork(GolemNetwork net, long sinceEpoch) {
+        ensureConfigCache();
+        boolean fuzzy = upgrades.has(UpgradeType.FUZZY);
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack cfg = config.getItem(i);
+            if (cfg.isEmpty()) {
+                continue;
+            }
+            if (isFluidSlot(i)) {
+                FluidStack want = cachedFluids[i];
+                if (!want.isEmpty() && fluidStock[i].getAmount() < wantedFluid(i)) {
+                    if (CryoSource.is(want) || net.fluidInsertEpoch(want.getFluid()) > sinceEpoch) {
+                        return true;
+                    }
+                }
+                continue;
+            }
+            ItemStack have = stock.getItem(i);
+            int target = have.isEmpty() ? wanted(i) : Math.min(wanted(i), have.getMaxStackSize());
+            if (have.getCount() >= target) {
+                continue;
+            }
+            if (!have.isEmpty()) {
+                if (net.itemInsertEpoch(have.getItem()) > sinceEpoch) {
+                    return true;
+                }
+                continue;
+            }
+            if (fuzzy) {
+                TagKey<Item> tag = Fuzzy.tag(cfg);
+                if (tag != null) {
+                    var opt = BuiltInRegistries.ITEM.getTag(tag);
+                    if (opt.isPresent()) {
+                        for (Holder<Item> h : opt.get()) {
+                            if (net.itemInsertEpoch(h.value()) > sinceEpoch) {
+                                return true;
+                            }
+                        }
+                    }
+                    continue;
+                }
+            }
+            if (net.itemInsertEpoch(cfg.getItem()) > sinceEpoch) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void updateStockSleep(GolemNetwork net, int restockMoved, long now) {
@@ -497,6 +593,8 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         stockSatisfied = false;
         sleepEpoch = GolemNetwork.storageEpoch();
         sleepNetworkEpoch = net.networkEpoch();
+        sleepBulkEpoch = net.bulkInsertEpoch();
+        sleepExtractEpoch = net.anyExtractEpoch();
         sleepDiskEpoch = CopperDriveBayBlockEntity.diskChangeEpoch();
         sleepNetworkDiskEpoch = net.core() != null ? net.core().diskEpoch() : 0L;
     }
@@ -582,6 +680,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
                     }
                     if (back < excess) {
                         stockUnsatisfied = true;
+                        stockNeedsRoom = true;
                     }
                 }
             }
@@ -591,6 +690,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             have = fluidStock[i];
             if (!have.isEmpty() && !FluidStack.isSameFluidSameComponents(want, have)) {
                 stockUnsatisfied = true;
+                stockNeedsRoom = true;
                 continue;
             }
             int need = wantedFluid(i) - have.getAmount();
@@ -613,6 +713,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             }
             if (got.getAmount() < need) {
                 stockUnsatisfied = true;
+                stockNeedsItems = true;
             }
         }
         return moved;
@@ -623,7 +724,6 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         int moved = 0;
         Map<ItemKey, Long> toCraft = null;
         boolean fuzzy = upgrades.has(UpgradeType.FUZZY);
-        Set<ItemKey> netKeys = null;
         for (int i = 0; i < SLOTS; i++) {
             ItemStack cfg = config.getItem(i);
             moved += returnExcessItem(net, i, cfg, fuzzy);
@@ -633,6 +733,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             ItemStack have = stock.getItem(i);
             if (!have.isEmpty() && !Fuzzy.matches(cfg, have, fuzzy)) {
                 stockUnsatisfied = true;
+                stockNeedsRoom = true;
                 continue;
             }
             int target = have.isEmpty() ? wanted(i) : Math.min(wanted(i), have.getMaxStackSize());
@@ -650,13 +751,11 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             int directAsk = Math.min(ask, directTemplate.getMaxStackSize());
             ItemStack got = directAsk > 0 ? net.extractItem(directTemplate, directAsk, false) : ItemStack.EMPTY;
             if (got.isEmpty() && fuzzy && have.isEmpty()) {
-                if (netKeys == null) {
-                    netKeys = net.listItemsShared().keySet();
-                }
-                got = extractFirstFuzzy(net, cfg, netKeys, ask);
+                got = extractFirstFuzzy(net, cfg, ask);
             }
             if (got.isEmpty()) {
                 stockUnsatisfied = true;
+                stockNeedsItems = true;
                 toCraft = queueMissingCraft(net, plain, need, toCraft);
                 continue;
             }
@@ -670,6 +769,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             moved += got.getCount();
             if (stock.getItem(i).getCount() < effectiveTarget) {
                 stockUnsatisfied = true;
+                stockNeedsItems = true;
             }
         }
         dispatchCraftOrders(level, net, toCraft);
@@ -695,12 +795,13 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         }
         if (returned < excess) {
             stockUnsatisfied = true;
+            stockNeedsRoom = true;
         }
         return returned;
     }
 
-    private static ItemStack extractFirstFuzzy(GolemNetwork net, ItemStack cfg, Set<ItemKey> netKeys, int ask) {
-        for (ItemKey k : Fuzzy.candidates(cfg, netKeys, true)) {
+    private static ItemStack extractFirstFuzzy(GolemNetwork net, ItemStack cfg, int ask) {
+        for (ItemKey k : net.fuzzyCandidates(cfg)) {
             int limit = Math.min(ask, k.stack().getMaxStackSize());
             if (limit <= 0) {
                 continue;
@@ -735,7 +836,9 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         lastCraftRequest = now;
         GlobalPos bus = GlobalPos.of(level.dimension(), worldPosition);
         for (Map.Entry<ItemKey, Long> e : toCraft.entrySet()) {
-            if (BlockEntities.requestCraft(net, bus, e.getKey(), e.getValue()).type() == GolemNetwork.StartType.NO_CPU) {
+            GolemNetwork.StartType result = BlockEntities.requestCraft(net, bus, e.getKey(), e.getValue()).type();
+            noteCraftStartResult(result, now);
+            if (result == GolemNetwork.StartType.NO_CPU || result == GolemNetwork.StartType.DEFERRED) {
                 break;
             }
         }

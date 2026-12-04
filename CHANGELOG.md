@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.5.1 (1.21.1) - Server TPS Hardening, Client FPS, GUI & Visual Polish
+
+- **Server TPS & Network Hardening:**
+  - **Idle Sleep & Fast Wakeups:** buses, emitters, and requesters now back off when idle instead of polling every tick, with strict upper sleep caps (`40` ticks / `2 s` when a target inventory is full so external hoppers, pipes, or machines resume quickly; `200` ticks / `10 s` for offline or empty-source states) and instant wakeups on redstone/neighbor updates, config edits, network changes, and chunk reloads.
+  - **Disk Save Cache & Integrity:** `DiskStore` caches serialized disk NBT behind a `SoftReference` to eliminate repeated full-disk serialization on idle autosaves while releasing memory under heap pressure, paired with an optional `verifyDiskSaveCache` debug setting to cross-check cached data against fresh serialization.
+  - **Telegraph, Catalog & Terminal Sync:** indexed `Cryo-Source Telegraph` links by chunk (cleanly handling chunk-border unloads/reloads and cross-dimension links), switched `Punch Card Catalog` updates to incremental deltas, and stopped `StorageTerminal` from pushing redundant snapshots while idle.
+  - **Autocrafting Budget & Deferred Status:** automated orders from buses and requesters cap planning work (`2,048` nodes / `5 ms`) and report a visible **Planning deferred** status in the GUI and Jade tooltips during backoff, while manual orders submitted by a player in the terminal are never deferred.
+- **Client FPS & Visual Polish:**
+  - **Renderer Optimization:** added distance culling and cached static transforms/meshes across terminals, cabinets, pipes, buses, counters, and multiblocks to cut per-frame draw calls and allocations in large bases.
+  - **Models & Lighting:** raised `AtlasCore` roof clearance (`+2` px) so tall items stop clipping the ceiling, made Snow Pipe and Dense Frost Pipe split-flap counters readable from both sides, and balanced night-time emissive `_glow` brightness across pipes and machines.
+- **GUI, Guidebook, JEI & Localization (EN/RU):**
+  - Unified walnut-and-brass GUI chrome and fixed clipped Russian terminal channel badges, overlapping labels, and misaligned slot headers across screens.
+  - Fixed `Occult Logistics Grimoire` pagination widows/orphans in English and Russian, polished JEI layouts and the `Pack of Tools` book texture, refined tooltips, and verified zero Creative Tab duplicates.
+- **Reliability & Testing:**
+  - Added automated soak and regression tests covering multi-source disk save/load integrity, bus sleep/wake recovery, cross-dimension and chunk-border Telegraph links, and `CraftLoad` planning deferral vs manual terminal orders.
+
 ## 2.5.0 (1.21.1) - Occult-Analog Visual Overhaul, 32px Texture Alignment & Grimoire Rewrite
 
 - **Occult-Analog Visual Redesign (Drop-In World Compatible):**
