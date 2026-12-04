@@ -73,10 +73,9 @@ public class MagneticDiskItem extends Item {
         } else {
             lines.accept(Component.translatable("tooltip.golem_logix.disk.item_capacity", formattedStored, formattedCapacity)
                     .withStyle(ChatFormatting.GOLD));
+            lines.accept(Component.translatable("tooltip.golem_logix.disk.no_type_limit")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
-
-        lines.accept(Component.translatable("tooltip.golem_logix.disk.no_type_limit")
-                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
 
         super.appendHoverText(stack, context, display, lines, tooltipFlag);
     }

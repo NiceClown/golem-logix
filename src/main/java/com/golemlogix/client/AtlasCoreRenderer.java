@@ -36,6 +36,10 @@ import org.joml.Vector3f;
  */
 public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
     private static final Identifier GLYPH = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/atlas_glyph.png");
+    private static final Identifier CORE_CRYSTAL = PixelMesh.modBlock("core_crystal");
+    private static final Identifier RIM_BRASS = PixelMesh.modBlock("atlas_rim_wheel");
+    private static final Identifier RIM_IRON = PixelMesh.modBlock("atlas_rim_iron");
+    private static final int WHITE = 0xFFFFFFFF;
 
     private static final int ORBITS = 3;
     /** Orbit centre: crystal protruding above the ring and openwork lantern cage (block fractions). */
@@ -62,10 +66,12 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
 
     private static TextureAtlasSprite cornerBarrelsAtlasMark;
     private static BerBuffers.Baked cornerBarrelsMesh;
+    private static BerBuffers.Baked crystalCrownMesh;
+    private static BerBuffers.Baked lanternCageMesh;
 
-    private static BerBuffers.Baked cornerBarrels() {
+    private static void ensureBaked() {
         TextureAtlasSprite mark = PixelMesh.sprite(MachineParts.BRASS);
-        if (cornerBarrelsMesh == null || cornerBarrelsAtlasMark != mark) {
+        if (cornerBarrelsMesh == null || crystalCrownMesh == null || lanternCageMesh == null || cornerBarrelsAtlasMark != mark) {
             cornerBarrelsAtlasMark = mark;
             BlockState barrel = Blocks.BARREL.defaultBlockState();
             cornerBarrelsMesh = BerBuffers.bake((vc, p) -> {
@@ -81,13 +87,61 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
                     }
                 }
             });
+            crystalCrownMesh = BerBuffers.bake((vc, p) -> {
+                PoseStack.Pose lp = p.last();
+                TextureAtlasSprite crystal = PixelMesh.sprite(CORE_CRYSTAL);
+                crystalBox(vc, lp, 5.25f, 15.5f, 5.25f, 10.75f, 16.5f, 10.75f, crystal);
+                crystalBox(vc, lp, 4.5f, 16.5f, 4.5f, 11.5f, 22.5f, 11.5f, crystal);
+                crystalBox(vc, lp, 5.25f, 22.5f, 5.25f, 10.75f, 25.0f, 10.75f, crystal);
+                crystalBox(vc, lp, 6.5f, 25.0f, 6.5f, 9.5f, 27.0f, 9.5f, crystal);
+            });
+            lanternCageMesh = BerBuffers.bake((vc, p) -> {
+                PoseStack.Pose lp = p.last();
+                TextureAtlasSprite brass = PixelMesh.sprite(RIM_BRASS);
+                TextureAtlasSprite iron = PixelMesh.sprite(RIM_IRON);
+                // Four openwork brass corner posts
+                PixelMesh.box(vc, lp, 3.25f, 11.5f, 3.25f, 4.15f, 21.5f, 4.15f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3.25f, 11.5f, 11.85f, 4.15f, 21.5f, 12.75f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 11.85f, 11.5f, 3.25f, 12.75f, 21.5f, 4.15f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 11.85f, 11.5f, 11.85f, 12.75f, 21.5f, 12.75f, brass, WHITE, 0);
+                // Top brass frame rails
+                PixelMesh.box(vc, lp, 3.0f, 21.5f, 3.0f, 13.0f, 22.4f, 4.25f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3.0f, 21.5f, 11.75f, 13.0f, 22.4f, 13.0f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3.0f, 21.5f, 4.25f, 4.25f, 22.4f, 11.75f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 11.75f, 21.5f, 4.25f, 13.0f, 22.4f, 11.75f, brass, WHITE, 0);
+                // Four iron finials
+                PixelMesh.box(vc, lp, 3.05f, 22.4f, 3.05f, 4.05f, 23.5f, 4.05f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 3.05f, 22.4f, 11.95f, 4.05f, 23.5f, 12.95f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 11.95f, 22.4f, 3.05f, 12.95f, 23.5f, 4.05f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 11.95f, 22.4f, 11.95f, 12.95f, 23.5f, 12.95f, iron, WHITE, 0);
+            });
         }
+    }
+
+    /** Crystal tier with centered symmetric UVs matching the core_crystal diamond facet. */
+    private static void crystalBox(VertexConsumer vc, PoseStack.Pose p,
+                                   float x0, float y0, float z0, float x1, float y1, float z1, TextureAtlasSprite s) {
+        float u0 = s.getU(x0 / 16f), u1 = s.getU(x1 / 16f);
+        float sv0 = s.getV(Math.max(0f, 0.5f - (y1 - y0) / 32f)), sv1 = s.getV(Math.min(1f, 0.5f + (y1 - y0) / 32f));
+        float tv0 = s.getV(z0 / 16f), tv1 = s.getV(z1 / 16f);
+        PixelMesh.quad(vc, p, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, u0, sv0, u1, sv1, WHITE, LightCoordsUtil.FULL_BRIGHT, 0, 0, -1);
+        PixelMesh.quad(vc, p, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, u0, sv0, u1, sv1, WHITE, LightCoordsUtil.FULL_BRIGHT, 0, 0, 1);
+        PixelMesh.quad(vc, p, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, u0, sv0, u1, sv1, WHITE, LightCoordsUtil.FULL_BRIGHT, -1, 0, 0);
+        PixelMesh.quad(vc, p, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, u0, sv0, u1, sv1, WHITE, LightCoordsUtil.FULL_BRIGHT, 1, 0, 0);
+        PixelMesh.quad(vc, p, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, u0, tv0, u1, tv1, WHITE, LightCoordsUtil.FULL_BRIGHT, 0, 1, 0);
+        PixelMesh.quad(vc, p, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, u0, tv0, u1, tv1, WHITE, LightCoordsUtil.FULL_BRIGHT, 0, -1, 0);
+    }
+
+    private static BerBuffers.Baked cornerBarrels() {
+        ensureBaked();
         return cornerBarrelsMesh;
     }
 
     public static void clearBaked() {
         cornerBarrelsAtlasMark = null;
         cornerBarrelsMesh = null;
+        crystalCrownMesh = null;
+        lanternCageMesh = null;
     }
 
     private static final Vector3f[] ORBIT_U = new Vector3f[ORBITS];
@@ -125,11 +179,10 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
     @Override
     public void render(AtlasCoreBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
-        if (!be.isPowered() || be.getLevel() == null) {
+        if (be.getLevel() == null) {
             return;
         }
         long gameTime = be.getLevel().getGameTime();
-        float time = (gameTime % 72000L) + partialTick;
         // core block sits surrounded by casings: take max light with the open cell above it (cached per gameTime tick)
         if (be.clientLightTick != gameTime) {
             be.clientLightTick = gameTime;
@@ -139,9 +192,20 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
         light = LightCoordsUtil.pack(
                 Math.max(LightCoordsUtil.block(light), LightCoordsUtil.block(above)),
                 Math.max(LightCoordsUtil.sky(light), LightCoordsUtil.sky(above)));
+        // Suppress the protruding crystal spire, lantern cage, and orbiting golems when a non-air block (e.g. ChannelCounter) sits directly above the core
+        boolean openAbove = be.getLevel().getBlockState(be.getBlockPos().above()).isAir();
+        if (openAbove) {
+            ensureBaked();
+            lanternCageMesh.draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), light, 0);
+            crystalCrownMesh.draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), LightCoordsUtil.FULL_BRIGHT, 0);
+        }
+        if (!be.isPowered()) {
+            return;
+        }
+        float time = (gameTime % 72000L) + partialTick;
         double distSq = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f);
         boolean showGolems = distSq < GOLEM_SIGHT_SQ;
-        if (showGolems) {
+        if (showGolems && openAbove) {
             renderOrbits(be, time, pose, buffers, light);
         }
         if (be.isFormed()) {
