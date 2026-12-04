@@ -51,7 +51,8 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
     private static final double[] INTERVAL_MULT = {1.0, 0.75, 0.5, 0.25, 0.125};
     private static final long[] ORDER_BATCHES = {8L, 1L};
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
-    private static final int MAX_IDLE_TICKS = 100, MAX_IDLE_STEPS = 6;
+    public static final int MAX_IDLE_TICKS = 100;
+    private static final int MAX_IDLE_STEPS = 6;
 
     private final OwnedContainer filters = new OwnedContainer(FILTER_SLOTS, this, s -> true);
     private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.FORMATION_BUS, this);
@@ -71,6 +72,8 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
     private long sleepDiskEpoch;
     private long sleepNetworkDiskEpoch;
     private long lastCraftRequest = -1000;
+    /** Transient gameTime until which auto-craft planning is shown as deferred (cleared on STARTED). */
+    private long planningDeferredUntil = Long.MIN_VALUE;
     private int order = IN_ORDER;
     private int next;
     private boolean replaceFluids = true;
@@ -132,7 +135,24 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
         wake();
     }
 
-    /** Window data: 0 = priority (unused), 1 = redstone mode, 2 = order (IN_ORDER, ROUND_ROBIN, RANDOM), 3 = replaceFluids (0/1). */
+    /** True while auto-craft planning was recently deferred by the planner budget cap. */
+    public boolean isPlanningDeferred(long now) {
+        return now < planningDeferredUntil;
+    }
+
+    private boolean isPlanningDeferredNow() {
+        return level != null && isPlanningDeferred(level.getGameTime());
+    }
+
+    private void noteCraftStartResult(GolemNetwork.StartType result, long now) {
+        if (result == GolemNetwork.StartType.DEFERRED) {
+            planningDeferredUntil = now + BlockEntities.PLANNING_DEFERRED_TICKS;
+        } else if (result == GolemNetwork.StartType.STARTED) {
+            planningDeferredUntil = Long.MIN_VALUE;
+        }
+    }
+
+    /** Window data: 0 = priority (unused), 1 = redstone mode, 2 = order (IN_ORDER, ROUND_ROBIN, RANDOM), 3 = replaceFluids (0/1), 4 = planningDeferred (0/1). */
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
@@ -141,6 +161,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
                     case 1 -> redstone.mode().ordinal();
                     case 2 -> order;
                     case 3 -> replaceFluids ? 1 : 0;
+                    case 4 -> isPlanningDeferredNow() ? 1 : 0;
                     default -> 0;
                 };
             }
@@ -161,7 +182,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
 
             @Override
             public int getCount() {
-                return 4;
+                return 5;
             }
         };
     }
@@ -352,6 +373,10 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             lastCraftRequest = now;
             for (long amount : ORDER_BATCHES) {
                 GolemNetwork.StartType r = BlockEntities.requestCraft(net, bus, key, amount).type();
+                noteCraftStartResult(r, now);
+                if (r == GolemNetwork.StartType.DEFERRED) {
+                    return;
+                }
                 if (r == GolemNetwork.StartType.STARTED || r == GolemNetwork.StartType.NO_CPU) {
                     break;
                 }

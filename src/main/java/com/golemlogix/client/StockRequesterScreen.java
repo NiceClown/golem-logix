@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
+    private static final Component LABEL_PLANNING_DEFERRED = Component.translatable("gui.golem_logix.planning_deferred");
     private static final List<Component> EMPTY_SLOT_TIP = List.of(
             Component.translatable("gui.golem_logix.requester.empty_title"),
             Component.translatable("gui.golem_logix.requester.empty_hint").withStyle(ChatFormatting.GRAY));
@@ -42,6 +43,15 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
     @Override
     protected void renderExtraBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         GolemGui.inset(g, leftPos + StockRequesterMenu.GRID_X - 2, topPos + StockRequesterMenu.GRID_Y - 2, 56, 56);
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+        super.renderLabels(g, mouseX, mouseY);
+        if (menu.isPlanningDeferred()) {
+            int x = Math.max(inventoryLabelX + font.width(playerInventoryTitle) + 6, 66);
+            GolemGui.drawFitted(g, font, LABEL_PLANNING_DEFERRED, x, 75, imageWidth - 8 - x, GolemGui.AMBER, false);
+        }
     }
 
     @Override

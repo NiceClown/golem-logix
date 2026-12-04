@@ -88,6 +88,12 @@ public class InterfaceMenu extends GolemMenu {
         return RedstoneMode.byId(data.get(0));
     }
 
+    /** True while auto-craft planning was recently deferred by the planner budget cap. */
+    public boolean isPlanningDeferred() {
+        return data.getCount() > InterfaceBlockEntity.DATA_DEFERRED
+                && data.get(InterfaceBlockEntity.DATA_DEFERRED) != 0;
+    }
+
     /** Slot i is in "item" mode (keeps the buckets themselves), not "fluid". */
     public boolean itemMode(int i) {
         return (data.get(1) & (1 << i)) != 0;

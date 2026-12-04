@@ -63,7 +63,8 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
     /** Work sound cooldown (ticks). */
     private static final int SOUND_COOLDOWN = 10;
-    private static final int MAX_IDLE_TICKS = 200, MAX_IDLE_CRAFT_TICKS = 40, MAX_IDLE_STEPS = 8;
+    public static final int MAX_IDLE_TICKS = 200;
+    private static final int MAX_IDLE_CRAFT_TICKS = 40, MAX_IDLE_STEPS = 8;
     private static final int MAX_LIGHT_TICKS = 20, CREDIT_TICKS = 20;
     /** An operation moving less than this (items; 62 mB count as 1 item) is light; twice this is heavy. */
     private static final int LIGHT_LOAD = 16;
@@ -89,6 +90,8 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     private int priority = 0;
     private long lastSound = -1000;
     private long lastCraftRequest = -1000;
+    /** Transient gameTime until which auto-craft planning is shown as deferred (cleared on STARTED). */
+    private long planningDeferredUntil = Long.MIN_VALUE;
 
     private static final int SLEEP_NONE = 0;
     private static final int SLEEP_TARGET_FULL = 1;
@@ -192,12 +195,35 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         return redstone;
     }
 
-    /** Window data: 0 = priority, 1 = redstone mode, 2 = order (Export Bus) or deny list (Import Bus). */
+    /** True while auto-craft planning was recently deferred by the planner budget cap. */
+    public boolean isPlanningDeferred(long now) {
+        return now < planningDeferredUntil;
+    }
+
+    private boolean isPlanningDeferredNow() {
+        return level != null && isPlanningDeferred(level.getGameTime());
+    }
+
+    private void noteCraftStartResult(GolemNetwork.StartType result, long now) {
+        if (result == GolemNetwork.StartType.DEFERRED) {
+            planningDeferredUntil = now + BlockEntities.PLANNING_DEFERRED_TICKS;
+        } else if (result == GolemNetwork.StartType.STARTED) {
+            planningDeferredUntil = Long.MIN_VALUE;
+        }
+    }
+
+    /** Window data: 0 = priority, 1 = redstone mode, 2 = order (Export Bus) or deny list (Import Bus), 3 = planningDeferred (0/1). */
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
             public int get(int index) {
-                return index == 0 ? priority : index == 1 ? redstone.mode().ordinal() : isExport() ? order : denyList ? 1 : 0;
+                return switch (index) {
+                    case 0 -> priority;
+                    case 1 -> redstone.mode().ordinal();
+                    case 2 -> isExport() ? order : denyList ? 1 : 0;
+                    case 3 -> isPlanningDeferredNow() ? 1 : 0;
+                    default -> 0;
+                };
             }
 
             @Override
@@ -207,19 +233,21 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
                 } else if (index == 1) {
                     redstone.setMode(RedstoneMode.byId(value));
                     setChanged();
-                } else if (isExport()) {
-                    order = Math.floorMod(value, 3);
-                    next = 0;
-                    setChanged();
-                } else {
-                    denyList = value != 0;
-                    setChanged();
+                } else if (index == 2) {
+                    if (isExport()) {
+                        order = Math.floorMod(value, 3);
+                        next = 0;
+                        setChanged();
+                    } else {
+                        denyList = value != 0;
+                        setChanged();
+                    }
                 }
             }
 
             @Override
             public int getCount() {
-                return 3;
+                return 4;
             }
         };
     }
@@ -823,7 +851,9 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         lastCraftRequest = now;
         GlobalPos bus = GlobalPos.of(level.dimension(), worldPosition);
         for (Map.Entry<ItemKey, Long> e : toCraft.entrySet()) {
-            if (BlockEntities.requestCraft(net, bus, e.getKey(), e.getValue()).type() == GolemNetwork.StartType.NO_CPU) {
+            GolemNetwork.StartType result = BlockEntities.requestCraft(net, bus, e.getKey(), e.getValue()).type();
+            noteCraftStartResult(result, now);
+            if (result == GolemNetwork.StartType.NO_CPU || result == GolemNetwork.StartType.DEFERRED) {
                 break;
             }
         }

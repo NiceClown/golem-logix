@@ -11,6 +11,7 @@ import net.minecraft.world.item.Items;
 import java.util.function.Supplier;
 
 public class BusScreen extends GolemScreen<BusMenu> {
+    private static final Component LABEL_PLANNING_DEFERRED = Component.translatable("gui.golem_logix.planning_deferred");
     private static final Supplier<ItemStack> ICON_BARRIER = Suppliers.memoize(() -> new ItemStack(Items.BARRIER));
     private static final Supplier<ItemStack> ICON_ITEM_FRAME = Suppliers.memoize(() -> new ItemStack(Items.ITEM_FRAME));
     private static final Supplier<ItemStack> ICON_HOPPER = Suppliers.memoize(() -> new ItemStack(Items.HOPPER));
@@ -117,5 +118,14 @@ public class BusScreen extends GolemScreen<BusMenu> {
         Component hint = Component.translatable(menu.isFormation() ? "gui.golem_logix.bus.formation_hint" : menu.isPeriscope() ? "gui.golem_logix.bus.periscope_hint"
                 : menu.isExport() ? "gui.golem_logix.bus.export_hint" : "gui.golem_logix.bus.import_hint");
         g.drawWordWrap(font, hint, leftPos + 8, topPos + 90, imageWidth - 16, GolemGui.HINT_TEXT);
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+        super.renderLabels(g, mouseX, mouseY);
+        if (menu.isPlanningDeferred()) {
+            int x = Math.max(inventoryLabelX + font.width(playerInventoryTitle) + 6, 70);
+            GolemGui.drawFitted(g, font, LABEL_PLANNING_DEFERRED, x, inventoryLabelY, imageWidth - 8 - x, GolemGui.AMBER, false);
+        }
     }
 }

@@ -4,9 +4,12 @@ import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.BusBlockEntity;
 import com.golemlogix.blockentity.CopperDriveBayBlockEntity;
 import com.golemlogix.blockentity.CryoJarBlockEntity;
+import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.blockentity.PatternProviderBlockEntity;
+import com.golemlogix.blockentity.PeriscopeBlockEntity;
 import com.golemlogix.blockentity.StockManometerBlockEntity;
 import com.golemlogix.blockentity.StockRequesterBlockEntity;
+import com.golemlogix.blockentity.TelegraphBlockEntity;
 import com.golemlogix.blocks.CopperDriveBayBlock;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.JarForm;
@@ -23,6 +26,8 @@ import com.golemlogix.menu.TerminalSync;
 import com.golemlogix.network.TerminalInfoPayload;
 import com.golemlogix.network.TerminalListPayload;
 import com.golemlogix.system.ClientRenderMath;
+import com.golemlogix.system.CraftLoad;
+import com.golemlogix.system.DiskStorage;
 import com.golemlogix.system.DiskStore;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.ItemKey;
@@ -30,6 +35,7 @@ import com.golemlogix.system.MainframeStructure;
 import com.golemlogix.system.OrderBackoff;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -43,7 +49,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -55,6 +65,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import static com.golemlogix.gametest.GolemGameTests.BAY;
+import static com.golemlogix.gametest.GolemGameTests.BUS_IN;
+import static com.golemlogix.gametest.GolemGameTests.BUS_OUT;
 import static com.golemlogix.gametest.GolemGameTests.CPU;
 import static com.golemlogix.gametest.GolemGameTests.PROV;
 import static com.golemlogix.gametest.GolemGameTests.TERM;
@@ -353,6 +365,122 @@ public final class PerfStressGameTests {
     }
 
     /**
+     * Verifies hitting the automated planner cap returns StartType.DEFERRED (with plan.deferred() == true and empty missing),
+     * sets transient isPlanningDeferred(...) == true & ContainerData bit == 1 on Export Bus and Stock Requester,
+     * and clears both cleanly once a subsequent craft returns StartType.STARTED.
+     */
+    @GameTest(template = "empty", timeoutTicks = 140)
+    public static void planningDeferredStatusOnCap(GameTestHelper helper) {
+        OrderBackoff.forget();
+        CraftLoad.forget();
+        ServerLevel level = helper.getLevel();
+
+        buildArray(helper, 0, 2);
+        powered(helper);
+        putBay(helper, BAY);
+        CopperDriveBayBlockEntity bay = (CopperDriveBayBlockEntity) helper.getBlockEntity(BAY);
+        bay.getContainer().setItem(0, new ItemStack(ModItems.COPPER_DISK_64K.get()));
+
+        // Two Cryo Calculators so both Export Bus and Stock Requester can start jobs without competing for 1 CPU
+        put(helper, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(helper, new BlockPos(4, 1, 7), ModBlocks.CRYO_CALCULATOR.get());
+        put(helper, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        PatternProviderBlockEntity prov = (PatternProviderBlockEntity) helper.getBlockEntity(PROV);
+        PatternData stickPat = new PatternData(false,
+                List.of(new ItemStack(Items.OAK_PLANKS, 2)), List.of(new ItemStack(Items.STICK, 4)));
+        PatternData tablePat = new PatternData(false,
+                List.of(new ItemStack(Items.OAK_PLANKS, 4)), List.of(new ItemStack(Items.CRAFTING_TABLE, 1)));
+        prov.getContainer().setItem(0, patternCard(stickPat));
+        prov.getContainer().setItem(1, patternCard(tablePat));
+
+        // Export Bus with Autocraft Module (filter left empty until cap-trigger tick)
+        BlockPos barrelPos = new BlockPos(6, 1, 2);
+        helper.setBlock(BUS_OUT, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.NORTH));
+        helper.setBlock(barrelPos, Blocks.BARREL.defaultBlockState());
+        BusBlockEntity expBus = (BusBlockEntity) helper.getBlockEntity(BUS_OUT);
+        expBus.getUpgrades().setItem(1, new ItemStack(ModItems.AUTOCRAFT_MODULE.get()));
+
+        // Stock Requester (filter left empty until cap-trigger tick)
+        BlockPos reqPos = TERM;
+        put(helper, reqPos, ModBlocks.STOCK_REQUESTER.get());
+        StockRequesterBlockEntity req = (StockRequesterBlockEntity) helper.getBlockEntity(reqPos);
+
+        BlockPos absBus = helper.absolutePos(BUS_OUT);
+        BlockPos absReq = helper.absolutePos(reqPos);
+        ItemKey stickKey = ItemKey.of(new ItemStack(Items.STICK));
+
+        helper.runAfterDelay(5, () -> {
+            GolemNetwork net = GolemNetwork.refresh(level, helper.absolutePos(BAY));
+            helper.assertTrue(net.isOnline(), "network must be online");
+            net.insertItem(new ItemStack(Items.OAK_PLANKS, 128), false);
+
+            // 1) Direct node-cap check -> deferred=true, missing empty
+            CraftingPlan nodeCapped = CraftingPlanner.plan(net, Map.of(stickKey, 4L), 1, Long.MAX_VALUE);
+            helper.assertTrue(nodeCapped.deferred() && nodeCapped.missing().isEmpty() && !nodeCapped.isOk(),
+                    "node-capped plan must set deferred=true with empty missing");
+
+            // 2) Direct StartType.DEFERRED check when tick craft budget is exhausted
+            CraftLoad.nanosLeft(level);
+            CraftLoad.ran(100_000_000L);
+            GolemNetwork.StartResult direct = net.startCrafting(
+                    Map.of(stickKey, 4L), null, GlobalPos.of(level.dimension(), helper.absolutePos(BAY)));
+            helper.assertTrue(direct.type() == GolemNetwork.StartType.DEFERRED,
+                    "exhausted planner budget must return StartType.DEFERRED, got " + direct.type());
+            helper.assertTrue(direct.plan() != null && direct.plan().deferred() && direct.plan().missing().isEmpty(),
+                    "DEFERRED result must carry deferred plan with empty missing");
+            OrderBackoff.forget();
+
+            long now = level.getGameTime();
+            int busDelay = (int) Math.floorMod(net.busRank(expBus) - now, expBus.interval());
+            int reqDelay = (int) Math.floorMod(-(now + absReq.asLong()), 10);
+            int triggerEnd = Math.max(busDelay, reqDelay);
+
+            // 3) Trigger DEFERRED on Export Bus on its exact phase tick
+            helper.runAfterDelay(busDelay, () -> {
+                CraftLoad.nanosLeft(level);
+                CraftLoad.ran(100_000_000L);
+                expBus.getFilters().setItem(0, new ItemStack(Items.STICK));
+                BusBlockEntity.serverTick(level, absBus, level.getBlockState(absBus), expBus);
+                long t = level.getGameTime();
+                helper.assertTrue(expBus.isPlanningDeferred(t),
+                        "Export Bus must set isPlanningDeferred(now) == true after hitting planner cap");
+                helper.assertTrue(expBus.menuData().get(3) == 1,
+                        "Export Bus ContainerData deferred bit must be 1");
+            });
+
+            // 4) Trigger DEFERRED on Stock Requester on its exact % 10 tick (distinct item so bus/requester never contend)
+            helper.runAfterDelay(reqDelay, () -> {
+                CraftLoad.nanosLeft(level);
+                CraftLoad.ran(100_000_000L);
+                ItemStack tableKeep = new ItemStack(Items.CRAFTING_TABLE);
+                tableKeep.set(ModDataComponents.KEEP_AMOUNT.get(), 1);
+                req.getFilters().setItem(0, tableKeep);
+                StockRequesterBlockEntity.serverTick(level, absReq, level.getBlockState(absReq), req);
+                long t = level.getGameTime();
+                helper.assertTrue(req.isPlanningDeferred(t),
+                        "Stock Requester must set isPlanningDeferred(now) == true after hitting planner cap");
+                helper.assertTrue(req.menuData().get(StockRequesterBlockEntity.DATA_DEFERRED) == 1,
+                        "Stock Requester ContainerData deferred bit must be 1");
+            });
+
+            // 5) Once cooldown & backoff pass on normal ticks with budget available, STARTED clears deferred on both
+            helper.runAfterDelay(triggerEnd + 65, () -> {
+                long t = level.getGameTime();
+                helper.assertTrue(!expBus.isPlanningDeferred(t),
+                        "Export Bus isPlanningDeferred must clear to false after STARTED");
+                helper.assertTrue(expBus.menuData().get(3) == 0,
+                        "Export Bus ContainerData deferred bit must clear to 0");
+                helper.assertTrue(!req.isPlanningDeferred(t),
+                        "Stock Requester isPlanningDeferred must clear to false after STARTED");
+                helper.assertTrue(req.menuData().get(StockRequesterBlockEntity.DATA_DEFERRED) == 0,
+                        "Stock Requester ContainerData deferred bit must clear to 0");
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
      * Wave 2 P1-1 & P2-4: 10,000-item TerminalMenu + TerminalCatalog + TerminalSync churn test.
      * Verifies: (a) idle ticks -> 0 rebuilds; (b) 20 TerminalInfoPayload charge updates + 1-item count deltas
      * under SortMode.NAME keep metaCache > 8192 (not cleared), 0 full rebuilds on charge/count deltas,
@@ -506,6 +634,179 @@ public final class PerfStressGameTests {
         helper.assertTrue(dirtySave.equals(freshSave),
                 "dirty cached DiskStore save must be byte-for-byte equal to a fresh uncached save");
         helper.succeed();
+    }
+
+    /**
+     * End-to-end DiskStore save-cache verification across all real storage paths:
+     * Import Bus, Export Bus, Golem Interface (inbox + stock), network/terminal insert & extract,
+     * Telegraph link, external Hopper + Periscope, and fluid insert/extract.
+     */
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void diskSaveCacheEndToEnd(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HolderLookup.Provider registries = level.registryAccess();
+        DiskStore store = DiskStore.get(level.getServer());
+
+        buildArray(helper, 0, 2);
+        powered(helper);
+        putBay(helper, BAY);
+        CopperDriveBayBlockEntity bay = (CopperDriveBayBlockEntity) helper.getBlockEntity(BAY);
+        ItemStack disk0 = new ItemStack(ModItems.COPPER_DISK_64K.get());
+        ItemStack disk1 = new ItemStack(ModItems.COPPER_DISK_64K.get());
+        ItemStack fluidDisk = new ItemStack(ModItems.FLUID_DISK_64K.get());
+        // Pre-seed disk1 with a clean item so disk1 exercises clean cache hits while disk0 mutates
+        DiskStorage.insertItem(disk1, new ItemStack(Items.NETHERITE_SCRAP, 7), false);
+        bay.getContainer().setItem(0, disk0);
+        bay.getContainer().setItem(1, disk1);
+        bay.getContainer().setItem(2, fluidDisk);
+
+        // 1) Import Bus at BUS_IN (3,1,4) facing WEST into chest at (2,1,4)
+        BlockPos impChestPos = new BlockPos(2, 1, 4);
+        helper.setBlock(BUS_IN, ModBlocks.VACUUM_IMPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.WEST));
+        helper.setBlock(impChestPos, Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) helper.getBlockEntity(impChestPos)).setItem(0, new ItemStack(Items.IRON_INGOT, 32));
+
+        // 2) Export Bus at BUS_OUT (6,1,3) facing NORTH into barrel at (6,1,2)
+        BlockPos expBarrelPos = new BlockPos(6, 1, 2);
+        helper.setBlock(BUS_OUT, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.NORTH));
+        helper.setBlock(expBarrelPos, Blocks.BARREL.defaultBlockState());
+        BusBlockEntity expBus = (BusBlockEntity) helper.getBlockEntity(BUS_OUT);
+        expBus.getFilters().setItem(0, new ItemStack(Items.GOLD_INGOT));
+
+        // 3) Golem Interface at PROV (7,1,6): stock EMERALD x 8, inbox LAPIS_LAZULI x 16
+        put(helper, PROV, ModBlocks.GOLEM_INTERFACE.get());
+        InterfaceBlockEntity iface = (InterfaceBlockEntity) helper.getBlockEntity(PROV);
+        iface.setSlot(0, new ItemStack(Items.EMERALD), 8);
+        iface.getInbox().setItem(0, new ItemStack(Items.LAPIS_LAZULI, 16));
+
+        // 4) Periscope at (3,1,2) facing WEST into chest at (2,1,2) fed by external vanilla Hopper at (2,2,2)
+        put(helper, new BlockPos(4, 1, 3), ModBlocks.DENSE_FROST_PIPE.get());
+        put(helper, new BlockPos(4, 1, 2), ModBlocks.DENSE_FROST_PIPE.get());
+        BlockPos periPos = new BlockPos(3, 1, 2);
+        BlockPos periChestPos = new BlockPos(2, 1, 2);
+        BlockPos periHopperPos = new BlockPos(2, 2, 2);
+        helper.setBlock(periPos, ModBlocks.PERISCOPE_STORAGE_BUS.get().defaultBlockState()
+                .setValue(DirectionalBlock.FACING, Direction.WEST));
+        helper.setBlock(periChestPos, Blocks.CHEST.defaultBlockState());
+        helper.setBlock(periHopperPos, Blocks.HOPPER.defaultBlockState());
+        PeriscopeBlockEntity peri = (PeriscopeBlockEntity) helper.getBlockEntity(periPos);
+        peri.setPriority(-10);
+        ((HopperBlockEntity) helper.getBlockEntity(periHopperPos)).setItem(0, new ItemStack(Items.COAL, 16));
+
+        // 5) Telegraph link: local at (4,1,8) wired directly to SW bushing (4,1,6) via (4,1,7), remote at (8,1,8)
+        put(helper, new BlockPos(4, 1, 7), ModBlocks.BASIC_SNOW_PIPE.get());
+        BlockPos localTelePos = new BlockPos(4, 1, 8);
+        BlockPos remoteTelePos = new BlockPos(8, 1, 8);
+        TelegraphBlock.place(level, helper.absolutePos(localTelePos), Direction.NORTH);
+        TelegraphBlock.place(level, helper.absolutePos(remoteTelePos), Direction.NORTH);
+
+        // Link telegraphs and seed network items + fluids once online
+        helper.runAfterDelay(5, () -> {
+            TelegraphBlockEntity localTele = (TelegraphBlockEntity) helper.getBlockEntity(localTelePos);
+            TelegraphBlockEntity remoteTele = (TelegraphBlockEntity) helper.getBlockEntity(remoteTelePos);
+            helper.assertTrue(localTele != null && remoteTele != null, "telegraphs must exist");
+            localTele.slots().setItem(TelegraphBlockEntity.SLOT_WRITE, new ItemStack(ModItems.AETHERIAL_LINKAGE.get()));
+            ItemStack card = localTele.slots().removeItem(TelegraphBlockEntity.SLOT_WRITE, 1);
+            remoteTele.slots().setItem(TelegraphBlockEntity.SLOT_MEMORY, card);
+
+            GolemNetwork net = GolemNetwork.refresh(level, helper.absolutePos(BAY));
+            helper.assertTrue(net.isOnline(), "network must be online");
+            // Network/terminal insert & extract
+            net.insertItem(new ItemStack(Items.DIAMOND, 20), false);
+            net.extractItem(new ItemStack(Items.DIAMOND), 5, false);
+            net.insertItem(new ItemStack(Items.GOLD_INGOT, 30), false);
+            net.insertItem(new ItemStack(Items.EMERALD, 24), false);
+            // Fluid insert & extract
+            net.insertFluid(new FluidStack(Fluids.WATER, 4000), false);
+            net.extractFluid(new FluidStack(Fluids.WATER, 1500), 1500, false);
+            net.insertFluid(new FluidStack(Fluids.LAVA, 2000), false);
+            // Insert through remote Telegraph link
+            GolemNetwork remoteNet = GolemNetwork.get(level, helper.absolutePos(remoteTelePos));
+            helper.assertTrue(remoteNet.isOnline(), "remote telegraph view must be online");
+            remoteNet.insertItem(new ItemStack(Items.REDSTONE, 12), false);
+
+            // Prime DiskStore cache with verification enabled
+            DiskStore.setVerifySaveCacheForTest(true);
+            try {
+                store.save(new CompoundTag(), registries);
+                helper.assertTrue(store.lastSaveCacheMismatches() == 0,
+                        "initial save cache verification must have 0 mismatches, got " + store.lastSaveCacheMismatches());
+            } finally {
+                DiskStore.setVerifySaveCacheForTest(false);
+            }
+        });
+
+        // After buses, interface, and hopper run, save with verification enabled (dirty + clean + 100% clean) and verify load
+        helper.runAfterDelay(55, () -> {
+            GolemNetwork net = GolemNetwork.get(level, helper.absolutePos(BAY));
+            helper.assertTrue(net.itemCountOf(ItemKey.of(new ItemStack(Items.IRON_INGOT))) > 0,
+                    "Import Bus must have imported iron ingots");
+            BarrelBlockEntity expBarrel = (BarrelBlockEntity) helper.getBlockEntity(expBarrelPos);
+            int exportedGold = 0;
+            for (int s = 0; s < expBarrel.getContainerSize(); s++) {
+                if (expBarrel.getItem(s).is(Items.GOLD_INGOT)) {
+                    exportedGold += expBarrel.getItem(s).getCount();
+                }
+            }
+            helper.assertTrue(exportedGold > 0, "Export Bus must have exported gold ingots");
+            helper.assertTrue(iface.getStock().getItem(0).is(Items.EMERALD) && iface.getStock().getItem(0).getCount() > 0,
+                    "Interface must have restocked emeralds");
+            helper.assertTrue(net.itemCountOf(ItemKey.of(new ItemStack(Items.LAPIS_LAZULI))) == 16,
+                    "Interface inbox must have flushed 16 lapis to network");
+            helper.assertTrue(net.itemCountOf(ItemKey.of(new ItemStack(Items.REDSTONE))) == 12,
+                    "Telegraph insert must have stored 12 redstone");
+            helper.assertTrue(net.itemCountOf(ItemKey.of(new ItemStack(Items.COAL))) > 0,
+                    "Periscope + external hopper must expose coal to network");
+            helper.assertTrue(net.fluidCountOf(new FluidStack(Fluids.WATER, 1)) == 2500,
+                    "network must hold 2500 mB water");
+            helper.assertTrue(net.fluidCountOf(new FluidStack(Fluids.LAVA, 1)) == 2000,
+                    "network must hold 2000 mB lava");
+
+            DiskStore.setVerifySaveCacheForTest(true);
+            CompoundTag saved;
+            try {
+                // Save 1: dirty disks re-encode, clean disk1 hits verified cache
+                store.save(new CompoundTag(), registries);
+                helper.assertTrue(store.lastSaveCacheMismatches() == 0,
+                        "post-traffic save cache verification had mismatches: " + store.lastSaveCacheMismatches());
+                // Save 2: every disk is clean -> 100% cache hits verified against fresh encode
+                saved = store.save(new CompoundTag(), registries);
+                helper.assertTrue(store.lastSaveEncodedDisks() == 0,
+                        "second consecutive save must encode 0 disks, got " + store.lastSaveEncodedDisks());
+                helper.assertTrue(store.lastSaveCacheMismatches() == 0,
+                        "clean-hit save cache verification had mismatches: " + store.lastSaveCacheMismatches());
+            } finally {
+                DiskStore.setVerifySaveCacheForTest(false);
+            }
+
+            // Reload into a brand-new DiskStore and assert every bay disk's item & fluid counts match identically
+            DiskStore reloaded = DiskStore.load(saved, registries);
+            for (int slot = 0; slot < 3; slot++) {
+                ItemStack dStack = bay.getContainer().getItem(slot);
+                UUID id = DiskStorage.diskId(dStack);
+                helper.assertTrue(id != null, "bay slot " + slot + " disk must have a UUID");
+                DiskStore.Disk orig = store.getOrNull(id);
+                DiskStore.Disk copy = reloaded.getOrNull(id);
+                helper.assertTrue(orig != null && copy != null, "reloaded store missing disk " + id);
+                helper.assertTrue(orig.items.equals(copy.items),
+                        "item map mismatch on disk slot " + slot + ": orig=" + orig.items + ", copy=" + copy.items);
+                helper.assertTrue(orig.storedItems == copy.storedItems,
+                        "storedItems mismatch on disk slot " + slot);
+                helper.assertTrue(orig.fluids.size() == copy.fluids.size(),
+                        "fluid list size mismatch on disk slot " + slot);
+                for (int f = 0; f < orig.fluids.size(); f++) {
+                    FluidStack a = orig.fluids.get(f);
+                    FluidStack b = copy.fluids.get(f);
+                    helper.assertTrue(FluidStack.isSameFluidSameComponents(a, b) && a.getAmount() == b.getAmount(),
+                            "fluid entry mismatch on disk slot " + slot + " idx " + f);
+                }
+                helper.assertTrue(orig.storedFluids == copy.storedFluids,
+                        "storedFluids mismatch on disk slot " + slot);
+            }
+            helper.succeed();
+        });
     }
 
     /**

@@ -918,5 +918,7 @@
   "gui.golem_logix.requester.empty_hint": "Place an item or drag from JEI, then middle-click to set the keep amount",
   "gui.golem_logix.vis_condenser.step_tip": "Adjust stop floor by %s",
   "gui.golem_logix.book.back": "Previous article",
-  "gui.golem_logix.book.zoom_reset": "Click to reset view and zoom"
+  "gui.golem_logix.book.zoom_reset": "Click to reset view and zoom",
+  "gui.golem_logix.planning_deferred": "Planning deferred",
+  "jade.golem_logix.planning_deferred": "Planning deferred (auto-craft cap)"
 }
