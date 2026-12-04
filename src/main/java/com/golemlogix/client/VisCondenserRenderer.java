@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.VisCondenserBlock;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -74,7 +75,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked plinth, BerRingWrapper rings,
+    private record Meshes(int atlasEpoch, Baked plinth, BerRingWrapper rings,
                           Baked outerRing, Baked innerRing, Baked balcony) {
     }
 
@@ -88,9 +89,9 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     Baked.bake(VisCondenserRenderer::bakePlinth),
                     new BerRingWrapper(Baked.bake(VisCondenserRenderer::bakeCondenser)),
                     Baked.bake((vc, p) -> bakeArmillaryRing(vc, p, 4.1f, 0.72f)),
@@ -101,6 +102,16 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     }
 
     public VisCondenserRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(VisCondenserBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(VisCondenserBlock.FACING) || !state.hasProperty(VisCondenserBlock.SECTION)
+                || state.getValue(VisCondenserBlock.SECTION) != 0) {
+            return false;
+        }
+        return BlockEntityRenderer.super.shouldRender(be, cameraPos);
     }
 
     @Override
@@ -134,7 +145,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         boolean floorPaused = status == VisCondenserBlockEntity.STATUS_FLOOR_PAUSED;
 
         Meshes baked = meshes();
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutoutNoCull();
         VertexConsumer vc = buffers.getBuffer(solid);
 
         // World-aligned overhead outlet pipes connecting to adjacent Cryo-Source Jars
@@ -165,7 +176,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         }
 
         // Translucent frosted glass cylinder drawn after interior vortex & golem
-        VertexConsumer tv = buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
         box(tv, p, 2.8f, 16.04f, 2.8f, 13.2f, 25.56f, 13.2f, GLASS, 0x84E8F2FF, lightTop);
 
         pose.popPose();
@@ -415,7 +426,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     /** Brass Thaumometer goggles drawn in CopperGolemPuppet's head frame (+Y down, face at -Z = -5). */
     private static void renderThaumometerGoggles(PoseStack pose, MultiBufferSource buffers, int light,
                                                  boolean danger, boolean floorPaused, float time) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         PoseStack.Pose p = pose.last();
         TextureAtlasSprite brassSprite = sprite(BRASS);
         TextureAtlasSprite darkSprite = sprite(DARK);
@@ -440,7 +451,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     /** Copper-tipped Vis antenna wand held in the right hand (-Z forward in ModelPart hand frame). */
     private static void renderVisRod(PoseStack pose, MultiBufferSource buffers, int light,
                                      float work, boolean danger, float time) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         PoseStack.Pose p = pose.last();
         box(vc, p, -0.6f, -0.6f, -1.6f, 0.6f, 0.6f, 1.8f, OAK, WHITE, light);
         box(vc, p, -0.45f, -0.45f, -9.8f, 0.45f, 0.45f, -1.6f, COPPER, 0xFFF0B888, light);

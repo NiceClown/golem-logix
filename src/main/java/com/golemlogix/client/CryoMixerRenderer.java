@@ -4,6 +4,7 @@ import com.golemlogix.blockentity.CryoMixerBlockEntity;
 import com.golemlogix.blocks.CryoMixerBlock;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -22,6 +23,8 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import static com.golemlogix.client.MachineParts.BRASS;
@@ -63,19 +66,27 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
     private static final Vector3f GOLEM_POS = new Vector3f(-2.1f * PIXEL, 6.6f * PIXEL, 3.5f * PIXEL);
     private static final Vector3f FWD_EAST = new Vector3f(1f, 0f, 0f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
+    private static final double CREW_SIGHT_SQ = 32.0 * 32.0;
+    private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
+    private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked lower, Baked upper, Baked gear) {
+    private record Meshes(int atlasEpoch, Baked lower, Baked upper, Baked gear, Baked wheel) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     Baked.bake(CryoMixerRenderer::bakeLower),
                     Baked.bake(CryoMixerRenderer::bakeUpper),
-                    Baked.bake(CryoMixerRenderer::bakeGear));
+                    Baked.bake(CryoMixerRenderer::bakeGear),
+                    Baked.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.0f, 0f, 0)));
         }
         return meshes;
     }
@@ -86,6 +97,16 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
     @Override
     public int getViewDistance() {
         return 48;
+    }
+
+    @Override
+    public boolean shouldRender(CryoMixerBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(CryoMixerBlock.FACING) || !state.hasProperty(CryoMixerBlock.SECTION)
+                || state.getValue(CryoMixerBlock.SECTION) != 0) {
+            return false;
+        }
+        return BlockEntityRenderer.super.shouldRender(be, cameraPos);
     }
 
     @Override
@@ -109,8 +130,10 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
         float cryo = Mth.lerp(partialTick, be.cryoPrev, be.cryoLevel);
         float phase = Mth.lerp(partialTick, be.phasePrev, be.phase);
         Direction facing = state.getValue(CryoMixerBlock.FACING);
+        double distSq = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f);
+        boolean showCrew = distSq < CREW_SIGHT_SQ;
         Meshes baked = meshes();
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutoutNoCull();
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
@@ -130,21 +153,30 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
         VertexConsumer vc = buffers.getBuffer(solid);
         float glow = 0.25f + 0.75f * work * (0.8f + 0.2f * Mth.sin(phase * 0.9f));
         int rune = 0xFF000000 | ((int) (0x50 * glow) << 16) | ((int) (0xF0 * glow) << 8) | (int) (0xE8 * glow);
-        boolean showTubeDetail = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < 36.0 * 36.0;
+        boolean showTubeDetail = distSq < 36.0 * 36.0;
         float animPhase = phase * 4.5f + ((level.getGameTime() % 72000L) + partialTick) * 0.35f;
         MachineParts.plinthSightTube(vc, p, 1.6f, 1.7f, 14.4f, 4.5f, 1.0f, rune, work > 0.05f,
                 animPhase, 0f, light, showTubeDetail);
 
         renderTrayBlocks(vc, p, be.clientTray(), light);
-        renderSpiral(vc, pose, cryo, phase, work);
+        if (showTubeDetail) {
+            renderSpiral(vc, pose, cryo, phase, work);
+        }
 
         // valve wheel and side golem (golem last: its buffer closes the block-atlas cutout buffer)
-        float turn = work > 0.05f ? phase * 30f : 0f;
-        MachineParts.wheelX(vc, pose, -0.2f, 10.4f, 3.5f, 2.0f, turn, light);
-        float reach = work > 0.05f ? -1.1f + 0.12f * Mth.sin(phase * 0.8f) : -0.85f;
-        CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.2f, reach, -0.2f, 0.15f * Mth.sin(phase * 0.05f));
-        CopperGolemPuppet.render(pose, buffers, light, GOLEM_POS, FWD_EAST,
-                UP, 0.36f, new CopperGolemPuppet.Anim(phase * 0.5f, false, false, 0.08f), 1, null, arms);
+        if (showCrew) {
+            float turn = work > 0.05f ? phase * 30f : 0f;
+            PoseStack.Pose wp = SCRATCH_POSE.last();
+            SCRATCH_QUAT.rotationX(turn * Mth.DEG_TO_RAD);
+            wp.pose().set(p.pose()).translate(-0.2f * PIXEL, 10.4f * PIXEL, 3.5f * PIXEL).rotate(SCRATCH_QUAT);
+            wp.normal().set(p.normal()).rotate(SCRATCH_QUAT);
+            baked.wheel().draw(buffers, solid, wp, light, 0);
+
+            float reach = work > 0.05f ? -1.1f + 0.12f * Mth.sin(phase * 0.8f) : -0.85f;
+            CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.2f, reach, -0.2f, 0.15f * Mth.sin(phase * 0.05f));
+            CopperGolemPuppet.render(pose, buffers, light, GOLEM_POS, FWD_EAST,
+                    UP, 0.36f, new CopperGolemPuppet.Anim(phase * 0.5f, false, false, 0.08f), 1, null, arms);
+        }
 
         renderFluidsAndGlass(buffers, p, water, cryo, lightTop);
         pose.popPose();
@@ -163,7 +195,7 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
     }
 
     private static void renderFluidsAndGlass(MultiBufferSource buffers, PoseStack.Pose p, float water, float cryo, int lightTop) {
-        VertexConsumer tv = buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
         float span = FLASK_TOP - FLASK_BOTTOM - 0.2f;
         if (water > 0.01f) {
             float top = FLASK_BOTTOM + 0.1f + span * Math.min(1f, water);

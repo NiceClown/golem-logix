@@ -39,11 +39,18 @@ public class StockRequesterBlockEntity extends BlockEntity {
         @Override
         public void setChanged() {
             super.setChanged();
+            satisfiedSkipValid = false;
             BlockEntities.sendUpdate(StockRequesterBlockEntity.this);
         }
     };
 
     private final int[] status = new int[FILTER_SLOTS];
+    private boolean satisfiedSkipValid = false;
+    private long lastSkipNetEpoch = Long.MIN_VALUE;
+    private long lastSkipDiskEpoch = Long.MIN_VALUE;
+    private long lastSkipDiskSum = Long.MIN_VALUE;
+    private long lastSkipFluidEpoch = Long.MIN_VALUE;
+    private int lastSkipPatternEpoch = Integer.MIN_VALUE;
 
     public StockRequesterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STOCK_REQUESTER.get(), pos, state);
@@ -63,23 +70,55 @@ public class StockRequesterBlockEntity extends BlockEntity {
         }
         GolemNetwork net = GolemNetwork.get(level, pos);
         if (!net.isOnline() || !net.isDeviceActive(pos)) {
+            be.satisfiedSkipValid = false;
             be.resetOffline(level, pos, state);
+            return;
+        }
+
+        long netEpoch = net.networkEpoch();
+        long diskEpoch = net.core() != null ? net.core().diskEpoch() : 0L;
+        long diskSum = net.diskItemEpochSum();
+        long fluidEpoch = com.golemlogix.system.DiskStorage.fluidMutationEpoch();
+        int patEpoch = GolemNetwork.patternEpoch();
+        if (be.satisfiedSkipValid && !net.hasExternals()
+                && netEpoch == be.lastSkipNetEpoch
+                && diskEpoch == be.lastSkipDiskEpoch
+                && diskSum == be.lastSkipDiskSum
+                && fluidEpoch == be.lastSkipFluidEpoch
+                && patEpoch == be.lastSkipPatternEpoch) {
             return;
         }
 
         boolean changed = false;
         boolean noCpu = false;
+        boolean allOk = true;
+        boolean hasCryoTarget = false;
         for (int i = 0; i < FILTER_SLOTS; i++) {
+            ItemStack ghost = be.filters.getItem(i);
+            if (!ghost.isEmpty() && com.golemlogix.system.CryoSource.is(FluidGhostItem.fluid(Fuzzy.plain(ghost)))) {
+                hasCryoTarget = true;
+            }
             int oldStatus = be.status[i];
             int newStatus = be.evaluateSlot(net, pos, i, noCpu);
             if (newStatus < 0) {
                 noCpu = true;
                 newStatus = STATUS_CRAFTING;
             }
+            if (newStatus != STATUS_OK) {
+                allOk = false;
+            }
             if (newStatus != oldStatus) {
                 be.status[i] = newStatus;
                 changed = true;
             }
+        }
+        be.satisfiedSkipValid = allOk && !hasCryoTarget;
+        if (be.satisfiedSkipValid) {
+            be.lastSkipNetEpoch = netEpoch;
+            be.lastSkipDiskEpoch = diskEpoch;
+            be.lastSkipDiskSum = diskSum;
+            be.lastSkipFluidEpoch = fluidEpoch;
+            be.lastSkipPatternEpoch = patEpoch;
         }
         if (changed) {
             be.setChanged();

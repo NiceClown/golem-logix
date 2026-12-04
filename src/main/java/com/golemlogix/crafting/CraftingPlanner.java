@@ -1,6 +1,7 @@
 package com.golemlogix.crafting;
 
 import com.golemlogix.data.PatternData;
+import com.golemlogix.system.CraftLoad;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.Ingredients;
 import com.golemlogix.system.ItemKey;
@@ -30,6 +31,16 @@ public final class CraftingPlanner {
     public static final long MAX_EXECUTIONS = 1L << 50;
     /** Recipes nested deeper than this count as not craftable (it keeps the sort off the end of the stack). */
     private static final int MAX_DEPTH = 1024;
+    /** Hard caps for automated (bus/requester) planning so looping/huge trees never stall the server thread. */
+    public static final int MAX_AUTO_PLAN_NODES = 2048;
+    public static final long MAX_AUTO_PLAN_NANOS = 5_000_000L;
+    private static final int UNBOUNDED_NODES = Integer.MAX_VALUE;
+    private static final long UNBOUNDED_NANOS = Long.MAX_VALUE;
+    private static long totalPlanInvocations;
+
+    public static long totalPlanInvocations() {
+        return totalPlanInvocations;
+    }
 
     /** An item in the graph: what is asked of it, and how it is made. */
     private static final class Node {
@@ -66,7 +77,12 @@ public final class CraftingPlanner {
     }
 
     private final GolemNetwork net;
-    /** Lazily populated remaining stock per touched key; full item list is loaded only if a fuzzy input scans alternatives. */
+    private final int maxNodes;
+    private final long maxNanos;
+    private final long startedNanos;
+    private int budgetCheckCounter;
+    private boolean budgetExceeded;
+    /** Lazily populated remaining stock per touched key; full item list is loaded only for opaque custom predicates. */
     private final Map<ItemKey, Long> stock = new HashMap<>();
     private boolean allItemsLoaded;
     private final Map<ItemKey, List<Byproduct>> surplus = new HashMap<>();
@@ -78,11 +94,31 @@ public final class CraftingPlanner {
     private final Set<ItemKey> onPath = new HashSet<>();
     private long executions = 0;
 
-    private CraftingPlanner(GolemNetwork net) {
+    private CraftingPlanner(GolemNetwork net, int maxNodes, long maxNanos) {
         this.net = net;
+        this.maxNodes = maxNodes;
+        this.maxNanos = maxNanos;
+        this.startedNanos = maxNanos == UNBOUNDED_NANOS ? 0L : System.nanoTime();
     }
 
-    /** Loads all network items into stock (preserving any already-queried/depleted keys) when a fuzzy input needs alternatives. */
+    private boolean isOverBudget() {
+        if (budgetExceeded) {
+            return true;
+        }
+        if (nodes.size() >= maxNodes) {
+            budgetExceeded = true;
+            return true;
+        }
+        if (maxNanos != UNBOUNDED_NANOS && (++budgetCheckCounter & 31) == 0) {
+            if (System.nanoTime() - startedNanos >= maxNanos) {
+                budgetExceeded = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Loads all network items into stock (preserving any already-queried/depleted keys) when an opaque fuzzy predicate runs. */
     private void ensureAllItemsLoaded() {
         if (allItemsLoaded) {
             return;
@@ -96,12 +132,34 @@ public final class CraftingPlanner {
     public static CraftingPlan plan(GolemNetwork net, ItemKey target, long amount) {
         Map<ItemKey, Long> one = new LinkedHashMap<>();
         one.put(target, amount);
-        return plan(net, one);
+        return plan(net, one, false);
     }
 
     /** A plan for several items at once (precrafting what is missing): shared stock and shared leftovers for all of them. */
     public static CraftingPlan plan(GolemNetwork net, Map<ItemKey, Long> targets) {
-        CraftingPlanner p = new CraftingPlanner(net);
+        return plan(net, targets, false);
+    }
+
+    /** Automated (bus/requester) orders enforce node and time budgets shared with {@link CraftLoad}. */
+    public static CraftingPlan plan(GolemNetwork net, Map<ItemKey, Long> targets, boolean automated) {
+        if (!automated) {
+            return plan(net, targets, UNBOUNDED_NODES, UNBOUNDED_NANOS);
+        }
+        long tickLeft = net.level() != null ? CraftLoad.nanosLeft(net.level()) : MAX_AUTO_PLAN_NANOS;
+        if (tickLeft <= 0) {
+            return abortedPlan(targets);
+        }
+        long budget = Math.min(MAX_AUTO_PLAN_NANOS, tickLeft);
+        long start = System.nanoTime();
+        CraftingPlan result = plan(net, targets, MAX_AUTO_PLAN_NODES, budget);
+        CraftLoad.ran(System.nanoTime() - start);
+        return result;
+    }
+
+    /** Plans with explicit node and nanosecond caps (aborts cleanly to a backed-off missing plan if exceeded). */
+    public static CraftingPlan plan(GolemNetwork net, Map<ItemKey, Long> targets, int maxNodes, long maxNanos) {
+        totalPlanInvocations++;
+        CraftingPlanner p = new CraftingPlanner(net, maxNodes, maxNanos);
         List<Map.Entry<ItemKey, Long>> wanted = new ArrayList<>();
         for (Map.Entry<ItemKey, Long> t : targets.entrySet()) {
             if (t.getValue() > 0) {
@@ -110,13 +168,34 @@ public final class CraftingPlanner {
         }
         // The last visited comes first when settling: visit backwards so the first target settles first
         for (int i = wanted.size() - 1; i >= 0; i--) {
-            p.visit(wanted.get(i).getKey(), 0).ordered += wanted.get(i).getValue();
+            Node root = p.visit(wanted.get(i).getKey(), 0);
+            if (p.budgetExceeded) {
+                return abortedPlan(targets);
+            }
+            root.ordered += wanted.get(i).getValue();
         }
         p.propagateDependencies();
+        if (p.budgetExceeded) {
+            return abortedPlan(targets);
+        }
         for (int i = p.postOrder.size() - 1; i >= 0; i--) {
+            if (p.isOverBudget()) {
+                return abortedPlan(targets);
+            }
             p.settle(p.postOrder.get(i));
         }
         return new CraftingPlan(new LinkedHashMap<>(targets), p.fromStorage, p.buildSteps(), p.missing);
+    }
+
+    private static CraftingPlan abortedPlan(Map<ItemKey, Long> targets) {
+        Map<ItemKey, Long> copy = new LinkedHashMap<>(targets);
+        Map<ItemKey, Long> miss = new LinkedHashMap<>();
+        for (Map.Entry<ItemKey, Long> e : targets.entrySet()) {
+            if (e.getValue() > 0) {
+                miss.put(e.getKey(), e.getValue());
+            }
+        }
+        return new CraftingPlan(copy, Map.of(), List.of(), miss);
     }
 
     /** Computes transitive dependencies for every node (iterated to fixed point so cycles of any length propagate). */
@@ -124,6 +203,9 @@ public final class CraftingPlanner {
         for (int pass = 0; pass < postOrder.size(); pass++) {
             boolean changed = false;
             for (Node n : postOrder) {
+                if (isOverBudget()) {
+                    return;
+                }
                 int before = n.deps.cardinality();
                 for (Node child : n.sources) {
                     n.deps.set(child.id);
@@ -161,6 +243,9 @@ public final class CraftingPlanner {
             return known;
         }
         Node n = new Node(key);
+        if (isOverBudget()) {
+            return n;
+        }
         nodes.put(key, n);
         GolemNetwork.PatternRef ref = net.patternIndex().get(key);
         if (ref != null && depth <= MAX_DEPTH) {
@@ -171,6 +256,10 @@ public final class CraftingPlanner {
             // Backwards: of two ingredients the first settles first and may leave by-products for the second
             for (int i = sources.length - 1; i >= 0; i--) {
                 sources[i] = visit(craftedFor(n.needs.get(i)), depth + 1);
+                if (budgetExceeded) {
+                    onPath.remove(key);
+                    return n;
+                }
             }
             n.sources = List.of(sources);
             onPath.remove(key);
@@ -184,10 +273,9 @@ public final class CraftingPlanner {
     private ItemKey craftedFor(PatternData.Need in) {
         Predicate<ItemStack> alt = in.alternatives();
         if (alt != null && net.patternIndex().get(in.key()) == null) {
-            for (ItemKey k : net.patternIndex().keySet()) {
-                if (!k.equals(in.key()) && !Ingredients.isFluid(k) && alt.test(k.stack()) && !onPath.contains(k)) {
-                    return k;
-                }
+            ItemKey match = net.matchingPatternKey(alt, in.key(), onPath);
+            if (match != null) {
+                return match;
             }
         }
         return in.key();
@@ -359,8 +447,7 @@ public final class CraftingPlanner {
                 }
             }
             if (rest > 0) {
-                ensureAllItemsLoaded();
-                for (ItemKey k : alternatives(stock, alt, in.key())) {
+                for (ItemKey k : indexedOrScannedAlternatives(alt, in.key())) {
                     rest -= takeStock(k, rest);
                     if (rest <= 0) {
                         break;
@@ -477,6 +564,43 @@ public final class CraftingPlanner {
             fromStorage.merge(key, n, Long::sum);
         }
         return Math.max(0, n);
+    }
+
+    /** Uses O(variants)/O(|tag|) indexed lookup when available, falling back to full scan only for opaque predicates. */
+    private List<ItemKey> indexedOrScannedAlternatives(Predicate<ItemStack> alt, ItemKey encoded) {
+        List<ItemKey> candidates = net.matchingItemKeys(alt, encoded);
+        if (candidates == null) {
+            ensureAllItemsLoaded();
+            return alternatives(stock, alt, encoded);
+        }
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        List<ItemKey> out = new ArrayList<>(candidates.size());
+        for (int i = 0, n = candidates.size(); i < n; i++) {
+            ItemKey k = candidates.get(i);
+            long have = remainingStock(k);
+            if (have > 0) {
+                out.add(k);
+            }
+        }
+        if (out.size() > 1) {
+            out.sort((a, b) -> Long.compare(stock.getOrDefault(b, 0L), stock.getOrDefault(a, 0L)));
+        }
+        return out;
+    }
+
+    private long remainingStock(ItemKey key) {
+        Long haveObj = stock.get(key);
+        if (haveObj != null) {
+            return haveObj;
+        }
+        if (allItemsLoaded && !Ingredients.isFluid(key)) {
+            return 0L;
+        }
+        long have = net.countOf(key);
+        stock.put(key, have);
+        return have;
     }
 
     /** The item types (not fluids) in the map that may stand for an input, apart from the encoded one; the ones with most first. */

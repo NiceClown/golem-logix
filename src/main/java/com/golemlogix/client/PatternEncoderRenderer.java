@@ -3,6 +3,7 @@ package com.golemlogix.client;
 import com.golemlogix.blockentity.PatternEncoderBlockEntity;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -62,7 +63,9 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
     private static final Vector3f GOLEM_FWD = new Vector3f(-0.82f, 0f, -0.57f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
 
-    private record Meshes(TextureAtlasSprite atlasMark,
+    private static final double DETAIL_SIGHT_SQ = 28.0 * 28.0;
+
+    private record Meshes(int atlasEpoch,
                           Baked punchKey,
                           Baked carriageRoller,
                           Baked carriageRollerGlow,
@@ -94,10 +97,10 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
-                    mark,
+                    epoch,
                     Baked.bake(PatternEncoderRenderer::bakePunchKey),
                     Baked.bake(PatternEncoderRenderer::bakeCarriageRoller),
                     Baked.bake(PatternEncoderRenderer::bakeCarriageRollerGlow),
@@ -285,23 +288,26 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
         float activeMix = PixelMesh.smoothstep(Mth.clamp(be.clientActiveMix, 0f, 1f));
 
         Meshes m = meshes();
-        RenderType cutout = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType cutout = Sprites.blocksCutoutNoCull();
+        boolean showDetail = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < DETAIL_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
 
         // 1. Miniature copper golem perched in the upper-rear bay turning the crank wheel
-        float crankWave = Mth.sin(crankRad);
-        float crankCos = Mth.cos(crankRad);
-        float amp = 0.08f + 0.18f * activeMix + 0.14f * be.clientStampBurst;
-        CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(
-                -1.22f + crankWave * amp, 0.08f,
-                -1.18f + crankCos * amp, -0.08f,
-                crankWave * 0.10f
-        );
-        CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(
-                time * 0.08f, false, false, 0.12f + 0.10f * activeMix + crankCos * 0.06f);
-        CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.215f, anim, 0, null, arms);
+        if (showDetail) {
+            float crankWave = Mth.sin(crankRad);
+            float crankCos = Mth.cos(crankRad);
+            float amp = 0.08f + 0.18f * activeMix + 0.14f * be.clientStampBurst;
+            CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(
+                    -1.22f + crankWave * amp, 0.08f,
+                    -1.18f + crankCos * amp, -0.08f,
+                    crankWave * 0.10f
+            );
+            CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(
+                    time * 0.08f, false, false, 0.12f + 0.10f * activeMix + crankCos * 0.06f);
+            CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.215f, anim, 0, null, arms);
+        }
 
         // 2. Rotating brass crank wheel (upper right bay)
         pose.pushPose();
@@ -355,16 +361,18 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
 
         pose.popPose();
 
-        // 6. 8 mechanical copper/brass punch keys tapping in typewriter wave
-        float keyTapAmp = 0.06f + 0.14f * activeMix + 0.10f * be.clientStampBurst;
-        for (int i = 0; i < 8; i++) {
-            float cx = 2.75f + i * 1.50f;
-            float wave = Math.max(0f, Mth.sin(time * (0.28f + 0.22f * activeMix) - i * 0.85f));
-            float drop = wave * wave * keyTapAmp;
-            pose.pushPose();
-            pose.translate(cx * PIXEL, (2.70f - drop) * PIXEL, 1.06f * PIXEL);
-            m.punchKey().draw(buffers, cutout, pose.last(), frontLight, 0);
-            pose.popPose();
+        // 6. 8 mechanical copper/brass punch keys tapping in typewriter wave (only when nearby)
+        if (showDetail) {
+            float keyTapAmp = 0.06f + 0.14f * activeMix + 0.10f * be.clientStampBurst;
+            for (int i = 0; i < 8; i++) {
+                float cx = 2.75f + i * 1.50f;
+                float wave = Math.max(0f, Mth.sin(time * (0.28f + 0.22f * activeMix) - i * 0.85f));
+                float drop = wave * wave * keyTapAmp;
+                pose.pushPose();
+                pose.translate(cx * PIXEL, (2.70f - drop) * PIXEL, 1.06f * PIXEL);
+                m.punchKey().draw(buffers, cutout, pose.last(), frontLight, 0);
+                pose.popPose();
+            }
         }
 
         pose.popPose();

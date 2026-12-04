@@ -19,14 +19,18 @@ import com.golemlogix.upgrade.UpgradeType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -86,17 +90,31 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     private long lastSound = -1000;
     private long lastCraftRequest = -1000;
 
+    private static final int SLEEP_NONE = 0;
+    private static final int SLEEP_TARGET_FULL = 1;
+    private static final int SLEEP_NO_STOCK = 2;
+    private static final int SLEEP_NETWORK_FULL = 3;
+    private static final int SLEEP_NO_SOURCE = 4;
+    private static final int SLEEP_OFFLINE = 5;
+    private static final int SLEEP_REDSTONE = 6;
+    private static final int SLEEP_NO_CAP = 7;
+
     private int idleSteps;
     private int period;
     private long nextRun;
     private long lastRun;
     private int deferrals;
     private boolean sleeping;
+    private int sleepReason;
     private boolean sleepWaitStorage;
+    private boolean exportMissingStock;
     private long sleepEpoch;
     private long sleepNetworkEpoch;
+    private long sleepBulkEpoch;
+    private long sleepExtractEpoch;
     private long sleepDiskEpoch;
     private long sleepNetworkDiskEpoch;
+    private long sleepPowerEpoch;
     private int fluidMoved;
     /** Throughput budget for the current operation. */
     private int opItems, opFluid;
@@ -122,7 +140,7 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         setChanged();
         // the network remembers bus priority order
         if (level != null && !level.isClientSide()) {
-            GolemNetwork.clearCache();
+            GolemNetwork.invalidateAt(level, worldPosition);
         }
     }
 
@@ -140,12 +158,18 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         return idleSteps > 0;
     }
 
+    /** Current adaptive backoff period in ticks (inspected by soak tests). */
+    public int currentPeriod() {
+        return period;
+    }
+
     /** Ends idle sleep so the bus runs on its next turn. */
     public void wake() {
         idleSteps = 0;
         period = 0;
         nextRun = 0;
         sleeping = false;
+        sleepReason = SLEEP_NONE;
         sleepWaitStorage = false;
     }
 
@@ -237,6 +261,9 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     public static void serverTick(Level level, BlockPos pos, BlockState state, BusBlockEntity be) {
         boolean hasRedstone = be.hasRedstone();
         boolean powered = BlockEntities.pollRedstone(level, pos, hasRedstone, be.redstone);
+        if (be.sleepReason == SLEEP_REDSTONE && be.redstone.allows(hasRedstone, powered, false)) {
+            be.wake();
+        }
         long now = level.getGameTime();
         if (now < be.nextRun && !be.wokeFromStorageChange(level, pos)) {
             return;
@@ -254,21 +281,28 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
                 return;
             }
         }
-        be.nextRun = now + be.period;
-        if (!net.isOnline() || !net.isDeviceActive(pos) || !be.redstone.allows(hasRedstone, powered, false)) {
+        if (!net.isOnline() || !net.isDeviceActive(pos)) {
+            be.sleepEarlyExit(now, interval, SLEEP_OFFLINE);
+            return;
+        }
+        if (!be.redstone.allows(hasRedstone, powered, false)) {
+            be.sleepEarlyExit(now, interval, SLEEP_REDSTONE);
             return;
         }
         Direction facing = state.getValue(DirectionalBlock.FACING);
         BlockPos target = pos.relative(facing);
         if (!level.isLoaded(target)) {
+            be.sleepEarlyExit(now, interval, SLEEP_NO_CAP);
             return;
         }
         be.caps = TargetCaps.of(be.caps, (ServerLevel) level, target, facing.getOpposite(), () -> !be.isRemoved(), be::wake);
         IItemHandler items = be.caps.items();
         IFluidHandler fluids = be.caps.fluids();
         if (items == null && fluids == null) {
+            be.sleepEarlyExit(now, interval, SLEEP_NO_CAP);
             return;
         }
+        be.nextRun = now + be.period;
         if (be.deferrals < BusLoad.MAX_DEFERRALS && BusLoad.overBudget(level)) {
             be.deferrals++;
             be.nextRun = now + 1;
@@ -278,8 +312,36 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         be.runOperation(level, pos, net, target, items, fluids, interval, hasRedstone, powered, now);
     }
 
+    private void sleepEarlyExit(long now, int interval, int reason) {
+        idleSteps = Math.min(MAX_IDLE_STEPS, idleSteps + 1);
+        int wait = Math.max(interval, Math.min(MAX_IDLE_TICKS, interval << idleSteps));
+        period = wait;
+        nextRun = now + wait;
+        sleeping = true;
+        sleepReason = reason;
+        if (reason == SLEEP_OFFLINE) {
+            sleepPowerEpoch = GolemNetwork.powerOrTopologyEpoch();
+        }
+    }
+
     private boolean wokeFromStorageChange(Level level, BlockPos pos) {
-        if (!sleeping || (!isExport() && !sleepWaitStorage)) {
+        if (!sleeping) {
+            return false;
+        }
+        if (sleepReason == SLEEP_OFFLINE) {
+            long curPower = GolemNetwork.powerOrTopologyEpoch();
+            if (curPower == sleepPowerEpoch) {
+                return false;
+            }
+            sleepPowerEpoch = curPower;
+            GolemNetwork net = GolemNetwork.get(level, pos);
+            if (net.isOnline() && net.isDeviceActive(pos)) {
+                wake();
+                return true;
+            }
+            return false;
+        }
+        if (sleepReason != SLEEP_NO_STOCK && sleepReason != SLEEP_NETWORK_FULL) {
             return false;
         }
         long globalEpoch = GolemNetwork.storageEpoch();
@@ -287,16 +349,70 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         if (globalEpoch == sleepEpoch && globalDisk == sleepDiskEpoch) {
             return false;
         }
-        // something changed in some network: wake only if it was ours
         sleepEpoch = globalEpoch;
         sleepDiskEpoch = globalDisk;
         GolemNetwork net = GolemNetwork.get(level, pos);
         long netDisk = net.core() != null ? net.core().diskEpoch() : 0L;
-        if (net.networkEpoch() == sleepNetworkEpoch && netDisk == sleepNetworkDiskEpoch) {
+        long curBulk = net.bulkInsertEpoch();
+        if (netDisk != sleepNetworkDiskEpoch || curBulk != sleepBulkEpoch) {
+            wake();
+            return true;
+        }
+        if (sleepReason == SLEEP_NETWORK_FULL) {
+            long curExt = net.anyExtractEpoch();
+            if (curExt != sleepExtractEpoch) {
+                wake();
+                return true;
+            }
             return false;
         }
-        wake();
-        return true;
+        // SLEEP_NO_STOCK (export bus): wake only if a filtered item/fluid actually entered this network
+        long curNetEpoch = net.networkEpoch();
+        if (curNetEpoch == sleepNetworkEpoch) {
+            return false;
+        }
+        if (anyFilterEnteredNetwork(net, sleepNetworkEpoch)) {
+            wake();
+            return true;
+        }
+        sleepNetworkEpoch = curNetEpoch;
+        return false;
+    }
+
+    private boolean anyFilterEnteredNetwork(GolemNetwork net, long sinceEpoch) {
+        ensureFilterCache();
+        boolean fuzzy = fuzzy();
+        for (int i = 0; i < FILTER_SLOTS; i++) {
+            ItemStack f = filters.getItem(i);
+            if (f.isEmpty()) {
+                continue;
+            }
+            FluidStack ff = filterFluids[i];
+            if (!ff.isEmpty()) {
+                if (com.golemlogix.system.CryoSource.is(ff) || net.fluidInsertEpoch(ff.getFluid()) > sinceEpoch) {
+                    return true;
+                }
+                continue;
+            }
+            if (fuzzy) {
+                TagKey<Item> tag = Fuzzy.tag(f);
+                if (tag != null) {
+                    var opt = BuiltInRegistries.ITEM.getTag(tag);
+                    if (opt.isPresent()) {
+                        for (Holder<Item> h : opt.get()) {
+                            if (net.itemInsertEpoch(h.value()) > sinceEpoch) {
+                                return true;
+                            }
+                        }
+                    }
+                    continue;
+                }
+            }
+            if (net.itemInsertEpoch(f.getItem()) > sinceEpoch) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void runOperation(Level level, BlockPos pos, GolemNetwork net, BlockPos target,
@@ -327,17 +443,27 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         if (moved == 0) {
             idleSteps = Math.min(MAX_IDLE_STEPS, idleSteps + 1);
             period = interval;
-            int maxIdle = isExport() && upgrades.has(UpgradeType.CRAFTING) ? MAX_IDLE_CRAFT_TICKS : MAX_IDLE_TICKS;
+            boolean export = isExport();
+            if (export) {
+                sleepReason = exportMissingStock ? SLEEP_NO_STOCK : SLEEP_TARGET_FULL;
+            } else {
+                sleepReason = sleepWaitStorage ? SLEEP_NETWORK_FULL : SLEEP_NO_SOURCE;
+            }
+            int maxIdle = export && exportMissingStock && upgrades.has(UpgradeType.CRAFTING)
+                    ? MAX_IDLE_CRAFT_TICKS : MAX_IDLE_TICKS;
             nextRun = now + Math.max(interval, Math.min(maxIdle, interval << idleSteps));
             sleeping = true;
             sleepEpoch = GolemNetwork.storageEpoch();
             sleepNetworkEpoch = net.networkEpoch();
+            sleepBulkEpoch = net.bulkInsertEpoch();
+            sleepExtractEpoch = net.anyExtractEpoch();
             sleepDiskEpoch = CopperDriveBayBlockEntity.diskChangeEpoch();
             sleepNetworkDiskEpoch = net.core() != null ? net.core().diskEpoch() : 0L;
             return;
         }
         idleSteps = 0;
         sleeping = false;
+        sleepReason = SLEEP_NONE;
         sleepWaitStorage = false;
         int load = moved - fluidMoved + fluidMoved / 62;
         if (load < LIGHT_LOAD) {
@@ -501,10 +627,10 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     private void doExport(Level level, GolemNetwork net, BlockPos target,
                           @Nullable IItemHandler items, @Nullable IFluidHandler fluids) {
         ensureFilterCache();
+        exportMissingStock = false;
         int itemBudget = opItems;
         int fluidBudget = opFluid;
         Map<ItemKey, Long> toCraft = null;
-        Set<ItemKey> netKeys = null;
         boolean fuzzy = fuzzy();
 
         BlockEntities.fillSlotOrder(slotOrder, order, next, level.getRandom());
@@ -519,6 +645,10 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
                     continue;
                 }
                 int filled = exportFluidSlot(net, target, fluids, filter, fluidFilter, fluidBudget);
+                if (filled < 0) {
+                    exportMissingStock = true;
+                    continue;
+                }
                 fluidBudget -= filled;
                 moved += filled;
                 fluidMoved += filled;
@@ -535,13 +665,11 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
             if (cap <= 0) {
                 continue;
             }
-            if (fuzzy && netKeys == null) {
-                netKeys = net.listItemsShared().keySet();
-            }
             ItemStack want = Fuzzy.plain(filter).copyWithCount(1);
-            int slotMoved = exportItemSlot(level, net, target, items, filter, want, cap, fuzzy, netKeys);
+            int slotMoved = exportItemSlot(level, net, target, items, filter, want, cap, fuzzy);
             boolean nothingInNetwork = slotMoved < 0;
             if (nothingInNetwork) {
+                exportMissingStock = true;
                 slotMoved = 0;
             }
             itemBudget -= slotMoved;
@@ -578,7 +706,7 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         }
         FluidStack sim = net.extractFluid(fluidFilter, cap, true, target);
         if (sim.isEmpty()) {
-            return 0;
+            return -1;
         }
         int accepted = fluids.fill(sim, IFluidHandler.FluidAction.SIMULATE);
         if (accepted <= 0) {
@@ -586,7 +714,7 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
         }
         FluidStack real = net.extractFluid(fluidFilter, accepted, false, target);
         if (real.isEmpty()) {
-            return 0;
+            return -1;
         }
         int filled = fluids.fill(real, IFluidHandler.FluidAction.EXECUTE);
         if (filled < real.getAmount()) {
@@ -631,13 +759,13 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
      * Returns moved count (>= 0), or {@code -1} when nothing matching existed in the network (eligible for autocrafting).
      */
     private int exportItemSlot(Level level, GolemNetwork net, BlockPos target, IItemHandler items,
-                               ItemStack filter, ItemStack want, int cap, boolean fuzzy, @Nullable Set<ItemKey> netKeys) {
+                               ItemStack filter, ItemStack want, int cap, boolean fuzzy) {
         exportMoved = 0;
         exportFound = false;
         exportBlocked = false;
         exportSingleItem(level, net, target, items, want, cap);
-        if (fuzzy && !exportBlocked && cap - exportMoved > 0 && netKeys != null) {
-            for (ItemKey k : Fuzzy.candidates(filter, netKeys, true)) {
+        if (fuzzy && !exportBlocked && cap - exportMoved > 0) {
+            for (ItemKey k : net.fuzzyCandidates(filter)) {
                 if (k.matches(want)) {
                     continue;
                 }
