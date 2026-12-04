@@ -227,7 +227,7 @@
   "gui.golem_logix.info.items": "Предметы: %s / %s",
   "gui.golem_logix.info.fluids": "Жидкости: %s / %s mB",
   "gui.golem_logix.info.channels": "Каналы: %s / %s",
-  "gui.golem_logix.channels_short": "Кан %s/%s",
+  "gui.golem_logix.channels_short": "Кн %s/%s",
   "gui.golem_logix.info.cpu": "Крио-арифмометров занято: %s / %s",
   "gui.golem_logix.craft_request": "Заказ автокрафта",
   "gui.golem_logix.craft_start": "Начать",

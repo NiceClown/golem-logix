@@ -114,10 +114,10 @@ final class TerminalHud {
                 g.fill(ix + 1, iy + 10, ix + 1 + wf, iy + 11, fluidFrac > 0.9 ? GolemGui.RED : 0xFF3E8CE6);
             }
             g.text(font, cachedItemsText, ix + 4, iy + 1, GolemGui.PARCHMENT, true);
-            int fx = ix + 4 + font.width(cachedItemsText) + 5;
+            int fx = ix + 4 + font.width(cachedItemsText) + 4;
             drawDropAt(g, fx, iy + 2);
             g.text(font, cachedBucketsText, fx + 7, iy + 1, GolemGui.PARCHMENT, true);
-            drawChannels(g, font, fx + 7 + font.width(cachedBucketsText) + 5, ix, iy);
+            drawChannels(g, font, fx + 7 + font.width(cachedBucketsText) + 3, ix, iy);
             return;
         }
         double frac = viewMode == TerminalCatalog.ViewMode.FLUIDS ? fluidFrac : itemFrac;
@@ -127,12 +127,12 @@ final class TerminalHud {
             g.fill(ix + 1, iy + 9, ix + 1 + w, iy + 11, barCol);
         }
         g.text(font, cachedSingleText, ix + 4, iy + 1, GolemGui.PARCHMENT, true);
-        drawChannels(g, font, ix + 4 + font.width(cachedSingleText) + 5, ix, iy);
+        drawChannels(g, font, ix + 4 + font.width(cachedSingleText) + 3, ix, iy);
     }
 
     /** "Ch 9/320" at the right edge of the status line, if it does not overlap the text on the left. */
     private void drawChannels(GuiGraphicsExtractor g, Font font, int from, int ix, int iy) {
-        int x = ix + 158 - font.width(cachedChannelsText);
+        int x = ix + 159 - font.width(cachedChannelsText);
         if (x >= from) {
             g.text(font, cachedChannelsText, x, iy + 1, GolemGui.CYAN, true);
         }
