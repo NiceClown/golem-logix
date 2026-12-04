@@ -164,6 +164,31 @@ public final class Fuzzy {
         return id == null ? null : TagKey.create(Registries.ITEM, id);
     }
 
+    /** Structured fuzzy matcher for O(variants) / O(|tag|) / O(|ingredient|) indexed lookups in planner and buses. */
+    public sealed interface Matcher extends Predicate<ItemStack> permits ItemMatcher, TagMatcher, RecipeMatcher {
+    }
+
+    public record ItemMatcher(Item item) implements Matcher {
+        @Override
+        public boolean test(ItemStack s) {
+            return s.is(item);
+        }
+    }
+
+    public record TagMatcher(TagKey<Item> tag) implements Matcher {
+        @Override
+        public boolean test(ItemStack s) {
+            return s.is(tag);
+        }
+    }
+
+    public record RecipeMatcher(Ingredient ingredient) implements Matcher {
+        @Override
+        public boolean test(ItemStack s) {
+            return ingredient.test(s);
+        }
+    }
+
     /** What may stand for a pattern input: null = exactly the encoded item. */
     @Nullable
     public static Predicate<ItemStack> matcher(String spec, ItemStack encoded, @Nullable Ingredient recipeChoice) {
@@ -171,11 +196,10 @@ public final class Fuzzy {
             return null;
         }
         if (spec.equals(RECIPE)) {
-            return recipeChoice == null || recipeChoice.isEmpty() ? null : recipeChoice;
+            return recipeChoice == null || recipeChoice.isEmpty() ? null : new RecipeMatcher(recipeChoice);
         }
         TagKey<Item> t = tagOfSpec(spec);
-        Item item = encoded.getItem();
-        return t != null ? s -> s.is(t) : s -> s.is(item);
+        return t != null ? new TagMatcher(t) : new ItemMatcher(encoded.getItem());
     }
 
     /** Per recipe manager (a reload makes a new one): grid (item keys, "-" for an empty cell) -> what each cell accepts. */

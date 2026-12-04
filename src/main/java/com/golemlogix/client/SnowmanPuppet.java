@@ -1,5 +1,7 @@
 package com.golemlogix.client;
 
+import com.golemlogix.client.render.Baked;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -60,6 +62,9 @@ public final class SnowmanPuppet {
 
     private static EntityModelSet bakedFrom;
     private static ModelPart root, headPart, upperPart, lowerPart, leftArmPart, rightArmPart;
+    private static int headMeshesEpoch = -1;
+    private static Baked pumpkinMesh;
+    private static Baked atlantHeadMesh;
 
     private SnowmanPuppet() {
     }
@@ -77,11 +82,24 @@ public final class SnowmanPuppet {
         }
     }
 
+    private static void ensureHeadMeshes() {
+        int epoch = Sprites.atlasEpoch();
+        if (headMeshesEpoch != epoch || pumpkinMesh == null || atlantHeadMesh == null) {
+            headMeshesEpoch = epoch;
+            var pumpkinState = Blocks.CARVED_PUMPKIN.defaultBlockState();
+            pumpkinMesh = Baked.bake((vc, p) -> Baked.drawBlock(p.last(), vc, pumpkinState));
+            atlantHeadMesh = Baked.bake((vc, p) -> Baked.drawModel(p.last(), vc, AtlantHeadRenderer.HEAD));
+        }
+    }
+
     /** Reset the cache on resource reload. */
     public static void invalidate() {
         bakedFrom = null;
         root = null;
         headPart = upperPart = lowerPart = leftArmPart = rightArmPart = null;
+        headMeshesEpoch = -1;
+        pumpkinMesh = null;
+        atlantHeadMesh = null;
     }
 
     /**
@@ -131,19 +149,17 @@ public final class SnowmanPuppet {
             pose.translate(0f, -4f / 16f, 0f);
             pose.mulPose(ROT_X_180);
             pose.mulPose(ROT_Y_180);
-            var mc = Minecraft.getInstance();
             if (head == Head.PUMPKIN) {
+                ensureHeadMeshes();
                 pose.scale(0.625f, 0.625f, 0.625f);
                 pose.translate(-0.5f, -0.5f, -0.5f);
-                mc.getBlockRenderer().renderSingleBlock(Blocks.CARVED_PUMPKIN.defaultBlockState(), pose, buffers, light,
-                        OverlayTexture.NO_OVERLAY);
+                pumpkinMesh.draw(buffers, RenderType.cutout(), pose.last(), light, 0);
             } else {
+                ensureHeadMeshes();
                 // black atlant head (an 8x6x8 model, neck at (8, 10, 8)): a little bigger than the snow one, in its place
                 pose.scale(1.15f, 1.15f, 1.15f);
                 pose.translate(-0.5f, -13f / 16f, -0.5f);
-                mc.getBlockRenderer().getModelRenderer().renderModel(pose.last(), buffers.getBuffer(RenderType.cutout()), null,
-                        mc.getModelManager().getModel(AtlantHeadRenderer.HEAD), 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY,
-                        ModelData.EMPTY, RenderType.cutout());
+                atlantHeadMesh.draw(buffers, RenderType.cutout(), pose.last(), light, 0);
             }
             pose.popPose();
         }

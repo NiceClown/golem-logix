@@ -1,6 +1,7 @@
 package com.golemlogix.client;
 
 import com.golemlogix.client.render.Baked;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -48,7 +49,7 @@ final class CatalogCabinetMesh {
             {27.68f, 28.6f}   // above top row
     };
 
-    record Meshes(TextureAtlasSprite atlasMark, Baked cabinet, Baked[] drums, Baked gear) {
+    record Meshes(int atlasEpoch, Baked cabinet, Baked[] drums, Baked gear) {
     }
 
     private static Meshes meshes;
@@ -61,14 +62,14 @@ final class CatalogCabinetMesh {
     }
 
     static Meshes get() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             Baked[] drums = new Baked[DRUM_X.length];
             for (int d = 0; d < DRUM_X.length; d++) {
                 float x0 = DRUM_X[d][0] + 0.2f, x1 = DRUM_X[d][1] - 0.2f;
                 drums[d] = Baked.bake((vc, pose) -> bakeDrum(vc, pose, x0, x1));
             }
-            meshes = new Meshes(mark,
+            meshes = new Meshes(epoch,
                     Baked.bake(CatalogCabinetMesh::bakeCabinet),
                     drums,
                     Baked.bake(CatalogCabinetMesh::bakeGear));

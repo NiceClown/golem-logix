@@ -4,6 +4,7 @@ import com.golemlogix.blockentity.DistillationTowerBlockEntity;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -66,7 +67,7 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked lower, Baked head,
+    private record Meshes(int atlasEpoch, Baked lower, Baked head,
                           Baked coilRing, Baked bracket, Baked wheel) {
     }
 
@@ -77,9 +78,9 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     Baked.bake(DistillationTowerRenderer::bakeLower),
                     Baked.bake(DistillationTowerRenderer::bakeHead),
                     Baked.bake(DistillationTowerRenderer::bakeCoilRing),
@@ -93,6 +94,16 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
     }
 
     public DistillationTowerRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(DistillationTowerBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(DistillationTowerBlock.FACING) || !state.hasProperty(DistillationTowerBlock.SECTION)
+                || state.getValue(DistillationTowerBlock.SECTION) != 0) {
+            return false;
+        }
+        return BlockEntityRenderer.super.shouldRender(be, cameraPos);
     }
 
     @Override
@@ -122,7 +133,7 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         float phase = Mth.lerp(partialTick, be.phasePrev, be.phase);
         float time = ((level.getGameTime() + Math.floorMod(pos.asLong(), 53L)) % 72000L) + partialTick;
         Meshes baked = meshes();
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutoutNoCull();
         boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.5f, 0.5f) < CREW_SIGHT_SQ;
 
         pose.pushPose();
@@ -161,7 +172,7 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         }
 
         // translucent blood pool and column glass
-        VertexConsumer tv = buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
         if (blood > 0.002f) {
             float top = COLUMN_BOTTOM + 0.6f + 7f * Math.min(1f, blood);
             box(tv, p, 2.8f, COLUMN_BOTTOM + 0.6f, 2.8f, 13.2f, top, 13.2f, BLOOD, 0xE8901018, light);

@@ -127,23 +127,32 @@ public class TerminalMenu extends GolemMenu {
 
     // --- client side
     private final ArrayList<TerminalListPayload.Entry> clientEntryList = new ArrayList<>();
+    private final ArrayList<EntryKey> clientEntryKeyList = new ArrayList<>();
     public final List<TerminalListPayload.Entry> clientEntries = clientEntryList;
     private Object2IntOpenHashMap<EntryKey> clientIndex = newClientIndex(16);
     private int clientIndexCap = 16;
     public TerminalInfoPayload clientInfo = null;
     public int clientVersion = 0;
+    private boolean lastUpdateCountOnly = false;
+    private final ArrayList<EntryKey> lastDeltaKeys = new ArrayList<>();
+    private final ArrayList<TerminalListPayload.Entry> lastDeltaEntries = new ArrayList<>();
+    private static final int MAX_INPLACE_DELTA = 128;
     /** Client: the last order plan received (for the order window's planner). */
     @Nullable
     public CraftPlanPayload clientPlan;
 
-    /** Non-copying lookup key for {@link #clientIndex}; {@link TerminalListPayload.Entry#key()} is never mutated. */
-    private static final class EntryKey {
+    /** Non-copying lookup key for {@link #clientIndex} and {@code TerminalCatalog}; {@link TerminalListPayload.Entry#key()} is never mutated. */
+    public static final class EntryKey {
         final ItemStack stack;
         final int hash;
 
-        EntryKey(ItemStack stack) {
+        public EntryKey(ItemStack stack) {
             this.stack = stack;
             this.hash = ItemStack.hashItemAndComponents(stack);
+        }
+
+        public ItemStack stack() {
+            return stack;
         }
 
         @Override
@@ -155,6 +164,22 @@ public class TerminalMenu extends GolemMenu {
         public int hashCode() {
             return hash;
         }
+    }
+
+    public EntryKey clientEntryKey(int index) {
+        return clientEntryKeyList.get(index);
+    }
+
+    public boolean isLastUpdateCountOnly() {
+        return lastUpdateCountOnly;
+    }
+
+    public List<EntryKey> lastDeltaKeys() {
+        return lastDeltaKeys;
+    }
+
+    public List<TerminalListPayload.Entry> lastDeltaEntries() {
+        return lastDeltaEntries;
     }
 
     private static Object2IntOpenHashMap<EntryKey> newClientIndex(int expected) {
@@ -739,8 +764,12 @@ public class TerminalMenu extends GolemMenu {
 
     public void clientReceiveList(TerminalListPayload p) {
         List<TerminalListPayload.Entry> incoming = p.entries();
+        boolean countOnly = !p.reset() && !incoming.isEmpty() && incoming.size() <= MAX_INPLACE_DELTA;
+        lastDeltaKeys.clear();
+        lastDeltaEntries.clear();
         if (p.reset()) {
             clientEntryList.clear();
+            clientEntryKeyList.clear();
             int need = incoming.size() >= TerminalListPayload.CHUNK
                     ? TerminalListPayload.CHUNK * 4 : incoming.size();
             if (need > clientIndexCap) {
@@ -752,29 +781,45 @@ public class TerminalMenu extends GolemMenu {
         }
         if (!incoming.isEmpty()) {
             clientEntryList.ensureCapacity(clientEntryList.size() + incoming.size());
+            clientEntryKeyList.ensureCapacity(clientEntryKeyList.size() + incoming.size());
         }
         for (TerminalListPayload.Entry e : incoming) {
             EntryKey k = new EntryKey(e.key());
             if (e.count() <= 0 && !e.craftable()) {
+                countOnly = false;
                 int at = clientIndex.removeInt(k);
                 if (at >= 0) {
                     // the last entry takes the place of the one that is gone (the screen sorts its own copy)
                     int lastIdx = clientEntryList.size() - 1;
                     TerminalListPayload.Entry last = clientEntryList.remove(lastIdx);
+                    EntryKey lastKey = clientEntryKeyList.remove(lastIdx);
                     if (at < lastIdx) {
                         clientEntryList.set(at, last);
-                        clientIndex.put(new EntryKey(last.key()), at);
+                        clientEntryKeyList.set(at, lastKey);
+                        clientIndex.put(lastKey, at);
                     }
                 }
             } else {
                 int prev = clientIndex.putIfAbsent(k, clientEntryList.size());
                 if (prev < 0) {
+                    countOnly = false;
                     clientEntryList.add(e);
+                    clientEntryKeyList.add(k);
                 } else {
+                    TerminalListPayload.Entry old = clientEntryList.get(prev);
+                    if (countOnly) {
+                        if (old.craftable() != e.craftable() || com.golemlogix.items.FluidGhostItem.is(e.key())) {
+                            countOnly = false;
+                        } else {
+                            lastDeltaKeys.add(clientEntryKeyList.get(prev));
+                            lastDeltaEntries.add(e);
+                        }
+                    }
                     clientEntryList.set(prev, e);
                 }
             }
         }
+        lastUpdateCountOnly = countOnly && !lastDeltaKeys.isEmpty();
         clientVersion++;
     }
 
@@ -786,8 +831,32 @@ public class TerminalMenu extends GolemMenu {
     }
 
     public void clientReceiveInfo(TerminalInfoPayload p) {
+        TerminalInfoPayload prev = clientInfo;
         clientInfo = p;
-        clientVersion++;
+        if (fluidsDiffer(prev, p)) {
+            lastUpdateCountOnly = false;
+            clientVersion++;
+        }
+    }
+
+    private static boolean fluidsDiffer(@Nullable TerminalInfoPayload a, TerminalInfoPayload b) {
+        if (a == null) {
+            return !b.fluids().isEmpty();
+        }
+        var fa = a.fluids();
+        var fb = b.fluids();
+        if (fa == fb) {
+            return false;
+        }
+        if (fa.size() != fb.size()) {
+            return true;
+        }
+        for (int i = 0, n = fa.size(); i < n; i++) {
+            if (!net.neoforged.neoforge.fluids.FluidStack.matches(fa.get(i), fb.get(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public int craftGridStart() {
