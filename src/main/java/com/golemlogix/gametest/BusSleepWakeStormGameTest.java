@@ -37,8 +37,8 @@ import static com.golemlogix.gametest.GolemGameTests.putBay;
 /**
  * Wave 2 P0-1 soak test: 1 Atlas Core + Drive Bay + 100 Export Buses facing full barrels +
  * 1 active feeder Import/Export pair moving cobble every 5 ticks.
- * Verifies full-target export buses stay asleep across unrelated storage traffic (<= 2 work attempts
- * per bus over 200 ticks), and offline/no-cap buses back off to MAX_IDLE_TICKS.
+ * Verifies full-target export buses stay asleep across unrelated storage traffic (<= 6 work attempts
+ * per bus over 200 ticks at MAX_IDLE_TARGET_FULL_TICKS=40), and offline/no-cap buses back off to MAX_IDLE_TICKS.
  */
 @GameTestHolder(GolemLogixMod.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -170,7 +170,7 @@ public final class BusSleepWakeStormGameTest {
                     maxDelta = delta;
                 }
             }
-            helper.assertTrue(maxDelta <= 2,
+            helper.assertTrue(maxDelta <= 6,
                     "full-target export buses must not wake on unrelated storage traffic: maxDelta=" + maxDelta
                             + ", totalDelta=" + totalDelta);
             helper.assertTrue(noCapBus.currentPeriod() >= 160,
@@ -183,7 +183,7 @@ public final class BusSleepWakeStormGameTest {
 
     /**
      * Verifies upper sleep caps (<= 200 ticks) and that an Export Bus sleeping on SLEEP_TARGET_FULL recovers across:
-     * (a) external vanilla Hopper pulling items out of the full barrel (<= 200 ticks),
+     * (a) external vanilla Hopper pulling items out of the full barrel (<= 50 ticks),
      * (b) target block replaced by a fresh empty chest (<= 20 ticks via nudge/TargetCaps), and
      * (c) simulated BE/chunk reload (immediate export without neighbor nudge).
      */
@@ -261,13 +261,13 @@ public final class BusSleepWakeStormGameTest {
                     "trigger (c): simulated BE/chunk reload must export immediately (exported=" + exportedC + ")");
         });
 
-        // Verify trigger (a) recovers within <= 200 ticks after hopper frees space in Barrel A
-        helper.runAfterDelay(340, () -> {
+        // Verify trigger (a) recovers within <= 50 ticks after hopper frees space in Barrel A
+        helper.runAfterDelay(190, () -> {
             BarrelBlockEntity barrelA = (BarrelBlockEntity) helper.getBlockEntity(barrelAPos);
             HopperBlockEntity hopperA = (HopperBlockEntity) helper.getBlockEntity(hopperAPos);
             int exportedA = countCobble(barrelA) + countCobble(hopperA);
             helper.assertTrue(exportedA > 0,
-                    "trigger (a): external vanilla hopper pulling from full barrel must wake bus within <= 200 ticks (exported=" + exportedA + ")");
+                    "trigger (a): external vanilla hopper pulling from full barrel must wake bus within <= 50 ticks (exported=" + exportedA + ")");
             helper.succeed();
         });
     }
