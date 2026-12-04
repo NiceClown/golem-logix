@@ -26,6 +26,7 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     private static final Component LABEL_KEEP = Component.translatable("gui.golem_logix.interface.keep");
     private static final Component LABEL_STOCK = Component.translatable("gui.golem_logix.interface.stock");
     private static final Component LABEL_INBOX = Component.translatable("gui.golem_logix.interface.inbox");
+    private static final Component LABEL_PLANNING_DEFERRED = Component.translatable("gui.golem_logix.planning_deferred");
     private static final Component SLOT_HINT = Component.translatable("gui.golem_logix.interface.slot_hint").withStyle(ChatFormatting.DARK_GRAY);
     private static final Component MODE_CLICK = Component.translatable("gui.golem_logix.interface.mode_click").withStyle(ChatFormatting.DARK_GRAY);
     private static final List<Component> EMPTY_KEEP_TIP = List.of(
@@ -225,6 +226,10 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
         GolemGui.drawFitted(g, font, LABEL_KEEP, 8, InterfaceMenu.CONFIG_Y - 11, 160, GolemGui.CYAN, false);
         GolemGui.drawFitted(g, font, LABEL_STOCK, 8, InterfaceMenu.STOCK_Y - 11, 160, GolemGui.CYAN, false);
         GolemGui.drawFitted(g, font, LABEL_INBOX, 8, InterfaceMenu.INBOX_Y - 11, 160, GolemGui.CYAN, false);
+        if (menu.isPlanningDeferred()) {
+            int x = Math.max(inventoryLabelX + font.width(playerInventoryTitle) + 6, 70);
+            GolemGui.drawFitted(g, font, LABEL_PLANNING_DEFERRED, x, inventoryLabelY, imageWidth - 8 - x, GolemGui.AMBER, false);
+        }
         // how much to keep, as a number on the config slot (the ghost itself is always 1)
         for (int i = 0; i < InterfaceBlockEntity.SLOTS; i++) {
             if (menu.configItem(i).isEmpty()) {

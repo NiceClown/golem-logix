@@ -20,6 +20,7 @@ public final class GolemConfig {
     public static final ModConfigSpec.DoubleValue CHANNEL_SOURCE_PER_SECOND;
     public static final ModConfigSpec.IntValue CRYO_SOURCE_COST;
     public static final ModConfigSpec.IntValue TELEGRAPH_SOURCE_PER_SECOND;
+    public static final ModConfigSpec.BooleanValue VERIFY_DISK_SAVE_CACHE;
     public static final ModConfigSpec.IntValue LINE_CHANNELS;
     public static final ModConfigSpec.IntValue EXPANDER_BONUS;
     public static final ModConfigSpec.IntValue QUANTUM_BONUS;
@@ -109,6 +110,9 @@ public final class GolemConfig {
                 .defineInRange("cryoSourceCost", 1, 0, 1000);
         TELEGRAPH_SOURCE_PER_SECOND = b.comment("Source the Atlas Core spends every second on each working Cryo-Source Telegraph link.")
                 .defineInRange("telegraphSourcePerSecond", 2, 0, 100000);
+        VERIFY_DISK_SAVE_CACHE = b.comment(
+                        "Diagnostic safeguard: when true, DiskStore.save() re-encodes clean cached disks and verifies byte-for-byte NBT equality against the cache.")
+                .define("verifyDiskSaveCache", false);
         b.pop();
 
         b.push("source_providers");

@@ -56,11 +56,15 @@ public class BusMenu extends GolemMenu {
         };
     }
 
+    private static int dataCount(int kind) {
+        return kind == KIND_FORMATION ? 5 : 4;
+    }
+
     public static BusMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
         int kind = buf.readVarInt();
         return new BusMenu(id, inv, new SimpleContainer(BusBlockEntity.FILTER_SLOTS),
                 new SimpleContainer(specOf(kind).slots()), kind,
-                new SimpleContainerData(kind == KIND_PERISCOPE || kind == KIND_FORMATION ? 4 : 3));
+                new SimpleContainerData(dataCount(kind)));
     }
 
     public BusMenu(int id, Inventory inv, Container filters, Container upgrades, int kind, ContainerData data) {
@@ -147,6 +151,17 @@ public class BusMenu extends GolemMenu {
     /** Whether the Formation Bus may place blocks into replaceable fluids such as water. */
     public boolean replaceFluids() {
         return isFormation() && data.get(3) != 0;
+    }
+
+    /** True while auto-craft planning was recently deferred by the planner budget cap. */
+    public boolean isPlanningDeferred() {
+        if (isExport()) {
+            return data.getCount() > 3 && data.get(3) != 0;
+        }
+        if (isFormation()) {
+            return data.getCount() > 4 && data.get(4) != 0;
+        }
+        return false;
     }
 
     public int getPriority() {

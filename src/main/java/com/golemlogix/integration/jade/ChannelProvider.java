@@ -2,7 +2,11 @@ package com.golemlogix.integration.jade;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.AtlasCoreBlockEntity;
+import com.golemlogix.blockentity.BusBlockEntity;
+import com.golemlogix.blockentity.FormationBusBlockEntity;
+import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.blockentity.PipeBlockEntity;
+import com.golemlogix.blockentity.StockRequesterBlockEntity;
 import com.golemlogix.blocks.AtlasConduitBlock;
 import com.golemlogix.blocks.AtlasCoreBlock;
 import com.golemlogix.blocks.CableBushingBlock;
@@ -82,6 +86,14 @@ public enum ChannelProvider implements IBlockComponentProvider, IServerDataProvi
         t.putInt("reactorBonus", reactorBonus);
         t.putInt("spsHundredths", net.hasCore()
                 ? SourceDiscount.effectiveCostHundredths(AtlasCoreBlockEntity.powerCost(net), gigaDiscount) : 0);
+        var be = accessor.getBlockEntity();
+        long now = accessor.getLevel().getGameTime();
+        if ((be instanceof BusBlockEntity b && b.isPlanningDeferred(now))
+                || (be instanceof InterfaceBlockEntity i && i.isPlanningDeferred(now))
+                || (be instanceof StockRequesterBlockEntity r && r.isPlanningDeferred(now))
+                || (be instanceof FormationBusBlockEntity f && f.isPlanningDeferred(now))) {
+            t.putBoolean("planningDeferred", true);
+        }
         data.put(TAG, t);
     }
 
@@ -205,6 +217,9 @@ public enum ChannelProvider implements IBlockComponentProvider, IServerDataProvi
         // a device that also carries the channels of devices behind it shows how full it is, like a pipe
         if (core && used > (has ? 1 : 0)) {
             tooltip.add(channels(used, max));
+        }
+        if (t.getBoolean("planningDeferred")) {
+            tooltip.add(Component.translatable("jade.golem_logix.planning_deferred").withStyle(ChatFormatting.GOLD));
         }
     }
 

@@ -58,15 +58,16 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     public static final int MB_PER_BUCKET = 1000;
     public static final int MAX_FLUID = 256_000;
     public static final int EVENT_WORK = 1;
-    public static final int DATA_SIZE = 2 + 3 * SLOTS;
     public static final int DATA_FLUID = 2, DATA_AMOUNT_LO = 2 + SLOTS, DATA_AMOUNT_HI = 2 + 2 * SLOTS;
+    public static final int DATA_DEFERRED = 2 + 3 * SLOTS;
+    public static final int DATA_SIZE = DATA_DEFERRED + 1;
 
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
     private static final int SOUND_COOLDOWN = 12;
     private static final int EVENT_COOLDOWN = 8;
     private static final int INTAKE_RETRY = 5;
-    private static final int SATISFIED_TICKS = 200;
-    private static final int MAX_IDLE_TICKS = 120;
+    public static final int SATISFIED_TICKS = 200;
+    public static final int MAX_IDLE_TICKS = 120;
     private static final int MAX_IDLE_STEPS = 6;
     private static final int OFFLINE_RETRY_TICKS = 20;
 
@@ -145,6 +146,8 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     private long lastSound = -1000;
     private long lastEvent = -1000;
     private long lastCraftRequest = -1000;
+    /** Transient gameTime until which auto-craft planning is shown as deferred (cleared on STARTED). */
+    private long planningDeferredUntil = Long.MIN_VALUE;
 
     /** Client animation state. */
     private long clientLastWork = -1000;
@@ -350,6 +353,23 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         return BusSpeed.fluid(upgrades.count(UpgradeType.SPEED));
     }
 
+    /** True while auto-craft planning was recently deferred by the planner budget cap. */
+    public boolean isPlanningDeferred(long now) {
+        return now < planningDeferredUntil;
+    }
+
+    private boolean isPlanningDeferredNow() {
+        return level != null && isPlanningDeferred(level.getGameTime());
+    }
+
+    private void noteCraftStartResult(GolemNetwork.StartType result, long now) {
+        if (result == GolemNetwork.StartType.DEFERRED) {
+            planningDeferredUntil = now + BlockEntities.PLANNING_DEFERRED_TICKS;
+        } else if (result == GolemNetwork.StartType.STARTED) {
+            planningDeferredUntil = Long.MIN_VALUE;
+        }
+    }
+
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
@@ -365,6 +385,9 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
                 }
                 if (index < DATA_AMOUNT_HI) {
                     return amount(index - DATA_AMOUNT_LO) & 0x7FFF;
+                }
+                if (index == DATA_DEFERRED) {
+                    return isPlanningDeferredNow() ? 1 : 0;
                 }
                 return (amount(index - DATA_AMOUNT_HI) >> 15) & 0x7FFF;
             }
@@ -813,7 +836,9 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         lastCraftRequest = now;
         GlobalPos bus = GlobalPos.of(level.dimension(), worldPosition);
         for (Map.Entry<ItemKey, Long> e : toCraft.entrySet()) {
-            if (BlockEntities.requestCraft(net, bus, e.getKey(), e.getValue()).type() == GolemNetwork.StartType.NO_CPU) {
+            GolemNetwork.StartType result = BlockEntities.requestCraft(net, bus, e.getKey(), e.getValue()).type();
+            noteCraftStartResult(result, now);
+            if (result == GolemNetwork.StartType.NO_CPU || result == GolemNetwork.StartType.DEFERRED) {
                 break;
             }
         }

@@ -1,6 +1,7 @@
 package com.golemlogix.system;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.config.GolemConfig;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import javax.annotation.Nullable;
+import java.lang.ref.SoftReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -56,9 +58,9 @@ public class DiskStore extends SavedData {
         transient Object2IntOpenHashMap<FluidKey> fluidIndex;
         transient long fluidIndexEpoch = Long.MIN_VALUE;
 
-        /** Clean-disk serialized NBT cache for {@link DiskStore#save}; produces byte-for-byte identical tags. */
+        /** Clean-disk serialized NBT cache for {@link DiskStore#save}; soft-referenced so GC can reclaim under pressure. */
         @Nullable
-        transient CompoundTag cachedTag;
+        transient SoftReference<CompoundTag> cachedTag;
         transient long cachedItemEpoch = Long.MIN_VALUE;
         transient long cachedFluidEpoch = Long.MIN_VALUE;
         @Nullable
@@ -103,8 +105,15 @@ public class DiskStore extends SavedData {
             fluidIndexEpoch = Long.MIN_VALUE;
         }
 
+        @Nullable
+        CompoundTag getCachedTag() {
+            SoftReference<CompoundTag> ref = cachedTag;
+            return ref != null ? ref.get() : null;
+        }
+
         boolean hasCachedTag() {
-            return cachedTag != null;
+            SoftReference<?> ref = cachedTag;
+            return ref != null && ref.get() != null;
         }
 
         boolean hasFluidIndex() {
@@ -117,11 +126,33 @@ public class DiskStore extends SavedData {
 
     private final Map<UUID, Disk> disks = new HashMap<>();
     private static volatile ServerCache serverCache;
+    private static volatile boolean verifySaveCacheForTest;
     /** Diagnostic counter: how many dirty disks ran codec encoding on the most recent {@link #save} call. */
     private int lastSaveEncodedDisks;
+    /** Diagnostic counter: how many cache-hit disks differed from a fresh encode when verification was enabled. */
+    private int lastSaveCacheMismatches;
 
     public int lastSaveEncodedDisks() {
         return lastSaveEncodedDisks;
+    }
+
+    public int lastSaveCacheMismatches() {
+        return lastSaveCacheMismatches;
+    }
+
+    public static void setVerifySaveCacheForTest(boolean enabled) {
+        verifySaveCacheForTest = enabled;
+    }
+
+    private static boolean shouldVerifySaveCache() {
+        if (verifySaveCacheForTest) {
+            return true;
+        }
+        try {
+            return GolemConfig.SPEC.isLoaded() && GolemConfig.VERIFY_DISK_SAVE_CACHE.get();
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public static DiskStore get(MinecraftServer server) {
@@ -220,55 +251,42 @@ public class DiskStore extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag list = new ListTag();
         int encodedCount = 0;
+        int mismatches = 0;
+        boolean verify = shouldVerifySaveCache();
         for (Map.Entry<UUID, Disk> e : disks.entrySet()) {
             Disk disk = e.getValue();
             if (disk.isEmpty()) {
                 disk.cachedTag = null;
                 continue;
             }
-            if (disk.cachedTag != null
+            CompoundTag cached = disk.getCachedTag();
+            if (cached != null
                     && disk.cachedProvider == provider
                     && disk.cachedItemEpoch == disk.itemEpoch
                     && disk.cachedFluidEpoch == disk.fluidEpoch) {
-                list.add(disk.cachedTag.copy());
+                if (verify) {
+                    CompoundTag fresh = encodeDisk(e.getKey(), disk, provider);
+                    if (fresh == null || !cached.equals(fresh)) {
+                        mismatches++;
+                        GolemLogixMod.LOGGER.error(
+                                "DiskStore save cache mismatch for disk {} (itemEpoch={}, fluidEpoch={}); emitting fresh tag",
+                                e.getKey(), disk.itemEpoch, disk.fluidEpoch);
+                        if (fresh != null) {
+                            disk.cachedTag = new SoftReference<>(fresh.copy());
+                            list.add(fresh);
+                        } else {
+                            disk.cachedTag = null;
+                        }
+                        continue;
+                    }
+                }
+                list.add(cached.copy());
                 continue;
             }
             encodedCount++;
-            CompoundTag t = new CompoundTag();
-            t.put("Id", NbtUtils.createUUID(e.getKey()));
-            ListTag items = new ListTag();
-            for (Map.Entry<ItemKey, Integer> it : disk.items.entrySet()) {
-                try {
-                    ItemStack one = it.getKey().toStack(1);
-                    if (one.isEmpty()) {
-                        continue;
-                    }
-                    Tag encoded = one.save(provider);
-                    CompoundTag c = new CompoundTag();
-                    c.put("Item", encoded);
-                    c.putInt("Count", it.getValue());
-                    items.add(c);
-                } catch (Exception ex) {
-                    GolemLogixMod.LOGGER.error("Failed to save item {} (x{}) on disk {}; skipping entry",
-                            it.getKey().stack().getItem(), it.getValue(), e.getKey(), ex);
-                }
-            }
-            t.put("Items", items);
-            ListTag fluids = new ListTag();
-            for (FluidStack f : disk.fluids) {
-                try {
-                    if (f.isEmpty()) {
-                        continue;
-                    }
-                    fluids.add(f.save(provider));
-                } catch (Exception ex) {
-                    GolemLogixMod.LOGGER.error("Failed to save fluid {} ({} mB) on disk {}; skipping entry",
-                            f.getFluid(), f.getAmount(), e.getKey(), ex);
-                }
-            }
-            t.put("Fluids", fluids);
-            if (!items.isEmpty() || !fluids.isEmpty()) {
-                disk.cachedTag = t.copy();
+            CompoundTag t = encodeDisk(e.getKey(), disk, provider);
+            if (t != null) {
+                disk.cachedTag = new SoftReference<>(t.copy());
                 disk.cachedItemEpoch = disk.itemEpoch;
                 disk.cachedFluidEpoch = disk.fluidEpoch;
                 disk.cachedProvider = provider;
@@ -278,7 +296,46 @@ public class DiskStore extends SavedData {
             }
         }
         lastSaveEncodedDisks = encodedCount;
+        lastSaveCacheMismatches = mismatches;
         tag.put("Disks", list);
         return tag;
+    }
+
+    @Nullable
+    private static CompoundTag encodeDisk(UUID id, Disk disk, HolderLookup.Provider provider) {
+        CompoundTag t = new CompoundTag();
+        t.put("Id", NbtUtils.createUUID(id));
+        ListTag items = new ListTag();
+        for (Map.Entry<ItemKey, Integer> it : disk.items.entrySet()) {
+            try {
+                ItemStack one = it.getKey().toStack(1);
+                if (one.isEmpty()) {
+                    continue;
+                }
+                Tag encoded = one.save(provider);
+                CompoundTag c = new CompoundTag();
+                c.put("Item", encoded);
+                c.putInt("Count", it.getValue());
+                items.add(c);
+            } catch (Exception ex) {
+                GolemLogixMod.LOGGER.error("Failed to save item {} (x{}) on disk {}; skipping entry",
+                        it.getKey().stack().getItem(), it.getValue(), id, ex);
+            }
+        }
+        t.put("Items", items);
+        ListTag fluids = new ListTag();
+        for (FluidStack f : disk.fluids) {
+            try {
+                if (f.isEmpty()) {
+                    continue;
+                }
+                fluids.add(f.save(provider));
+            } catch (Exception ex) {
+                GolemLogixMod.LOGGER.error("Failed to save fluid {} ({} mB) on disk {}; skipping entry",
+                        f.getFluid(), f.getAmount(), id, ex);
+            }
+        }
+        t.put("Fluids", fluids);
+        return (!items.isEmpty() || !fluids.isEmpty()) ? t : null;
     }
 }

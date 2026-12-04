@@ -32,6 +32,7 @@ public final class GolemGui {
     public static final int RED = 0xFFE05A4F;
     public static final int RED_DARK = 0xFF6A1E1A;
     public static final int GREEN = 0xFF6FD68A;
+    public static final int AMBER = 0xFFFFB347;
 
     private GolemGui() {
     }
