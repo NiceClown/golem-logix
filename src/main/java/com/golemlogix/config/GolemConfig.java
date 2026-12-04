@@ -87,6 +87,7 @@ public final class GolemConfig {
     public static final ModConfigSpec.IntValue OUIJA_BASE_TICKS;
     public static final ModConfigSpec.IntValue OUIJA_SOURCE_PER_CRAFT;
     public static final ModConfigSpec.IntValue OUIJA_RECIPES_PER_CATALYST;
+    public static final ModConfigSpec.BooleanValue VERIFY_DISK_SAVE_CACHE;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -296,6 +297,12 @@ public final class GolemConfig {
                 .defineInRange("ouijaSourcePerCraft", 200, 0, 100000);
         OUIJA_RECIPES_PER_CATALYST = b.comment("Spirit Fire crafts charged into the fire bar per 1 Demon's Dream Fruit.")
                 .defineInRange("ouijaRecipesPerCatalyst", 16, 1, 1024);
+        b.pop();
+
+        b.push("debug");
+        VERIFY_DISK_SAVE_CACHE = b.comment(
+                        "When true, DiskStore.save() re-encodes cached clean disks to verify byte-for-byte NBT equality and logs any mismatch (emitting the fresh encode so data is never lost).")
+                .define("verifyDiskSaveCache", false);
         b.pop();
 
         SPEC = b.build();

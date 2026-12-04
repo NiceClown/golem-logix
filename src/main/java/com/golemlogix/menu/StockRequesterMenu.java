@@ -29,7 +29,7 @@ public class StockRequesterMenu extends GolemMenu {
     public static StockRequesterMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
         BlockPos pos = buf.readBlockPos();
         return new StockRequesterMenu(id, inv, new SimpleContainer(StockRequesterBlockEntity.FILTER_SLOTS),
-                new SimpleContainerData(StockRequesterBlockEntity.FILTER_SLOTS), pos);
+                new SimpleContainerData(StockRequesterBlockEntity.DATA_SIZE), pos);
     }
 
     public StockRequesterMenu(int id, Inventory inv, Container filters, ContainerData data, BlockPos devicePos) {
@@ -52,7 +52,12 @@ public class StockRequesterMenu extends GolemMenu {
     }
 
     public int getSlotStatus(int slot) {
-        return slot >= 0 && slot < data.getCount() ? data.get(slot) : 0;
+        return slot >= 0 && slot < StockRequesterBlockEntity.FILTER_SLOTS && slot < data.getCount() ? data.get(slot) : 0;
+    }
+
+    public boolean planningDeferred() {
+        return data.getCount() > StockRequesterBlockEntity.DATA_PLANNING_DEFERRED
+                && data.get(StockRequesterBlockEntity.DATA_PLANNING_DEFERRED) != 0;
     }
 
     /** The slot window's switch on a fluid container: keep the container (filled buckets) or the fluid in it. */

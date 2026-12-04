@@ -213,11 +213,11 @@ Even the folded vaults behind a Storage Actuator and its Wormholes answer to a c
 
 #### About this grimoire
 
-This book is compiled from old workshop notebooks: sketches, channel tallies, and margin jottings. Several pages still carry frost along their edges from sitting beside a live array.
+This book is compiled from old workshop notebooks: sketches, channel tallies, and margin notes. Several pages still carry frost along their edges from sitting beside a live array.
 
-The builders left no names behind. Only their rules remain: never cripple a golem without need, never let the frost leak from a pipe, and never starve the core of Source.
+The builders left no names, only rules: never cripple a golem without need, never let frost leak from a pipe, and never starve the core.
 
-*New entries pulse white on the map so you can spot recent additions.*
+*New entries pulse white on the map.*
 
 ### Glossary
 <!-- {"id": "glossary", "icon": "minecraft:writable_book", "x": 1, "y": 1, "parents": ["intro"]} -->
@@ -297,11 +297,11 @@ Each jar stores **10 000 Source**. Place it against any block of the network, an
 
 #### Speeding the tower up
 
-Slide up to **28 Compressed Cryo-Accelerators** into the tower's single upgrade slot. Each adds **20 mB/s** of blood throughput: four handle 100 mB (150 Source/s), and all 28 distill 580 mB (870 Source/s).
+Slide up to **28 Compressed Cryo-Accelerators** into the upgrade slot. Each adds **20 mB/s** blood throughput: four process 100 mB (150 Source/s); all 28 distill 580 mB (870 Source/s).
 
-Past four accelerators, the internal tank grows too: every four extra upgrades add **2 000 mB**, up to 20 000 mB.
+Past four accelerators, every four extra add **2 000 mB** tank capacity, up to 20 000 mB.
 
-The tower fills **Cryo-Source Jars**. Check their entry for merged multiblock jars that do not need to sit next to the tower.
+The tower fills **Cryo-Source Jars** (see their entry for merged multiblock jars).
 
 <!-- {"type": "crafting", "recipe": "golem_logix:cryo_distillation_tower"} -->
 
@@ -337,9 +337,9 @@ Break one jar and the structure separates, splitting stored Source evenly among 
 
 #### The Giga Jar's derrick
 
-While at least one **Giga Jar** touches the network, all network Source costs drop by **7%**: core upkeep, autocrafting steps, networked Mana Saturators, and Liquid Cryo-Source pumping alike (fractional savings accrue accurately over time).
+While at least one **Giga Jar** touches the network, all Source costs drop by **7%**: core upkeep, autocrafting, networked Mana Saturators, and Liquid Cryo-Source pumping alike (fractional savings accrue accurately).
 
-This discount applies **once per network**. Extra Giga Jars add Source capacity only. Keep a Giga Jar connected even after building reactors, since the Reactor's channel bonus does not replace the 7% discount.
+This discount applies **once per network**; extra Giga Jars add capacity only. Keep a Giga Jar connected beside reactors, since the Reactor's channel bonus does not replace the 7% discount.
 
 #### The Reactor's field
 
@@ -458,13 +458,11 @@ Build a 3x3 **Antigravity Reactor** centered straight under a valid Infusion Alt
 
 #### A blow to logic
 
-A golem stays alive as long as its body holds the Source inside it. In a healthy golem that inner matrix is solid; in a badly wounded one (4 HP or less), it cracks.
+A golem lives while its body holds Source. In a healthy golem that inner matrix is solid; in a badly wounded one (4 HP or less), it cracks.
 
-At that point a falling anvil collapses the cracked matrix and presses the golem's strength into a dense plate.
+A falling anvil then collapses the cracked matrix and presses the golem's strength into a dense plate. Drop the anvil from at least one block above its head.
 
-The anvil must fall onto the golem from at least one block above its head.
-
-*An anvil only bruises a healthy golem: while the matrix holds firm, no plate drops.*
+*Healthy golems only bruise: while the matrix holds, no plate drops.*
 
 #### Iron Golem
 <!-- {"type": "ritual", "station": "minecraft:anvil", "inputs": ["minecraft:iron_block"], "outputs": ["golem_logix:flattened_iron_core"]} -->
@@ -528,9 +526,7 @@ Drop Blue Ice into the boiling Crucible to extract a Flattened Cryo-Substrate.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:mana_saturator"} -->
 
-The crown of a 3x3x2 alchemical forge. Here Source pours straight into raw blocks: no golem gets harmed, and you get twice as many plates.
-
-By itself the Saturator works as a hand anvil. To automate it, frame it with casings, an End Rod, and a dense pipe.
+Crown of a 3x3x2 alchemical forge: pours Source straight into raw blocks for double plates without harming golems. Alone it works as an anvil; frame it with casings, an End Rod, and a dense pipe to automate.
 
 #### Forging by hand
 
@@ -624,11 +620,11 @@ Its head rests on a flattened iron core or iron sheet.
 
 #### Charge and strikes
 
-The hammer runs on its own internal **Source** buffer (up to **4 000**), like the Portable Chronometer, and never pulls from nearby jars on its own. **Right-click a Cryo-Source Jar** (or any Source jar) to charge it; the bar and tooltip track remaining Source.
+The hammer holds an internal **Source** buffer (up to **4 000**) and never draws from jars automatically. **Right-click a Cryo-Source Jar** (or any Source jar) to charge it.
 
 **Left-click the anvil** to strike (100 Source per swing; never breaks the anvil).
 
-*Without magic mods installed, fill a Cryo-Source Jar from a Cryo-Pump to keep the hammer charged.*
+*Without magic mods, fill a Cryo-Source Jar from a Cryo-Pump to charge it.*
 
 ### End Rod Cryo-Forging
 <!-- {"id": "end_rod_ritual", "icon": "minecraft:end_rod", "x": 1, "y": 2, "parents": ["hammer", "saturator"], "gold": true} -->
@@ -849,9 +845,9 @@ Place an Export Bus beside the Spout to supply Liquid Cryo-Source from the netwo
 
 The Saturator needs **1 000 Source** per accelerator and no extra items.
 
-The assembly line spends 750 mB of cryo-source (**750 Source**), three iron sheets, and three popped chorus fruits per try, with a 1-in-10 failure rate. It still unlocks after reaching the End, yet frees your Saturator for plates and scales effortlessly across parallel belts.
+The belt line spends 750 mB cryo-source (**750 Source**), three iron sheets, and three popped chorus fruits per try (10% fail chance). It frees your Saturator for plates and scales across parallel belts.
 
-*Plates remain the Saturator's exclusive craft; no belt recipe makes them cheaper.*
+*Plates remain Saturator-exclusive.*
 
 ### Imbuement: Blue Ice
 <!-- {"id": "ars_substrate", "icon": "minecraft:blue_ice", "x": 3, "y": 0, "parents": ["plates"], "requires": "ars_nouveau"} -->
@@ -1021,9 +1017,7 @@ Four layers from bottom to top. Your starter tower sits right down the center ax
 #### Layer 1: the base
 <!-- {"type": "blueprint", "layer": 0} -->
 
-**Bushings** in the four corners and center, **conduits** along the four edges.
-
-Bushings are the only outlets where channels leave the array: hook pipes and machines up here.
+**Bushings** in the four corners and center, **conduits** along the four edges. Wire pipes and machines to the bushings — the array's only channel outlets.
 
 #### Layer 2: the Atlants' legs
 <!-- {"type": "blueprint", "layer": 1} -->
@@ -1216,13 +1210,13 @@ A device with no channel stays **offline**; terminals report “no free channels
 
 #### Who gets a channel first
 
-Channels route outward from the Core along the **shortest path**, taking whichever route crosses the fewest blocks.
+Channels route from the Core along the **shortest path** (fewest blocks).
 
-**Dense trunks get priority:** devices on dense pipes claim channels first, followed by those on basic pipes, and finally devices chained behind other devices.
+**Dense trunks get priority:** devices on dense pipes claim channels first, then basic pipes, then devices chained behind others.
 
-A device activates only if **every block** along its path has spare room; otherwise it waits.
+A device activates only if **every block** on its path has room.
 
-*Channels never cross inside the array: each bushing tracks only devices wired to its own line.*
+*Each bushing tracks only devices wired to its own line.*
 
 #### Who takes channels
 
@@ -1325,7 +1319,7 @@ An array wired to two cabinets, storage access, an arithmometer, a gateway, and 
 | No gateway | load the card |
 | Paused | check Redstone Mod |
 
-At the bottom of any storage window, “Ch 12/64” shows used and total channels; hover it for a full breakdown.
+Hover “Ch 12/64” at the bottom of any storage window for a full breakdown.
 
 #### Tallies and counters
 
@@ -1415,13 +1409,13 @@ A weathered 2x2 copper station rising three blocks to an octagonal lantern pavil
 
 #### Linking two telegraphs
 
-1. Place blank **Aetherial Linkages** in the **Write** slot of your base telegraph to stamp a whole stack at once.
+1. Put blank **Aetherial Linkages** in the base telegraph's **Write** slot to stamp a stack at once.
 
-2. Carry one stamped card to a distant telegraph and place it in the **Memory** slot: the link locks in and the outpost joins your network.
+2. Place a stamped card in a distant telegraph's **Memory** slot to link the outpost to your network.
 
-- While a card sits in Write, Memory stays locked, and vice versa.
+- Write and Memory lock each other while occupied.
 
-- One base telegraph handles any number of outposts: simply write a linkage card for each outpost.
+- One base telegraph serves any number of outposts: write one card per outpost.
 
 #### Range
 <!-- {"type": "table", "widths": [76, 72]} -->
@@ -1621,7 +1615,7 @@ With a recipe viewer installed, hover any item or fluid in the grid and press **
 
 <!-- {"type": "crafting", "recipe": "golem_logix:crafting_terminal"} -->
 
-Shares the storage window above a built-in 3x3 crafting grid and output slot, for 1 channel. Below the sloped 3x3 preview tray, a copper golem smith hammers clamped workpieces next to a pulsing Cryo-Source condenser core in bursts of frost sparks.
+Combines the storage window with a 3x3 crafting grid and output slot (1 channel). Below the sloped preview tray, a copper golem smith hammers clamped workpieces beside a pulsing Cryo-Source core.
 
 #### Conveniences
 
@@ -1711,11 +1705,11 @@ A copper chest, hollowed from the block left behind when a copper golem wakes, s
 
 **Sneak + right-click** while holding a tank to toggle **bucket mode**.
 
-In bucket mode, right-clicking scoops liquid straight from world source blocks or cauldrons instead of placing the tank, or pours a bucket back out when pointing at open space.
+Right-clicking then scoops liquid straight from source blocks or cauldrons instead of placing the tank, or pours a bucket out into open space.
 
-Even one tank carries sixteen buckets of water or lava, and combined tanks hold vastly more.
+Even one tank holds sixteen buckets; combined tanks hold far more.
 
-*Without pipe mods installed, bucket mode is the easiest way to relocate a whole pond or lava pool.*
+*Handy for moving ponds or lava pools without pipe mods.*
 
 #### Joining tanks
 <!-- {"type": "crafting", "grid": ["golem_logix:copper_tank", "golem_logix:copper_tank", "", "", "", "", "", "", ""], "result": "golem_logix:copper_tank"} -->
@@ -2151,21 +2145,21 @@ The Copper Card Perforator uses 1 channel when connected, though encoding cards 
 
 #### How to encode
 
-Inside its window: a 3x3 grid on the left, up to three output slots on the right, plus slots for blank and finished cards.
+Window: a 3x3 grid on the left, up to three output slots on the right, plus blank and finished card slots.
 
 ##### “Crafting” mode
 
-Lay out a crafting recipe and the output fills in automatically. If no valid recipe matches, **Punch** refuses.
+Lay out a recipe; output fills automatically. **Punch** refuses invalid recipes.
 
 ##### “Machine” mode
 
-Set inputs (with exact counts) and up to three outputs. Left-click adds 1, right-click removes 1, Shift-click clears.
+Set exact inputs and up to three outputs. Left-click +1, right-click -1, Shift-click clears.
 
 ##### Buttons
 
-**Punch** encodes the card, **Read** pulls an existing card's pattern back onto the grid for editing, and **Clear** resets the layout.
+**Punch** encodes, **Read** loads an existing card for editing, **Clear** resets.
 
-An encoded card glints and displays its full inputs and outputs in its tooltip. From a recipe viewer, **+** on a crafting recipe loads the grid; **+** on a furnace or machine recipe switches to **Machine** mode with matching counts.
+Encoded cards glint and list I/O in their tooltip. In a recipe viewer, **+** loads crafting recipes or switches to **Machine** mode with exact counts.
 
 #### Fuzzy mode
 
@@ -2192,19 +2186,19 @@ Holds up to **9 punch cards** and feeds ingredients into touching machines. Uses
 
 #### How it feeds
 
-- Open the gateway and insert encoded cards to register those recipes across the entire network at once.
+- Insert encoded cards to register recipes across the network at once.
 
-- For machine patterns, the Gateway picks an adjacent **non-network** block with storage (furnace, chest, modded machine, or assembled Mana Saturator) and pushes one full batch of ingredients in.
+- For machine patterns, the Gateway pushes one full batch into an adjacent **non-network** storage (furnace, chest, machine, or Mana Saturator).
 
-- Touching multiple machines cycles between them in turn. If a machine cannot fit the entire batch, the Gateway holds off and retries shortly.
+- Multiple touching machines cycle in turn; if one is full, it retries shortly.
 
-- The left-side button locks **output direction** (all faces or one chosen face), letting you keep adjacent machines on separate gateways. Arrows on the housing point to the locked side, while a sun icon feeds all faces.
+- The left button locks **output direction** (all faces or one side); housing arrows mark the locked side.
 
-- Finished items sent into the **return slots** (the right-hand column) jump straight back into storage or waiting craft orders. Modded machines from Golem Logix auto-output directly here; for vanilla furnaces or external machines, push outputs back into the Gateway or attach a **Vacuum Import Bus**.
+- Items entering the right-hand **return slots** go straight to orders or storage. Golem Logix machines auto-output here; external ones can push back or use a **Vacuum Import Bus**.
 
-- **Fluid outputs** flow into the Gateway's three 16-bucket **return tanks** from any touching pipe or machine and route straight into active craft jobs or storage.
+- **Fluid outputs** enter the three 16-bucket **return tanks** from any touching pipe or machine.
 
-*Crafting-table recipes skip gateways during crafting; arithmometers assemble those on their own.*
+*Crafting recipes skip gateways — arithmometers assemble them directly.*
 
 #### Waiting for the result
 
@@ -2239,13 +2233,13 @@ Right-clicking displays the current item, “steps/total” progress, status, ne
 
 #### Co-processing
 
-Multiple arithmometers work in parallel on separate orders. Even better, any **idle arithmometer helps automatically**, lending its steps to whichever active order has the most work left and can still make progress. One big craft runs at the combined speed of every free arithmometer on your network.
+Multiple arithmometers run separate orders in parallel, and any **idle arithmometer helps automatically**, lending its steps to the busiest active order. One big craft runs at the combined speed of every free arithmometer.
 
-Helpers hold nothing back: a new incoming order pulls a helping arithmometer off onto its own work right away. Open any helper's window to see which job it is assisting.
+Incoming orders pull helping arithmometers back to their own work at once; open a helper to see which job it assists.
 
-Orders waiting purely on external machines cannot speed up with extra helpers. Any arithmometer holding a **Redstone Module** stays isolated too: it neither gives nor accepts help, ticking strictly to its redstone signal.
+Orders waiting on external machines cannot speed up with helpers. An arithmometer with a **Redstone Module** stays isolated too, ticking strictly to its signal.
 
-Order size has no hard cap: plans for hundreds of thousands or millions of items compute immediately. Keep Source supply and machine throughput in mind before queuing megacrafts.
+Order size has no hard cap, so watch your Source supply and machine throughput before queuing megacrafts.
 
 #### You can see it think
 
@@ -2421,7 +2415,7 @@ At the center, a frosted crystal cryo-sphere framed in aged brass serves as an e
 
 <!-- {"type": "crafting", "recipe": "golem_logix:schematic_concentrator"} -->
 
-A copper-and-brass optical cabinet centered on a softly beveled octagonal cryo-crystal cabochon behind spinning runic rings. Lists **every punch card across your network** from all gateways and catalogs, grouped by machine with live search and remote editing. Uses 1 channel.
+A copper-and-brass optical cabinet with an octagonal cryo-crystal lens. Lists **every punch card across your network** from all gateways and catalogs, grouped by machine with live search and remote editing (1 channel).
 
 #### Categories
 
@@ -2645,7 +2639,7 @@ Requires a **Dimension**-tier Chronometer; you cannot skip straight past it. As 
 
 <!-- {"type": "crafting", "recipe": "golem_logix:eternal_frost_resonator"} -->
 
-A weathered copper housing in brass framing with a wide turquoise dial beneath a glass snow-vortex chimney and icicle-draped pipes. Places facing toward you; its recipe binds a clock (for linked chronometers) with an **Interdimensional Occult Matrix**.
+Weathered copper and brass housing with a turquoise dial under a snow-vortex chimney. Faces you; pairs a clock with an **Interdimensional Occult Matrix**.
 
 #### Source through the aether
 
@@ -2756,14 +2750,11 @@ It also raises any held tool to **netherite harvest level** and grants **+1 Fort
 
 > 2 500 Source per ritual.
 
-Each ritual forges imploded plasma into **one** matrix, needed for:
+Forges imploded plasma into **one** matrix, needed for:
 
 - the Chronometer's cross-dimension upgrade,
-
 - the **Aetherial Channel Expander**,
-
 - the **Eternal Frost Source Resonator**,
-
 - the telegraph's **Void-Glass Prism**.
 
 ### Void-Glass Prism
@@ -2808,9 +2799,7 @@ Point multiple Periscopes at the same vault (through the Actuator or through Wor
 
 > Foliot Craft Pentacle, bound Book of Binding. 0 Source.
 
-Behind frosted iron bars, the **Prometheus Cage** holds a bound spirit while two copper guards ground its spark along lightning rods into calm Cryo-Source.
-
-The initial Foliot ritual costs zero Source, giving you a clean entry into Occultism power.
+The **Prometheus Cage** holds a bound spirit while copper guards ground its spark into calm Cryo-Source. This first Foliot ritual costs 0 Source.
 
 #### Active gem, jar, and pace
 
@@ -2837,11 +2826,11 @@ Every 100 Source generated costs 1 gem durability (configurable). **Unbreaking**
 
 #### From Foliot to Marid
 
-- **Foliot Spirit Gem:** bound straight in a Foliot Craft Pentacle with Spirit-Attuned Gem, Flattened Cryo-Substrate, Copper Ingot, and Quartz (0 Source).
+- **Foliot Spirit Gem:** bound in a Foliot Craft Pentacle with Spirit-Attuned Gem, Cryo-Substrate, Copper Ingot, and Quartz (0 Source).
 
-- **Djinni, Afrit, and Marid:** temper a **Cryo-Shackle** over Spirit Fire on the Ouija Spirit Board first, then bind the higher spirit in its Craft Pentacle.
+- **Djinni, Afrit, Marid:** temper a **Cryo-Shackle** over Spirit Fire on the Ouija Board first, then bind the higher spirit in its Craft Pentacle.
 
-*Even if Spirit Gem generation is disabled in config, the Ouija Spirit Board keeps running.*
+*Even with Spirit Gem power disabled in config, the Ouija Board keeps running.*
 
 ### Ouija Spirit Board
 <!-- {"id": "occ_ouija", "icon": "golem_logix:ouija_board", "x": 1, "y": 1, "parents": ["occ_prometheus"], "requires": "occultism"} -->
@@ -2868,11 +2857,9 @@ Remains active even if Spirit Gem generation is disabled.
 
 > 200 Source, 1 lighter charge, 1 fire charge.
 
-- Flattened Cryo-Substrate -> **Djinni Cryo-Shackle**
-
+- Cryo-Substrate -> **Djinni Cryo-Shackle**
 - Aether Resonance Core -> **Afrit Cryo-Shackle**
-
-- Compressed Cryo-Accelerator -> **Marid Cryo-Shackle**
+- Cryo-Accelerator -> **Marid Cryo-Shackle**
 
 ## Community
 <!-- {"id": "community", "icon": "minecraft:writable_book", "color": "38d9d6"} -->

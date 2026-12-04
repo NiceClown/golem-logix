@@ -45,6 +45,7 @@ public class CraftRequestScreen extends Screen {
     private int left;
     private int top;
     private int scroll = 0;
+    private boolean draggingScroll = false;
     private String keyNameTruncated = "";
     /** Number of the last plan request sent and of the start request (-1 = no start yet). */
     private int lastRequest = -1, startRequest = -1;
@@ -70,7 +71,7 @@ public class CraftRequestScreen extends Screen {
         keyNameTruncated = font.plainSubstrByWidth(key.getHoverName().getString(), W - 104);
 
         String old = amount != null ? amount.getValue() : fluid ? "1000" : "1";
-        amount = SlotAmountHelper.createAmountBox(font, left + 33, top + 34, 56, 7, "\\d{1,7}", old);
+        amount = SlotAmountHelper.createAmountBox(font, left + 33, top + 34, fluid ? 40 : 56, 7, "\\d{1,7}", old);
         amount.setResponder(s -> previewIn = 6);
         addRenderableWidget(amount);
         setInitialFocus(amount);
@@ -195,26 +196,17 @@ public class CraftRequestScreen extends Screen {
         GolemGui.inset(g, left + 30, top + 30, 62, 16);
         GolemGui.inset(g, left + GRID_X - 2, top + GRID_Y - 2, COLS * CELL_W + 4, ROWS * CELL_H + 4);
         int sx = left + GRID_X + COLS * CELL_W + 5;
-        GolemGui.inset(g, sx - 1, top + GRID_Y - 1, 8, ROWS * CELL_H + 2);
         CraftPlanPayload p = plan();
-        if (p != null) {
-            int max = maxScroll(p);
-            int h = ROWS * CELL_H;
-            if (max > 0) {
-                int handle = Math.max(12, h * ROWS / (ROWS + max));
-                int hy = top + GRID_Y + (h - handle) * Math.min(scroll, max) / max;
-                g.fill(sx, hy, sx + 6, hy + handle, GolemGui.BRASS);
-            } else {
-                g.fill(sx, top + GRID_Y, sx + 6, top + GRID_Y + h, GolemGui.BRASS_DARK);
-            }
-        }
+        int max = p == null ? 0 : maxScroll(p);
+        int totalRows = p == null ? ROWS : (p.entries().size() + COLS - 1) / COLS;
+        GolemGui.scrollbar(g, sx - 1, top + GRID_Y - 1, 8, ROWS * CELL_H + 2, scroll, max, ROWS, Math.max(ROWS, totalRows));
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         startButton.active = canStart();
         super.extractRenderState(g, mouseX, mouseY, partialTick);
-        g.text(font, title, left + 8, top + 7, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, title, left + 8, top + 7, W - 16, GolemGui.PARCHMENT, false);
         if (!FluidIcons.drawGhost(g, font, key, left + 9, top + 29, false)) {
             g.item(key, left + 9, top + 29);
         }
@@ -280,14 +272,16 @@ public class CraftRequestScreen extends Screen {
     private void drawEntryTooltip(GuiGraphicsExtractor g, CraftPlanPayload.Entry hovered, int mouseX, int mouseY) {
         List<Component> tip = new ArrayList<>(4);
         tip.add(hovered.stack().getHoverName());
+        boolean isFluid = FluidGhostItem.is(hovered.stack());
+        String unit = isFluid ? " mB" : "";
         if (hovered.stored() > 0) {
-            tip.add(Component.translatable("gui.golem_logix.plan.tip.stored", hovered.stored()).withStyle(ChatFormatting.GRAY));
+            tip.add(Component.translatable("gui.golem_logix.plan.tip.stored", hovered.stored() + unit).withStyle(ChatFormatting.GRAY));
         }
         if (hovered.craft() > 0) {
-            tip.add(Component.translatable("gui.golem_logix.plan.tip.craft", hovered.craft()).withStyle(ChatFormatting.AQUA));
+            tip.add(Component.translatable("gui.golem_logix.plan.tip.craft", hovered.craft() + unit).withStyle(ChatFormatting.AQUA));
         }
         if (hovered.missing() > 0) {
-            tip.add(Component.translatable("gui.golem_logix.plan.tip.missing", hovered.missing()).withStyle(ChatFormatting.RED));
+            tip.add(Component.translatable("gui.golem_logix.plan.tip.missing", hovered.missing() + unit).withStyle(ChatFormatting.RED));
         }
         g.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
     }
@@ -310,6 +304,48 @@ public class CraftRequestScreen extends Screen {
     /** Items by count, fluids (fluid ghosts) in mB. */
     private static String amount(CraftPlanPayload.Entry e, long n) {
         return FluidGhostItem.is(e.stack()) ? GolemGui.formatCount(n) + " mB" : GolemGui.formatCount(n);
+    }
+
+    private void dragScroll(double my) {
+        CraftPlanPayload p = plan();
+        if (p == null) {
+            return;
+        }
+        int max = maxScroll(p);
+        if (max <= 0) {
+            return;
+        }
+        double f = (my - (top + GRID_Y)) / (double) (ROWS * CELL_H);
+        scroll = (int) Math.round(Math.max(0, Math.min(1, f)) * max);
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x(), my = event.y();
+        int sx = left + GRID_X + COLS * CELL_W + 4;
+        CraftPlanPayload p = plan();
+        if (event.button() == 0 && p != null && maxScroll(p) > 0
+                && mx >= sx && mx < sx + 8 && my >= top + GRID_Y - 1 && my < top + GRID_Y + ROWS * CELL_H + 1) {
+            draggingScroll = true;
+            dragScroll(my);
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (draggingScroll) {
+            dragScroll(event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        draggingScroll = false;
+        return super.mouseReleased(event);
     }
 
     @Override

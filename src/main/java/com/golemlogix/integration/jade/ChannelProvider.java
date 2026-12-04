@@ -2,7 +2,11 @@ package com.golemlogix.integration.jade;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.AtlasCoreBlockEntity;
+import com.golemlogix.blockentity.BusBlockEntity;
+import com.golemlogix.blockentity.FormationBusBlockEntity;
+import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.blockentity.PipeBlockEntity;
+import com.golemlogix.blockentity.StockRequesterBlockEntity;
 import com.golemlogix.blocks.AtlasConduitBlock;
 import com.golemlogix.blocks.AtlasCoreBlock;
 import com.golemlogix.blocks.CableBushingBlock;
@@ -86,6 +90,17 @@ public enum ChannelProvider implements IBlockComponentProvider {
             t.putInt("reactorBonus", reactorBonus);
             t.putInt("spsHundredths", net.hasCore()
                     ? SourceDiscount.effectiveCostHundredths(AtlasCoreBlockEntity.powerCost(net), gigaDiscount) : 0);
+            long now = accessor.getLevel().getGameTime();
+            boolean planningDeferred = switch (accessor.getBlockEntity()) {
+                case BusBlockEntity bus -> bus.isPlanningDeferred(now);
+                case InterfaceBlockEntity itf -> itf.isPlanningDeferred(now);
+                case StockRequesterBlockEntity req -> req.isPlanningDeferred(now);
+                case FormationBusBlockEntity form -> form.isPlanningDeferred(now);
+                case null, default -> false;
+            };
+            if (planningDeferred) {
+                t.putBoolean("planningDeferred", true);
+            }
             data.put(TAG, t);
         }
 
@@ -215,6 +230,9 @@ public enum ChannelProvider implements IBlockComponentProvider {
         // a device that also carries the channels of devices behind it shows how full it is, like a pipe
         if (core && used > (has ? 1 : 0)) {
             tooltip.add(channels(used, max));
+        }
+        if (t.getBooleanOr("planningDeferred", false)) {
+            tooltip.add(Component.translatable("jade.golem_logix.planning_deferred").withStyle(ChatFormatting.GOLD));
         }
     }
 

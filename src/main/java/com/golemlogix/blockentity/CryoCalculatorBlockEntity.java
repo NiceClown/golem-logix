@@ -329,8 +329,11 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
             job = null;
             active = false;
         }
-        setChanged();
-        return needSync || job == null || job.status() != before || currentChanged(time);
+        boolean statusChanged = job == null || job.status() != before;
+        if (done != 0 || statusChanged) {
+            setChanged();
+        }
+        return needSync || statusChanged || currentChanged(time);
     }
 
     private static void syncActiveBlockState(Level level, BlockPos pos, BlockState state, boolean active) {
@@ -344,7 +347,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
     /** Idle calculators without a Redstone Module lend steps to busy jobs while staying free for new orders. */
     private boolean lendSteps(Level level, BlockPos pos, long time) {
         GolemNetwork net = GolemNetwork.get(level, pos);
-        if (!net.isOnline() || !net.isDeviceActive(pos)) {
+        if (!net.isOnline() || !net.isDeviceActive(pos) || !net.hasActiveJobs()) {
             return false;
         }
         CraftingJob target = net.jobWantingHelp();

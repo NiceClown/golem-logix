@@ -23,14 +23,24 @@ import java.util.Set;
  * Sends chunked full lists on initial open, single-pass diffs afterwards, and compares status-bar
  * fields before allocating or sending a {@link TerminalInfoPayload}.
  */
-final class TerminalSync {
+public final class TerminalSync {
     @Nullable
     private Map<ItemKey, Long> lastItems;
     @Nullable
     private Set<ItemKey> lastCraftable;
+    private int lastPatternEpoch = Integer.MIN_VALUE;
+    private boolean lastHadError = true;
     @Nullable
     private TerminalInfoPayload lastInfo;
     private boolean forceSync = true;
+    private int listPacketsSent;
+
+    public TerminalSync() {
+    }
+
+    public int listPacketsSent() {
+        return listPacketsSent;
+    }
 
     void markDirty() {
         forceSync = true;
@@ -44,18 +54,29 @@ final class TerminalSync {
         forceSync = false;
     }
 
-    void sync(ServerPlayer sp, int containerId, GolemNetwork net, @Nullable String err,
-              boolean wireless, @Nullable ItemStack chronometer) {
+    public void sync(ServerPlayer sp, int containerId, GolemNetwork net, @Nullable String err,
+                     boolean wireless, @Nullable ItemStack chronometer) {
         Map<ItemKey, Long> items = err == null ? net.listItemsShared() : Map.of();
-        Set<ItemKey> liveCraftable = err == null ? net.patternIndex().keySet() : Set.of();
+        int curPatEpoch = err == null ? GolemNetwork.patternEpoch() : Integer.MIN_VALUE;
 
         if (lastItems == null) {
+            Set<ItemKey> liveCraftable = err == null ? net.patternIndex().keySet() : Set.of();
             sendList(sp, containerId, items, liveCraftable);
             lastItems = items;
             lastCraftable = liveCraftable.isEmpty() ? Set.of() : Set.copyOf(liveCraftable);
+            lastPatternEpoch = curPatEpoch;
+            lastHadError = err != null;
         } else {
             boolean checkItems = items != lastItems;
-            boolean craftableChanged = !liveCraftable.equals(lastCraftable);
+            boolean epochDiff = (err != null) != lastHadError || curPatEpoch != lastPatternEpoch;
+            Set<ItemKey> liveCraftable = lastCraftable;
+            boolean craftableChanged = false;
+            if (epochDiff) {
+                liveCraftable = err == null ? net.patternIndex().keySet() : Set.of();
+                craftableChanged = !liveCraftable.equals(lastCraftable);
+                lastPatternEpoch = curPatEpoch;
+                lastHadError = err != null;
+            }
             if (checkItems || craftableChanged) {
                 sendChanges(sp, containerId, items, liveCraftable, checkItems, craftableChanged);
                 if (craftableChanged) {
@@ -229,11 +250,12 @@ final class TerminalSync {
             int end = Math.min(changes.size(), i + TerminalListPayload.CHUNK);
             List<TerminalListPayload.Entry> chunk = i == 0 && end == changes.size()
                     ? changes : new ArrayList<>(changes.subList(i, end));
+            listPacketsSent++;
             PacketDistributor.sendToPlayer(sp, new TerminalListPayload(containerId, false, chunk));
         }
     }
 
-    private static void sendList(ServerPlayer sp, int containerId, Map<ItemKey, Long> items, Set<ItemKey> craftable) {
+    private void sendList(ServerPlayer sp, int containerId, Map<ItemKey, Long> items, Set<ItemKey> craftable) {
         boolean anyCraftable = !craftable.isEmpty();
         int totalHint = items.size() + craftable.size();
         List<TerminalListPayload.Entry> chunk = new ArrayList<>(Math.min(TerminalListPayload.CHUNK, Math.max(16, totalHint)));
@@ -241,6 +263,7 @@ final class TerminalSync {
         for (Map.Entry<ItemKey, Long> e : items.entrySet()) {
             chunk.add(new TerminalListPayload.Entry(e.getKey().stack(), e.getValue(), anyCraftable && craftable.contains(e.getKey())));
             if (chunk.size() == TerminalListPayload.CHUNK) {
+                listPacketsSent++;
                 PacketDistributor.sendToPlayer(sp, new TerminalListPayload(containerId, first, chunk));
                 first = false;
                 chunk = new ArrayList<>(TerminalListPayload.CHUNK);
@@ -250,6 +273,7 @@ final class TerminalSync {
             if (!items.containsKey(k)) {
                 chunk.add(new TerminalListPayload.Entry(k.stack(), 0, true));
                 if (chunk.size() == TerminalListPayload.CHUNK) {
+                    listPacketsSent++;
                     PacketDistributor.sendToPlayer(sp, new TerminalListPayload(containerId, first, chunk));
                     first = false;
                     chunk = new ArrayList<>(TerminalListPayload.CHUNK);
@@ -257,6 +281,7 @@ final class TerminalSync {
             }
         }
         if (first || !chunk.isEmpty()) {
+            listPacketsSent++;
             PacketDistributor.sendToPlayer(sp, new TerminalListPayload(containerId, first, chunk));
         }
     }

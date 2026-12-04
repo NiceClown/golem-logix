@@ -4,6 +4,7 @@ import com.golemlogix.blockentity.CryoJarBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.JarForm;
 import com.golemlogix.client.render.BerBuffers;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.integration.thaumaturge.ThaumaturgeCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -63,14 +64,19 @@ final class JarWholeRenderer {
     private static final Identifier GRATE = mcBlock("iron_trapdoor");
     private static final BlockPos.MutableBlockPos LIGHT_PROBE = new BlockPos.MutableBlockPos();
 
-    /** Pre-baked static parts, rune bands, rotating rings, and unit spheres (rebuilt automatically on atlas reload). */
-    record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked gigaNear, BerBuffers.Baked gigaFar,
+    /** Pre-baked static parts, rune bands, rotating rings, pumpjack moving meshes, and unit spheres (rebuilt on atlas reload). */
+    record Meshes(int atlasEpoch, BerBuffers.Baked gigaNear, BerBuffers.Baked gigaFar,
+                  BerBuffers.Baked gigaCounterweight, BerBuffers.Baked gigaWalkingBeam,
                   BerBuffers.Baked reactorNear, BerBuffers.Baked reactorFar, BerBuffers.Baked reactorRunes, BerBuffers.Baked collar,
                   BerBuffers.Baked lowRing, BerBuffers.Baked outerRing, BerBuffers.Baked outerRunes, BerBuffers.Baked levelRing,
                   BerBuffers.Baked levelRingFar, BerBuffers.Baked innerRing, BerBuffers.Baked ballCryo, BerBuffers.Baked ballIce) {
     }
 
     private static Meshes meshes;
+
+    static void clearBaked() {
+        meshes = null;
+    }
 
     private JarWholeRenderer() {
     }
@@ -98,7 +104,7 @@ final class JarWholeRenderer {
         Meshes baked = meshes();
 
         // brass sockets where pipes dock, in the world's own directions
-        VertexConsumer solid = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
+        VertexConsumer solid = buffers.getBuffer(Sprites.blocksCutout());
         for (int x = 0; x < width; x++) {
             for (int z = 0; z < width; z++) {
                 pose.pushPose();
@@ -155,11 +161,13 @@ final class JarWholeRenderer {
 
     /** Built at first use and rebuilt automatically after a resource reload when the block atlas swaps. */
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     BerBuffers.bake((vc, pose) -> GigaJarRenderer.bakeStatic(vc, pose, true)),
                     BerBuffers.bake((vc, pose) -> GigaJarRenderer.bakeStatic(vc, pose, false)),
+                    BerBuffers.bake(GigaJarRenderer::bakeCounterweight),
+                    BerBuffers.bake(GigaJarRenderer::bakeWalkingBeam),
                     BerBuffers.bake((vc, pose) -> AntigravityReactorRenderer.bakeStatic(vc, pose, true)),
                     BerBuffers.bake((vc, pose) -> AntigravityReactorRenderer.bakeStatic(vc, pose, false)),
                     BerBuffers.bake(AntigravityReactorRenderer::bakeRunes),
