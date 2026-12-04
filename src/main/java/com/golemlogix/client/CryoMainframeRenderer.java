@@ -35,27 +35,33 @@ import org.joml.Vector3f;
 
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
+import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.modBlock;
+import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.smoothstep;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 import static com.golemlogix.client.render.PixelMesh.wall;
 
 /**
- * The whole assembled Cryo-Mainframe: a bronze 3 x 2 x 2 cabinet in a brass frame; behind double glass doors
- * a glowing teal matrix and two shelves of calculators on which snowman crews assemble items; on top
- * a brass crest with a pressure gauge and a red valve wheel. Atlants hold the cabinet at the sides (they are real blocks).
- * While someone has the cabinet window open, the doors swing outwards.
+ * The whole assembled Cryo-Mainframe: a weathered copper and walnut 3 x 2 x 2 cabinet in an aged-brass frame
+ * with snow caps, hanging icicles, and a carved glowing rune plinth; behind double glass doors a clockwork brass
+ * gear &amp; rune back wall and two shelves of calculators on which snowman crews assemble items; on top a frieze
+ * with a rotating rune drum, flanking brass gears, two analog pressure gauges, and a red roof valve wheel.
+ * Atlants hold the cabinet at the sides (they are real blocks). While someone has the cabinet window open, the doors swing outwards.
  * <p>
  * Static cabinet geometry lives in {@link MainframeCabinetMesh}; animated atlants and copper golems live in {@link MainframeCrew}.
  * Coordinates are pixels in the owner's north-facing frame: X -16..32 (three cells across), Y 0..32, Z 0..32 (front = Z 0).
  */
 public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
     static final Identifier BRONZE = modBlock("sat_bronze"), BRASS = modBlock("sat_brass"), DARK = modBlock("sat_dark"),
-            MATRIX = modBlock("cryo_panel_matrix"), GLASS = modBlock("sat_glass"), PANEL = modBlock("cryo_panel"),
+            WEATH_COPPER = modBlock("mainframe_copper"), WALNUT = modBlock("mainframe_walnut"),
+            PLINTH_RUNES = modBlock("mainframe_plinth_runes"), PLINTH_RUNES_GLOW = modBlock("mainframe_plinth_runes_glow"),
+            RUNE_DRUM = modBlock("mainframe_rune_drum"), RUNE_DRUM_GLOW = modBlock("mainframe_rune_drum_glow"),
+            BACK_GEARS = modBlock("mainframe_back_gears"), BACK_GEARS_GLOW = modBlock("mainframe_back_gears_glow"),
+            GLASS = modBlock("sat_glass"), ICE = modBlock("sat_ice"),
             GAUGE = modBlock("monitor_gauge"), FLOOR = modBlock("mainframe_floor");
 
     static final float SHELF_0_FLOOR = 3.2f, SHELF_1_FLOOR = 16.2f;
-    private static final int FRIEZE_LED_COUNT = 14;
     private static final float DOOR_MAX_ANGLE = 95f;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int DOOR_HANDLE_TINT = 0xFFFFE6A0;
@@ -64,6 +70,8 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
     private static final Vector3f SCRATCH_PROJ = new Vector3f();
 
     private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked cabinet, BerBuffers.Baked valveWheel,
+                          BerBuffers.Baked runeDrum, BerBuffers.Baked runeDrumGlow,
+                          BerBuffers.Baked friezeGear, BerBuffers.Baked backGear,
                           BerBuffers.Baked calcOff, BerBuffers.Baked calcOn,
                           BerBuffers.Baked furnishAmbient, BerBuffers.Baked furnishLanterns) {
     }
@@ -77,6 +85,10 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
             meshes = new Meshes(mark,
                     BerBuffers.bake(MainframeCabinetMesh::bakeCabinet),
                     BerBuffers.bake(MainframeCabinetMesh::bakeValveWheel),
+                    BerBuffers.bake(MainframeCabinetMesh::bakeRuneDrum),
+                    BerBuffers.bake(MainframeCabinetMesh::bakeRuneDrumGlow),
+                    BerBuffers.bake(MainframeCabinetMesh::bakeFriezeGear),
+                    BerBuffers.bake(MainframeCabinetMesh::bakeBackGear),
                     bakeUnitBlock(baseCalc.setValue(GolemProperties.ACTIVE, false)),
                     bakeUnitBlock(baseCalc.setValue(GolemProperties.ACTIVE, true)),
                     BerBuffers.bake(MainframeCabinetMesh::bakeFurnishAmbient),
@@ -137,13 +149,14 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
         Quads.faceModel(pose, facing);
         PoseStack.Pose p = pose.last();
 
-        // static body, frame, shelves, interior furniture boxes, atlant pedestals, crest, gauge and copper pipes
+        // static body, frame, shelves, interior furniture boxes, atlant pedestals, crest, gauges and copper pipes
         baked.cabinet().draw(buffers, solid, p, light, 0);
 
-        // inside: glowing matrix over the whole back wall (full bright), plus exterior rear & side sight-glasses
+        // inside: Variant A clockwork gears & glowing runes back wall + rotating central cogwheel, plinth glows, rear inspection window
         VertexConsumer vc = buffers.getBuffer(solid);
-        wall(vc, p, -13.95f, 3.05f, 29.95f, 28f, 28.9f, MATRIX, WHITE, LightCoordsUtil.FULL_BRIGHT);
-        renderExteriorGlows(vc, p, time, spin);
+        renderBackClockworkWall(pose, buffers, solid, vc, p, baked.backGear(), light, time, spin);
+        renderPlinthGlows(vc, p, time, spin);
+        renderExteriorGlows(vc, p, light, time, spin);
 
         // vanilla blocks inside the cabinet (barrels, potted orchid, hanging lanterns)
         RenderType cutout = Sheets.cutoutBlockSheet();
@@ -158,12 +171,13 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
         MainframeCrew.renderShelfGolems(be, pose, buffers, light, time, spin);
         MainframeCrew.renderEmbeddedAtlants(be, pose, buffers, light, partialTick, time, spin);
 
-        // frieze LEDs and spinning roof valve wheel with roof copper golem
-        renderFriezeLeds(buffers.getBuffer(solid), pose.last(), time, spin);
+        // Variant B frieze rotating rune cylinder + flanking gears, horizontal roof valve wheel & roof copper golem
+        renderFriezeRuneDrumAndGears(pose, buffers, solid, baked, light, time, spin);
         renderValveWheel(pose, buffers, solid, baked.valveWheel(), light, time, spin);
         MainframeCrew.renderRoofGolem(be, pose, buffers, light, time, spin);
 
-        // double glass doors hinged at the side posts, swinging outwards
+        // translucent exterior side sight-glass sleeves + double glass doors hinged at the side posts
+        renderSideSightGlassSleeves(buffers, p, light);
         float openAngle = smoothstep(doors) * DOOR_MAX_ANGLE;
         renderDoor(pose, buffers, -14f, 8f, openAngle, light);
         renderDoor(pose, buffers, 30f, 8f, -openAngle, light);
@@ -213,43 +227,102 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
         }
     }
 
-    /** Glowing exterior rear matrix inspection window and side cryo-sight glasses (full bright). */
-    private static void renderExteriorGlows(VertexConsumer vc, PoseStack.Pose p, float time, float spin) {
-        TextureAtlasSprite matrixSprite = sprite(MATRIX);
-        TextureAtlasSprite panelSprite = sprite(PANEL);
-        // Rear center inspection window (+Z face at z = 32.85f)
-        com.golemlogix.client.render.PixelMesh.quad(vc, p,
-                3.2f, 18.6f, 32.85f, 12.8f, 18.6f, 32.85f, 12.8f, 27.0f, 32.85f, 3.2f, 27.0f, 32.85f,
-                matrixSprite.getU0(), matrixSprite.getV0(), matrixSprite.getU1(), matrixSprite.getV1(),
-                WHITE, LightCoordsUtil.FULL_BRIGHT, 0, 0, 1);
-        float pulse = spin > 0.01f ? 0.75f + 0.25f * Mth.sin(time * 0.25f) : 0.45f + 0.12f * Mth.sin(time * 0.06f);
-        int cyan = 0xFF000000 | ((int) (0x38 * pulse) << 16) | ((int) (0xF2 * pulse) << 8) | (int) (0xEC * pulse);
-        // Left & right side cryo-load sight-glass columns inside the brass bezels
-        box(vc, p, -16.92f, 18.8f, 27.3f, -16.32f, 26.2f, 28.7f, panelSprite, cyan, LightCoordsUtil.FULL_BRIGHT);
-        box(vc, p, 32.32f, 18.8f, 27.3f, 32.92f, 26.2f, 28.7f, panelSprite, cyan, LightCoordsUtil.FULL_BRIGHT);
+    /** Variant A interior back wall: dark bronze clockwork medallion, glowing cyan runes & diamond, and slowly rotating central cogwheel. */
+    private static void renderBackClockworkWall(PoseStack pose, MultiBufferSource buffers, RenderType solid, VertexConsumer vc,
+                                              PoseStack.Pose p, BerBuffers.Baked backGear, int light, float time, float spin) {
+        wall(vc, p, -13.95f, 3.25f, 29.95f, 28.95f, 28.96f, BRONZE, 0xFF8C7262, light);
+        fitWall(vc, p, -5.0f, 3.5f, 21.0f, 28.5f, 28.92f, BACK_GEARS, WHITE, light);
+        int glowTint = pulseTint(time, spin);
+        fitWall(vc, p, -5.0f, 3.5f, 21.0f, 28.5f, 28.88f, BACK_GEARS_GLOW, glowTint, LightCoordsUtil.FULL_BRIGHT);
+
+        // Slowly rotating open-spoked central brass cogwheel (z=28.44..28.80, clear of calculators z<=28.0 and glow z=28.88)
+        pose.pushPose();
+        pose.translate(8.0f * PIXEL, 16.0f * PIXEL, 28.62f * PIXEL);
+        pose.mulPose(Axis.ZP.rotationDegrees(time * (spin > 0.01f ? 0.85f : 0.14f)));
+        backGear.draw(buffers, solid, pose.last(), light, 0);
+        pose.popPose();
     }
 
-    /** Frieze above the doors: teal indicator lights chasing while active, softly breathing while idle. */
-    private static void renderFriezeLeds(VertexConsumer vc, PoseStack.Pose p, float time, float spin) {
-        TextureAtlasSprite panelSprite = sprite(PANEL);
-        for (int k = 0; k < FRIEZE_LED_COUNT; k++) {
-            float lx = -12.6f + k * 3f;
-            float glow = spin > 0.01f
-                    ? (((int) (time / 3) - k) % FRIEZE_LED_COUNT + FRIEZE_LED_COUNT) % FRIEZE_LED_COUNT < 4 ? 1f : 0.35f
-                    : 0.45f + 0.15f * Mth.sin(time * 0.05f + k);
-            int c = 0xFF000000 | ((int) (0x30 * glow) << 16) | ((int) (0xF0 * glow) << 8) | (int) (0xE8 * glow);
-            box(vc, p, lx, 32.5f, -0.9f, lx + 1.4f, 33.6f, -0.5f, panelSprite, c, LightCoordsUtil.FULL_BRIGHT);
+    /** Full-bright glowing cyan rune and central cryo-crystal overlays on the lower plinth facade. */
+    private static void renderPlinthGlows(VertexConsumer vc, PoseStack.Pose p, float time, float spin) {
+        TextureAtlasSprite ps = sprite(PLINTH_RUNES_GLOW);
+        int glowTint = pulseTint(time, spin);
+        float u0 = ps.getU(0f), u1 = ps.getU(1f);
+        quad(vc, p, 4.8f, 0.48f, -0.48f, -13.0f, 0.48f, -0.48f, -13.0f, 2.42f, -0.48f, 4.8f, 2.42f, -0.48f,
+                u0, ps.getV(1f / 32f), u1, ps.getV(9f / 32f), glowTint, LightCoordsUtil.FULL_BRIGHT, 0, 0, -1);
+        quad(vc, p, 29.0f, 0.48f, -0.48f, 11.2f, 0.48f, -0.48f, 11.2f, 2.42f, -0.48f, 29.0f, 2.42f, -0.48f,
+                u0, ps.getV(22f / 32f), u1, ps.getV(30f / 32f), glowTint, LightCoordsUtil.FULL_BRIGHT, 0, 0, -1);
+        quad(vc, p, 9.6f, 0.50f, -0.64f, 6.4f, 0.50f, -0.64f, 6.4f, 2.46f, -0.64f, 9.6f, 2.46f, -0.64f,
+                ps.getU(11f / 32f), ps.getV(11f / 32f), ps.getU(21f / 32f), ps.getV(21f / 32f),
+                glowTint, LightCoordsUtil.FULL_BRIGHT, 0, 0, -1);
+    }
+
+    /** Rear clockwork inspection hatch and inner frosted cryo sight-glass cores on both exterior sides. */
+    private static void renderExteriorGlows(VertexConsumer vc, PoseStack.Pose p, int light, float time, float spin) {
+        TextureAtlasSprite backSprite = sprite(BACK_GEARS);
+        TextureAtlasSprite backGlow = sprite(BACK_GEARS_GLOW);
+        int glowTint = pulseTint(time, spin);
+        // Rear center inspection window (+Z face at z = 32.85f + glow at z = 32.88f, behind brass bars at z = 33.05f)
+        quad(vc, p, 3.2f, 18.6f, 32.85f, 12.8f, 18.6f, 32.85f, 12.8f, 27.0f, 32.85f, 3.2f, 27.0f, 32.85f,
+                backSprite.getU0(), backSprite.getV0(), backSprite.getU1(), backSprite.getV1(), WHITE, light, 0, 0, 1);
+        quad(vc, p, 3.2f, 18.6f, 32.88f, 12.8f, 18.6f, 32.88f, 12.8f, 27.0f, 32.88f, 3.2f, 27.0f, 32.88f,
+                backGlow.getU0(), backGlow.getV0(), backGlow.getU1(), backGlow.getV1(),
+                glowTint, LightCoordsUtil.FULL_BRIGHT, 0, 0, 1);
+
+        // Frosted inner cryo cores inside the left & right side sight-glass tube housings
+        TextureAtlasSprite iceSprite = sprite(ICE);
+        int iceTint = spin > 0.01f ? 0xFFE8FFFF : 0xFFB8E8F4;
+        int iceLight = spin > 0.01f ? LightCoordsUtil.FULL_BRIGHT : light;
+        box(vc, p, -17.00f, 18.97f, 27.5f, -16.65f, 26.03f, 28.5f, iceSprite, iceTint, iceLight);
+        box(vc, p, 32.65f, 18.97f, 27.5f, 33.00f, 26.03f, 28.5f, iceSprite, iceTint, iceLight);
+    }
+
+    /** Translucent frosted glass sleeves enclosing the left & right exterior cryo sight-glass columns. */
+    private static void renderSideSightGlassSleeves(MultiBufferSource buffers, PoseStack.Pose p, int light) {
+        VertexConsumer glass = buffers.getBuffer(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS));
+        TextureAtlasSprite glassSprite = sprite(GLASS);
+        box(glass, p, -17.10f, 18.97f, 27.3f, -16.65f, 26.03f, 28.7f, glassSprite, DOOR_GLASS_TINT, light);
+        box(glass, p, 32.65f, 18.97f, 27.3f, 33.10f, 26.03f, 28.7f, glassSprite, DOOR_GLASS_TINT, light);
+    }
+
+    /** Top frieze rotating brass rune cylinder flanked by interlocking brass cogwheels (active when spin &gt; 0.01f). */
+    private static void renderFriezeRuneDrumAndGears(PoseStack pose, MultiBufferSource buffers, RenderType solid, Meshes baked,
+                                                     int light, float time, float spin) {
+        float drumAngle = spin > 0.01f ? time * 1.8f : 0f;
+        pose.pushPose();
+        pose.translate(0f, 35.6f * PIXEL, -2.2f * PIXEL);
+        pose.mulPose(Axis.XP.rotationDegrees(drumAngle));
+        baked.runeDrum().draw(buffers, solid, pose.last(), light, 0);
+        baked.runeDrumGlow().draw(buffers, solid, pose.last(), LightCoordsUtil.FULL_BRIGHT, 0);
+        pose.popPose();
+
+        float gearAngle = spin > 0.01f ? time * 2.4f : 0f;
+        for (int side = 0; side < 2; side++) {
+            float gx = side == 0 ? -3.4f : 19.4f;
+            float dir = side == 0 ? 1f : -1f;
+            pose.pushPose();
+            pose.translate(gx * PIXEL, 35.6f * PIXEL, -2.0f * PIXEL);
+            pose.mulPose(Axis.ZP.rotationDegrees(gearAngle * dir));
+            baked.friezeGear().draw(buffers, solid, pose.last(), light, 0);
+            pose.popPose();
         }
     }
 
-    /** Red valve wheel on the brass crest (turned by the roof copper golem). */
+    /** Horizontal red roof valve wheel on the brass roof stem (turned by the roof copper golem). */
     private static void renderValveWheel(PoseStack pose, MultiBufferSource buffers, RenderType solid, BerBuffers.Baked valveWheel,
                                          int light, float time, float spin) {
         pose.pushPose();
-        pose.translate(24.5f * PIXEL, 36f * PIXEL, -2.6f * PIXEL);
+        pose.translate(24.5f * PIXEL, 40.6f * PIXEL, -0.3f * PIXEL);
+        pose.mulPose(Axis.XP.rotationDegrees(90f));
         pose.mulPose(Axis.ZP.rotationDegrees(time * (spin > 0.01f ? 2.5f : 0.3f)));
         valveWheel.draw(buffers, solid, pose.last(), light, 0);
         pose.popPose();
+    }
+
+    private static int pulseTint(float time, float spin) {
+        float pulse = spin > 0.01f ? 0.85f + 0.15f * Mth.sin(time * 0.22f) : 0.65f + 0.12f * Mth.sin(time * 0.06f);
+        int c = (int) (255f * pulse);
+        return 0xFF000000 | (c << 16) | (c << 8) | c;
     }
 
     /** Door leaf hinged at {@code x = hinge} with free edge at {@code x = edge}, rotated by {@code angle} degrees. */

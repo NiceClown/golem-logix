@@ -1,3 +1,15 @@
 {
-  "parent": "golem_logix:block/channel_counter_floor"
+  "parent": "golem_logix:block/channel_counter_floor",
+  "display": {
+    "gui": {
+      "rotation": [28, 215, 0],
+      "translation": [0, -0.5, 0],
+      "scale": [0.7, 0.7, 0.7]
+    },
+    "fixed": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.75, 0.75, 0.75]
+    }
+  }
 }

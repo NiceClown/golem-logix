@@ -40,12 +40,6 @@ public class TerminalBlockEntity extends BlockEntity {
     /** Game time (ticks) when a craft was last completed, synced to clients for forging hammer + sparks. */
     public long lastCraftGameTime = -1000L;
 
-    /** Client animation state (not used on the server). */
-    public boolean animInitialized;
-    public boolean lastActive;
-    /** Game time (in ticks with fractions) when the greeting started. */
-    public float waveStart = -1000f;
-
     public TerminalBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.TERMINAL.get(), pos, state);
         Arrays.fill(craftGrid, ItemStack.EMPTY);

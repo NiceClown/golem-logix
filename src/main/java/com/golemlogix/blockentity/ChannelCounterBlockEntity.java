@@ -21,6 +21,12 @@ public class ChannelCounterBlockEntity extends BlockEntity {
     private boolean online;
     private boolean showCapacity;
 
+    /** Client-only animation state for the golem's score-card swap gesture (not persisted to NBT). */
+    public int clientLastValue = Integer.MIN_VALUE;
+    public boolean clientLastMode;
+    public boolean clientLastOnline;
+    public long clientSwapTick = Long.MIN_VALUE;
+
     public ChannelCounterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CHANNEL_COUNTER.get(), pos, state);
     }

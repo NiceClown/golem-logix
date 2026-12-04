@@ -128,13 +128,15 @@ public enum ChannelProvider implements IBlockComponentProvider {
     }
 
     private static void describe(ITooltip tooltip, Block block, CompoundTag t) {
-        if (block instanceof AtlasCoreBlock || block instanceof AtlasConduitBlock) {
+        if (block instanceof AtlasCoreBlock) {
             return; // the controller: the core's own provider shows the network
         }
         boolean core = t.getBooleanOr("core", false);
         int used = t.getIntOr("used", 0);
         int max = t.getIntOr("max", 0);
-        if (block instanceof CableBushingBlock) {
+        if (block instanceof AtlasConduitBlock) {
+            describeConduit(tooltip, t, core);
+        } else if (block instanceof CableBushingBlock) {
             describeBushing(tooltip, t, core, used, max);
         } else if (block instanceof ChannelExpanderBlock) {
             describeExpander(tooltip, t, core, used, max);
@@ -145,7 +147,16 @@ public enum ChannelProvider implements IBlockComponentProvider {
         }
     }
 
-    private static void appendReactorBoost(ITooltip tooltip, CompoundTag t) {
+    private static void describeConduit(ITooltip tooltip, CompoundTag t, boolean core) {
+        if (!core) {
+            tooltip.add(Component.translatable("jade.golem_logix.device.no_core").withStyle(ChatFormatting.RED));
+            return;
+        }
+        appendNetworkAndBoost(tooltip, t);
+    }
+
+    private static void appendNetworkAndBoost(ITooltip tooltip, CompoundTag t) {
+        tooltip.add(Component.translatable("jade.golem_logix.network", t.getIntOr("netUsed", 0), t.getIntOr("netMax", 0)));
         int bonus = t.getIntOr("reactorBonus", 0);
         if (bonus > 0) {
             tooltip.add(Component.translatable("jade.golem_logix.reactor_boost", bonus).withStyle(ChatFormatting.LIGHT_PURPLE));
@@ -158,8 +169,7 @@ public enum ChannelProvider implements IBlockComponentProvider {
             return;
         }
         tooltip.add(Component.translatable("jade.golem_logix.line", used, max));
-        tooltip.add(Component.translatable("jade.golem_logix.network", t.getIntOr("netUsed", 0), t.getIntOr("netMax", 0)));
-        appendReactorBoost(tooltip, t);
+        appendNetworkAndBoost(tooltip, t);
     }
 
     private static void describeExpander(ITooltip tooltip, CompoundTag t, boolean core, int used, int max) {
@@ -169,7 +179,7 @@ public enum ChannelProvider implements IBlockComponentProvider {
             tooltip.add(Component.translatable("jade.golem_logix.expander.closed").withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(Component.translatable("jade.golem_logix.expander", used, max));
-            appendReactorBoost(tooltip, t);
+            appendNetworkAndBoost(tooltip, t);
         }
     }
 
@@ -178,7 +188,7 @@ public enum ChannelProvider implements IBlockComponentProvider {
             tooltip.add(Component.translatable("jade.golem_logix.device.no_core").withStyle(ChatFormatting.RED));
         } else {
             tooltip.add(channels(used, max));
-            appendReactorBoost(tooltip, t);
+            appendNetworkAndBoost(tooltip, t);
         }
     }
 

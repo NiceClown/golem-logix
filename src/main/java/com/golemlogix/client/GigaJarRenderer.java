@@ -75,9 +75,16 @@ final class GigaJarRenderer {
                        float time, float fill, boolean on, boolean crew, boolean detail, float ambient) {
         RenderType solid = RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS);
         (detail ? meshes.gigaNear() : meshes.gigaFar()).draw(buffers, solid, pose.last(), light, 0);
-        meshes.gigaRunes().draw(buffers, solid, pose.last(), on ? LightCoordsUtil.FULL_BRIGHT : light, MachineParts.cyanRuneColor(time, on));
 
         VertexConsumer vc = buffers.getBuffer(solid);
+        int tubeColor = MachineParts.cyanRuneColor(time, on);
+        for (int side = 0; side < 4; side++) {
+            pose.pushPose();
+            pose.rotateAround(Axis.YP.rotationDegrees(side * 90f), 1.0f, 0f, 1.0f);
+            MachineParts.plinthSightTube(vc, pose.last(), 3.0f, 2.1f, 29.0f, 5.3f, 0.8f,
+                    tubeColor, on, time * 0.85f, 0f, light, detail);
+            pose.popPose();
+        }
         renderPumpjack(vc, pose, light, time, on);
 
         float turn = MachineParts.valveTurnAngle(time, on);

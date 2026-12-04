@@ -23,11 +23,11 @@ Golem Logix gives you a full logistics network:
 - **Storage:** cassette cabinets hold item and cryo-fluid disks, backed up by server-side storage.
 - **Network:** frosted glass pipes carry resonant logistical channels; a tiny snowman runs inside them.
 - **Buses & automation:** import, export, periscope storage, Mason's Formation, Hewer's Annihilation, and Golem Interfaces.
-- **Terminals:** Mine Hoist storage terminals, Cryo-Forge crafting terminals, and wireless Portable Chronometers.
-- **Autocrafting:** punch-card patterns, Cryo-Calculators, Cryo-Mainframes, Order Ledgers, and Recipe Monitors.
+- **Terminals:** Mine Hoist storage access, Cryo-Forge workbenches, and wireless Portable Chronometers.
+- **Autocrafting:** punch-card patterns, Cryo-Arithmometers, Cryo-Counting Halls, Order Ledgers, and Crafting Rosters.
 - **Source power:** runs on Source, with full integrations for **Ars Nouveau**, **Thaumaturge**, **Occultism**, and **Neo Vitae**. No other mod is required: the built-in **Cryo-Pump** powers your network standalone.
 
-Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, violet runes, nixie counters, and animated golems everywhere.
+Everything is steampunk-and-frost: polished copper, brass sight-tubes, frosted lenses, cyan-and-violet runes, split-flap counters, and animated golems everywhere.
 
 ## Features
 
@@ -35,15 +35,15 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 - **Three core stages:** the **Atlas Core** alone runs 8 channels through its bottom face; a starter tower (conduits + bushing) gives 16; the full **3×3×4 Atlas Array** features animated iron Atlants carrying the core on their shoulders.
 - **Channels:** five Cable Bushings at the base give 5 lines × 64 = **320 channels**.
-- **Expanders:** Channel Expanders and Quantum Channel Expanders in the walls raise capacity up to **1,600 channels** (or **2,000** with an Antigravity Reactor).
+- **Expanders:** Channel Expanders and Aetherial Channel Expanders in the walls raise capacity up to **1,600 channels** (or **2,000** with an Antigravity Reactor).
 - **Ghost projection:** the in-game grimoire projects ghost blocks showing what to place where (`Y` confirms, `N` cancels).
 
 ![Atlas Array](https://media.forgecdn.net/attachments/description/1735911/description_9a796bb1-5a1c-46f8-876a-6b37b7e0fc0d.gif)
 
 ### Storage & Disks
 
-- **Copper Drive Bay:** a 2×2 cabinet with **10 cassette slots** and priorities.
-    - Every disk is a cassette with a color-coded capacity label and fill LEDs.
+- **Copper Reel Cabinet:** a 2×2 cabinet with **10 cassette slots** and priorities.
+    - Every disk is a cassette with a color-coded capacity label and frosted fill sight-tubes.
     - Reels wind tape as it fills, and copper archivist golems carry crates along the shelves.
 - **Disks:** item disks and cryo-fluid disks from 1k to 256k. Contents are stored server-side by UUID so stacks never bloat.
     - Equipment (worn, enchanted, or customized items) counts as 4,000 pieces per disk (`1k` and `4k` disks still hold one item); tools, armor, and items in `#golem_logix:not_gear` rules are explained right in the grimoire.
@@ -66,21 +66,21 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ![Frost Pipes and Channel Routing](https://media.forgecdn.net/attachments/description/1735911/description_5b10cf59-686b-4d01-bdda-11182e8bb769.gif)
 
-- **Channel Counter:** three nixie tubes on a walnut base fixed directly to a pipe, bushing, or device; shows live channel load (or capacity on right-click) without using a channel.
+- **Channel Counter:** a brass-and-walnut tally booth tended by a miniature copper golem swapping up to 4 hanging numbered plaques (up to 2,000 channels); fixes directly to a pipe, bushing, or device and shows live load (or capacity on right-click) without using a channel.
 
 ![Channel Counter](https://media.forgecdn.net/attachments/description/1735911/description_f375f2e9-0aea-4af9-864e-a9ff63792867.png)
 
-- **Cryo-Diode:** directional subnet isolator passing **Source power** from the inlet network to the outlet subnet without merging their channel topologies, storage, or autocrafting.
+- **Cryo-Frost Valve (Cryo-Diode):** directional subnet isolator passing **Source power** from the inlet network to the outlet subnet without merging their channel topologies, storage, or autocrafting.
 
 ![Cryo-Diode](https://media.forgecdn.net/attachments/description/1735911/description_d33b0d1f-3cb1-4eab-b832-629dd4a03c83.gif)
 
 ### Cryo-Source Telegraph & Security
 
-- **Cryo-Source Telegraph:** a 2×2 relay with a three-block mast linking distant outposts across the base network (200 blocks, whole dimension with an **Aether Resonance Core**, or cross-dimension with the **Void-Glass Prism**).
+- **Cryo-Source Telegraph:** a 2×2 relay crowned by a frosted lantern pavilion where a snowman signals by pantomime into an orbital magic mirror above the brass telegraph desk, linking distant outposts across the base network (200 blocks, whole dimension with an **Aether Resonance Core**, or cross-dimension with the **Void-Glass Prism**).
 
 ![Cryo-Source Telegraph](https://media.forgecdn.net/attachments/description/1735911/description_c470a4c0-5bd4-44f9-b4f2-ab7db58fa15b.gif)
 
-- **Security Terminal & Identity Punch Card:** per-player network permissions (`Insert`, `Extract`, `Craft`, `Build`) guarding all connected blocks and terminals in multiplayer, with a CRT sweep display.
+- **Gatekeeper's Vault Booth & Identity Punch Card:** per-player network permissions (`Insert`, `Extract`, `Craft`, `Build`) guarding all connected blocks and terminals in multiplayer.
 
 ![Security Terminal and Identity Punch Card](https://media.forgecdn.net/attachments/description/1735911/description_fa617a39-6643-4341-a334-bb895677ec67.gif)
 
@@ -99,11 +99,11 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ### Terminals & Wireless
 
-- **Mine Hoist Storage Access & Cryo-Forge Crafting Terminal:** copper, walnut, and brass terminals operated by miniature golem crews (`Mine Hoist` with a rising cable cage and 3 recent-item windows; `Cryo-Forge` with a hammering smith, vise, and sloped 3×3 recipe plate). Includes a unified searchable item + fluid list (`@mod`, `#tooltip`), sorting, fluid bucket filling/pouring, resizable window heights, JEI `R`/`U`/`+` recipe transfer, and **Ctrl + "+"** precrafting.
+- **Mine Hoist Storage Access & Cryo-Forge Workbench:** copper, walnut, and brass terminals operated by miniature golem crews (`Mine Hoist` with a rising cable cage and 3 recent-item windows; `Cryo-Forge` with a hammering smith, vise, and sloped 3×3 recipe plate). Includes a unified searchable item + fluid list (`@mod`, `#tooltip`), sorting, fluid bucket filling/pouring, resizable window heights, JEI `R`/`U`/`+` recipe transfer, and **Ctrl + "+"** precrafting.
 
 ![Mine Hoist Storage Access and Cryo-Forge Crafting Terminal](https://media.forgecdn.net/attachments/description/1735911/description_c810f3a5-5801-4b45-afd8-78a169aa5e00.gif)
 
-- **Portable Chronometer:** wireless crafting terminal in three range tiers (up to cross-dimension), **Ctrl+E** hotkey, Curios slot support, and a tiny animated Wither on its CRT screen. Recharged automatically through the **Eternal Frost Resonator**.
+- **Portable Chronometer:** wireless crafting terminal in three range tiers (up to cross-dimension), **Ctrl+E** hotkey, Curios slot support, and a tiny animated Wither in its frosted arcane viewport. Recharged automatically through the **Eternal Frost Resonator**.
 
 ![Portable Chronometer and Eternal Frost Resonator](https://media.forgecdn.net/attachments/description/1735911/description_7d81a982-2851-4fb7-a96c-94f243ed9439.gif)
 
@@ -111,19 +111,19 @@ Everything is steampunk-and-frost: polished copper, CRT screens, vacuum tubes, v
 
 ### Autocrafting
 
-- **Punch Card Catalog:** a 3×2×2 archival filing cabinet housing punch-card patterns with sliding drawers and a live CRT search screen.
+- **Punch Card Catalog:** a 3×2×2 archival filing cabinet housing punch-card patterns with sliding drawers and a frosted cryo-sphere porthole looking into the sorting archive.
 
 ![Punch Card Catalog](https://media.forgecdn.net/attachments/description/1735911/description_4e0d6e72-6bec-4be8-a239-f69bec420da4.gif)
 
-- **Cryo-Calculator:** plans arbitrarily large dependency trees cleanly (including cyclic patterns and catalysts), with idle calculators lending steps to busy jobs. **Cooling Co-Processors** beside calculators pump like flywheels for parallel speedup.
+- **Cryo-Arithmometer:** plans arbitrarily large dependency trees cleanly (including cyclic patterns and catalysts), with idle arithmometers lending steps to busy jobs. **Cryo-Accelerators** beside arithmometers pump like flywheels for parallel speedup.
 
 ![Cryo-Calculator and Cooling Co-Processors](https://media.forgecdn.net/attachments/description/1735911/description_b69d1e5c-9429-404c-9bfe-af3b5a29ac9e.gif)
 
-- **Cryo-Mainframe:** multi-tier server rack multiblock framed by iron Atlants for high-throughput parallel autocrafting.
+- **Cryo-Counting Hall:** multi-tier brass counting-hall multiblock framed by iron Atlants for high-throughput parallel autocrafting.
 
 ![Cryo-Mainframe](https://media.forgecdn.net/attachments/description/1735911/description_a6ab0cbc-f36b-40bd-9dc5-baf019222f1b.gif)
 
-- **Pattern Encoder, Pattern Provider & Recipe Monitor:** encodes crafting and processing recipes (with fluids in mB and fuzzy tag matching), feeds machines, retrieves results through return slots, and monitors active jobs with optional typewriter bells on completion and warning ticks for blocked jobs.
+- **Copper Card Perforator, Stamping Gateway & Crafting Roster:** encodes crafting and processing recipes (with fluids in mB and fuzzy tag matching), feeds machines, retrieves results through return slots, and monitors active jobs with optional typewriter bells on completion and warning ticks for blocked jobs.
 
 ![Pattern Bench and Pattern Encoder](https://media.forgecdn.net/attachments/description/1735911/description_a7ee746e-0a43-467e-b6cc-0f5d86fdc011.gif)
 

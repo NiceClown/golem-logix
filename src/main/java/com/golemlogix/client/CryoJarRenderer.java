@@ -38,7 +38,6 @@ import static com.golemlogix.client.MachineParts.FRAME;
 import static com.golemlogix.client.MachineParts.GAUGE;
 import static com.golemlogix.client.MachineParts.GLASS;
 import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.RUNES;
 import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
@@ -161,7 +160,7 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
         baked.body().draw(buffers, solid, p, light, 0);
 
         int rune = MachineParts.cyanRuneColor(time, charged);
-        fitWall(vc, p, 1.6f, 1.8f, 14.4f, 4.4f, 0.94f, RUNES, rune, charged ? LightCoordsUtil.FULL_BRIGHT : light);
+        MachineParts.plinthSightTube(vc, p, 1.5f, 1.65f, 14.5f, 3.70f, 1.0f, rune, charged, time, 0f, light, showCrew);
         if (!pipeAbove) {
             box(vc, p, 6.8f, 29.4f, 6.8f, 9.2f, 31.4f, 9.2f, BRASS, WHITE, light);
             box(vc, p, 6.6f, 31.4f, 6.6f, 9.4f, 32.4f, 9.4f, ICE, WHITE, light);

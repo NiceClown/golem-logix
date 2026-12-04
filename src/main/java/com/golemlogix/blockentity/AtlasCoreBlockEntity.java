@@ -36,6 +36,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -469,8 +470,8 @@ public class AtlasCoreBlockEntity extends BlockEntity {
 
     private static GolemNetwork resolveNetwork(Level level, BlockPos pos, boolean force) {
         GolemNetwork net = force ? GolemNetwork.refresh(level, pos) : GolemNetwork.get(level, pos);
-        // casings and Atlants are not GolemNodes, so recheck structure validity here
-        if (!force && net.isPrimaryCore(pos) && AtlasStructure.check(level, pos).valid() != net.structureValid()) {
+        // casings, expanders, and Atlants are not GolemNodes, so recheck structure & expander counts here
+        if (!force && net.isPrimaryCore(pos) && !Objects.equals(AtlasStructure.check(level, pos), net.structure())) {
             GolemNetwork.nodesChanged(level, pos);
             net = GolemNetwork.refresh(level, pos);
         }

@@ -36,7 +36,6 @@ import static com.golemlogix.client.MachineParts.FRAME;
 import static com.golemlogix.client.MachineParts.GAUGE;
 import static com.golemlogix.client.MachineParts.GLASS;
 import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.RUNES;
 import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
@@ -143,7 +142,8 @@ public class DistillationTowerRenderer extends LegacyBer<DistillationTowerBlockE
 
         float runeGlow = 0.45f + 0.55f * work * (0.75f + 0.25f * Mth.sin(time * 0.12f));
         int rune = 0xFF000000 | ((int) (0xF0 * runeGlow) << 16) | ((int) (0x30 * runeGlow) << 8) | (int) (0x28 * runeGlow);
-        fitWall(vc, p, 1.2f, 2.4f, 14.8f, 5.6f, 0.54f, RUNES, rune, LightCoordsUtil.FULL_BRIGHT);
+        MachineParts.plinthSightTube(vc, p, 1.4f, 2.4f, 14.6f, 5.4f, 0.6f, rune, work > 0.05f,
+                phase * 3.5f + time * 0.45f, 0f, light, showCrew);
 
         if (!piped) {
             // open outlet spout when no adjacent jar is piped
