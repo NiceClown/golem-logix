@@ -72,7 +72,7 @@ import java.util.UUID;
 public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlaneBlock.Waking, Clearable {
     public static final int FILTER_SLOTS = 9;
     private static final int MAX_IDLE_TICKS = 20, MAX_IDLE_STEPS = 5;
-    private static final int CRAFT_REQUEST_COOLDOWN = 40, REFILL_EVERY = 10;
+    private static final int CRAFT_REQUEST_COOLDOWN = 40, REFILL_EVERY = 10, REFILL_MAX_BACKOFF = 80;
     private static final GameProfile PROFILE = new GameProfile(UUID.fromString("6f8e2c1a-3b7d-4c55-9a1e-50b1ce6a7d11"), "[Golem Logix]");
     /** Click modes: break, use, attack. */
     public static final int LEFT = 0, RIGHT = 1, ATTACK = 2;
@@ -130,7 +130,7 @@ public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlan
         }
     }
 
-    private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.ANNIHILATION_BUS, this);
+    private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.ANNIHILATION_BUS, this, this::onUpgradesChanged);
     private final RedstoneControl redstone = new RedstoneControl();
 
     private int mode = LEFT;
@@ -149,9 +149,33 @@ public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlan
     private long sleepUntil;
     private long nextBreakTry;
     private long fullStorageEpoch;
+    private long nextRefillTick;
+    private int refillInterval = REFILL_EVERY;
+    private long lastRefillEpoch = Long.MIN_VALUE;
+    private long lastRefillDiskEpoch = Long.MIN_VALUE;
+    private boolean strayCheckPending = true;
 
     public AnnihilationBusBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ANNIHILATION_BUS.get(), pos, state);
+    }
+
+    private void onUpgradesChanged() {
+        strayCheckPending = true;
+        resetRefillBackoff();
+    }
+
+    private void resetRefillBackoff() {
+        refillInterval = REFILL_EVERY;
+        nextRefillTick = 0;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide()) {
+            upgrades.dropStrays(level, worldPosition);
+            strayCheckPending = false;
+        }
     }
 
     public OwnedContainer getFilters() {
@@ -194,6 +218,7 @@ public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlan
     public void setChanged() {
         super.setChanged();
         wake();
+        resetRefillBackoff();
     }
 
     /** Window data: 0 redstone mode, 1 click mode (LEFT, RIGHT, ATTACK), 2 sneak, 3 deny list, 4 grown only. */
@@ -267,7 +292,10 @@ public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlan
     }
 
     private void tick(ServerLevel level, BlockPos pos, BlockState state) {
-        upgrades.dropStrays(level, pos);
+        if (strayCheckPending) {
+            upgrades.dropStrays(level, pos);
+            strayCheckPending = false;
+        }
         boolean hasRedstone = upgrades.has(UpgradeType.REDSTONE);
         boolean powered = BlockEntities.pollRedstone(level, pos, hasRedstone, redstone);
         long now = level.getGameTime();
@@ -277,15 +305,39 @@ public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlan
         }
         Direction facing = state.getValue(DirectionalBlock.FACING);
         BlockPos target = pos.relative(facing);
-        boolean refillDue = refilling() && Math.floorMod(now + pos.asLong(), REFILL_EVERY) == 0;
+        boolean refillDue = false;
+        if (refilling()) {
+            if (now >= nextRefillTick) {
+                refillDue = true;
+            } else if (GolemNetwork.storageEpoch() != lastRefillEpoch
+                    || CopperDriveBayBlockEntity.diskChangeEpoch() != lastRefillDiskEpoch) {
+                GolemNetwork peek = GolemNetwork.get(level, pos);
+                if (peek.itemInsertEpoch(refill.getItem()) > lastRefillEpoch
+                        || (peek.core() != null && peek.core().diskEpoch() != lastRefillDiskEpoch)) {
+                    refillDue = true;
+                } else {
+                    lastRefillEpoch = GolemNetwork.storageEpoch();
+                    lastRefillDiskEpoch = CopperDriveBayBlockEntity.diskChangeEpoch();
+                }
+            }
+        }
         if (!refillDue && now < sleepUntil) {
             stopMining();
             return;
         }
         GolemNetwork net = GolemNetwork.get(level, pos);
-        if (refillDue && net.isOnline() && net.isDeviceActive(pos) && refill(level, net)) {
-            sleepUntil = 0;
-            idleSteps = 0;
+        if (refillDue && net.isOnline() && net.isDeviceActive(pos)) {
+            if (refill(level, net)) {
+                sleepUntil = 0;
+                idleSteps = 0;
+                refillInterval = REFILL_EVERY;
+                nextRefillTick = now + REFILL_EVERY;
+            } else {
+                nextRefillTick = now + refillInterval;
+                refillInterval = Math.min(REFILL_MAX_BACKOFF, refillInterval * 2);
+                lastRefillEpoch = net.networkEpoch();
+                lastRefillDiskEpoch = net.core() != null ? net.core().diskEpoch() : 0L;
+            }
         }
         boolean ready = now >= sleepUntil && level.isLoaded(target) && net.isOnline() && net.isDeviceActive(pos)
                 && redstone.allows(hasRedstone, powered, false);
@@ -386,9 +438,9 @@ public class AnnihilationBusBlockEntity extends BlockEntity implements GolemPlan
                 return false;
             }
             ItemKey best = null;
-            for (ItemKey k : net.listItemsShared().keySet()) {
+            for (ItemKey k : net.itemVariants(refill.getItem())) {
                 ItemStack s = k.stack();
-                if (s.is(refill.getItem()) && (best == null || s.getDamageValue() < best.stack().getDamageValue())) {
+                if (best == null || s.getDamageValue() < best.stack().getDamageValue()) {
                     best = k;
                     if (s.getDamageValue() == 0) {
                         break;

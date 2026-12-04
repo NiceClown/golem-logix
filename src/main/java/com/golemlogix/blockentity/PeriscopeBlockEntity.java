@@ -32,6 +32,12 @@ import org.jetbrains.annotations.Nullable;
 public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     public static final int FILTER_SLOTS = 9;
     public static final int BOTH = 0, INSERT_ONLY = 1, EXTRACT_ONLY = 2;
+    /** Monotonic server counter bumped on periscope removal, priority, upgrade, or redstone-gating changes. */
+    private static long extMutationEpoch;
+
+    public static long extMutationEpoch() {
+        return extMutationEpoch;
+    }
 
     private int priority = 0;
     private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.PERISCOPE, this, this::invalidateNetwork);
@@ -41,6 +47,17 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     private boolean denyList;
     /** Last observed server-side {@link #storageEnabled()} state (-1 = unknown, 0 = disabled, 1 = enabled). */
     private int lastStorageEnabled = -1;
+    /** Per-periscope mutation counter so unrelated periscopes in other networks never invalidate this network's DiskIndex. */
+    private long localMutationEpoch = 0;
+
+    public long localMutationEpoch() {
+        return localMutationEpoch;
+    }
+
+    private void noteExtMutation() {
+        localMutationEpoch++;
+        extMutationEpoch++;
+    }
     @Nullable
     private TargetCaps caps;
 
@@ -61,7 +78,24 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     private void invalidateNetwork() {
         if (level != null && !level.isClientSide()) {
             storageEnabled();
-            GolemNetwork.clearCache();
+            noteExtMutation();
+            GolemNetwork.invalidateAt(level, worldPosition);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level == null || !level.isClientSide()) {
+            noteExtMutation();
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        if (level == null || !level.isClientSide()) {
+            noteExtMutation();
         }
     }
 
@@ -219,5 +253,9 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
         access = Math.floorMod(tag.getInt("Access"), 3);
         denyList = tag.getBoolean("DenyList");
         redstone.load(tag);
+        lastStorageEnabled = -1;
+        if (level == null || !level.isClientSide()) {
+            noteExtMutation();
+        }
     }
 }

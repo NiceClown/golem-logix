@@ -17,19 +17,18 @@ import java.util.function.BooleanSupplier;
  * The item and fluid handlers of the block a bus or a periscope faces, looked up once and kept until NeoForge reports that they
  * changed (BlockCapabilityCache): buses and periscopes used to ask the world for them on every operation. Server only.
  * <p>
- * "Any side" (periscopes) falls back to the unsided handler and then to every side in turn, as the plain lookups did; those
- * extra caches are made only when the first ones find nothing.
+ * "Any side" (periscopes) probes lazily before registering extra fallback listeners so item-only chests do not register
+ * 6 unused fluid capability listeners, and caches Occultism storage-proxy detection until invalidation.
  */
 public final class TargetCaps {
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final int ANY_PROBE_BACKOFF_TICKS = 40;
     private final ServerLevel level;
     private final BlockPos pos;
     @Nullable
     private final Direction side;
     private final BooleanSupplier valid;
     private final Runnable onChange;
-    /** False once replaced by a newer TargetCaps for another target/side, so NeoForge drops the old listeners. */
-    private boolean alive = true;
     private final BlockCapabilityCache<IItemHandler, @Nullable Direction> items;
     private final BlockCapabilityCache<IFluidHandler, @Nullable Direction> fluids;
     @Nullable
@@ -37,14 +36,25 @@ public final class TargetCaps {
     @Nullable
     private BlockCapabilityCache<IFluidHandler, @Nullable Direction>[] fluidsAny;
 
-    private TargetCaps(ServerLevel level, BlockPos pos, @Nullable Direction side, BooleanSupplier valid, Runnable onChange) {
+    /** Set true when replaced by {@link #of} so rotated buses/periscopes drop old NeoForge listeners cleanly. */
+    private boolean detached;
+    /** Cached Occultism storage proxy status: -1 = unknown, 0 = false, 1 = true (cleared on capability invalidation). */
+    private byte storageProxyState = -1;
+    /** Backoff ticks before re-probing empty fallback sides for fluid/item capabilities on non-tank/non-chest blocks. */
+    private long nextItemAnyProbe = Long.MIN_VALUE;
+    private long nextFluidAnyProbe = Long.MIN_VALUE;
+
+    private TargetCaps(ServerLevel level, BlockPos pos, @Nullable Direction side, BooleanSupplier ownerValid, Runnable ownerOnChange) {
         this.level = level;
         this.pos = pos.immutable();
         this.side = side;
-        this.valid = () -> alive && valid.getAsBoolean();
+        this.valid = () -> !this.detached && ownerValid.getAsBoolean();
         this.onChange = () -> {
-            if (alive) {
-                onChange.run();
+            this.storageProxyState = -1;
+            this.nextItemAnyProbe = Long.MIN_VALUE;
+            this.nextFluidAnyProbe = Long.MIN_VALUE;
+            if (!this.detached) {
+                ownerOnChange.run();
             }
         };
         this.items = BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, this.pos, side, this.valid, this.onChange);
@@ -59,13 +69,22 @@ public final class TargetCaps {
      */
     public static TargetCaps of(@Nullable TargetCaps old, ServerLevel level, BlockPos pos, @Nullable Direction side,
                                 BooleanSupplier valid, Runnable onChange) {
-        if (old != null && old.level == level && old.pos.equals(pos) && old.side == side) {
+        if (old != null && !old.detached && old.level == level && old.pos.equals(pos) && old.side == side) {
             return old;
         }
         if (old != null) {
-            old.alive = false;
+            old.detached = true;
         }
         return new TargetCaps(level, pos, side, valid, onChange);
+    }
+
+    private boolean isStorageProxy() {
+        byte state = storageProxyState;
+        if (state < 0) {
+            state = (byte) (OccultismCompat.isStorageProxy(level, pos) ? 1 : 0);
+            storageProxyState = state;
+        }
+        return state != 0;
     }
 
     @Nullable
@@ -73,7 +92,7 @@ public final class TargetCaps {
         if (!level.isLoaded(pos)) {
             return null;
         }
-        if (OccultismCompat.isStorageProxy(level, pos)) {
+        if (isStorageProxy()) {
             return level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
         }
         return items.getCapability();
@@ -90,17 +109,27 @@ public final class TargetCaps {
         if (!level.isLoaded(pos)) {
             return null;
         }
-        if (OccultismCompat.isStorageProxy(level, pos)) {
+        if (isStorageProxy()) {
             return liveAnySide(Capabilities.ItemHandler.BLOCK);
         }
         IItemHandler h = items.getCapability();
         if (h != null) {
             return h;
         }
-        if (itemsAny == null) {
-            itemsAny = anyCaches(Capabilities.ItemHandler.BLOCK);
+        if (itemsAny != null) {
+            return first(itemsAny);
         }
-        return first(itemsAny);
+        long now = level.getGameTime();
+        if (now < nextItemAnyProbe) {
+            return null;
+        }
+        IItemHandler found = liveAnySide(Capabilities.ItemHandler.BLOCK);
+        if (found != null) {
+            itemsAny = anyCaches(Capabilities.ItemHandler.BLOCK);
+            return first(itemsAny);
+        }
+        nextItemAnyProbe = now + ANY_PROBE_BACKOFF_TICKS;
+        return null;
     }
 
     @Nullable
@@ -137,10 +166,20 @@ public final class TargetCaps {
         if (h != null) {
             return h;
         }
-        if (fluidsAny == null) {
-            fluidsAny = anyCaches(Capabilities.FluidHandler.BLOCK);
+        if (fluidsAny != null) {
+            return first(fluidsAny);
         }
-        return first(fluidsAny);
+        long now = level.getGameTime();
+        if (now < nextFluidAnyProbe) {
+            return null;
+        }
+        IFluidHandler found = liveAnySide(Capabilities.FluidHandler.BLOCK);
+        if (found != null) {
+            fluidsAny = anyCaches(Capabilities.FluidHandler.BLOCK);
+            return first(fluidsAny);
+        }
+        nextFluidAnyProbe = now + ANY_PROBE_BACKOFF_TICKS;
+        return null;
     }
 
     /** Caches for the unsided handler and each remaining side (skipping the primary side already checked). */

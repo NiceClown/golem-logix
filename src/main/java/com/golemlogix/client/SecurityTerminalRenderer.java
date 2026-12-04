@@ -3,6 +3,7 @@ package com.golemlogix.client;
 import com.golemlogix.blockentity.SecurityTerminalBlockEntity;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -61,7 +62,9 @@ public class SecurityTerminalRenderer implements BlockEntityRenderer<SecurityTer
     private static final float FLAG_HINGE_X = 4.85f, FLAG_HINGE_Z = 0.92f;
     private static final float RED_FLAG_Y = 4.35f, GREEN_FLAG_Y = 2.75f;
 
-    private record Meshes(TextureAtlasSprite atlasMark,
+    private static final double CREW_SIGHT_SQ = 28.0 * 28.0;
+
+    private record Meshes(int atlasEpoch,
                           Baked watchmanHelm,
                           Baked watchmanMonocle,
                           Baked brassKey,
@@ -86,10 +89,10 @@ public class SecurityTerminalRenderer implements BlockEntityRenderer<SecurityTer
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
-                    mark,
+                    epoch,
                     Baked.bake(SecurityTerminalRenderer::bakeWatchmanHelm),
                     Baked.bake(SecurityTerminalRenderer::bakeWatchmanMonocle),
                     Baked.bake(SecurityTerminalRenderer::bakeBrassKey),
@@ -220,24 +223,22 @@ public class SecurityTerminalRenderer implements BlockEntityRenderer<SecurityTer
         boolean secured = be.clientSecured();
         boolean hasCard = be.clientCardCount() > 0;
 
-        // Compute target watchman head yaw: track nearest player in front of booth, else scan gently
-        float targetYaw = Mth.sin(time * 0.045f) * 0.34f;
-        double wx = pos.getX() + 0.5, wy = pos.getY() + 0.55, wz = pos.getZ() + 0.5;
-        Player nearest = level.getNearestPlayer(wx, wy, wz, PLAYER_TRACK_RANGE, false);
-        if (nearest != null) {
-            double dx = nearest.getX() - wx;
-            double dz = nearest.getZ() - wz;
-            if (dx * dx + dz * dz > 0.04) {
-                float worldDeg = (float) Math.toDegrees(Math.atan2(-dx, dz));
-                float relDeg = Mth.wrapDegrees(worldDeg - facing.toYRot());
-                if (Math.abs(relDeg) < 105f) {
-                    targetYaw = Mth.clamp(relDeg * Mth.DEG_TO_RAD, -MAX_HEAD_YAW_RAD, MAX_HEAD_YAW_RAD);
+        // Step smooth client animation & player tracking strictly once per game tick (20 Hz), not per render frame
+        if (be.clientAnimTick != now) {
+            float targetYaw = Mth.sin((now % 72000L) * 0.045f) * 0.34f;
+            double wx = pos.getX() + 0.5, wy = pos.getY() + 0.55, wz = pos.getZ() + 0.5;
+            Player nearest = level.getNearestPlayer(wx, wy, wz, PLAYER_TRACK_RANGE, false);
+            if (nearest != null) {
+                double dx = nearest.getX() - wx;
+                double dz = nearest.getZ() - wz;
+                if (dx * dx + dz * dz > 0.04) {
+                    float worldDeg = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                    float relDeg = Mth.wrapDegrees(worldDeg - facing.toYRot());
+                    if (Math.abs(relDeg) < 105f) {
+                        targetYaw = Mth.clamp(relDeg * Mth.DEG_TO_RAD, -MAX_HEAD_YAW_RAD, MAX_HEAD_YAW_RAD);
+                    }
                 }
             }
-        }
-
-        // Step smooth client animation state once per game tick
-        if (be.clientAnimTick != now) {
             long delta = be.clientAnimTick == Long.MIN_VALUE ? 10L : Math.min(10L, Math.max(1L, now - be.clientAnimTick));
             if (be.clientAnimTick == Long.MIN_VALUE) {
                 be.clientHeadYaw = targetYaw;
@@ -258,26 +259,29 @@ public class SecurityTerminalRenderer implements BlockEntityRenderer<SecurityTer
         float flagMix = PixelMesh.smoothstep(Mth.clamp(be.clientFlagMix, 0f, 1f));
 
         Meshes m = meshes();
-        RenderType cutout = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType cutout = Sprites.blocksCutoutNoCull();
+        boolean showWatchman = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < CREW_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
 
         // 1. Upper arched booth: miniature copper golem watchman + wrought-iron helm + cyan monocle + brass key
-        float idleBreath = Mth.sin(time * 0.08f) * 0.03f;
-        float rightArmX = -1.10f + (secured ? Mth.sin(time * 0.09f) * 0.05f : 0.08f);
-        CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(
-                rightArmX, 0.08f,
-                -0.55f, -0.10f,
-                be.clientHeadYaw,
-                p -> m.brassKey().draw(buffers, cutout, p.last(), frontLight, 0),
-                null
-        );
-        CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(time * 0.08f, false, false, 0.06f + idleBreath);
-        CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.25f, anim, 0, null, arms, headPose -> {
-            m.watchmanHelm().draw(buffers, cutout, headPose.last(), frontLight, 0);
-            m.watchmanMonocle().draw(buffers, cutout, headPose.last(), frontLight, 0);
-        });
+        if (showWatchman) {
+            float idleBreath = Mth.sin(time * 0.08f) * 0.03f;
+            float rightArmX = -1.10f + (secured ? Mth.sin(time * 0.09f) * 0.05f : 0.08f);
+            CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(
+                    rightArmX, 0.08f,
+                    -0.55f, -0.10f,
+                    be.clientHeadYaw,
+                    p -> m.brassKey().draw(buffers, cutout, p.last(), frontLight, 0),
+                    null
+            );
+            CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(time * 0.08f, false, false, 0.06f + idleBreath);
+            CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.25f, anim, 0, null, arms, headPose -> {
+                m.watchmanHelm().draw(buffers, cutout, headPose.last(), frontLight, 0);
+                m.watchmanMonocle().draw(buffers, cutout, headPose.last(), frontLight, 0);
+            });
+        }
 
         // 2. Lower-left rotating brass vault dial
         pose.pushPose();
