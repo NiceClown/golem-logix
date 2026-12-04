@@ -1,6 +1,7 @@
 package com.golemlogix.system;
 
 import com.golemlogix.GolemLogixMod;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
@@ -18,7 +19,9 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 
+import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,6 +41,8 @@ public class DiskStore extends SavedData {
     public static final String NAME = GolemLogixMod.MOD_ID + "_disks";
 
     public static final class Disk {
+        static final int FLUID_INDEX_THRESHOLD = 16;
+
         public final LinkedHashMap<ItemKey, Integer> items = new LinkedHashMap<>();
         public final List<FluidStack> fluids = new ArrayList<>();
         public long storedItems;
@@ -45,9 +50,66 @@ public class DiskStore extends SavedData {
         /** Distinct equipment pieces on this disk: lets small disks check for equipment in O(1). */
         public int gearItems;
         public long itemEpoch;
+        public long fluidEpoch;
+
+        /** Optional O(1) fluid lookup index built lazily when a disk exceeds 16 fluid types (keeps {@link #fluids} order intact). */
+        @Nullable
+        transient Object2IntOpenHashMap<FluidResource> fluidIndex;
+        transient long fluidIndexEpoch = Long.MIN_VALUE;
+
+        /** Clean-disk serialized NBT cache for {@link DiskStore#save}; produces byte-for-byte identical tags. */
+        @Nullable
+        transient CompoundTag cachedTag;
+        transient long cachedItemEpoch = Long.MIN_VALUE;
+        transient long cachedFluidEpoch = Long.MIN_VALUE;
+        @Nullable
+        transient HolderLookup.Provider cachedProvider;
 
         public boolean isEmpty() {
             return items.isEmpty() && fluids.isEmpty();
+        }
+
+        int findFluidIndex(FluidStack fluid) {
+            int size = fluids.size();
+            if (size <= FLUID_INDEX_THRESHOLD) {
+                for (int i = 0; i < size; i++) {
+                    if (FluidStack.isSameFluidSameComponents(fluids.get(i), fluid)) {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+            Object2IntOpenHashMap<FluidResource> map = ensureFluidIndex();
+            return map.getInt(FluidResource.of(fluid));
+        }
+
+        Object2IntOpenHashMap<FluidResource> ensureFluidIndex() {
+            if (fluidIndex == null || fluidIndexEpoch != fluidEpoch) {
+                Object2IntOpenHashMap<FluidResource> map = new Object2IntOpenHashMap<>(Math.max(32, fluids.size() * 2));
+                map.defaultReturnValue(-1);
+                for (int i = 0, n = fluids.size(); i < n; i++) {
+                    FluidStack f = fluids.get(i);
+                    if (!f.isEmpty()) {
+                        map.putIfAbsent(FluidResource.of(f), i);
+                    }
+                }
+                fluidIndex = map;
+                fluidIndexEpoch = fluidEpoch;
+            }
+            return fluidIndex;
+        }
+
+        void invalidateFluidIndex() {
+            fluidIndex = null;
+            fluidIndexEpoch = Long.MIN_VALUE;
+        }
+
+        boolean hasCachedTag() {
+            return cachedTag != null;
+        }
+
+        boolean hasFluidIndex() {
+            return fluidIndex != null;
         }
 
         static void recountAll(Iterable<Disk> disks) {
@@ -74,6 +136,12 @@ public class DiskStore extends SavedData {
 
     private final Map<UUID, Disk> disks = new HashMap<>();
     private static volatile ServerCache serverCache;
+    /** Diagnostic counter: how many dirty disks ran codec encoding on the most recent {@link #save} call. */
+    private int lastSaveEncodedDisks;
+
+    public int lastSaveEncodedDisks() {
+        return lastSaveEncodedDisks;
+    }
 
     /** Saved as one compound (the format of 1.21.1, now in data/golem_logix/disks.dat) through the server's registries. */
     private static final SavedDataType<DiskStore> TYPE = new SavedDataType<>(
@@ -185,13 +253,26 @@ public class DiskStore extends SavedData {
     }
 
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
-        RegistryOps<Tag> ops = provider.createSerializationContext(NbtOps.INSTANCE);
+        RegistryOps<Tag> ops = null;
         ListTag list = new ListTag();
+        int encodedCount = 0;
         for (Map.Entry<UUID, Disk> e : disks.entrySet()) {
             Disk disk = e.getValue();
             if (disk.isEmpty()) {
+                disk.cachedTag = null;
                 continue;
             }
+            if (disk.cachedTag != null
+                    && disk.cachedProvider == provider
+                    && disk.cachedItemEpoch == disk.itemEpoch
+                    && disk.cachedFluidEpoch == disk.fluidEpoch) {
+                list.add(disk.cachedTag.copy());
+                continue;
+            }
+            if (ops == null) {
+                ops = provider.createSerializationContext(NbtOps.INSTANCE);
+            }
+            encodedCount++;
             CompoundTag t = new CompoundTag();
             t.store("Id", UUIDUtil.CODEC, e.getKey());
             ListTag items = new ListTag();
@@ -224,8 +305,13 @@ public class DiskStore extends SavedData {
                 }
             }
             t.put("Fluids", fluids);
+            disk.cachedTag = t.copy();
+            disk.cachedItemEpoch = disk.itemEpoch;
+            disk.cachedFluidEpoch = disk.fluidEpoch;
+            disk.cachedProvider = provider;
             list.add(t);
         }
+        lastSaveEncodedDisks = encodedCount;
         tag.put("Disks", list);
         return tag;
     }

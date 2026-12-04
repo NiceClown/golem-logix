@@ -70,8 +70,20 @@ public class ChannelCounterRenderer extends LegacyBer<ChannelCounterBlockEntity>
     private static final Vector3f GOLEM_FWD = new Vector3f(-0.34f, 0f, -0.94f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
     private static final Vector3f SCRATCH_POS = new Vector3f();
+    private static final int[] SCRATCH_DIGITS = new int[4];
+    private static final double GOLEM_SIGHT_SQ = 28.0 * 28.0;
+    private static RenderType cardDigitsType;
 
-    private record Meshes(TextureAtlasSprite atlasMark,
+    private static RenderType cardDigitsType() {
+        RenderType rt = cardDigitsType;
+        if (rt == null) {
+            rt = RenderTypes.entityCutout(COUNTER_DIGITS);
+            cardDigitsType = rt;
+        }
+        return rt;
+    }
+
+    private record Meshes(int atlasEpoch,
                           BerBuffers.Baked cardBack,
                           BerBuffers.Baked heldCard,
                           BerBuffers.Baked rearCard) {
@@ -79,14 +91,18 @@ public class ChannelCounterRenderer extends LegacyBer<ChannelCounterBlockEntity>
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     public ChannelCounterRenderer(BlockEntityRendererProvider.Context context) {
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = Sprites.block(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
-                    mark,
+                    epoch,
                     BerBuffers.bake((vc, p) -> bakeCardFrame(vc, p, CARD_W, CARD_H, CARD_D, 0.28f)),
                     BerBuffers.bake((vc, p) -> bakeCardFrame(vc, p, HELD_W, HELD_H, HELD_D, 0.22f)),
                     BerBuffers.bake((vc, p) -> bakeCardFrame(vc, p, REAR_W, REAR_H, REAR_D, 0f))
@@ -159,30 +175,40 @@ public class ChannelCounterRenderer extends LegacyBer<ChannelCounterBlockEntity>
         int boothLight = LightCoordsUtil.pack(Math.max(LightCoordsUtil.block(frontLight), 9), LightCoordsUtil.sky(frontLight));
 
         Meshes m = meshes();
-        RenderType blockCutout = RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS);
-        RenderType cardCutout = RenderTypes.entityCutout(COUNTER_DIGITS);
+        RenderType blockCutout = Sprites.blocksCutout();
+        RenderType cardCutout = cardDigitsType();
         TextureAtlasSprite whiteSprite = sprite(WHITE);
+        boolean frontVisible = MachineParts.isFaceVisible(pose, 0.5f, 0.5f, 0.5f, facing, -0.35);
+        boolean rearVisible = mount != ChannelCounterBlock.Mount.SIDE_BLOCK
+                && MachineParts.isFaceVisible(pose, 0.5f, 0.5f, 0.5f, facing.getOpposite(), -0.35);
+        boolean showGolem = frontVisible && MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < GOLEM_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
         float dy = mount.dy, dz = mount.dz;
 
-        int[] digits = online
-                ? new int[]{(displayedVal / 1000) % 10, (displayedVal / 100) % 10, (displayedVal / 10) % 10, displayedVal % 10}
-                : null;
+        int[] digits = null;
+        if (online) {
+            SCRATCH_DIGITS[0] = (displayedVal / 1000) % 10;
+            SCRATCH_DIGITS[1] = (displayedVal / 100) % 10;
+            SCRATCH_DIGITS[2] = (displayedVal / 10) % 10;
+            SCRATCH_DIGITS[3] = displayedVal % 10;
+            digits = SCRATCH_DIGITS;
+        }
         int accent = online ? accentColor(capMode, be.used(), be.capacity()) : IDLE_BRASS;
 
-        if (digits != null) {
+        if (digits != null && frontVisible) {
             renderHangingCards(pose, buffers, blockCutout, cardCutout, m.cardBack(), whiteSprite,
                     digits, accent, dy, dz, time, swapping, swapProg, boothLight);
         }
-        if (mount != ChannelCounterBlock.Mount.SIDE_BLOCK) {
+        if (rearVisible) {
             renderRearTally(pose, buffers, blockCutout, cardCutout, m.rearCard(), whiteSprite,
                     digits, accent, dy, dz, frontLight);
         }
-
-        renderGolem(pose, buffers, blockCutout, cardCutout, m.heldCard(), whiteSprite,
-                digits != null ? digits[SWAP_SLOT] : 0, accent, dy, dz, time, online, swapping, swapProg, boothLight);
+        if (showGolem) {
+            renderGolem(pose, buffers, blockCutout, cardCutout, m.heldCard(), whiteSprite,
+                    digits != null ? digits[SWAP_SLOT] : 0, accent, dy, dz, time, online, swapping, swapProg, boothLight);
+        }
 
         pose.popPose();
     }

@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -70,16 +72,20 @@ public class DistillationTowerRenderer extends LegacyBer<DistillationTowerBlockE
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked lower, BerBuffers.Baked head,
+    private record Meshes(int atlasEpoch, BerBuffers.Baked lower, BerBuffers.Baked head,
                           BerBuffers.Baked coilRing, BerBuffers.Baked bracket, BerBuffers.Baked wheel) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     BerBuffers.bake(DistillationTowerRenderer::bakeLower),
                     BerBuffers.bake(DistillationTowerRenderer::bakeHead),
                     BerBuffers.bake(DistillationTowerRenderer::bakeCoilRing),
@@ -93,6 +99,16 @@ public class DistillationTowerRenderer extends LegacyBer<DistillationTowerBlockE
     }
 
     public DistillationTowerRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(DistillationTowerBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(DistillationTowerBlock.FACING) || !state.hasProperty(DistillationTowerBlock.SECTION)
+                || state.getValue(DistillationTowerBlock.SECTION) != 0) {
+            return false;
+        }
+        return super.shouldRender(be, cameraPos);
     }
 
     @Override

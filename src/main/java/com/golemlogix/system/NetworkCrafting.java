@@ -9,7 +9,10 @@ import com.golemlogix.crafting.CraftingPlanner;
 import com.golemlogix.data.PatternData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.Containers;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -17,10 +20,14 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Pattern indexing, crafting CPU selection, job reservation/rollback, and machine-output absorption for {@link GolemNetwork}.
@@ -35,13 +42,17 @@ final class NetworkCrafting {
         if (net.patternIndex == null || net.patternIndexEpoch != epoch) {
             net.patternIndexEpoch = epoch;
             net.patternIndex = new LinkedHashMap<>();
+            Map<Item, List<ItemKey>> byItem = new HashMap<>();
             for (PatternProviderBlockEntity provider : net.providers) {
                 if (provider.isRemoved()) {
                     continue;
                 }
                 for (PatternData pattern : provider.getPatterns()) {
                     for (ItemKey out : pattern.outputTotals().keySet()) {
-                        net.patternIndex.putIfAbsent(out, new GolemNetwork.PatternRef(pattern, provider));
+                        if (net.patternIndex.putIfAbsent(out, new GolemNetwork.PatternRef(pattern, provider)) == null
+                                && !Ingredients.isFluid(out)) {
+                            byItem.computeIfAbsent(out.stack().getItem(), it -> new ArrayList<>(1)).add(out);
+                        }
                     }
                 }
             }
@@ -51,12 +62,78 @@ final class NetworkCrafting {
                 }
                 for (PatternData pattern : catalog.patterns()) {
                     for (ItemKey out : pattern.outputTotals().keySet()) {
-                        net.patternIndex.putIfAbsent(out, new GolemNetwork.PatternRef(pattern, null));
+                        if (net.patternIndex.putIfAbsent(out, new GolemNetwork.PatternRef(pattern, null)) == null
+                                && !Ingredients.isFluid(out)) {
+                            byItem.computeIfAbsent(out.stack().getItem(), it -> new ArrayList<>(1)).add(out);
+                        }
                     }
                 }
             }
+            net.patternKeysByItem = byItem;
         }
         return net.patternIndex;
+    }
+
+    /** O(1) / O(|tag|) / O(|ingredient|) lookup for a craftable substitute matching {@code alt}. */
+    @Nullable
+    static ItemKey matchingPatternKey(GolemNetwork net, Predicate<ItemStack> alt, ItemKey encoded, Set<ItemKey> onPath) {
+        Map<ItemKey, GolemNetwork.PatternRef> index = patternIndex(net);
+        Map<Item, List<ItemKey>> byItem = net.patternKeysByItem;
+        if (byItem != null) {
+            if (alt instanceof Fuzzy.ItemMatcher m) {
+                return firstMatching(byItem.get(m.item()), encoded, onPath, null);
+            }
+            if (alt instanceof Fuzzy.TagMatcher m) {
+                var opt = BuiltInRegistries.ITEM.get(m.tag());
+                if (opt.isPresent()) {
+                    for (Holder<Item> h : opt.get()) {
+                        ItemKey found = firstMatching(byItem.get(h.value()), encoded, onPath, null);
+                        if (found != null) {
+                            return found;
+                        }
+                    }
+                }
+                return null;
+            }
+            if (alt instanceof Fuzzy.RecipeMatcher m) {
+                Set<Item> seen = null;
+                for (Holder<Item> h : m.ingredient().getValues()) {
+                    Item item = h.value();
+                    if (seen == null) {
+                        seen = new HashSet<>(8);
+                    }
+                    if (!seen.add(item)) {
+                        continue;
+                    }
+                    ItemKey found = firstMatching(byItem.get(item), encoded, onPath, alt);
+                    if (found != null) {
+                        return found;
+                    }
+                }
+                return null;
+            }
+        }
+        for (ItemKey k : index.keySet()) {
+            if (!k.equals(encoded) && !Ingredients.isFluid(k) && alt.test(k.stack()) && !onPath.contains(k)) {
+                return k;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static ItemKey firstMatching(@Nullable List<ItemKey> vars, ItemKey encoded, Set<ItemKey> onPath,
+                                         @Nullable Predicate<ItemStack> extraCheck) {
+        if (vars == null) {
+            return null;
+        }
+        for (int i = 0, n = vars.size(); i < n; i++) {
+            ItemKey k = vars.get(i);
+            if (!k.equals(encoded) && !onPath.contains(k) && (extraCheck == null || extraCheck.test(k.stack()))) {
+                return k;
+            }
+        }
+        return null;
     }
 
     /**
@@ -133,19 +210,16 @@ final class NetworkCrafting {
             if (freeCpu(net) == null) {
                 return new GolemNetwork.StartResult(GolemNetwork.StartType.NO_CPU, null);
             }
-            if (OrderBackoff.waiting(bus.dimension(), bus.pos(), targets.keySet(), now, net.networkEpoch())) {
+            if (OrderBackoff.waiting(bus.dimension(), bus.pos(), targets.keySet(), now, net)) {
                 return new GolemNetwork.StartResult(GolemNetwork.StartType.MISSING, null);
             }
         }
-        CraftingPlan plan = CraftingPlanner.plan(net, targets);
+        CraftingPlan plan = CraftingPlanner.plan(net, targets, bus != null);
         if (!plan.missing().isEmpty()) {
             if (bus != null) {
-                OrderBackoff.failed(bus.dimension(), bus.pos(), targets.keySet(), now, net.networkEpoch());
+                OrderBackoff.failed(bus.dimension(), bus.pos(), targets.keySet(), now, net, plan.missing().keySet());
             }
             return new GolemNetwork.StartResult(GolemNetwork.StartType.MISSING, plan);
-        }
-        if (bus != null) {
-            OrderBackoff.succeeded(bus.dimension(), bus.pos(), targets.keySet());
         }
         if (plan.steps().isEmpty()) {
             return new GolemNetwork.StartResult(GolemNetwork.StartType.NO_PATTERN, plan);
@@ -156,7 +230,13 @@ final class NetworkCrafting {
         }
         Map<ItemKey, Long> reserved = reserveAll(net, plan, cpu);
         if (reserved == null) {
+            if (bus != null) {
+                OrderBackoff.failed(bus.dimension(), bus.pos(), targets.keySet(), now, net, Set.of());
+            }
             return new GolemNetwork.StartResult(GolemNetwork.StartType.RESERVE_FAILED, plan);
+        }
+        if (bus != null) {
+            OrderBackoff.succeeded(bus.dimension(), bus.pos(), targets.keySet());
         }
         cpu.startJob(new CraftingJob(plan, reserved).requestedBy(requester, bus));
         return new GolemNetwork.StartResult(GolemNetwork.StartType.STARTED, plan);

@@ -441,7 +441,6 @@ public class CraftingJob {
             return Status.NO_SOURCE;
         }
         PatternProviderBlockEntity provider = null;
-        List<ItemStack> pushed = null;
         Status why = Status.NO_MACHINE;
         for (PatternProviderBlockEntity p : candidates) {
             // Wait mode: until the result of the previous portion returns, no new one is loaded
@@ -455,13 +454,13 @@ public class CraftingJob {
                 }
                 continue;
             }
-            if (p.hasMachine()) {
-                why = Status.WAITING_MACHINE;
-            }
-            pushed = p.tryPush(s.pattern, taken.stacks());
-            if (pushed != null) {
+            PatternProviderBlockEntity.PushOutcome outcome = p.tryPushDetailed(s.pattern, taken.stacks());
+            if (outcome == PatternProviderBlockEntity.PushOutcome.PUSHED) {
                 provider = p;
                 break;
+            }
+            if (outcome == PatternProviderBlockEntity.PushOutcome.BUSY) {
+                why = Status.WAITING_MACHINE;
             }
         }
         if (provider == null) {
@@ -470,10 +469,6 @@ public class CraftingJob {
         provider.redstoneAllows(true);
         net.consumeSource(stepSource);
         consume(taken);
-        // What the machine did not accept goes back into the job's inventory
-        for (ItemStack back : pushed) {
-            add(inventory, back);
-        }
         // One record per Provider however many portions are out: a job of millions must not bloat the save
         InFlight f = inFlightOf(providerPos(provider, net.level()));
         for (Map.Entry<ItemKey, Integer> out : s.pattern.outputTotals().entrySet()) {
