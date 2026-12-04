@@ -33,12 +33,19 @@ public class VisCondenserScreen extends GolemScreen<VisCondenserMenu> {
                 () -> Component.translatable("gui.golem_logix.vis_condenser.mode_tip"),
                 () -> false,
                 b -> menuButton(VisCondenserMenu.BUTTON_MODE)));
-        addRenderableWidget(new GolemButton(leftPos + 54, by, 19, 14, Component.literal("-10"), b -> menuButton(VisCondenserMenu.BUTTON_MINUS_10)));
-        addRenderableWidget(new GolemButton(leftPos + 74, by, 17, 14, Component.literal("-5"), b -> menuButton(VisCondenserMenu.BUTTON_MINUS_5)));
-        addRenderableWidget(new GolemButton(leftPos + 92, by, 17, 14, Component.literal("-1"), b -> menuButton(VisCondenserMenu.BUTTON_MINUS_1)));
-        addRenderableWidget(new GolemButton(leftPos + 111, by, 17, 14, Component.literal("+1"), b -> menuButton(VisCondenserMenu.BUTTON_PLUS_1)));
-        addRenderableWidget(new GolemButton(leftPos + 129, by, 17, 14, Component.literal("+5"), b -> menuButton(VisCondenserMenu.BUTTON_PLUS_5)));
-        addRenderableWidget(new GolemButton(leftPos + 147, by, 21, 14, Component.literal("+10"), b -> menuButton(VisCondenserMenu.BUTTON_PLUS_10)));
+        addStepper(leftPos + 54, by, 19, "-10", VisCondenserMenu.BUTTON_MINUS_10);
+        addStepper(leftPos + 74, by, 17, "-5", VisCondenserMenu.BUTTON_MINUS_5);
+        addStepper(leftPos + 92, by, 17, "-1", VisCondenserMenu.BUTTON_MINUS_1);
+        addStepper(leftPos + 111, by, 17, "+1", VisCondenserMenu.BUTTON_PLUS_1);
+        addStepper(leftPos + 129, by, 17, "+5", VisCondenserMenu.BUTTON_PLUS_5);
+        addStepper(leftPos + 147, by, 21, "+10", VisCondenserMenu.BUTTON_PLUS_10);
+    }
+
+    private void addStepper(int x, int y, int w, String delta, int buttonId) {
+        Component label = Component.literal(delta);
+        addRenderableWidget(new GolemButton(x, y, w, 14, () -> label,
+                () -> Component.translatable("gui.golem_logix.vis_condenser.step_tip", delta),
+                () -> false, b -> menuButton(buttonId)));
     }
 
     @Override
@@ -103,17 +110,13 @@ public class VisCondenserScreen extends GolemScreen<VisCondenserMenu> {
 
         Component auraText = Component.translatable("gui.golem_logix.vis_condenser.aura", visStr, menu.base());
         Component fluxText = Component.translatable("gui.golem_logix.vis_condenser.flux", fluxStr);
-        int fluxW = font.width(fluxText);
-        fitted(g, auraText, x, 37, Math.max(40, right - x - fluxW - 4), GolemGui.PARCHMENT);
-        g.text(font, fluxText, right - fluxW, 37, menu.flux() > 0.05 ? 0xFFD870FF : 0xFFA89880, false);
+        drawPair(g, auraText, GolemGui.PARCHMENT, fluxText, menu.flux() > 0.05 ? 0xFFD870FF : GolemGui.PARCHMENT_DIM, x, right, 37);
 
         Component floorText = menu.isPercentMode()
                 ? Component.translatable("gui.golem_logix.vis_condenser.floor_pct", menu.threshold())
                 : Component.translatable("gui.golem_logix.vis_condenser.floor_vis", menu.threshold());
         Component rateText = Component.translatable("gui.golem_logix.vis_condenser.source", sourceStr);
-        int rateW = font.width(rateText);
-        fitted(g, floorText, x, 46, Math.max(40, right - x - rateW - 4), GolemGui.BRASS_L);
-        g.text(font, rateText, right - rateW, 46, GolemGui.CYAN, false);
+        drawPair(g, floorText, GolemGui.BRASS_L, rateText, GolemGui.CYAN, x, right, 46);
 
         int status = menu.status();
         int statusColor = switch (status) {
@@ -125,7 +128,26 @@ public class VisCondenserScreen extends GolemScreen<VisCondenserMenu> {
         Component statusComp = menu.lowVisWarning() && status == VisCondenserBlockEntity.STATUS_LOW_VIS_WORKING
                 ? Component.translatable("gui.golem_logix.vis_condenser.low_vis_warn")
                 : Component.translatable("gui.golem_logix.vis_condenser.status." + status);
-        fitted(g, statusComp, x, 56, right - x, statusColor);
+        GolemGui.drawFitted(g, font, statusComp, x, 56, right - x, statusColor);
+    }
+
+    /** Draws left- and right-aligned labels on one row, fitting both proportionally if their sum exceeds available space. */
+    private void drawPair(GuiGraphicsExtractor g, Component left, int leftColor, Component right, int rightColor,
+                          int x0, int x1, int y) {
+        int gap = 4;
+        int avail = Math.max(10, x1 - x0 - gap);
+        int lw = font.width(left);
+        int rw = font.width(right);
+        if (lw + rw <= avail) {
+            g.text(font, left, x0, y, leftColor, false);
+            g.text(font, right, x1 - rw, y, rightColor, false);
+            return;
+        }
+        int maxL = Math.max(20, (int) Math.floor(avail * (lw / (double) (lw + rw))));
+        int maxR = Math.max(20, avail - maxL);
+        GolemGui.drawFitted(g, font, left, x0, y, maxL, leftColor);
+        int drawnR = Math.min(rw, maxR);
+        GolemGui.drawFitted(g, font, right, x1 - drawnR, y, maxR, rightColor);
     }
 
     @Override
@@ -136,20 +158,6 @@ public class VisCondenserScreen extends GolemScreen<VisCondenserMenu> {
             g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.vis_condenser.aura_tip",
                     fmt1(menu.vis()), menu.base(), fmt1(menu.flux())), mouseX, mouseY);
         }
-    }
-
-    private void fitted(GuiGraphicsExtractor g, Component text, int x, int y, int maxWidth, int color) {
-        int w = font.width(text);
-        if (w <= maxWidth) {
-            g.text(font, text, x, y, color, false);
-            return;
-        }
-        float s = maxWidth / (float) w;
-        g.pose().pushMatrix();
-        g.pose().translate(x, y + (1 - s) * 4);
-        g.pose().scale(s, s);
-        g.text(font, text, 0, 0, color, false);
-        g.pose().popMatrix();
     }
 
     private static String fmt1(double v) {

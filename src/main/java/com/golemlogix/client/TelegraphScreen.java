@@ -116,15 +116,9 @@ public class TelegraphScreen extends GolemScreen<TelegraphMenu> {
         g.pose().popMatrix();
     }
 
-    /** A line that never leaves the status window: a long translation is squeezed. */
+    /** A line that never leaves the status window: a long translation is squeezed and vertically centered. */
     private void drawFitted(GuiGraphicsExtractor g, Component text, int x, int y, int color) {
-        int w = font.width(text);
-        float fit = Math.min(1f, 154f / Math.max(1, w));
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(fit, fit);
-        g.text(font, text, 0, 0, color, false);
-        g.pose().popMatrix();
+        GolemGui.drawFitted(g, font, text, x, y, 154, color, false);
     }
 
     @Override
