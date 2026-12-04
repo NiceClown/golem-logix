@@ -15,6 +15,7 @@ import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.JarForm;
 import com.golemlogix.blocks.TelegraphBlock;
 import com.golemlogix.client.TerminalCatalog;
+import com.golemlogix.crafting.CraftingCpu;
 import com.golemlogix.crafting.CraftingPlan;
 import com.golemlogix.crafting.CraftingPlanner;
 import com.golemlogix.data.PatternData;
@@ -429,6 +430,17 @@ public final class PerfStressGameTests {
                     "exhausted planner budget must return StartType.DEFERRED, got " + direct.type());
             helper.assertTrue(direct.plan() != null && direct.plan().deferred() && direct.plan().missing().isEmpty(),
                     "DEFERRED result must carry deferred plan with empty missing");
+            // Same tick with CraftLoad still exhausted: manual player order (bus == null) must NOT defer
+            GolemNetwork.StartResult manual = net.startCrafting(Map.of(stickKey, 4L), UUID.randomUUID(), null);
+            helper.assertTrue(manual.type() == GolemNetwork.StartType.STARTED,
+                    "manual player order must bypass auto CraftLoad cap and return STARTED, got " + manual.type());
+            helper.assertTrue(manual.plan() != null && !manual.plan().deferred(),
+                    "manual player order plan must not be deferred");
+            for (CraftingCpu cpu : net.cpus()) {
+                if (!cpu.isIdle()) {
+                    cpu.cancelJob();
+                }
+            }
             OrderBackoff.forget();
 
             long now = level.getGameTime();

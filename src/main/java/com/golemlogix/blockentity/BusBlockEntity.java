@@ -64,6 +64,7 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
     /** Work sound cooldown (ticks). */
     private static final int SOUND_COOLDOWN = 10;
     public static final int MAX_IDLE_TICKS = 200;
+    private static final int MAX_IDLE_TARGET_FULL_TICKS = 40;
     private static final int MAX_IDLE_CRAFT_TICKS = 40, MAX_IDLE_STEPS = 8;
     private static final int MAX_LIGHT_TICKS = 20, CREDIT_TICKS = 20;
     /** An operation moving less than this (items; 62 mB count as 1 item) is light; twice this is heavy. */
@@ -477,8 +478,10 @@ public class BusBlockEntity extends BlockEntity implements Clearable {
             } else {
                 sleepReason = sleepWaitStorage ? SLEEP_NETWORK_FULL : SLEEP_NO_SOURCE;
             }
-            int maxIdle = export && exportMissingStock && upgrades.has(UpgradeType.CRAFTING)
-                    ? MAX_IDLE_CRAFT_TICKS : MAX_IDLE_TICKS;
+            int maxIdle = sleepReason == SLEEP_TARGET_FULL
+                    ? MAX_IDLE_TARGET_FULL_TICKS
+                    : (export && exportMissingStock && upgrades.has(UpgradeType.CRAFTING)
+                    ? MAX_IDLE_CRAFT_TICKS : MAX_IDLE_TICKS);
             nextRun = now + Math.max(interval, Math.min(maxIdle, interval << idleSteps));
             sleeping = true;
             sleepEpoch = GolemNetwork.storageEpoch();
