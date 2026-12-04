@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.5.0 (1.21.1) - Occult-Analog Visual Overhaul, 32px Texture Alignment & Grimoire Rewrite
+
+- **Occult-Analog Visual Redesign (Drop-In World Compatible):**
+  - **Channel Counter (`channel_counter`):** rebuilt from nixie tubes into a brass-and-walnut tally booth tended by a copper golem manually swapping up to **4 hanging numbered plaques** (displaying up to `2,000` channels with an Antigravity Reactor), complete with warm brass lanterns and Golem Logix swallowtail banners.
+  - **Snow Pipe & Dense Frost Pipe Counters:** replaced nixie pipe lamps with animated **split-flap cuckoo counters** (automatically expanding to 3 digits up to `999` channels) tended by a miniature snowman semaphore operator.
+  - **Cryo-Source Telegraph (`cryo_telegraph`):** replaced the top satellite dish with a frosted lantern pavilion stage where a snowman signals by pantomime into a swirling cyan-violet magic mirror framed by a rotating brass astrolabe rune ring above the brass Morse telegraph desk.
+  - **Standalone Machines & Multiblocks:** replaced legacy CRT screens, LEDs, and modern computer styling across the **Cryo-Arithmometer** (`cryo_calculator`), **Copper Card Perforator** (`pattern_encoder`), **Gatekeeper's Vault Booth** (`security_terminal`), **Cryo-Counting Hall** (`cryo_mainframe`), **Copper Reel Cabinet** (`copper_drive_bay`, frosted sight-tubes), **Punch Card Catalog** (`punch_card_catalog`, frosted cryo-sphere porthole), **Cryo Schematic Concentrator** (soft faceted cabochon crystal), and **Portable Chronometer** (arcane viewport).
+  - **3D Plinth Sight-Tubes & Native 2:1 Runic Panels:** replaced flat squashed plinth inlays on the **Giga Jar**, **Cryo-Source Jar**, **Cryo-Distillation Tower**, **Cryo-Mixer**, **Cryo-Pump**, and **Vis Condenser** with recessed 3D brass-and-frost capillary sight-tubes featuring travelling luminous beads and sliding pressure collars; added native `2:1` icy-cyan astrolabe side panels on the **Antigravity Reactor** and **Cryo-Source Telegraph** and centered the Reactor's top well floor.
+- **Unified 32 px/block Texture Density:**
+  - Aligned new animated panels (`cryo_panel_wide` `32x16`/frame), mirror astrolabe runes (`32x32`), pixel-art numeral strips (`counter_card_digits` `100x16`, `pipe_flap_digits` `120x16`), Golem Logix medallions, banners, dials, and UVs across 20 block models to the mod's `32 px/block` baseline while preserving full Minecraft mipmap level 4 and paired emissive `_glow` layers.
+- **Display-Name Cleanup & Full EN/RU Grimoire Rewrite:**
+  - Renamed 10+ blocks and items to remove modern electronics jargon (`Copper Reel Cabinet`, `Cryo-Arithmometer`, `Cryo-Accelerator`, `Compressed Cryo-Accelerator`, `Cryo-Counting Hall`, `Copper Card Perforator`, `Gatekeeper's Vault Booth`, `Crafting Roster`, `Cryo-Frost Valve`, `Aetherial Channel Expander`, `Cryo-Forge Workbench`) while keeping every registry ID unchanged so existing worlds upgrade cleanly.
+  - Rewrote and proofread the entire **English and Russian** Occult Logistics Grimoire (`11` chapters, `92` entries) and added an in-book placement diagram for stabilizing a Thaumaturge Infusion Altar with an Antigravity Reactor.
+- **Fixes:**
+  - Fixed Z-fighting on the Copper Card Perforator (`pattern_encoder`).
+  - Fixed 4-digit Channel Counter readouts and Antigravity Reactor / Channel Expander network totals up to `2,000` channels.
+
 ## 2.4.1 (1.21.1) - Mine Hoist & Cryo-Forge Terminals, Performance & Fixes
 
 - **Redesigned Terminals (Drop-In Compatible):**

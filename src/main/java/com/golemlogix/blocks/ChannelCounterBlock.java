@@ -40,7 +40,7 @@ public class ChannelCounterBlock extends Block implements EntityBlock {
      * (pixels, facing north; on a shelf it is pushed back against the wall, and on a pipe raised to the tube's flat face).
      */
     public enum Mount implements StringRepresentable {
-        FLOOR(0, 0), PIPE_BASIC(0, 0), PIPE_DENSE(0, 0), SIDE_BLOCK(0, 5.4f), SIDE_BASIC(7.1f, 5.4f), SIDE_DENSE(6.0f, 5.4f),
+        FLOOR(0, 0), PIPE_BASIC(0, 0), PIPE_DENSE(0, 0), SIDE_BLOCK(0.5f, 4.0f), SIDE_BASIC(1.0f, 4.0f), SIDE_DENSE(1.0f, 4.0f),
         /** On top of a pipe's junction box (the cube a pipe turns into next to a network block): sunk to the box's top. */
         HUB_BASIC(-4f, 0), HUB_DENSE(-2f, 0);
 
@@ -202,12 +202,12 @@ public class ChannelCounterBlock extends Block implements EntityBlock {
         return SHAPES[state.getValue(FACING).get2DDataValue()][state.getValue(MOUNT).ordinal()];
     }
 
-    /** The counter's box (with its shelf on a side mount), turned as the blockstate turns the model. */
+    /** The booth's box (with its bracket shelf on a side mount), turned as the blockstate turns the model. */
     private static VoxelShape buildShape(Direction facing, Mount m) {
-        double x0 = 3.5, x1 = 12.5, y0 = Math.max(0, m.dy), y1 = Math.min(16, m.dy + 9.2), z0 = 6 + m.dz, z1 = m.side() ? 16 : 10 + m.dz;
-        if (m.side()) {
-            y0 = Math.max(0, y0 - 0.8);
-        }
+        double x0 = 1.0, x1 = 15.0;
+        double y0 = Math.max(0, m.side() ? m.dy - 0.8 : m.dy);
+        double y1 = Math.min(16, m.dy + 15.8);
+        double z0 = 4.0 + m.dz, z1 = m.side() ? 16.0 : 12.0 + m.dz;
         return switch (facing) {
             case EAST -> Block.box(16 - z1, y0, x0, 16 - z0, y1, x1);
             case SOUTH -> Block.box(16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0);

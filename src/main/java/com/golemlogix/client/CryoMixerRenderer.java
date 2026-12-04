@@ -130,7 +130,10 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
         VertexConsumer vc = buffers.getBuffer(solid);
         float glow = 0.25f + 0.75f * work * (0.8f + 0.2f * Mth.sin(phase * 0.9f));
         int rune = 0xFF000000 | ((int) (0x50 * glow) << 16) | ((int) (0xF0 * glow) << 8) | (int) (0xE8 * glow);
-        fitWall(vc, p, 1.6f, 1.7f, 14.4f, 4.6f, 0.94f, RUNES, rune, work > 0.05f ? LightTexture.FULL_BRIGHT : light);
+        boolean showTubeDetail = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < 36.0 * 36.0;
+        float animPhase = phase * 4.5f + ((level.getGameTime() % 72000L) + partialTick) * 0.35f;
+        MachineParts.plinthSightTube(vc, p, 1.6f, 1.7f, 14.4f, 4.5f, 1.0f, rune, work > 0.05f,
+                animPhase, 0f, light, showTubeDetail);
 
         renderTrayBlocks(vc, p, be.clientTray(), light);
         renderSpiral(vc, pose, cryo, phase, work);

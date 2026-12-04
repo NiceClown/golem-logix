@@ -136,7 +136,8 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         VertexConsumer vc = buffers.getBuffer(solid);
         float runeGlow = 0.45f + 0.55f * work * (0.75f + 0.25f * Mth.sin(time * 0.12f));
         int rune = 0xFF000000 | ((int) (0xF0 * runeGlow) << 16) | ((int) (0x30 * runeGlow) << 8) | (int) (0x28 * runeGlow);
-        fitWall(vc, p, 1.2f, 2.4f, 14.8f, 5.6f, 0.54f, RUNES, rune, LightTexture.FULL_BRIGHT);
+        MachineParts.plinthSightTube(vc, p, 1.4f, 2.4f, 14.6f, 5.4f, 0.6f, rune, work > 0.05f,
+                phase * 3.5f + time * 0.45f, 0f, light, showCrew);
 
         if (showCrew) {
             float turn = work > 0.05f ? phase * 14f : 0f;

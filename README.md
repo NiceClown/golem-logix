@@ -17,7 +17,7 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
 
 - **Atlas Core and Array** - the network grows with what stands under its core: the core alone gives 8 channels (through its bottom
   face), a starter tower (two conduits and a Cable Bushing under it) 16, and the whole Atlas Array, a 3x3x4 multiblock with five
-  bushings at the base, a 64-channel line per bushing (320 total); Channel and Quantum Channel Expanders in the walls raise every
+  bushings at the base, a 64-channel line per bushing (320 total); Channel and Aetherial Channel Expanders in the walls raise every
   line (up to 1600, or up to 2000 with an Antigravity Reactor).
   The guide book can project ghost blocks showing what to place where (`Y` confirms, `N` cancels).
 - **Cryo-Distillation & Cryo-Source Jars** - the **Cryo-Distillation Tower** distills Neo Vitae blood into **Cryo-Source Jars** (10 000 Source),
@@ -33,14 +33,13 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
   - **Ouija Spirit Board** - Djinni Craft Pentacle machine tended by two goggled copper golems and a snow golem that automates all `occultism:spirit_fire` recipes plus three **Cryo-Shackles** (`Djinni`, `Afrit`, `Marid`) using Flint & Steel (`1` durability = `16` crafts), Demon's Dream Fruit, and `200` Source (`5 s`, down to `1 s` with 4 Co-Processors), with built-in **Auto-Output** (Pattern Provider first, then adjacent inventory), Redstone Module support, and JEI/Jade integration.
   - **Dimensional Storage & Stable Wormhole Periscopes** - Periscope Storage Buses read deep (>64) stacks from Occultism's Dimensional Storage Actuator and linked Stable Wormholes and deduplicate shared vaults automatically (even across dimensions via Cryo-Source Telegraph).
 - **Standalone Cryo-Pump & Chilled Copper Golem Fallback** - when no magic Source mod (Ars Nouveau, Neo Vitae, Thaumaturge, or Occultism) is installed, the **Cryo-Pump** provides built-in Source generation: it draws water through its rear intake (a 1x3 or 2x2 infinite water pool keeps it fed, or water can be piped/bucketed) and consumes snow or ice catalysts (`Snowball`, `Snow Block`, `Ice`, `Packed Ice`, `Blue Ice`) to pump Cryo-Source through an overhead connector pipe into adjacent **Cryo-Source Jars** and networked Giga Jars / Reactors, pausing cleanly on Redstone. Automatically disabled whenever a magic Source mod is present. When no copper-golem mod (such as Copper Age Backport) is installed on 1.21.1, you can craft a **Chilled Copper Golem** from copper ingots and ice and crush it under a falling anvil into a **Flattened Copper Matrix**.
-- **Drive Cabinet (2x2)** - one item, four blocks, **10 cassette slots** with a priority setting. Behind the glass every disk is a
-  cassette with a colored label (color = capacity) and fill LEDs, reels spin and tape winds while the network is powered, copper
+- **Copper Reel Cabinet (2x2)** - one item, four blocks, **10 cassette slots** with a priority setting. Behind the glass every disk is a
+  cassette with a colored label (color = capacity) and frosted fill sight-tubes, reels spin and tape winds while the network is powered, copper
   archivist golems carry crates along the shelves.
 - **Disks** - item disks and cryo fluid disks, 1k to 256k; contents are stored on the server, the disk itself only carries an id.
 - **Frost pipes** - basic (16 channels) and dense (64 channels). Straight runs are smooth translucent tubes with brass bands, brass
   sleeves appear only where a pipe meets a device; a snowman with a pumpkin head and a crate runs through every connected pipe network.
-- **Channel Counter** - three nixie tubes showing how many channels run through the block it is fixed to (a pipe, a bushing, a
-  device), cyan to red as it fills; right-click switches to that block's capacity. It takes no channel of its own.
+- **Channel Counter** - a brass-and-walnut tally booth tended by a miniature copper golem swapping up to 4 hanging numbered plaques (up to 2,000 channels) showing how many channels run through the block it is fixed to (a pipe, a bushing, a device), cyan to red as it fills; right-click switches to that block's capacity. It takes no channel of its own.
 - **Channels like AE2** - channels go from the core along the shortest routes, dense runs first; a device gets one only if every
   block on its route has room, and a device itself passes on as many as a basic pipe (16). Jade shows "Device Online", "Device
   Missing Channel" (and the full block that stopped it) and "X of Y Channels", with the numbers from the server. Pipe Plugs close
@@ -59,14 +58,14 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
 - **Golem Interface** - a copper cube combining stock-keeping export and unthrottled network intake on **one channel**, supporting both items and fluids (up to 256 buckets per stock slot), with up to four Compressed Co-Processors, an Autocraft Module, a Redstone Module, and a Fuzzy Card.
 - **Redstone control** for buses, periscopes, pattern providers, calculators and the Mana Saturator: ignore / with signal / without
   signal / one action per pulse, as in AE2 and Refined Storage.
-- **Terminals** - analog CRT terminal (search, sorting, items and fluids in one list with fluids counted in buckets, bucket support),
-  crafting terminal, pattern encoder; animated screens; windows stretch to the full screen height; JEI R/U and "+" transfer.
+- **Terminals** - Mine Hoist Storage Access & Cryo-Forge Workbench (search, sorting, items and fluids in one list with fluids counted in buckets, bucket support),
+  Copper Card Perforator; animated mechanisms; windows stretch to the full screen height; JEI R/U and "+" transfer.
 - **Autocrafting** - punch-card patterns (with a **fuzzy mode** like RS and AE2: a crafting recipe takes what each cell accepts, a
-  processing input takes any components or a chosen tag), a Cryo Calculator with Cooling Coprocessors around it and Compressed Co-Processors in its
-  upgrade slots (it shows what it is making and its coprocessors pump like flywheels), pattern providers that feed machines (with a waiting mode) and take the results back through their return slots, crafting tree planning with intermediates and a resource planner in the order window, precraft from
-  JEI (Ctrl + "+"), "order ready" notifications and the **Recipe Monitor** to watch and abort every job of the network.
-  - **Cryo-Mainframe** - a 3x2x2 server-rack multiblock framed by two iron Atlants housing up to **12 Cryo Calculators** (**24 independent crafting cores** on a single channel) and up to 6 Compressed Co-Processors that accelerate every core simultaneously (up to 49 steps/cycle per core), with animated snowman crews and opening glass doors.
-  - **Punch Card Catalog** - a 3x2x2 archival filing cabinet with copper golem statues at the sides that holds up to 64 Stamping Gateways (**1 728 crafting-table punch-card slots** on one channel), with live search, Redstone Module control, and animated sliding drawers.
+  processing input takes any components or a chosen tag), a Cryo-Arithmometer with Cryo-Accelerators around it and Compressed Cryo-Accelerators in its
+  upgrade slots (it shows what it is making and its accelerators pump like flywheels), Stamping Gateways that feed machines (with a waiting mode) and take the results back through their return slots, crafting tree planning with intermediates and a resource planner in the order window, precraft from
+  JEI (Ctrl + "+"), "order ready" notifications and the **Crafting Roster** to watch and abort every job of the network.
+  - **Cryo-Counting Hall** - a 3x2x2 brass counting-hall multiblock framed by two iron Atlants housing up to **12 Cryo-Arithmometers** (**24 independent crafting cores** on a single channel) and up to 6 Compressed Cryo-Accelerators that accelerate every core simultaneously (up to 49 steps/cycle per core), with animated snowman crews and opening glass doors.
+  - **Punch Card Catalog** - a 3x2x2 archival filing cabinet with copper golem statues at the sides that holds up to 64 Stamping Gateways (**1 728 crafting-table punch-card slots** on one channel), with a frosted cryo-sphere porthole, Redstone Module control, and animated sliding drawers.
   - **Cryo Schematic Concentrator** - a single-channel holographic console listing every punch card across all network Stamping Gateways and Punch Card Catalogs, grouped by target machine with search and remote card swapping.
 - **Rituals** - flattened plates by dropping an anvil on damaged iron / copper / snow golems, by hand on the **Mana Saturator** anvil,
   or with the assembled Saturator, a 3x3x2 multiblock where a small iron golem forges blocks into plates (roof coolers speed it up). A secret recipe opens after two trials.
@@ -92,10 +91,10 @@ Everything comes with an illustrated, searchable **guide book** (Russian and Eng
   neighbouring inventory.
 - **Stock Manometer** - a level emitter with an animated needle dial: monitors an item or fluid on the network and outputs redstone (Above, Below, Analog 0..15). Supports hysteresis bands and autocraft module triggers.
 - **Stock Requester** - automated stock keeper: a 3x3 ledger keeping target item and fluid quantities through network autocrafting in batches of up to 64, avoiding duplicate pending orders.
-- **Cryo-Diode** - a directional subnet isolator: passes **Source power** from the inlet network to the outlet subnet without merging their channel topologies, storage, or autocrafting.
-- **Security Terminal & Identity Punch Card** - network protection for multiplayer: configure permissions (Insert, Extract, Craft, Build) per player card with Creative operator bypass.
-- **Mechanical ASMR** - typewriter bell sounds upon completing craft orders and soft warning ticks for blocked jobs in the Recipe Monitor.
-- **Extras** - Portable Chronometer (a brass handheld with a green screen where a Wither keeps firing at you; a wireless crafting
+- **Cryo-Frost Valve (Cryo-Diode)** - a directional subnet isolator: passes **Source power** from the inlet network to the outlet subnet without merging their channel topologies, storage, or autocrafting.
+- **Gatekeeper's Vault Booth & Identity Punch Card** - network protection for multiplayer: configure permissions (Insert, Extract, Craft, Build) per player card with Creative operator bypass.
+- **Mechanical ASMR** - typewriter bell sounds upon completing craft orders and soft warning ticks for blocked jobs in the Crafting Roster.
+- **Extras** - Portable Chronometer (a brass handheld with a frosted viewport where a Wither keeps firing at you; a wireless crafting
   terminal with its own Source charge; **Ctrl+E** opens it from anywhere on you, and with Curios it has its own Chronometer slot),
   Jade tooltips, JEI categories, server settings in `golem_logix-common.toml` (including `[source_providers]` toggles to enable/disable Ars Nouveau, Cryo-Distillation, Thaumaturge, Occultism, and Cryo-Pump `AUTO`/`ALWAYS`/`NEVER` per modpack).
 
@@ -130,7 +129,7 @@ Put `golem_logix-<version>.jar` into the `mods` folder (client and server). On a
 ## Building from source
 
 ```
-gradlew build              # build/libs/golem_logix-1.21.1-2.4.0.jar (JAVA_HOME must point at JDK 21)
+gradlew build              # build/libs/golem_logix-1.21.1-2.5.0.jar (JAVA_HOME must point at JDK 21)
 gradlew runGameTestServer  # game tests on a real server with Ars Nouveau, Thaumaturge & Occultism (add -PtestMods for Create, JEI, Jade, Curios;
                            # -Pvitae for Neo Vitae; -PnoThaumaturge, -PnoOccultism, -PnoArs, or -PnoBackport to omit them)
 ```

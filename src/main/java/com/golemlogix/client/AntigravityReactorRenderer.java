@@ -31,12 +31,14 @@ import static com.golemlogix.client.MachineParts.GAUGE;
 import static com.golemlogix.client.MachineParts.ICE;
 import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
 import static com.golemlogix.client.MachineParts.RUNES;
+import static com.golemlogix.client.MachineParts.RUNES_WIDE;
 import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
+import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
@@ -110,10 +112,17 @@ final class AntigravityReactorRenderer {
         for (int side = 0; side < 4; side++) {
             pose.pushPose();
             pose.rotateAround(Axis.YP.rotationDegrees(side * 90f), 1.5f, 0f, 1.5f);
-            fitWall(vc, pose.last(), 13.4f, 15f, 34.6f, 25.6f, 0.25f, RUNES, WHITE, 0);
+            fitWall(vc, pose.last(), 13.4f, 15f, 34.6f, 25.6f, 0.25f, RUNES_WIDE, WHITE, 0);
             pose.popPose();
         }
-        box(vc, pose.last(), 13f, REACTOR_TOP + 0.5f - 0.02f, 13f, 35f, REACTOR_TOP + 0.5f, 35f, RUNES, WHITE, 0);
+        TextureAtlasSprite s = sprite(RUNES);
+        float wy = REACTOR_TOP + 0.50f;
+        quad(vc, pose.last(),
+                13f, wy, 35f,
+                35f, wy, 35f,
+                35f, wy, 13f,
+                13f, wy, 13f,
+                s.getU0(), s.getV0(), s.getU1(), s.getV1(), WHITE, 0, 0f, 1f, 0f);
     }
 
     /** Renders the reactor: base, runes, rotating rings/gimbal, hand wheels, crew/snowballs, floating sphere, and shards. */
@@ -189,6 +198,11 @@ final class AntigravityReactorRenderer {
             box(vc, p, 12f, 13.6f, 0.5f, 36f, 27f, 0.82f, DARK, WHITE, light);
             box(vc, p, 11.4f, 13f, 0.3f, 36.6f, 13.6f, 0.82f, BRASS, DIM_BRASS, light);
             box(vc, p, 11.4f, 27f, 0.3f, 36.6f, 27.6f, 0.82f, BRASS, DIM_BRASS, light);
+            box(vc, p, 11.4f, 13.6f, 0.3f, 12.2f, 27f, 0.82f, BRASS, DIM_BRASS, light);
+            box(vc, p, 35.8f, 13.6f, 0.3f, 36.6f, 27f, 0.82f, BRASS, DIM_BRASS, light);
+            for (float[] b : new float[][]{{11.55f, 13.15f}, {35.95f, 13.15f}, {11.55f, 27.05f}, {35.95f, 27.05f}}) {
+                box(vc, p, b[0], b[1], 0.16f, b[0] + 0.5f, b[1] + 0.5f, 0.32f, BRASS, LIGHT_BRASS, light);
+            }
             if (detail) {
                 fitWall(vc, p, 3f, 18f, 9f, 24f, 0.45f, GAUGE, WHITE, light);
                 box(vc, p, 4f, 2.4f, 0.2f, 44f, 4.6f, 0.8f, COPPER, WHITE, light);
