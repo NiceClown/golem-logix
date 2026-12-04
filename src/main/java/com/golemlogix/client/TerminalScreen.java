@@ -36,6 +36,11 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     public record Hit(Object ingredient, Rect2i area) {
     }
 
+    private static final int SIDE_BTN_W = 44;
+    private static final int TITLE_MAX_W = 79;
+    private static final Component LABEL_EMPTY = Component.translatable("gui.golem_logix.terminal.empty");
+    private static final Component LABEL_NOT_FOUND = Component.translatable("gui.golem_logix.catalog.not_found");
+
     private final boolean crafting;
     private final TerminalCatalog catalog = new TerminalCatalog();
     private final TerminalHud hud = new TerminalHud();
@@ -46,7 +51,6 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     private int scroll = 0;
     private boolean draggingScroll = false;
     private List<Rect2i> cachedExtraAreas = List.of();
-    private String truncatedTitle = "";
 
     public TerminalScreen(TerminalMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, TerminalMenu.WIDTH, TerminalMenu.imageHeight(menu.crafting, menu.rows));
@@ -79,8 +83,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         this.titleLabelY = 6;
         this.inventoryLabelX = TerminalMenu.LIST_X;
         this.inventoryLabelY = TerminalMenu.invY(crafting, rows()) - 11;
-        this.cachedExtraAreas = List.of(new Rect2i(leftPos + imageWidth, topPos + 2, 40, 110));
-        this.truncatedTitle = font.plainSubstrByWidth(title.getString(), 82);
+        this.cachedExtraAreas = List.of(new Rect2i(leftPos + imageWidth, topPos + 2, SIDE_BTN_W + 4, 110));
 
         initSearchBox();
         initSideButtons();
@@ -113,21 +116,21 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     private void initSideButtons() {
         int bx = leftPos + imageWidth + 2;
         int by = topPos + 4;
-        addRenderableWidget(new GolemButton(bx, by, 36, 16,
+        addRenderableWidget(new GolemButton(bx, by, SIDE_BTN_W, 16,
                 () -> Component.translatable(TerminalCatalog.sortMode().langKey()),
                 () -> Component.translatable("gui.golem_logix.sort.tooltip"), () -> false,
                 b -> {
                     TerminalCatalog.cycleSort();
                     catalog.markDirty();
                 }));
-        addRenderableWidget(new GolemButton(bx, by + 18, 36, 16,
+        addRenderableWidget(new GolemButton(bx, by + 18, SIDE_BTN_W, 16,
                 () -> Component.translatable(TerminalCatalog.reverse() ? "gui.golem_logix.dir.desc" : "gui.golem_logix.dir.asc"),
                 () -> Component.translatable("gui.golem_logix.dir.tooltip"), () -> false,
                 b -> {
                     TerminalCatalog.toggleReverse();
                     catalog.markDirty();
                 }));
-        addRenderableWidget(new GolemButton(bx, by + 36, 36, 16,
+        addRenderableWidget(new GolemButton(bx, by + 36, SIDE_BTN_W, 16,
                 () -> Component.translatable(TerminalCatalog.viewMode().langKey()),
                 () -> Component.translatable("gui.golem_logix.view.tooltip"),
                 () -> TerminalCatalog.viewMode() != TerminalCatalog.ViewMode.ALL,
@@ -136,7 +139,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                     catalog.markDirty();
                     scroll = 0;
                 }));
-        addRenderableWidget(new GolemButton(bx, by + 54, 36, 16,
+        addRenderableWidget(new GolemButton(bx, by + 54, SIDE_BTN_W, 16,
                 () -> Component.translatable(TerminalCatalog.craftableOnly() ? "gui.golem_logix.filter.craft" : "gui.golem_logix.filter.all"),
                 () -> Component.translatable("gui.golem_logix.filter.tooltip"), TerminalCatalog::craftableOnly,
                 b -> {
@@ -144,7 +147,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                     catalog.markDirty();
                     scroll = 0;
                 }));
-        addRenderableWidget(new GolemButton(bx, by + 72, 36, 16,
+        addRenderableWidget(new GolemButton(bx, by + 72, SIDE_BTN_W, 16,
                 () -> Component.translatable("gui.golem_logix.size." + TerminalCatalog.sizeMode().name().toLowerCase(Locale.ROOT)),
                 () -> Component.translatable("gui.golem_logix.size.tooltip"),
                 () -> TerminalCatalog.sizeMode() != GolemClientConfig.TerminalSize.NORMAL,
@@ -154,7 +157,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 }));
         // search sync with JEI (the button is visible only when JEI is installed)
         if (ClientHooks.jeiGetSearch.get() != null) {
-            addRenderableWidget(new GolemButton(bx, by + 90, 36, 16,
+            addRenderableWidget(new GolemButton(bx, by + 90, SIDE_BTN_W, 16,
                     () -> Component.translatable("gui.golem_logix.jei_sync." + TerminalCatalog.jeiSync().name().toLowerCase(Locale.ROOT)),
                     () -> Component.translatable("gui.golem_logix.jei_sync.tooltip"),
                     () -> TerminalCatalog.jeiSync() != GolemClientConfig.JeiSync.OFF,
@@ -168,15 +171,41 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         }
         if (crafting) {
             int cy = topPos + TerminalMenu.craftY(rows());
-            addRenderableWidget(new GolemButton(leftPos + TerminalMenu.LIST_X, cy + 36, 18, 16,
-                    () -> Component.literal("v"),
-                    () -> Component.translatable("gui.golem_logix.clear_grid"), () -> false,
+            addRenderableWidget(new ClearGridButton(leftPos + TerminalMenu.LIST_X, cy + 36, 18, 16,
                     b -> {
                         if (minecraft != null && minecraft.gameMode != null) {
                             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0);
                         }
                     }));
         }
+    }
+
+    /** Crafting grid clear button with a pixel-drawn downward brass/parchment arrow instead of raw ASCII "v". */
+    private static class ClearGridButton extends GolemButton {
+        ClearGridButton(int x, int y, int w, int h, OnPress onPress) {
+            super(x, y, w, h, Component::empty, () -> Component.translatable("gui.golem_logix.clear_grid"), () -> false, onPress);
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+            super.extractContents(g, mouseX, mouseY, partial);
+            int cx = getX() + width / 2;
+            int cy = getY() + height / 2;
+            int col = isHoveredOrFocused() && active ? GolemGui.CYAN : GolemGui.PARCHMENT;
+            g.fill(cx - 1, cy - 4, cx + 1, cy + 1, col);
+            g.fill(cx - 3, cy, cx + 3, cy + 1, col);
+            g.fill(cx - 2, cy + 1, cx + 2, cy + 2, col);
+            g.fill(cx - 1, cy + 2, cx + 1, cy + 3, col);
+        }
+    }
+
+    /** Relative area of the crafting arrow for JEI recipe click areas (null on storage-only terminals). */
+    @Nullable
+    public Rect2i craftingArrowArea() {
+        if (!crafting) {
+            return null;
+        }
+        return new Rect2i(98, TerminalMenu.craftY(rows()) + 21, 22, 12);
     }
 
     @Override
@@ -240,7 +269,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         renderLockedChronometerOutline(g);
         if (crafting) {
             int cy = topPos + TerminalMenu.craftY(rows());
-            g.text(font, "=>", leftPos + 102, cy + 22, GolemGui.CYAN, false);
+            GolemGui.craftingArrow(g, leftPos + 98, cy + 21, 22, 12, 1.0);
             if (hasChargeGauge()) {
                 TerminalHud.renderChargeGauge(g, minecraft, menu.clientInfo, leftPos + TerminalMenu.GAUGE_X, cy, 54);
             }
@@ -249,27 +278,15 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     }
 
     private void renderScrollbar(GuiGraphicsExtractor g, int sbX, int ly, int sbH) {
-        g.fill(sbX, ly, sbX + 5, ly + sbH, GolemGui.SLOT_BG);
         int max = maxScroll();
-        if (max > 0) {
-            int handle = Math.max(10, sbH * rows() / (rows() + max));
-            int hy = ly + (sbH - handle) * scroll / max;
-            g.fill(sbX, hy, sbX + 5, hy + handle, GolemGui.BRASS);
-        } else {
-            g.fill(sbX, ly, sbX + 5, ly + sbH, GolemGui.BRASS_DARK);
-        }
+        GolemGui.scrollbar(g, sbX - 1, ly - 1, 7, sbH + 2, scroll, max, rows(), rows() + max);
     }
 
     private void renderLockedChronometerOutline(GuiGraphicsExtractor g) {
         // the slot of the Chronometer the window was opened through is locked: a teal frame outlines it
         if (menu.lockedMenuSlot() >= 0 && menu.lockedMenuSlot() < menu.slots.size()) {
             Slot lock = menu.slots.get(menu.lockedMenuSlot());
-            int x = leftPos + lock.x - 1, y = topPos + lock.y - 1;
-            g.fill(x, y, x + 18, y + 1, GolemGui.CYAN);
-            g.fill(x, y + 17, x + 18, y + 18, GolemGui.CYAN);
-            g.fill(x, y, x + 1, y + 18, GolemGui.CYAN);
-            g.fill(x + 17, y, x + 18, y + 18, GolemGui.CYAN);
-            g.fill(x + 1, y + 1, x + 17, y + 17, 0x5038D9D6);
+            GolemGui.slotSelected(g, leftPos + lock.x - 1, topPos + lock.y - 1);
         }
     }
 
@@ -281,6 +298,26 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     private void renderEntries(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int lx = leftPos + TerminalMenu.LIST_X;
         int ly = topPos + TerminalMenu.LIST_Y;
+        int gridW = TerminalMenu.COLS * 18;
+        int gridH = rows() * 18;
+        if (menu.clientInfo != null && !menu.clientInfo.error().isEmpty()) {
+            int pw = gridW - 8;
+            int ph = Math.min(gridH - 4, Math.max(46, Math.min(68, gridH - 8)));
+            GolemGui.offlinePlaque(g, font, TerminalHud.shortError(menu.clientInfo.error()),
+                    TerminalHud.fullError(menu.clientInfo.error()), lx + 4, ly + (gridH - ph) / 2, pw, ph);
+            return;
+        }
+        if (catalog.size() == 0) {
+            Component msg = (search == null || search.getValue().isBlank()) ? LABEL_EMPTY : LABEL_NOT_FOUND;
+            var lines = font.split(msg, gridW - 16);
+            int totalH = lines.size() * 9;
+            int startY = ly + (gridH - totalH) / 2;
+            for (int i = 0; i < lines.size(); i++) {
+                var line = lines.get(i);
+                g.text(font, line, lx + (gridW - font.width(line)) / 2, startY + i * 9, GolemGui.PARCHMENT_DIM, false);
+            }
+            return;
+        }
         int hovered = hoveredIndex(mouseX, mouseY);
         TerminalCatalog.ViewMode mode = TerminalCatalog.viewMode();
 
@@ -298,7 +335,8 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                     TerminalHud.drawSlotDrop(g, mode, x, y);
                     drawCount(g, row.countText(), x, y, row.count() <= 0 ? GolemGui.CYAN : 0xFFFFFFFF);
                     if (row.craftable() && row.count() > 0) {
-                        g.fill(x - 1, y - 1, x + 3, y + 3, GolemGui.CYAN);
+                        // Top-right corner so it does not overlap the fluid droplet at top-left
+                        g.fill(x + 13, y - 1, x + 17, y + 3, GolemGui.CYAN);
                     }
                 } else {
                     g.item(row.stack(), x, y);
@@ -329,7 +367,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.text(font, truncatedTitle, titleLabelX, titleLabelY, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, title, titleLabelX, titleLabelY, TITLE_MAX_W, GolemGui.PARCHMENT, false);
         if (!crafting) {
             g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GolemGui.PARCHMENT, false);
         }
@@ -338,6 +376,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
+        if (font.width(title) > TITLE_MAX_W
+                && mouseX >= leftPos + titleLabelX && mouseX < leftPos + titleLabelX + TITLE_MAX_W
+                && mouseY >= topPos + titleLabelY && mouseY < topPos + titleLabelY + 10) {
+            g.setTooltipForNextFrame(font, title, mouseX, mouseY);
+            return;
+        }
         int idx = hoveredIndex(mouseX, mouseY);
         TerminalCatalog.Row hovered = idx >= 0 ? catalog.get(idx) : null;
         TerminalHud.renderTooltips(g, font, minecraft, menu, hovered, overGearMark(mouseX, mouseY),
@@ -411,7 +455,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         int lx = leftPos + TerminalMenu.LIST_X;
         int ly = topPos + TerminalMenu.LIST_Y;
         int sbX = lx + TerminalMenu.COLS * 18 + 3;
-        if (button == 0 && mouseX >= sbX && mouseX < sbX + 5 && mouseY >= ly && mouseY < ly + rows() * 18) {
+        if (button == 0 && mouseX >= sbX - 1 && mouseX < sbX + 6 && mouseY >= ly - 1 && mouseY < ly + rows() * 18 + 1) {
             draggingScroll = true;
             dragScroll(mouseY);
             return true;

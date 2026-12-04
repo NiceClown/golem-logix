@@ -57,7 +57,7 @@ public class CraftDoneToast implements Toast {
         if (!shown.isEmpty()) {
             g.fakeItem(shown, 8, 8);
         }
-        g.text(font, TITLE, 30, 7, GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, TITLE, 30, 7, w - 36, GolemGui.CYAN, false);
         if (!shown.isEmpty()) {
             int maxW = w - 36;
             if (fittedLabels == null || fittedWidth != maxW) {

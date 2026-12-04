@@ -108,29 +108,19 @@ public class CryoPumpScreen extends GolemScreen<CryoPumpMenu> {
             default -> GolemGui.RED;
         };
         Component statusText = Component.translatable("gui.golem_logix.cryo_pump.status." + status);
-        fitted(g, statusText, STATUS_X + 4, STATUS_Y + 3, STATUS_W - 8, statusColor, false);
+        GolemGui.drawFitted(g, font, statusText, STATUS_X + 4, STATUS_Y + 3, STATUS_W - 8, statusColor, false);
 
         // Live Source output rate
         int rate = menu.isWorking() ? menu.ratePerSecond() : 0;
         Component rateText = Component.translatable("gui.golem_logix.cryo_pump.source", rate);
-        int rateColor = menu.isWorking() ? GolemGui.CYAN : 0xFF7A8888;
-        int rw = font.width(rateText);
-        if (rw <= RATE_W - 6) {
-            g.text(font, rateText, RATE_X + (RATE_W - rw) / 2, RATE_Y + 5, rateColor, false);
-        } else {
-            fitted(g, rateText, RATE_X + 3, RATE_Y + 5, RATE_W - 6, rateColor, false);
-        }
+        int rateColor = menu.isWorking() ? GolemGui.CYAN : GolemGui.PARCHMENT_DIM;
+        GolemGui.drawFittedCentered(g, font, rateText, RATE_X + RATE_W / 2, RATE_Y + 5, RATE_W - 6, rateColor, false);
 
         // Frost catalyst charge readout centered over the frost bar
         Component chargeText = Component.translatable("gui.golem_logix.cryo_pump.catalyst",
                 menu.catalystCharge(), menu.catalystMax());
-        int cw = font.width(chargeText);
         int chargeColor = menu.catalystCharge() > 0 ? 0xFFF4FCFF : GolemGui.PARCHMENT;
-        if (cw <= FROST_W - 8) {
-            g.text(font, chargeText, FROST_X + (FROST_W - cw) / 2, FROST_Y + 3, chargeColor, true);
-        } else {
-            fitted(g, chargeText, FROST_X + 4, FROST_Y + 3, FROST_W - 8, chargeColor, true);
-        }
+        GolemGui.drawFittedCentered(g, font, chargeText, FROST_X + FROST_W / 2, FROST_Y + 3, FROST_W - 8, chargeColor, true);
     }
 
     @Override
@@ -140,6 +130,18 @@ public class CryoPumpScreen extends GolemScreen<CryoPumpMenu> {
                 && mouseY >= topPos + TANK_Y - 2 && mouseY < topPos + TANK_Y + TANK_H + 2) {
             g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.cryo_pump.water_tip",
                     menu.water(), menu.waterCapacity()), mouseX, mouseY);
+            return;
+        }
+        if (mouseX >= leftPos + STATUS_X && mouseX < leftPos + STATUS_X + STATUS_W
+                && mouseY >= topPos + STATUS_Y && mouseY < topPos + STATUS_Y + STATUS_H) {
+            g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.cryo_pump.status." + menu.status()), mouseX, mouseY);
+            return;
+        }
+        if (mouseX >= leftPos + RATE_X && mouseX < leftPos + RATE_X + RATE_W
+                && mouseY >= topPos + RATE_Y && mouseY < topPos + RATE_Y + RATE_H) {
+            int rate = menu.isWorking() ? menu.ratePerSecond() : 0;
+            g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.cryo_pump.source", rate)
+                    .withStyle(ChatFormatting.AQUA), mouseX, mouseY);
             return;
         }
         boolean overFrostBar = mouseX >= leftPos + FROST_X && mouseX < leftPos + FROST_X + FROST_W
@@ -153,19 +155,5 @@ public class CryoPumpScreen extends GolemScreen<CryoPumpMenu> {
                     Component.translatable("gui.golem_logix.cryo_pump.catalyst_values").withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
         }
-    }
-
-    private void fitted(GuiGraphicsExtractor g, Component text, int x, int y, int maxWidth, int color, boolean shadow) {
-        int w = font.width(text);
-        if (w <= maxWidth) {
-            g.text(font, text, x, y, color, shadow);
-            return;
-        }
-        float s = maxWidth / (float) w;
-        g.pose().pushMatrix();
-        g.pose().translate(x, y + (1f - s) * 4f);
-        g.pose().scale(s, s);
-        g.text(font, text, 0, 0, color, shadow);
-        g.pose().popMatrix();
     }
 }
