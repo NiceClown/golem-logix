@@ -2,18 +2,26 @@ package com.golemlogix.system;
 
 import com.golemlogix.blockentity.EternalFrostResonatorBlockEntity;
 import com.golemlogix.blocks.PeriscopeStorageBusBlock;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,9 +29,74 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Per-level network cache, storage/pattern epoch tracking, and end-of-tick invalidation for {@link GolemNetwork}.
+ * Per-level network cache, per-network/per-item storage &amp; pattern epoch tracking, chunk-boundary invalidation,
+ * and end-of-tick visual refresh for {@link GolemNetwork}.
  */
 final class NetworkCache {
+    /** Shared invalidation flag across cross-dimension Telegraph views of the same network scan. */
+    static final class InvalidationFlag {
+        boolean invalidated;
+    }
+
+    /** Per-network storage mutation epochs, shared across dimensions via core anchor. */
+    static final class EpochState {
+        private static final int MAX_ITEM_EPOCHS = 8192;
+        private static final int MAX_FLUID_EPOCHS = 2048;
+
+        long networkEpoch;
+        long bulkInsertEpoch;
+        long anyExtractEpoch;
+        @Nullable
+        private Object2LongOpenHashMap<Item> itemInsertEpochs;
+        @Nullable
+        private Object2LongOpenHashMap<Fluid> fluidInsertEpochs;
+
+        void recordBulk(long epoch) {
+            networkEpoch = epoch;
+            bulkInsertEpoch = epoch;
+            anyExtractEpoch = epoch;
+        }
+
+        void recordItemInsert(Item item, long epoch) {
+            networkEpoch = epoch;
+            if (itemInsertEpochs == null) {
+                itemInsertEpochs = new Object2LongOpenHashMap<>(32);
+                itemInsertEpochs.defaultReturnValue(0L);
+            } else if (itemInsertEpochs.size() >= MAX_ITEM_EPOCHS && !itemInsertEpochs.containsKey(item)) {
+                itemInsertEpochs.clear();
+                bulkInsertEpoch = epoch;
+            }
+            itemInsertEpochs.put(item, epoch);
+        }
+
+        void recordFluidInsert(Fluid fluid, long epoch) {
+            networkEpoch = epoch;
+            if (fluidInsertEpochs == null) {
+                fluidInsertEpochs = new Object2LongOpenHashMap<>(8);
+                fluidInsertEpochs.defaultReturnValue(0L);
+            } else if (fluidInsertEpochs.size() >= MAX_FLUID_EPOCHS && !fluidInsertEpochs.containsKey(fluid)) {
+                fluidInsertEpochs.clear();
+                bulkInsertEpoch = epoch;
+            }
+            fluidInsertEpochs.put(fluid, epoch);
+        }
+
+        void recordExtract(long epoch) {
+            networkEpoch = epoch;
+            anyExtractEpoch = epoch;
+        }
+
+        long itemInsertEpoch(Item item) {
+            long specific = itemInsertEpochs == null ? 0L : itemInsertEpochs.getLong(item);
+            return Math.max(bulkInsertEpoch, specific);
+        }
+
+        long fluidInsertEpoch(Fluid fluid) {
+            long specific = fluidInsertEpochs == null ? 0L : fluidInsertEpochs.getLong(fluid);
+            return Math.max(bulkInsertEpoch, specific);
+        }
+    }
+
     /**
      * What is remembered for one level. The server and the client keep separate maps: in single player both run in one process, and
      * a network walked over the client's copy of the world must never serve the server.
@@ -33,6 +106,10 @@ final class NetworkCache {
         final Map<BlockPos, CacheEntry> byPos = new HashMap<>();
         /** Nodes and peripherals of the remembered networks in this level, with their blocks: tells a real change from a look change. */
         final Map<BlockPos, Block> known = new HashMap<>();
+        /** Cached networks that have at least one node or peripheral in each chunk (for O(1) ChunkEvent.Unload/Load). */
+        final Long2ObjectOpenHashMap<Set<GolemNetwork>> byChunk = new Long2ObjectOpenHashMap<>();
+        /** Cached networks with a border node adjacent to each neighboring chunk (wakes immediately on ChunkEvent.Load). */
+        final Long2ObjectOpenHashMap<Set<GolemNetwork>> borderNeighbors = new Long2ObjectOpenHashMap<>();
     }
 
     private record CacheEntry(GolemNetwork network, long time, int version) {
@@ -42,30 +119,41 @@ final class NetworkCache {
     private static final Map<Level, LevelCache> CLIENT_CACHE = new WeakHashMap<>();
     /** Where nodes changed during this tick: the networks there are recomputed at the end of the tick. */
     private static final Map<Level, Set<BlockPos>> CHANGED = new WeakHashMap<>();
-    /** The storage epoch when each network's own contents last changed; shared across dimensions by the core's position. */
-    private static final Map<GlobalPos, Long> EPOCHS = new HashMap<>();
+    /** Per-network storage epochs keyed by core anchor so cross-dimension Telegraph networks share one epoch table. */
+    private static final Map<GlobalPos, EpochState> EPOCHS = new HashMap<>();
+    /** Diagnostic scan counters keyed by core anchor (used by isolation tests). */
+    private static final Map<GlobalPos, Long> SCANS_BY_ANCHOR = new HashMap<>();
 
     /**
-     * A network is walked again after this many ticks even without a known change: a safety net for what no event reports. The
-     * real changes make it stale at once, so the networks are not rescanned every few ticks any more.
+     * Safety-net TTL for cached networks now that block changes, local device edits, and chunk load/unload events
+     * invalidate affected networks immediately.
      */
-    private static final int CACHE_TTL = 100;
+    private static final int CACHE_TTL = 600;
 
-    /**
-     * Raised on the server when a node or a peripheral appears, disappears or becomes another block, and on explicit changes (plugs,
-     * multiblocks, priorities, telegraph cards): every remembered network is stale then (a telegraph can join levels).
-     */
+    /** Global invalidation counter (used only for explicit clearCache / level unload / server stop / known-map overflow). */
     private static int serverVersion;
-    /** Grows whenever items or fluids go into or out of any network's storage (server). Sleeping export buses watch it. */
+    /** Grows whenever items or fluids go into or out of any network's storage (server). */
     private static long storageEpoch;
+    /** Grows whenever an Atlas Core changes power state or processChanges finishes a network rescan. */
+    private static long powerOrTopologyEpoch;
     /** Raised when the punch cards of a provider or a catalog change: the remembered pattern indexes are rebuilt. */
     private static volatile int patternEpoch;
+    /** Total server-side network scans executed (diagnostic / tests). */
+    private static long totalServerScans;
 
     private NetworkCache() {
     }
 
     static long storageEpoch() {
         return storageEpoch;
+    }
+
+    static long powerOrTopologyEpoch() {
+        return powerOrTopologyEpoch;
+    }
+
+    static void bumpPowerOrTopologyEpoch() {
+        powerOrTopologyEpoch++;
     }
 
     static int patternEpoch() {
@@ -78,29 +166,109 @@ final class NetworkCache {
 
     static void clearCache() {
         serverVersion++;
+        powerOrTopologyEpoch++;
+    }
+
+    static long totalServerScans() {
+        return totalServerScans;
+    }
+
+    static long scanCountFor(@Nullable GlobalPos anchor) {
+        return anchor == null ? 0L : SCANS_BY_ANCHOR.getOrDefault(anchor, 0L);
+    }
+
+    private static EpochState epochState(GolemNetwork net) {
+        GlobalPos anchor = net.anchor();
+        if (anchor != null) {
+            if (EPOCHS.size() > 65536 && !EPOCHS.containsKey(anchor)) {
+                EPOCHS.clear();
+            }
+            return EPOCHS.computeIfAbsent(anchor, k -> new EpochState());
+        }
+        return net.localEpochState;
     }
 
     static void bumpEpoch(GolemNetwork net) {
         long e = ++storageEpoch;
+        EpochState state = epochState(net);
+        state.recordBulk(e);
         net.networkEpoch = e;
-        GlobalPos anchor = net.anchor();
-        if (anchor != null) {
-            if (EPOCHS.size() > 65536) {
-                EPOCHS.clear();
-            }
-            EPOCHS.put(anchor, e);
-        }
+    }
+
+    static void recordItemInserted(GolemNetwork net, Item item) {
+        long e = ++storageEpoch;
+        EpochState state = epochState(net);
+        state.recordItemInsert(item, e);
+        net.networkEpoch = e;
+    }
+
+    static void recordFluidInserted(GolemNetwork net, Fluid fluid) {
+        long e = ++storageEpoch;
+        EpochState state = epochState(net);
+        state.recordFluidInsert(fluid, e);
+        net.networkEpoch = e;
+    }
+
+    static void recordExtracted(GolemNetwork net) {
+        long e = ++storageEpoch;
+        EpochState state = epochState(net);
+        state.recordExtract(e);
+        net.networkEpoch = e;
     }
 
     static long networkEpoch(GolemNetwork net) {
         GlobalPos anchor = net.anchor();
         if (anchor != null) {
-            Long e = EPOCHS.get(anchor);
-            if (e != null) {
-                return e;
+            EpochState state = EPOCHS.get(anchor);
+            if (state != null) {
+                return state.networkEpoch;
             }
         }
-        return net.networkEpoch;
+        return Math.max(net.networkEpoch, net.localEpochState.networkEpoch);
+    }
+
+    static long bulkInsertEpoch(GolemNetwork net) {
+        GlobalPos anchor = net.anchor();
+        if (anchor != null) {
+            EpochState state = EPOCHS.get(anchor);
+            if (state != null) {
+                return state.bulkInsertEpoch;
+            }
+        }
+        return net.localEpochState.bulkInsertEpoch;
+    }
+
+    static long anyExtractEpoch(GolemNetwork net) {
+        GlobalPos anchor = net.anchor();
+        if (anchor != null) {
+            EpochState state = EPOCHS.get(anchor);
+            if (state != null) {
+                return state.anyExtractEpoch;
+            }
+        }
+        return net.localEpochState.anyExtractEpoch;
+    }
+
+    static long itemInsertEpoch(GolemNetwork net, Item item) {
+        GlobalPos anchor = net.anchor();
+        if (anchor != null) {
+            EpochState state = EPOCHS.get(anchor);
+            if (state != null) {
+                return state.itemInsertEpoch(item);
+            }
+        }
+        return net.localEpochState.itemInsertEpoch(item);
+    }
+
+    static long fluidInsertEpoch(GolemNetwork net, Fluid fluid) {
+        GlobalPos anchor = net.anchor();
+        if (anchor != null) {
+            EpochState state = EPOCHS.get(anchor);
+            if (state != null) {
+                return state.fluidInsertEpoch(fluid);
+            }
+        }
+        return net.localEpochState.fluidInsertEpoch(fluid);
     }
 
     private static LevelCache cacheOf(Level level) {
@@ -111,11 +279,20 @@ final class NetworkCache {
         return level.isClientSide() ? 0 : serverVersion;
     }
 
+    private static long chunkKey(int cx, int cz) {
+        return ((long) cx & 0xFFFFFFFFL) | (((long) cz & 0xFFFFFFFFL) << 32);
+    }
+
+    private static long chunkKey(BlockPos pos) {
+        return chunkKey(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
     static GolemNetwork get(Level level, BlockPos start) {
         LevelCache cache = cacheOf(level);
         long now = level.getGameTime();
         CacheEntry entry = cache.byPos.get(start);
-        if (entry != null && entry.version == versionFor(level) && now - entry.time < CACHE_TTL && now >= entry.time) {
+        if (entry != null && !entry.network.isInvalidated()
+                && entry.version == versionFor(level) && now - entry.time < CACHE_TTL && now >= entry.time) {
             return entry.network;
         }
         return remember(level, inherit(level, entry, NetworkScanner.scan(level, start)), now);
@@ -141,12 +318,40 @@ final class NetworkCache {
         return null;
     }
 
+    /** Invalidates only the network(s) touching {@code pos} (or its 6 neighbors), leaving unrelated networks untouched. */
+    static void invalidateAt(Level level, BlockPos pos) {
+        if (level.isClientSide()) {
+            return;
+        }
+        invalidateAround(level, pos);
+    }
+
     static void nodesChanged(Level level, BlockPos pos) {
         if (level.isClientSide()) {
             return;
         }
-        serverVersion++;
+        invalidateAround(level, pos);
         CHANGED.computeIfAbsent(level, l -> new HashSet<>()).add(pos.immutable());
+    }
+
+    private static void invalidateAround(Level level, BlockPos pos) {
+        LevelCache cache = SERVER_CACHE.get(level);
+        if (cache == null) {
+            return;
+        }
+        invalidateEntryAt(cache, pos);
+        BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+        for (Direction d : GolemNetwork.DIRECTIONS) {
+            neighbor.setWithOffset(pos, d);
+            invalidateEntryAt(cache, neighbor);
+        }
+    }
+
+    private static void invalidateEntryAt(LevelCache cache, BlockPos pos) {
+        CacheEntry entry = cache.byPos.get(pos);
+        if (entry != null) {
+            entry.network.invalidate();
+        }
     }
 
     static void forgetAll() {
@@ -155,9 +360,11 @@ final class NetworkCache {
         CraftLoad.forget();
         DiskStore.forgetCachedServer();
         EPOCHS.clear();
+        SCANS_BY_ANCHOR.clear();
         SERVER_CACHE.clear();
         CHANGED.clear();
         serverVersion++;
+        powerOrTopologyEpoch++;
     }
 
     /**
@@ -175,9 +382,98 @@ final class NetworkCache {
             CHANGED.remove(unloaded);
             for (LevelCache cache : SERVER_CACHE.values()) {
                 cache.byPos.clear();
+                cache.byChunk.clear();
+                cache.borderNeighbors.clear();
             }
             serverVersion++;
+            powerOrTopologyEpoch++;
         }
+    }
+
+    /** O(1) empty-chunk skip; immediately invalidates only networks spanning an unloaded chunk. */
+    static void onChunkUnload(ChunkEvent.Unload event) {
+        if (!(event.getLevel() instanceof Level level) || level.isClientSide()) {
+            return;
+        }
+        LevelCache cache = SERVER_CACHE.get(level);
+        if (cache == null || cache.byChunk.isEmpty()) {
+            return;
+        }
+        ChunkPos cp = event.getChunk().getPos();
+        int cx = cp.getMinBlockX() >> 4;
+        int cz = cp.getMinBlockZ() >> 4;
+        long ck = chunkKey(cx, cz);
+        Set<GolemNetwork> nets = cache.byChunk.remove(ck);
+        if (nets == null || nets.isEmpty()) {
+            return;
+        }
+        Set<BlockPos> changed = null;
+        for (GolemNetwork net : nets) {
+            if (net.isInvalidated()) {
+                continue;
+            }
+            net.invalidate();
+            // Queue one surviving node outside the unloading chunk so channels/lights update at end of tick
+            for (GolemNetwork.Node n : net.nodeList) {
+                if (n.level() == level && chunkKey(n.pos()) != ck && level.isLoaded(n.pos())) {
+                    if (changed == null) {
+                        changed = CHANGED.computeIfAbsent(level, l -> new HashSet<>());
+                    }
+                    changed.add(n.pos());
+                    break;
+                }
+            }
+        }
+        powerOrTopologyEpoch++;
+    }
+
+    /** O(1) empty-chunk skip; immediately invalidates networks touching or bordering a newly loaded chunk. */
+    static void onChunkLoad(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof Level level) || level.isClientSide()) {
+            return;
+        }
+        LevelCache cache = SERVER_CACHE.get(level);
+        if (cache == null || (cache.byChunk.isEmpty() && cache.borderNeighbors.isEmpty())) {
+            return;
+        }
+        ChunkPos cp = event.getChunk().getPos();
+        int cx = cp.getMinBlockX() >> 4;
+        int cz = cp.getMinBlockZ() >> 4;
+        long ck = chunkKey(cx, cz);
+        Set<GolemNetwork> inChunk = cache.byChunk.get(ck);
+        Set<GolemNetwork> bordering = cache.borderNeighbors.get(ck);
+        if ((inChunk == null || inChunk.isEmpty()) && (bordering == null || bordering.isEmpty())) {
+            return;
+        }
+        Set<BlockPos> changed = null;
+        changed = invalidateChunkSet(level, inChunk, changed);
+        changed = invalidateChunkSet(level, bordering, changed);
+        if (changed != null) {
+            powerOrTopologyEpoch++;
+        }
+    }
+
+    @Nullable
+    private static Set<BlockPos> invalidateChunkSet(Level level, @Nullable Set<GolemNetwork> nets, @Nullable Set<BlockPos> changed) {
+        if (nets == null || nets.isEmpty()) {
+            return changed;
+        }
+        for (GolemNetwork net : nets) {
+            if (net.isInvalidated()) {
+                continue;
+            }
+            net.invalidate();
+            for (GolemNetwork.Node n : net.nodeList) {
+                if (n.level() == level && level.isLoaded(n.pos())) {
+                    if (changed == null) {
+                        changed = CHANGED.computeIfAbsent(level, l -> new HashSet<>());
+                    }
+                    changed.add(n.pos());
+                    break;
+                }
+            }
+        }
+        return changed;
     }
 
     static void onBlockChanged(Level level, BlockPos pos, BlockState state) {
@@ -204,7 +500,7 @@ final class NetworkCache {
                 cache.known.put(pos.immutable(), now);
             }
         }
-        serverVersion++;
+        invalidateAround(level, pos);
         CHANGED.computeIfAbsent(level, l -> new HashSet<>()).add(pos.immutable());
     }
 
@@ -220,6 +516,9 @@ final class NetworkCache {
             for (Direction d : GolemNetwork.DIRECTIONS) {
                 rescanIfNode(level, pos.relative(d), done);
             }
+        }
+        if (!done.isEmpty()) {
+            powerOrTopologyEpoch++;
         }
     }
 
@@ -238,15 +537,14 @@ final class NetworkCache {
     }
 
     /**
-     * A new walk of a network keeps the contents epoch of the walk before it: waiting orders compare it with the epoch they failed
-     * at, and a new object starting from 0 every 5 seconds made a changed network look unchanged (orders waited the full 30 seconds)
-     * and the other way round. After a change to this network's own nodes, storages or peripherals the contents count as changed;
-     * a global {@link #serverVersion} bump from an unrelated network must not bump this network's epoch.
+     * A new walk of a network keeps the contents epoch of the walk before it when topology is unchanged;
+     * after a real change to this network's own nodes, storages or peripherals the contents count as changed.
      */
     private static GolemNetwork inherit(Level level, @Nullable CacheEntry before, GolemNetwork fresh) {
         if (before != null && !level.isClientSide()) {
-            if (before.version == versionFor(level) || sameTopology(before.network, fresh)) {
+            if ((!before.network.isInvalidated() && before.version == versionFor(level)) || sameTopology(before.network, fresh)) {
                 fresh.networkEpoch = before.network.networkEpoch();
+                fresh.localEpochState.networkEpoch = fresh.networkEpoch;
             } else {
                 bumpEpoch(fresh);
             }
@@ -303,32 +601,115 @@ final class NetworkCache {
     }
 
     private static GolemNetwork remember(Level level, GolemNetwork net, long now) {
-        LevelCache cache = cacheOf(level);
-        if (cache.byPos.size() > 65536) {
-            cache.byPos.values().removeIf(c -> now - c.time > 1200 || now < c.time);
-        }
-        CacheEntry entry = new CacheEntry(net, now, versionFor(level));
-        cache.byPos.put(net.start, entry);
-        // The walk from any node in this level gives the same network: sibling devices reuse it without walking again
-        for (GolemNetwork.Node n : net.nodeList) {
-            if (n.level() == level) {
-                cache.byPos.put(n.pos(), entry);
+        if (!level.isClientSide()) {
+            totalServerScans++;
+            GlobalPos anchor = net.anchor();
+            if (anchor != null) {
+                if (SCANS_BY_ANCHOR.size() > 65536 && !SCANS_BY_ANCHOR.containsKey(anchor)) {
+                    SCANS_BY_ANCHOR.clear();
+                }
+                SCANS_BY_ANCHOR.merge(anchor, 1L, Long::sum);
             }
         }
+        int ver = versionFor(level);
+        LevelCache localCache = cacheOf(level);
+        trimIfHuge(localCache, now);
+        CacheEntry localEntry = new CacheEntry(net, now, ver);
+        localCache.byPos.put(net.start, localEntry);
+
+        // Populate sibling positions in this level AND cross-dimension Telegraph levels via lightweight shared views
+        Map<Level, CacheEntry> remoteEntries = null;
+        for (int i = 0, nCount = net.nodeList.size(); i < nCount; i++) {
+            GolemNetwork.Node n = net.nodeList.get(i);
+            Level nl = n.level();
+            if (nl == level) {
+                localCache.byPos.put(n.pos(), localEntry);
+            } else {
+                if (remoteEntries == null) {
+                    remoteEntries = new IdentityHashMap<>(2);
+                }
+                CacheEntry remote = remoteEntries.get(nl);
+                if (remote == null) {
+                    GolemNetwork view = net.forLevel(nl, n.pos());
+                    remote = new CacheEntry(view, nl.getGameTime(), ver);
+                    remoteEntries.put(nl, remote);
+                    trimIfHuge(cacheOf(nl), nl.getGameTime());
+                }
+                cacheOf(nl).byPos.put(n.pos(), remote);
+            }
+        }
+
         if (!level.isClientSide()) {
-            for (int i = 0; i < net.nodeList.size(); i++) {
+            for (int i = 0, nCount = net.nodeList.size(); i < nCount; i++) {
                 GolemNetwork.Node n = net.nodeList.get(i);
-                knownOf(n.level()).put(n.pos(), net.nodeStates.get(i).getBlock());
+                Level nl = n.level();
+                LevelCache targetCache = nl == level ? localCache : cacheOf(nl);
+                GolemNetwork targetNet = nl == level ? net : remoteEntries.get(nl).network();
+                knownOf(targetCache).put(n.pos(), net.nodeStates.get(i).getBlock());
+                registerChunkNode(targetCache, n.pos(), targetNet);
             }
             for (Map.Entry<GolemNetwork.Node, Block> p : net.peripherals.entrySet()) {
-                knownOf(p.getKey().level()).put(p.getKey().pos(), p.getValue());
+                GolemNetwork.Node pn = p.getKey();
+                Level pl = pn.level();
+                LevelCache targetCache = pl == level ? localCache : cacheOf(pl);
+                GolemNetwork targetNet = pl == level ? net
+                        : (remoteEntries != null && remoteEntries.containsKey(pl) ? remoteEntries.get(pl).network() : net);
+                knownOf(targetCache).put(pn.pos(), p.getValue());
+                registerChunkEntry(targetCache.byChunk, chunkKey(pn.pos()), targetNet);
             }
         }
         return net;
     }
 
-    private static Map<BlockPos, Block> knownOf(Level level) {
-        LevelCache c = cacheOf(level);
+    private static void trimIfHuge(LevelCache cache, long now) {
+        if (cache.byPos.size() > 65536) {
+            cache.byPos.values().removeIf(c -> c.network.isInvalidated() || now - c.time > 1200 || now < c.time);
+            pruneChunkMap(cache.byChunk);
+            pruneChunkMap(cache.borderNeighbors);
+        }
+    }
+
+    private static void pruneChunkMap(Long2ObjectOpenHashMap<Set<GolemNetwork>> map) {
+        var it = map.long2ObjectEntrySet().fastIterator();
+        while (it.hasNext()) {
+            Set<GolemNetwork> set = it.next().getValue();
+            set.removeIf(GolemNetwork::isInvalidated);
+            if (set.isEmpty()) {
+                it.remove();
+            }
+        }
+    }
+
+    private static void registerChunkNode(LevelCache cache, BlockPos pos, GolemNetwork net) {
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        registerChunkEntry(cache.byChunk, chunkKey(cx, cz), net);
+        int lx = pos.getX() & 15;
+        int lz = pos.getZ() & 15;
+        if (lx == 0) {
+            registerChunkEntry(cache.borderNeighbors, chunkKey(cx - 1, cz), net);
+        } else if (lx == 15) {
+            registerChunkEntry(cache.borderNeighbors, chunkKey(cx + 1, cz), net);
+        }
+        if (lz == 0) {
+            registerChunkEntry(cache.borderNeighbors, chunkKey(cx, cz - 1), net);
+        } else if (lz == 15) {
+            registerChunkEntry(cache.borderNeighbors, chunkKey(cx, cz + 1), net);
+        }
+    }
+
+    private static void registerChunkEntry(Long2ObjectOpenHashMap<Set<GolemNetwork>> map, long ck, GolemNetwork net) {
+        Set<GolemNetwork> set = map.get(ck);
+        if (set == null) {
+            set = Collections.newSetFromMap(new IdentityHashMap<>(2));
+            map.put(ck, set);
+        } else {
+            set.removeIf(GolemNetwork::isInvalidated);
+        }
+        set.add(net);
+    }
+
+    private static Map<BlockPos, Block> knownOf(LevelCache c) {
         if (c.known.size() > 262144) {
             // Forget everything once in a long while: the next walks repopulate it
             c.known.clear();

@@ -301,8 +301,8 @@ public final class ThaumaturgeIntegrationTests {
             helper.assertTrue(giga.available() <= sourceAfterFloorPause[0],
                     "no Source generated while held by hysteresis: " + giga.available() + " vs " + sourceAfterFloorPause[0]);
 
-            // Now raise Vis to 47% (>= 45% resume) -> must resume!
-            ThaumApi.setVisArea(level, absCond, baseHolder[0] * 0.47f);
+            // Now raise Vis to 55% (>= 45% resume, with headroom so 25t of 6 Vis/s drain doesn't re-hit the 40% floor) -> must resume!
+            ThaumApi.setVisArea(level, absCond, baseHolder[0] * 0.55f);
             sourceAfterFloorPause[0] = giga.available();
         });
 

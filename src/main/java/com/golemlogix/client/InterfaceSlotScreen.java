@@ -196,6 +196,19 @@ public class InterfaceSlotScreen extends Screen {
     }
 
     @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        return picker != null && picker.dragged(event.y()) || super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        if (picker != null) {
+            picker.released();
+        }
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         return picker != null && picker.scrolled(sy) || super.mouseScrolled(mx, my, sx, sy);
     }
@@ -203,7 +216,7 @@ public class InterfaceSlotScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
-        g.text(font, title, left + 8, top + 7, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, title, left + 8, top + 7, W - 16, GolemGui.PARCHMENT, false);
 
         ItemStack cfg = menu.configItem(slot);
         if (!FluidIcons.drawGhost(g, font, cfg, left + 9, top + 21, false)) {
@@ -216,7 +229,7 @@ public class InterfaceSlotScreen extends Screen {
                 : LABEL_KEEP_ITEMS;
         g.text(font, lang.getVisualOrder(font.substrByWidth(mode, W - 38)), left + 30, top + 30, 0xFFA89880, false);
 
-        g.text(font, LABEL_AMOUNT, left + 8, top + 52, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, LABEL_AMOUNT, left + 8, top + 50, 48, GolemGui.PARCHMENT, false);
         g.text(font, fluid ? SlotAmountHelper.UNIT_MB : SlotAmountHelper.UNIT_ITEMS, left + 128, top + 50, 0xFFA89880, false);
 
         int v = value();

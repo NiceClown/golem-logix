@@ -13,9 +13,15 @@ import java.util.Map;
  * @param fromStorage how many of which items to take from network storage
  * @param steps       steps in dependency order (first what the following ones need)
  * @param missing     what is missing (not in storage and no pattern)
+ * @param deferred    true when automated planning hit its node/time budget cap and was deferred
  */
 public record CraftingPlan(Map<ItemKey, Long> targets, Map<ItemKey, Long> fromStorage, List<Step> steps,
-                           Map<ItemKey, Long> missing) {
+                           Map<ItemKey, Long> missing, boolean deferred) {
+
+    public CraftingPlan(Map<ItemKey, Long> targets, Map<ItemKey, Long> fromStorage, List<Step> steps,
+                        Map<ItemKey, Long> missing) {
+        this(targets, fromStorage, steps, missing, false);
+    }
 
     public record Step(PatternData pattern, long times) {
     }
@@ -31,7 +37,7 @@ public record CraftingPlan(Map<ItemKey, Long> targets, Map<ItemKey, Long> fromSt
     }
 
     public boolean isOk() {
-        return missing.isEmpty() && !steps.isEmpty();
+        return !deferred && missing.isEmpty() && !steps.isEmpty();
     }
 
     public long totalExecutions() {

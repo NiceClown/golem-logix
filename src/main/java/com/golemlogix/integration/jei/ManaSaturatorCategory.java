@@ -1,6 +1,7 @@
 package com.golemlogix.integration.jei;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.client.GolemGui;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.system.AtlasBlueprint;
 import com.golemlogix.system.SaturatorBlueprint;
@@ -95,7 +96,7 @@ public class ManaSaturatorCategory implements IRecipeCategory<ManaSaturatorRecip
         arrow.draw(g, (IN_X + OUT_X + 18) / 2 - 12, SLOT_Y + 1);
         Component cost = costLineCache.computeIfAbsent(recipe, ManaSaturatorCategory::formatCostLine);
         int right = PROJ_X + PROJ_W + 2;
-        g.text(font, cost, right + (W - right - font.width(cost)) / 2, SLOT_Y + 26, 0xFF5A3C9A, false);
+        GolemGui.drawFittedCentered(g, font, cost, right + (W - right) / 2, SLOT_Y + 26, W - right - 2, 0xFF5A3C9A, false);
         for (Voxel v : projection()) {
             g.pose().pushMatrix();
             g.pose().translate(v.x(), v.y());

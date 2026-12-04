@@ -103,7 +103,7 @@ public class CardCatalogScreen extends ScrollSearchScreen<CardCatalogMenu> {
         super.extractLabels(g, mouseX, mouseY);
         int y = CardCatalogMenu.INFO_Y + 3;
         Component info = Component.translatable("gui.golem_logix.catalog.count", menu.cardCount(), menu.capacity());
-        g.text(font, info, 8, y, menu.capacity() == 0 ? GolemGui.RED : GolemGui.CYAN, false);
+        GolemGui.drawFitted(g, font, info, 8, y, 90, menu.capacity() == 0 ? GolemGui.RED : GolemGui.CYAN, false);
     }
 
     @Override

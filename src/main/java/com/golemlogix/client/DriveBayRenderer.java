@@ -82,22 +82,49 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     /** Distance within which sub-pixel spinning reels, swinging saloon doors, and 0.115-scale internal archivists animate. */
     private static final double DETAIL_SIGHT_SQ = 22.0 * 22.0;
 
-    private record StaticMeshes(int epoch, boolean detail, TextureAtlasSprite atlasMark,
+    private static RenderType cassetteType, whiteType, tapeType, tapeGlowType, reelType, runesType;
+
+    private static RenderType cassetteType() {
+        return cassetteType != null ? cassetteType : (cassetteType = RenderTypes.entityCutout(CASSETTE));
+    }
+
+    private static RenderType whiteType() {
+        return whiteType != null ? whiteType : (whiteType = RenderTypes.entityCutout(WHITE));
+    }
+
+    private static RenderType tapeType() {
+        return tapeType != null ? tapeType : (tapeType = RenderTypes.entityCutout(TAPE));
+    }
+
+    private static RenderType tapeGlowType() {
+        return tapeGlowType != null ? tapeGlowType : (tapeGlowType = RenderTypes.eyes(TAPE_GLOW));
+    }
+
+    private static RenderType reelType() {
+        return reelType != null ? reelType : (reelType = RenderTypes.entityCutout(REEL));
+    }
+
+    private static RenderType runesType() {
+        return runesType != null ? runesType : (runesType = RenderTypes.eyes(RUNES));
+    }
+
+    private record StaticMeshes(int epoch, boolean detail, int atlasEpoch,
                                 BerBuffers.Baked fronts, BerBuffers.Baked bodiesAndTubes, BerBuffers.Baked litFluid) {
     }
 
-    private record DoorMeshes(TextureAtlasSprite atlasMark, BerBuffers.Baked brass, BerBuffers.Baked glass) {
+    private record DoorMeshes(int atlasEpoch, BerBuffers.Baked brass, BerBuffers.Baked glass) {
     }
 
     private static DoorMeshes doorMeshes;
 
     private static DoorMeshes closedDoorMeshes() {
-        TextureAtlasSprite mark = Sprites.block(SAT_BRASS);
-        if (doorMeshes == null || doorMeshes.atlasMark() != mark) {
+        int atlasEpoch = Sprites.atlasEpoch();
+        if (doorMeshes == null || doorMeshes.atlasEpoch() != atlasEpoch) {
+            TextureAtlasSprite brassSprite = Sprites.block(SAT_BRASS);
             BerBuffers.Baked brass = BerBuffers.bake((vc, pose) -> {
                 PoseStack.Pose p = pose.last();
-                doorBrass(vc, p, 7.5f, 16f, 1f, mark, 0f, 0);
-                doorBrass(vc, p, 29.5f, 4f, -1f, mark, 0f, 0);
+                doorBrass(vc, p, 7.5f, 16f, 1f, brassSprite, 0f, 0);
+                doorBrass(vc, p, 29.5f, 4f, -1f, brassSprite, 0f, 0);
             });
             BerBuffers.Baked glass = BerBuffers.bake((vc, pose) -> {
                 PoseStack.Pose p = pose.last();
@@ -105,7 +132,7 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
                 doorGlass(vc, p, 7.5f, 16f, 1f, atlas.getSprite(GLASS_DISPLAY), 0f, 0);
                 doorGlass(vc, p, 29.5f, 4f, -1f, atlas.getSprite(GLASS_GAUGE), 0f, 0);
             });
-            doorMeshes = new DoorMeshes(mark, brass, glass);
+            doorMeshes = new DoorMeshes(atlasEpoch, brass, glass);
         }
         return doorMeshes;
     }
@@ -187,15 +214,15 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
             // pulsing runes on the plinth and top beam
             float pulse = 0.55f + 0.45f * Mth.sin(time * 0.09f);
             int a = (int) (255 * pulse);
-            front(buffers.getBuffer(RenderTypes.eyes(RUNES)), p, 0f, 0f, 32f, 32f, -0.03f, 0f, 0f, 1f, 1f,
+            front(buffers.getBuffer(runesType()), p, 0f, 0f, 32f, 32f, -0.03f, 0f, 0f, 1f, 1f,
                     (a << 24) | 0xFFFFFF, LightCoordsUtil.FULL_BRIGHT);
         }
         // hinged display and gauge glass doors (drawn after interior glow so BerBuffers preserves blended order)
         float ease = smoothstep(Mth.lerp(partialTick, be.doorPrev, be.door));
         if (ease <= 0.001f) {
             DoorMeshes closed = closedDoorMeshes();
-            closed.brass().draw(buffers, RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS), p, light, 0);
-            closed.glass().draw(buffers, RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS), p, light, 0);
+            closed.brass().draw(buffers, Sprites.blocksCutout(), p, light, 0);
+            closed.glass().draw(buffers, Sprites.blocksTranslucent(), p, light, 0);
         } else {
             renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, GLASS_DISPLAY, ease * 105f);
             renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, GLASS_GAUGE, ease * 100f);
@@ -213,10 +240,10 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     }
 
     private static StaticMeshes staticMeshes(CopperDriveBayBlockEntity be, boolean detail) {
-        TextureAtlasSprite mark = Sprites.block(SAT_BRASS);
+        int atlasEpoch = Sprites.atlasEpoch();
         int epoch = be.clientCacheEpoch;
         if (be.clientBakedCache instanceof StaticMeshes m
-                && m.epoch() == epoch && m.detail() == detail && m.atlasMark() == mark) {
+                && m.epoch() == epoch && m.detail() == detail && m.atlasEpoch() == atlasEpoch) {
             return m;
         }
         BerBuffers.Baked fronts = BerBuffers.bake((vc, pose) -> {
@@ -270,7 +297,7 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
                         tubeColor(fill), LightCoordsUtil.FULL_BRIGHT);
             }
         });
-        StaticMeshes m = new StaticMeshes(epoch, detail, mark, fronts, bodiesAndTubes, litFluid);
+        StaticMeshes m = new StaticMeshes(epoch, detail, atlasEpoch, fronts, bodiesAndTubes, litFluid);
         be.clientBakedCache = m;
         return m;
     }
@@ -279,16 +306,16 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     private static void renderCassettes(CopperDriveBayBlockEntity be, PoseStack.Pose p, MultiBufferSource buffers,
                                         int light, boolean active, boolean detail, float time) {
         StaticMeshes meshes = staticMeshes(be, detail);
-        meshes.fronts().draw(buffers, RenderTypes.entityCutout(CASSETTE), p, light, 0);
-        RenderType whiteType = RenderTypes.entityCutout(WHITE);
-        meshes.bodiesAndTubes().draw(buffers, whiteType, p, light, 0);
-        meshes.litFluid().draw(buffers, whiteType, p, LightCoordsUtil.FULL_BRIGHT, 0);
+        meshes.fronts().draw(buffers, cassetteType(), p, light, 0);
+        RenderType wt = whiteType();
+        meshes.bodiesAndTubes().draw(buffers, wt, p, light, 0);
+        meshes.litFluid().draw(buffers, wt, p, LightCoordsUtil.FULL_BRIGHT, 0);
         if (detail) {
-            renderTapeWindings(be, p, buffers.getBuffer(RenderTypes.entityCutout(TAPE)), light, active, time);
+            renderTapeWindings(be, p, buffers.getBuffer(tapeType()), light, active, time);
             if (active) {
-                renderTapeGlow(be, p, buffers.getBuffer(RenderTypes.eyes(TAPE_GLOW)), time);
+                renderTapeGlow(be, p, buffers.getBuffer(tapeGlowType()), time);
             }
-            renderReels(be, p, buffers.getBuffer(RenderTypes.entityCutout(REEL)), light, active, time);
+            renderReels(be, p, buffers.getBuffer(reelType()), light, active, time);
         }
     }
 
@@ -346,7 +373,7 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
 
     /** Brass saloon doors in the centre partition between columns: swing open as a patrolling archivist approaches. */
     private static void renderSaloonDoors(PoseStack.Pose p, MultiBufferSource buffers, int light, boolean walking, float time) {
-        VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(WHITE));
+        VertexConsumer vc = buffers.getBuffer(whiteType());
         float half = (DOOR_Z1 - DOOR_Z0) / 2f;
         for (int r = 0; r < 5; r++) {
             float yb = shelfBottomY(r);
@@ -394,9 +421,9 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     private static void renderGlassDoor(PoseStack.Pose p, MultiBufferSource buffers, int light, float hinge, float width, float dir,
                                         Identifier glassTex, float angle) {
         var atlas = Sprites.blocks();
-        doorBrass(buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS)), p,
+        doorBrass(buffers.getBuffer(Sprites.blocksCutout()), p,
                 hinge, width, dir, atlas.getSprite(SAT_BRASS), angle, light);
-        doorGlass(buffers.getBuffer(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS)), p,
+        doorGlass(buffers.getBuffer(Sprites.blocksTranslucent()), p,
                 hinge, width, dir, atlas.getSprite(glassTex), angle, light);
     }
 

@@ -46,7 +46,7 @@ public class PatternProviderScreen extends GolemScreen<PatternProviderMenu> {
         GolemGui.inset(g, leftPos + PatternProviderMenu.RETURN_X - 2, topPos + PatternProviderMenu.RETURN_Y - 2, 20,
                 18 * com.golemlogix.blockentity.PatternProviderBlockEntity.RETURN_SLOTS + 2);
         Component hint = Component.translatable(menu.isBlocking() ? "gui.golem_logix.provider.hint_blocking" : "gui.golem_logix.provider.hint");
-        g.textWithWordWrap(font, hint, leftPos + 8, topPos + 78, imageWidth - 16, GolemGui.CYAN_DARK);
+        g.textWithWordWrap(font, hint, leftPos + 8, topPos + 78, imageWidth - 16, GolemGui.HINT_TEXT);
     }
 
     @Override

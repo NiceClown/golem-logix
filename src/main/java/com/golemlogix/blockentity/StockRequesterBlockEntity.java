@@ -31,6 +31,9 @@ import java.util.Arrays;
  */
 public class StockRequesterBlockEntity extends BlockEntity {
     public static final int FILTER_SLOTS = 9;
+    public static final int DATA_PLANNING_DEFERRED = FILTER_SLOTS;
+    public static final int DATA_SIZE = FILTER_SLOTS + 1;
+    private static final long PLANNING_DEFERRED_TICKS = 600L;
     public static final int STATUS_OK = 0;
     public static final int STATUS_CRAFTING = 1;
     public static final int STATUS_NO_PATTERN = 2;
@@ -41,11 +44,19 @@ public class StockRequesterBlockEntity extends BlockEntity {
         @Override
         public void setChanged() {
             super.setChanged();
+            satisfiedSkipValid = false;
             BlockEntities.sendUpdate(StockRequesterBlockEntity.this);
         }
     };
 
     private final int[] status = new int[FILTER_SLOTS];
+    private boolean satisfiedSkipValid = false;
+    private long lastSkipNetEpoch = Long.MIN_VALUE;
+    private long lastSkipDiskEpoch = Long.MIN_VALUE;
+    private long lastSkipDiskSum = Long.MIN_VALUE;
+    private long lastSkipFluidEpoch = Long.MIN_VALUE;
+    private int lastSkipPatternEpoch = Integer.MIN_VALUE;
+    private long planningDeferredUntil;
 
     public StockRequesterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STOCK_REQUESTER.get(), pos, state);
@@ -67,30 +78,66 @@ public class StockRequesterBlockEntity extends BlockEntity {
         return slot >= 0 && slot < FILTER_SLOTS ? status[slot] : 0;
     }
 
+    public boolean isPlanningDeferred(long now) {
+        return planningDeferredUntil > now;
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, StockRequesterBlockEntity be) {
         if ((level.getGameTime() + pos.asLong()) % 10 != 0) {
             return;
         }
         GolemNetwork net = GolemNetwork.get(level, pos);
         if (!net.isOnline() || !net.isDeviceActive(pos)) {
+            be.satisfiedSkipValid = false;
             be.resetOffline(level, pos, state);
+            return;
+        }
+
+        long netEpoch = net.networkEpoch();
+        long diskEpoch = net.core() != null ? net.core().diskEpoch() : 0L;
+        long diskSum = net.diskItemEpochSum();
+        long fluidEpoch = com.golemlogix.system.DiskStorage.fluidMutationEpoch();
+        int patEpoch = GolemNetwork.patternEpoch();
+        if (be.satisfiedSkipValid && !net.hasExternals()
+                && netEpoch == be.lastSkipNetEpoch
+                && diskEpoch == be.lastSkipDiskEpoch
+                && diskSum == be.lastSkipDiskSum
+                && fluidEpoch == be.lastSkipFluidEpoch
+                && patEpoch == be.lastSkipPatternEpoch) {
             return;
         }
 
         boolean changed = false;
         boolean noCpu = false;
+        boolean allOk = true;
+        boolean hasCryoTarget = false;
         GlobalPos self = GlobalPos.of(level.dimension(), pos);
         for (int i = 0; i < FILTER_SLOTS; i++) {
+            ItemStack ghost = be.filters.getItem(i);
+            if (!ghost.isEmpty() && com.golemlogix.system.CryoSource.is(FluidGhostItem.fluid(Fuzzy.plain(ghost)))) {
+                hasCryoTarget = true;
+            }
             int oldStatus = be.status[i];
             int newStatus = be.evaluateSlot(net, self, i, noCpu);
             if (newStatus < 0) {
                 noCpu = true;
                 newStatus = STATUS_CRAFTING;
             }
+            if (newStatus != STATUS_OK) {
+                allOk = false;
+            }
             if (newStatus != oldStatus) {
                 be.status[i] = newStatus;
                 changed = true;
             }
+        }
+        be.satisfiedSkipValid = allOk && !hasCryoTarget;
+        if (be.satisfiedSkipValid) {
+            be.lastSkipNetEpoch = netEpoch;
+            be.lastSkipDiskEpoch = diskEpoch;
+            be.lastSkipDiskSum = diskSum;
+            be.lastSkipFluidEpoch = fluidEpoch;
+            be.lastSkipPatternEpoch = patEpoch;
         }
         if (changed) {
             be.setChanged();
@@ -145,11 +192,17 @@ public class StockRequesterBlockEntity extends BlockEntity {
         }
         long batch = Math.min(target - stock, Ingredients.isFluid(key) ? 16_000 : 64);
         GolemNetwork.StartType result = BlockEntities.requestCraft(net, pos, key, batch).type();
+        if (result == GolemNetwork.StartType.DEFERRED) {
+            planningDeferredUntil = net.level().getGameTime() + PLANNING_DEFERRED_TICKS;
+        } else if (result == GolemNetwork.StartType.STARTED) {
+            planningDeferredUntil = 0L;
+        }
         return switch (result) {
             case STARTED -> STATUS_CRAFTING;
             case MISSING, RESERVE_FAILED -> STATUS_MISSING_INGREDIENTS;
             case NO_PATTERN -> STATUS_NO_PATTERN;
             case NO_CPU -> -1;
+            case DEFERRED -> STATUS_CRAFTING;
             default -> STATUS_CRAFTING;
         };
     }
@@ -158,6 +211,9 @@ public class StockRequesterBlockEntity extends BlockEntity {
         return new ContainerData() {
             @Override
             public int get(int index) {
+                if (index == DATA_PLANNING_DEFERRED) {
+                    return level != null && isPlanningDeferred(level.getGameTime()) ? 1 : 0;
+                }
                 return index >= 0 && index < FILTER_SLOTS ? status[index] : 0;
             }
 
@@ -170,7 +226,7 @@ public class StockRequesterBlockEntity extends BlockEntity {
 
             @Override
             public int getCount() {
-                return FILTER_SLOTS;
+                return DATA_SIZE;
             }
         };
     }

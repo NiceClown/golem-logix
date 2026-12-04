@@ -45,11 +45,13 @@ public class GolemLogixClientEvents {
 
     @SubscribeEvent
     public static void onResourceReload(ClientResourceLoadFinishedEvent event) {
+        com.golemlogix.client.render.Sprites.onAtlasReload();
         BookModel.invalidate();
         CopperGolemPuppet.invalidate();
         SnowmanPuppet.invalidate();
         InterfaceRenderer.clearBaked();
         SnowPipeRenderer.clearBaked();
+        PipeRunnerRenderer.clearBaked();
         AtlasCoreRenderer.clearBaked();
         DriveBayRenderer.clearBaked();
         AtlantHeadRenderer.clearBaked();
@@ -62,6 +64,15 @@ public class GolemLogixClientEvents {
         SecurityTerminalRenderer.clearBaked();
         CryoCalculatorRenderer.clearBaked();
         PatternEncoderRenderer.clearBaked();
+        CryoJarRenderer.clearBaked();
+        JarWholeRenderer.clearBaked();
+        CryoMixerRenderer.clearBaked();
+        ChannelCounterRenderer.clearBaked();
+        TelegraphRenderer.clearBaked();
+        CardCatalogRenderer.clearBaked();
+        DistillationTowerRenderer.clearBaked();
+        VisCondenserRenderer.clearBaked();
+        PrometheusCageRenderer.clearBaked();
     }
 
     @SubscribeEvent

@@ -15,14 +15,18 @@ import com.golemlogix.upgrade.UpgradeType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.Level;
@@ -49,7 +53,8 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
     private static final double[] INTERVAL_MULT = {1.0, 0.75, 0.5, 0.25, 0.125};
     private static final long[] ORDER_BATCHES = {8L, 1L};
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
-    private static final int MAX_IDLE_TICKS = 20, MAX_IDLE_STEPS = 5;
+    private static final long PLANNING_DEFERRED_TICKS = 600L;
+    private static final int MAX_IDLE_TICKS = 100, MAX_IDLE_STEPS = 6;
 
     private final OwnedContainer filters = new OwnedContainer(FILTER_SLOTS, this, s -> true);
     private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.FORMATION_BUS, this);
@@ -62,8 +67,14 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
     private int pushTicks = 2;
     private int idleSteps;
     private long sleepUntil;
+    private boolean sleepForStock;
     private long sleepEpoch;
+    private long sleepNetworkEpoch;
+    private long sleepBulkEpoch;
+    private long sleepDiskEpoch;
+    private long sleepNetworkDiskEpoch;
     private long lastCraftRequest = -1000;
+    private long planningDeferredUntil;
     private int order = IN_ORDER;
     private int next;
     private boolean replaceFluids = true;
@@ -116,6 +127,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
     public void wake() {
         idleSteps = 0;
         sleepUntil = 0;
+        sleepForStock = false;
     }
 
     @Override
@@ -124,7 +136,11 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
         wake();
     }
 
-    /** Window data: 0 = priority (unused), 1 = redstone mode, 2 = order (IN_ORDER, ROUND_ROBIN, RANDOM), 3 = replaceFluids (0/1). */
+    public boolean isPlanningDeferred(long now) {
+        return planningDeferredUntil > now;
+    }
+
+    /** Window data: 0 = priority (unused), 1 = redstone mode, 2 = order (IN_ORDER, ROUND_ROBIN, RANDOM), 3 = replaceFluids (0/1), 4 = planning deferred (0/1). */
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
@@ -133,6 +149,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
                     case 1 -> redstone.mode().ordinal();
                     case 2 -> order;
                     case 3 -> replaceFluids ? 1 : 0;
+                    case 4 -> level != null && isPlanningDeferred(level.getGameTime()) ? 1 : 0;
                     default -> 0;
                 };
             }
@@ -153,7 +170,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
 
             @Override
             public int getCount() {
-                return 4;
+                return 5;
             }
         };
     }
@@ -182,7 +199,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             return;
         }
         int interval = interval();
-        if (Math.floorMod(now + pos.asLong(), interval) != 0 || (now < sleepUntil && sleepEpoch == GolemNetwork.storageEpoch())) {
+        if (Math.floorMod(now + pos.asLong(), interval) != 0 || (now < sleepUntil && !wokeFromStockChange(level, pos))) {
             return;
         }
         GolemNetwork net = GolemNetwork.get(level, pos);
@@ -190,12 +207,12 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             return;
         }
         if (!level.isLoaded(target) || !canPlaceInto(level.getBlockState(target))) {
-            sleep(now, interval);
+            sleep(now, interval, false, null);
             return;
         }
         ItemStack taken = take(level, net, target, facing);
         if (taken.isEmpty()) {
-            sleep(now, interval);
+            sleep(now, interval, true, net);
             return;
         }
         carrying = taken;
@@ -206,16 +223,79 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
         sync();
     }
 
-    private void sleep(long now, int interval) {
+    private boolean wokeFromStockChange(ServerLevel level, BlockPos pos) {
+        if (!sleepForStock) {
+            return false;
+        }
+        long globalEpoch = GolemNetwork.storageEpoch();
+        long globalDisk = CopperDriveBayBlockEntity.diskChangeEpoch();
+        if (globalEpoch == sleepEpoch && globalDisk == sleepDiskEpoch) {
+            return false;
+        }
+        sleepEpoch = globalEpoch;
+        sleepDiskEpoch = globalDisk;
+        GolemNetwork net = GolemNetwork.get(level, pos);
+        long netDisk = net.core() != null ? net.core().diskEpoch() : 0L;
+        if (netDisk != sleepNetworkDiskEpoch || net.bulkInsertEpoch() != sleepBulkEpoch) {
+            wake();
+            return true;
+        }
+        long curNetEpoch = net.networkEpoch();
+        if (curNetEpoch == sleepNetworkEpoch) {
+            return false;
+        }
+        if (anyFilterEnteredNetwork(net, sleepNetworkEpoch)) {
+            wake();
+            return true;
+        }
+        sleepNetworkEpoch = curNetEpoch;
+        return false;
+    }
+
+    private boolean anyFilterEnteredNetwork(GolemNetwork net, long sinceEpoch) {
+        boolean fuzzy = upgrades.has(UpgradeType.FUZZY);
+        for (int i = 0; i < FILTER_SLOTS; i++) {
+            ItemStack f = filters.getItem(i);
+            if (f.isEmpty()) {
+                continue;
+            }
+            if (fuzzy) {
+                TagKey<Item> tag = Fuzzy.tag(f);
+                if (tag != null) {
+                    var opt = BuiltInRegistries.ITEM.get(tag);
+                    if (opt.isPresent()) {
+                        for (Holder<Item> h : opt.get()) {
+                            if (net.itemInsertEpoch(h.value()) > sinceEpoch) {
+                                return true;
+                            }
+                        }
+                    }
+                    continue;
+                }
+            }
+            if (net.itemInsertEpoch(f.getItem()) > sinceEpoch) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void sleep(long now, int interval, boolean forStock, @org.jetbrains.annotations.Nullable GolemNetwork net) {
         idleSteps = Math.min(MAX_IDLE_STEPS, idleSteps + 1);
         sleepUntil = now + Math.max(interval, Math.min(MAX_IDLE_TICKS, interval << idleSteps));
-        sleepEpoch = GolemNetwork.storageEpoch();
+        sleepForStock = forStock;
+        if (forStock && net != null) {
+            sleepEpoch = GolemNetwork.storageEpoch();
+            sleepNetworkEpoch = net.networkEpoch();
+            sleepBulkEpoch = net.bulkInsertEpoch();
+            sleepDiskEpoch = CopperDriveBayBlockEntity.diskChangeEpoch();
+            sleepNetworkDiskEpoch = net.core() != null ? net.core().diskEpoch() : 0L;
+        }
     }
 
     /** Extracts one placeable filtered block from the network; with Autocraft Module, orders missing blocks. */
     private ItemStack take(ServerLevel level, GolemNetwork net, BlockPos target, Direction facing) {
         boolean fuzzy = upgrades.has(UpgradeType.FUZZY);
-        Set<ItemKey> netKeys = fuzzy ? net.listItemsShared().keySet() : Set.of();
         orderMissing(level, net);
         BlockEntities.fillSlotOrder(slotOrder, order, next, level.getRandom());
         for (int i : slotOrder) {
@@ -226,7 +306,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             ItemStack want = Fuzzy.plain(filter).copyWithCount(1);
             ItemStack real = tryExtractBlock(level, net, target, facing, want);
             if (real.isEmpty() && fuzzy) {
-                for (ItemKey k : Fuzzy.candidates(filter, netKeys, true)) {
+                for (ItemKey k : net.fuzzyCandidates(filter)) {
                     if (!k.matches(want)) {
                         real = tryExtractBlock(level, net, target, facing, k.toStack(1));
                         if (!real.isEmpty()) {
@@ -281,7 +361,15 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             lastCraftRequest = now;
             for (long amount : ORDER_BATCHES) {
                 GolemNetwork.StartType r = BlockEntities.requestCraft(net, busPos, key, amount).type();
-                if (r == GolemNetwork.StartType.STARTED || r == GolemNetwork.StartType.NO_CPU) {
+                if (r == GolemNetwork.StartType.DEFERRED) {
+                    planningDeferredUntil = now + PLANNING_DEFERRED_TICKS;
+                    break;
+                }
+                if (r == GolemNetwork.StartType.STARTED) {
+                    planningDeferredUntil = 0L;
+                    break;
+                }
+                if (r == GolemNetwork.StartType.NO_CPU) {
                     break;
                 }
             }
@@ -368,6 +456,7 @@ public class FormationBusBlockEntity extends BlockEntity implements GolemPlaneBl
             order = Math.floorMod(tag.getIntOr("Order", IN_ORDER), 3);
             next = Math.floorMod(tag.getIntOr("Next", 0), FILTER_SLOTS);
             replaceFluids = tag.getBooleanOr("ReplaceFluids", true);
+            wake();
         }
         carrying = tag.contains("Carrying")
                 ? NbtBridge.loadItem(registries, tag.getCompoundOrEmpty("Carrying")).orElse(ItemStack.EMPTY)

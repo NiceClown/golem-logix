@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -29,6 +30,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -43,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * A Golem Logix network.
@@ -86,7 +89,7 @@ public final class GolemNetwork {
     }
 
     public enum StartType {
-        STARTED, OFFLINE, NO_PATTERN, MISSING, NO_CPU, RESERVE_FAILED
+        STARTED, OFFLINE, NO_PATTERN, MISSING, NO_CPU, RESERVE_FAILED, DEFERRED
     }
 
     public record StartResult(StartType type, @Nullable CraftingPlan plan) {
@@ -111,10 +114,15 @@ public final class GolemNetwork {
     int channelsUsed;
     int deviceCount;
 
+    /** Total network scans recorded for {@code corePos} (used by isolation GameTests). */
+    public static long scanCountFor(GlobalPos corePos) {
+        return NetworkCache.scanCountFor(corePos);
+    }
+
     /** Nodes in walk order; a node's index is its place in these lists and in the arrays below. */
-    final List<Node> nodeList = new ArrayList<>();
-    final Map<Node, Integer> nodeIndex = new HashMap<>();
-    final List<BlockState> nodeStates = new ArrayList<>();
+    final List<Node> nodeList;
+    final Map<Node, Integer> nodeIndex;
+    final List<BlockState> nodeStates;
     /** Channel limit of every node (only with a core). */
     int[] capacities = new int[0];
     /** The node belongs to the controller: the core and the conduits that carry its channels to the exits. */
@@ -122,28 +130,33 @@ public final class GolemNetwork {
     /** The channel assignment; null without a core. */
     @Nullable
     ChannelCalculation channels;
-    final Set<Node> activeDevices = new HashSet<>();
-    final List<CopperDriveBayBlockEntity> bays = new ArrayList<>();
-    final List<External> externals = new ArrayList<>();
-    final List<PatternProviderBlockEntity> providers = new ArrayList<>();
-    final List<CardCatalogBlockEntity> catalogs = new ArrayList<>();
-    final List<BusBlockEntity> buses = new ArrayList<>();
-    final List<CraftingCpu> cpus = new ArrayList<>();
-    final List<SourceHelper.Supplier> sources = new ArrayList<>();
+    final Set<Node> activeDevices;
+    final List<CopperDriveBayBlockEntity> bays;
+    final List<External> externals;
+    final List<PatternProviderBlockEntity> providers;
+    final List<CardCatalogBlockEntity> catalogs;
+    final List<BusBlockEntity> buses;
+    final List<CraftingCpu> cpus;
+    final List<SourceHelper.Supplier> sources;
     int gigaJars;
     int reactors;
-    private final SourceDiscount fallbackDiscount = new SourceDiscount();
+    private final SourceDiscount fallbackDiscount;
     int resonators;
-    final List<SecurityTerminalBlockEntity> securityTerminals = new ArrayList<>();
+    final List<SecurityTerminalBlockEntity> securityTerminals;
     /** Blocks next to the nodes that the network uses (Source jars, resonators, containers behind periscopes), with their block. */
-    final Map<Node, Block> peripherals = new HashMap<>();
+    final Map<Node, Block> peripherals;
     /** Telegraph links inside this network (each pair counted once): every one of them costs Source. */
     int telegraphLinks;
     @Nullable
     private Map<BusBlockEntity, Integer> busRanks;
 
+    final NetworkCache.InvalidationFlag invalidFlag;
+    final NetworkCache.EpochState localEpochState;
+
     @Nullable
     Map<ItemKey, PatternRef> patternIndex;
+    @Nullable
+    Map<Item, List<ItemKey>> patternKeysByItem;
     int patternIndexEpoch;
     long networkEpoch;
     @Nullable
@@ -151,15 +164,85 @@ public final class GolemNetwork {
 
     @Nullable
     private Map<ItemKey, Long> sharedList;
+    @Nullable
+    private Map<Item, List<ItemKey>> sharedListByItem;
     private long sharedListTick = -1;
     private long sharedListEpoch = -1;
     private long sharedListDiskEpoch = -1;
     @Nullable
     private NetworkStorage.DiskIndex sharedListIndex;
+    private int sharedListRebuilds;
 
     GolemNetwork(Level level, BlockPos start) {
         this.level = level;
         this.start = start;
+        this.nodeList = new ArrayList<>();
+        this.nodeIndex = new HashMap<>();
+        this.nodeStates = new ArrayList<>();
+        this.activeDevices = new HashSet<>();
+        this.bays = new ArrayList<>();
+        this.externals = new ArrayList<>();
+        this.providers = new ArrayList<>();
+        this.catalogs = new ArrayList<>();
+        this.buses = new ArrayList<>();
+        this.cpus = new ArrayList<>();
+        this.sources = new ArrayList<>();
+        this.fallbackDiscount = new SourceDiscount();
+        this.securityTerminals = new ArrayList<>();
+        this.peripherals = new HashMap<>();
+        this.invalidFlag = new NetworkCache.InvalidationFlag();
+        this.localEpochState = new NetworkCache.EpochState();
+    }
+
+    /** Lightweight level-scoped view of an already-scanned cross-dimension Telegraph network. */
+    private GolemNetwork(GolemNetwork base, Level otherLevel, BlockPos otherStart) {
+        this.level = otherLevel;
+        this.start = otherStart;
+        this.coreLevel = base.coreLevel;
+        this.corePos = base.corePos;
+        this.core = base.core;
+        this.structure = base.structure;
+        this.tower = base.tower;
+        this.lineCapacity = base.lineCapacity;
+        this.channelCapacity = base.channelCapacity;
+        this.channelsUsed = base.channelsUsed;
+        this.deviceCount = base.deviceCount;
+        this.nodeList = base.nodeList;
+        this.nodeIndex = base.nodeIndex;
+        this.nodeStates = base.nodeStates;
+        this.capacities = base.capacities;
+        this.controller = base.controller;
+        this.channels = base.channels;
+        this.activeDevices = base.activeDevices;
+        this.bays = base.bays;
+        this.externals = base.externals;
+        this.providers = base.providers;
+        this.catalogs = base.catalogs;
+        this.buses = base.buses;
+        this.cpus = base.cpus;
+        this.sources = base.sources;
+        this.gigaJars = base.gigaJars;
+        this.reactors = base.reactors;
+        this.fallbackDiscount = base.fallbackDiscount;
+        this.resonators = base.resonators;
+        this.securityTerminals = base.securityTerminals;
+        this.peripherals = base.peripherals;
+        this.telegraphLinks = base.telegraphLinks;
+        this.invalidFlag = base.invalidFlag;
+        this.localEpochState = base.localEpochState;
+        this.networkEpoch = base.networkEpoch;
+    }
+
+    GolemNetwork forLevel(Level otherLevel, BlockPos otherStart) {
+        return new GolemNetwork(this, otherLevel, otherStart);
+    }
+
+    boolean isInvalidated() {
+        return invalidFlag.invalidated;
+    }
+
+    void invalidate() {
+        invalidFlag.invalidated = true;
     }
 
     Node node(BlockPos pos) {
@@ -176,15 +259,76 @@ public final class GolemNetwork {
         NetworkCache.bumpEpoch(this);
     }
 
+    void recordItemInserted(Item item) {
+        NetworkCache.recordItemInserted(this, item);
+    }
+
+    void recordFluidInserted(Fluid fluid) {
+        NetworkCache.recordFluidInserted(this, fluid);
+    }
+
+    void recordExtracted() {
+        NetworkCache.recordExtracted(this);
+    }
+
     // ---------------------------------------------------------- cache & scan
 
-    /** Grows whenever items or fluids go into or out of any network's storage (server). Sleeping export buses watch it. */
+    /** Grows whenever items or fluids go into or out of any network's storage (server). */
     public static long storageEpoch() {
         return NetworkCache.storageEpoch();
     }
 
+    /** Grows whenever a core changes power state or end-of-tick topology changes complete. */
+    public static long powerOrTopologyEpoch() {
+        return NetworkCache.powerOrTopologyEpoch();
+    }
+
+    public static void bumpPowerOrTopologyEpoch() {
+        NetworkCache.bumpPowerOrTopologyEpoch();
+    }
+
+    public static int patternEpoch() {
+        return NetworkCache.patternEpoch();
+    }
+
+    public static long totalServerScans() {
+        return NetworkCache.totalServerScans();
+    }
+
+    public static long scanCountFor(Level level, BlockPos corePos) {
+        return NetworkCache.scanCountFor(GlobalPos.of(level.dimension(), corePos.immutable()));
+    }
+
     public long networkEpoch() {
         return NetworkCache.networkEpoch(this);
+    }
+
+    public long bulkInsertEpoch() {
+        return NetworkCache.bulkInsertEpoch(this);
+    }
+
+    public long anyExtractEpoch() {
+        return NetworkCache.anyExtractEpoch(this);
+    }
+
+    public long itemInsertEpoch(Item item) {
+        return NetworkCache.itemInsertEpoch(this, item);
+    }
+
+    public long fluidInsertEpoch(Fluid fluid) {
+        return NetworkCache.fluidInsertEpoch(this, fluid);
+    }
+
+    public boolean hasExternals() {
+        return !externals.isEmpty();
+    }
+
+    public long diskItemEpochSum() {
+        return NetworkStorage.currentIndex(this).diskItemEpochSum();
+    }
+
+    public int sharedListRebuilds() {
+        return sharedListRebuilds;
     }
 
     /** A network with a cache, for ticking devices. */
@@ -211,9 +355,14 @@ public final class GolemNetwork {
         return NetworkCache.aroundRemoved(level, pos);
     }
 
-    /** Every remembered network on the server becomes stale (a multiblock formed, a periscope switched, a priority changed). */
+    /** Every remembered network on the server becomes stale (explicit global reset / tests). */
     public static void clearCache() {
         NetworkCache.clearCache();
+    }
+
+    /** Marks only the network(s) touching {@code pos} (or its 6 neighbors) stale without disturbing unrelated networks. */
+    public static void invalidateAt(Level level, BlockPos pos) {
+        NetworkCache.invalidateAt(level, pos);
     }
 
     /** The punch cards of a provider or a catalog changed. */
@@ -222,8 +371,8 @@ public final class GolemNetwork {
     }
 
     /**
-     * Links changed at pos without a block changing (a pipe plug, a multiblock that formed, a telegraph card): the remembered
-     * networks are stale and the one around pos gets new channels and lights at the end of the tick.
+     * Links changed at pos without a block changing (a pipe plug, a multiblock that formed, a telegraph card): the affected
+     * network is stale and gets new channels and lights at the end of the tick.
      */
     public static void nodesChanged(Level level, BlockPos pos) {
         NetworkCache.nodesChanged(level, pos);
@@ -237,6 +386,16 @@ public final class GolemNetwork {
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         NetworkCache.onLevelUnload(event);
+    }
+
+    @SubscribeEvent
+    public static void onChunkUnload(ChunkEvent.Unload event) {
+        NetworkCache.onChunkUnload(event);
+    }
+
+    @SubscribeEvent
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        NetworkCache.onChunkLoad(event);
     }
 
     /**
@@ -282,9 +441,10 @@ public final class GolemNetwork {
         return core;
     }
 
-    /** There is a core and it is powered with Source. */
+    /** There is a live, loaded core and it is powered with Source. */
     public boolean isOnline() {
-        return core != null && core.isPowered();
+        return core != null && !core.isRemoved() && core.isPowered()
+                && (coreLevel == null || corePos == null || coreLevel.isLoaded(corePos));
     }
 
     /** The core stands on a starter tower (and the whole array is not built yet). */
@@ -560,21 +720,60 @@ public final class GolemNetwork {
         return NetworkStorage.listItems(this);
     }
 
-    /** The list for the terminals: open windows of one tick share one reading of the network. Not to be changed. */
+    /** The list for the terminals: when no external chests exist, persists across ticks until disk contents or index change. */
     public Map<ItemKey, Long> listItemsShared() {
-        long now = level.getServer() != null ? level.getServer().getTickCount() : level.getGameTime();
-        long epoch = NetworkCache.storageEpoch();
         NetworkStorage.DiskIndex curIndex = NetworkStorage.currentIndex(this);
         long diskEpoch = curIndex.diskItemEpochSum();
-        if (sharedList == null || sharedListTick != now || sharedListEpoch != epoch
-                || sharedListDiskEpoch != diskEpoch || sharedListIndex != curIndex) {
+        boolean hasExt = !externals.isEmpty();
+        long now = hasExt ? (level.getServer() != null ? level.getServer().getTickCount() : level.getGameTime()) : sharedListTick;
+        long netEpoch = hasExt ? networkEpoch() : sharedListEpoch;
+        if (sharedList == null || sharedListDiskEpoch != diskEpoch || sharedListIndex != curIndex
+                || (hasExt && (sharedListTick != now || sharedListEpoch != netEpoch))) {
             sharedList = NetworkStorage.listItems(this, curIndex);
+            sharedListByItem = null;
             sharedListTick = now;
-            sharedListEpoch = epoch;
+            sharedListEpoch = netEpoch;
             sharedListDiskEpoch = diskEpoch;
             sharedListIndex = curIndex;
+            sharedListRebuilds++;
         }
         return sharedList;
+    }
+
+    /** Secondary Item -> ItemKeys index over {@link #listItemsShared()} when external periscopes are present. */
+    Map<Item, List<ItemKey>> sharedListByItem() {
+        Map<ItemKey, Long> snap = listItemsShared();
+        if (sharedListByItem == null) {
+            Map<Item, List<ItemKey>> map = new HashMap<>(Math.max(16, snap.size()));
+            for (ItemKey k : snap.keySet()) {
+                if (!Ingredients.isFluid(k)) {
+                    map.computeIfAbsent(k.stack().getItem(), it -> new ArrayList<>(1)).add(k);
+                }
+            }
+            sharedListByItem = map;
+        }
+        return sharedListByItem;
+    }
+
+    /** Indexed fuzzy candidates matching {@code ghost} (exact match first if present) in O(variants) / O(|tag|). */
+    public List<ItemKey> fuzzyCandidates(ItemStack ghost) {
+        return NetworkStorage.fuzzyCandidates(this, ghost);
+    }
+
+    /** Indexed total stock count matching fuzzy {@code ghost} in O(variants) / O(|tag|). */
+    public long fuzzyItemCount(ItemStack ghost) {
+        return NetworkStorage.fuzzyItemCount(this, ghost);
+    }
+
+    /** Indexed item keys currently stored in this network for a specific {@link Item} (any components). */
+    public List<ItemKey> itemVariants(Item item) {
+        return NetworkStorage.itemVariants(this, item);
+    }
+
+    /** Indexed item keys matching a planner fuzzy predicate (excluding {@code encoded}) in O(variants) / O(|tag|). */
+    @Nullable
+    public List<ItemKey> matchingItemKeys(Predicate<ItemStack> alt, ItemKey encoded) {
+        return NetworkStorage.matchingItemKeys(this, alt, encoded);
     }
 
     /** Returns the network's item map for planner fuzzy scans (reuses the tick-shared snapshot when no external chests exist). */
@@ -682,6 +881,23 @@ public final class GolemNetwork {
     /** Index "item -> the pattern that produces it"; rebuilt when punch cards change. */
     public Map<ItemKey, PatternRef> patternIndex() {
         return NetworkCrafting.patternIndex(this);
+    }
+
+    /** First craftable pattern output matching {@code alt} (excluding {@code encoded} and {@code onPath}), via indexed lookup. */
+    @Nullable
+    public ItemKey matchingPatternKey(Predicate<ItemStack> alt, ItemKey encoded, Set<ItemKey> onPath) {
+        return NetworkCrafting.matchingPatternKey(this, alt, encoded, onPath);
+    }
+
+    /** True if any live CPU on this network is currently running a job. */
+    public boolean hasActiveJobs() {
+        for (int i = 0, n = cpus.size(); i < n; i++) {
+            CraftingCpu c = cpus.get(i);
+            if (!c.isRemoved() && c.getJob() != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean canCraft(ItemKey key) {
