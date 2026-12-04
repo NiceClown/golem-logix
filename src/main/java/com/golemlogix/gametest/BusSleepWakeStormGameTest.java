@@ -34,8 +34,8 @@ import static com.golemlogix.gametest.GolemGameTests.putBay;
 /**
  * Wave 2 P0-1 soak test: 1 Atlas Core + Drive Bay + 100 Export Buses facing full barrels +
  * 1 active feeder Import/Export pair moving cobble every 5 ticks.
- * Verifies full-target export buses stay asleep across unrelated storage traffic (<= 2 work attempts
- * per bus over 200 ticks), and offline/no-cap buses back off to MAX_IDLE_TICKS.
+ * Verifies full-target export buses stay asleep across unrelated storage traffic (<= 6 work attempts
+ * per bus over 200 ticks at 40t cap), and offline/no-cap buses back off to MAX_IDLE_TICKS.
  */
 public final class BusSleepWakeStormGameTest {
     private BusSleepWakeStormGameTest() {
@@ -164,7 +164,7 @@ public final class BusSleepWakeStormGameTest {
                     maxDelta = delta;
                 }
             }
-            helper.assertTrue(maxDelta <= 2,
+            helper.assertTrue(maxDelta <= 6,
                     "full-target export buses must not wake on unrelated storage traffic: maxDelta=" + maxDelta
                             + ", totalDelta=" + totalDelta);
             helper.assertTrue(noCapBus.currentPeriod() >= 160,
@@ -177,7 +177,7 @@ public final class BusSleepWakeStormGameTest {
 
     /**
      * Verifies an Export Bus sleeping on SLEEP_TARGET_FULL recovers cleanly across all 3 real triggers:
-     * (a) vanilla Hopper pulls from the full barrel (no neighbor block change to the bus) -> exports within <= 200t;
+     * (a) vanilla Hopper pulls from the full barrel (no neighbor block change to the bus) -> exports within <= 50t;
      * (b) full barrel replaced by a fresh empty chest -> wakes promptly (<= 20t via nudge/TargetCaps) and exports;
      * (c) simulated BE/chunk reload (save + fresh BE load) -> exports immediately without getting stuck asleep.
      */
@@ -266,12 +266,12 @@ public final class BusSleepWakeStormGameTest {
             helper.assertTrue(inBarrelC > 0, "(c) reloaded busC must export immediately (<=20t) into barrelC, got " + inBarrelC);
         });
 
-        // (a) must recover within <= 200 ticks after the hopper pulls space out of barrelA
-        helper.runAfterDelay(300, () -> {
+        // (a) must recover within <= 50 ticks (2.5s) after the hopper pulls space out of barrelA
+        helper.runAfterDelay(150, () -> {
             int inBarrelA = countItem(helper.getBlockEntity(barrelAPos, BarrelBlockEntity.class), Items.COBBLESTONE);
             int inHopperA = countItem(helper.getBlockEntity(hopperPos, HopperBlockEntity.class), Items.COBBLESTONE);
             helper.assertTrue(inBarrelA + inHopperA > 0,
-                    "(a) busA must wake within <=200t after vanilla hopper drains full barrel (barrel="
+                    "(a) busA must wake within <=50t after vanilla hopper drains full barrel (barrel="
                             + inBarrelA + ", hopper=" + inHopperA + ")");
             helper.succeed();
         });

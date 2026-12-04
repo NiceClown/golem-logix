@@ -833,6 +833,7 @@ public final class PerfStressGameTests {
 
             ItemKey stickKey = ItemKey.of(new ItemStack(Items.STICK));
             GlobalPos probeBus = GlobalPos.of(level.dimension(), absExpBus.above(50));
+            UUID playerUuid = UUID.randomUUID();
             CraftLoad.nanosLeft(level);
             CraftLoad.ran(100_000_000L);
             try {
@@ -843,7 +844,18 @@ public final class PerfStressGameTests {
                         "deferred plan must have deferred=true, empty missing, and isOk=false");
                 helper.assertTrue(OrderBackoff.currentWaitTicks(level.dimension(), probeBus.pos(), java.util.Set.of(stickKey)) > 0,
                         "StartType.DEFERRED must record OrderBackoff.failed");
+
+                // In the exact same tick with CraftLoad still exhausted, a manual player order (bus == null) must NOT be deferred
+                GolemNetwork.StartResult manualRes = net.startCrafting(Map.of(stickKey, 4L), playerUuid, null);
+                helper.assertTrue(manualRes.type() == GolemNetwork.StartType.STARTED
+                                && manualRes.plan() != null && !manualRes.plan().deferred(),
+                        "manual player order (bus == null) must bypass automated planner cap and start, got " + manualRes.type());
             } finally {
+                for (var cpu : net.cpus()) {
+                    if (!cpu.isIdle()) {
+                        cpu.cancelJob();
+                    }
+                }
                 CraftLoad.forget();
                 OrderBackoff.succeeded(level.dimension(), probeBus.pos(), java.util.Set.of(stickKey));
             }
