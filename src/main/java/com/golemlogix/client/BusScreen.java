@@ -116,6 +116,6 @@ public class BusScreen extends GolemScreen<BusMenu> {
         GolemGui.inset(g, leftPos + BusMenu.FILTER_X, topPos + 18, 56, 56);
         Component hint = Component.translatable(menu.isFormation() ? "gui.golem_logix.bus.formation_hint" : menu.isPeriscope() ? "gui.golem_logix.bus.periscope_hint"
                 : menu.isExport() ? "gui.golem_logix.bus.export_hint" : "gui.golem_logix.bus.import_hint");
-        g.textWithWordWrap(font, hint, leftPos + 8, topPos + 90, imageWidth - 16, GolemGui.CYAN_DARK);
+        g.textWithWordWrap(font, hint, leftPos + 8, topPos + 90, imageWidth - 16, GolemGui.HINT_TEXT);
     }
 }

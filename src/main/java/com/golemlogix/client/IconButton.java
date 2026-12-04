@@ -40,17 +40,32 @@ public class IconButton extends Button {
             return;
         }
         boolean hover = isHoveredOrFocused();
-        if (hover) {
+        if (hover && tip != null) {
             Component t = tip.get();
-            if (!t.equals(lastTip)) {
+            if (t == null) {
+                if (lastTip != null) {
+                    lastTip = null;
+                    setTooltip(null);
+                }
+            } else if (!t.equals(lastTip)) {
                 lastTip = t;
                 setTooltip(Tooltip.create(t));
             }
         }
+        boolean hoverActive = hover && active;
+        int edge = !active ? GolemGui.BRASS_DARK : hoverActive ? GolemGui.CYAN : GolemGui.BRASS;
+        int fill = !active ? GolemGui.WOOD_DISABLED : lit.getAsBoolean() ? 0xFF1B4A48 : GolemGui.WOOD;
         g.fill(getX(), getY(), getX() + width, getY() + height, GolemGui.WOOD_DARK);
-        g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, hover ? GolemGui.CYAN : GolemGui.BRASS);
-        g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, lit.getAsBoolean() ? 0xFF1B4A48 : GolemGui.WOOD);
-        g.item(icon.get(), getX() + 1, getY() + 1);
+        g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, edge);
+        g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, fill);
+        g.pose().pushMatrix();
+        g.pose().translate(getX() + 2f, getY() + 2f);
+        g.pose().scale(0.875f, 0.875f);
+        g.item(icon.get(), 0, 0);
+        g.pose().popMatrix();
+        if (!active) {
+            g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, 0x88140D09);
+        }
     }
 
     @Override
