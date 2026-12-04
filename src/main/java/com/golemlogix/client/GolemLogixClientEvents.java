@@ -49,6 +49,8 @@ public class GolemLogixClientEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.ESSENTIA_CAULDRON.get(), EssentiaCauldronRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PROMETHEUS_CAGE.get(), PrometheusCageRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.OUIJA_BOARD.get(), OuijaBoardRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.SECURITY_TERMINAL.get(), SecurityTerminalRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.PATTERN_ENCODER.get(), PatternEncoderRenderer::new);
     }
 
     @SubscribeEvent
@@ -70,8 +72,8 @@ public class GolemLogixClientEvents {
         event.register(CryoDiodeRenderer.WHEEL);
         event.register(SnowPipeRenderer.LAMP_BASIC);
         event.register(SnowPipeRenderer.LAMP_DENSE);
-        event.register(SnowPipeRenderer.LAMP_GLASS_BASIC);
-        event.register(SnowPipeRenderer.LAMP_GLASS_DENSE);
+        event.register(SnowPipeRenderer.LAMP_BASIC_WIDE);
+        event.register(SnowPipeRenderer.LAMP_DENSE_WIDE);
     }
 
     /** Rune glow layers on top of the mod's models. */
@@ -167,6 +169,9 @@ public class GolemLogixClientEvents {
             OuijaBoardRenderer.clearBaked();
             HoistTerminalRenderer.clearBaked();
             ForgeTerminalRenderer.clearBaked();
+            SecurityTerminalRenderer.clearBaked();
+            CryoCalculatorRenderer.clearBaked();
+            PatternEncoderRenderer.clearBaked();
             com.golemlogix.client.book.BookModel.invalidate();
         });
     }

@@ -165,7 +165,7 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
 
         VertexConsumer vc = buffers.getBuffer(solid);
         int rune = MachineParts.cyanRuneColor(time, charged);
-        fitWall(vc, p, 1.6f, 1.8f, 14.4f, 4.4f, 0.94f, RUNES, rune, charged ? LightTexture.FULL_BRIGHT : light);
+        MachineParts.plinthSightTube(vc, p, 1.5f, 1.65f, 14.5f, 3.70f, 1.0f, rune, charged, time, 0f, light, showCrew);
 
         if (showCrew) {
             float turn = MachineParts.valveTurnAngle(time, charged);

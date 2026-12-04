@@ -10,10 +10,10 @@
     "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]}
   },
   "textures": {
-    "particle": "golem_logix:block/sat_bronze",
+    "particle": "golem_logix:block/mainframe_copper",
     "front": "golem_logix:block/mainframe_front",
-    "side": "golem_logix:block/sat_bronze",
-    "top": "golem_logix:block/atlas_casing_top",
+    "side": "golem_logix:block/mainframe_copper",
+    "top": "golem_logix:block/mainframe_walnut",
     "bottom": "golem_logix:block/sat_dark"
   },
   "elements": [

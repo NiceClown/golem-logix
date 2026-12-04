@@ -253,8 +253,67 @@ final class CatalogCabinetMesh {
         // Vertical brass clockwork drive shaft connecting gearbox up to the roof letter-drum bay
         box(vc, p, 10.8f, 6.2f, 33.45f, 13.2f, 12.0f, 34.1f, BRASS, AGED_BRASS_TINT, light);
         box(vc, p, 11.4f, 12.0f, 32.35f, 12.6f, 32.6f, 33.6f, BRASS, GEAR_TINT, light);
-        // Square 9.2 x 9.2 rear Archivist porthole bezel (round 8.0 x 8.0 CRT screen drawn full-bright in CardCatalogRenderer)
-        box(vc, p, 1.6f, 18.0f, 32.35f, 10.8f, 27.2f, 33.25f, BRASS, AGED_BRASS_TINT, light);
+        // Sculpted octagonal aged-brass rear porthole bezel framing the 8.0 x 8.0 crystal viewport (drawn at z=33.30f)
+        bakeRearPortholeBezel(vc, p, light);
+    }
+
+    /**
+     * Sculpted octagonal aged-brass rear porthole centered at (6.2, 22.6) around the z=33.30f crystal viewport:
+     * dark-iron backing plate (z=33.15f), bronze flange (z=33.05f) with brass lugs, and raised brass bezel (z=33.54f).
+     */
+    private static void bakeRearPortholeBezel(VertexConsumer vc, PoseStack.Pose p, int light) {
+        final float cx = 6.2f, cy = 22.6f;
+        final float tanHalf = 0.41421356f; // tan(22.5 deg)
+
+        // 1. Octagonal dark-iron backing disc behind the z=33.30f viewport (0.15 px Z separation)
+        float rb = 4.05f, tb = rb * tanHalf;
+        var dark = sprite(DARK);
+        float du0 = dark.getU0(), dv0 = dark.getV0(), du1 = dark.getU1(), dv1 = dark.getV1();
+        quad(vc, p, cx - tb, cy - rb, 33.15f, cx + tb, cy - rb, 33.15f, cx + rb, cy - tb, 33.15f, cx - rb, cy - tb, 33.15f,
+                du0, dv0, du1, dv1, BACK_NICHE_TINT, light, 0, 0, 1);
+        quad(vc, p, cx - rb, cy - tb, 33.15f, cx + rb, cy - tb, 33.15f, cx + rb, cy + tb, 33.15f, cx - rb, cy + tb, 33.15f,
+                du0, dv0, du1, dv1, BACK_NICHE_TINT, light, 0, 0, 1);
+        quad(vc, p, cx - rb, cy + tb, 33.15f, cx + rb, cy + tb, 33.15f, cx + tb, cy + rb, 33.15f, cx - tb, cy + rb, 33.15f,
+                du0, dv0, du1, dv1, BACK_NICHE_TINT, light, 0, 0, 1);
+
+        // 2. Outer bronze octagonal mounting flange (z=32.33..33.05f) + 4 cardinal brass bolt lugs
+        bakeOctagonRing(vc, p, cx, cy, 3.90f, 4.72f, 32.33f, 33.05f, BRONZE, WHITE, light);
+        box(vc, p, cx - 0.35f, cy + 4.18f, 33.07f, cx + 0.35f, cy + 4.62f, 33.24f, BRASS, AGED_BRASS_TINT, light);
+        box(vc, p, cx - 0.35f, cy - 4.62f, 33.07f, cx + 0.35f, cy - 4.18f, 33.24f, BRASS, AGED_BRASS_TINT, light);
+        box(vc, p, cx - 4.62f, cy - 0.35f, 33.07f, cx - 4.18f, cy + 0.35f, 33.24f, BRASS, AGED_BRASS_TINT, light);
+        box(vc, p, cx + 4.18f, cy - 0.35f, 33.07f, cx + 4.62f, cy + 0.35f, 33.24f, BRASS, AGED_BRASS_TINT, light);
+
+        // 3. Raised inner aged-brass octagonal porthole collar framing the z=33.30f viewport (z=33.03..33.54f)
+        bakeOctagonRing(vc, p, cx, cy, 3.38f, 4.12f, 33.03f, 33.54f, BRASS, AGED_BRASS_TINT, light);
+    }
+
+    private static void bakeOctagonRing(VertexConsumer vc, PoseStack.Pose p, float cx, float cy,
+                                        float rIn, float rOut, float z0, float z1,
+                                        ResourceLocation tex, int color, int light) {
+        var s = sprite(tex);
+        float u0 = s.getU(0.1f), u1 = s.getU(0.9f), v0 = s.getV(0.1f), v1 = s.getV(0.9f);
+        float cIn = rIn / 0.92387953f;   // apothem -> circumradius (1 / cos 22.5 deg)
+        float cOut = rOut / 0.92387953f;
+        for (int k = 0; k < 8; k++) {
+            float a0 = (k - 0.5f) * ((float) Math.PI / 4f);
+            float a1 = (k + 0.5f) * ((float) Math.PI / 4f);
+            float amid = k * ((float) Math.PI / 4f);
+            float cos0 = (float) Math.cos(a0), sin0 = (float) Math.sin(a0);
+            float cos1 = (float) Math.cos(a1), sin1 = (float) Math.sin(a1);
+            float nx = (float) Math.cos(amid), ny = (float) Math.sin(amid);
+
+            float ix0 = cx + cIn * cos0, iy0 = cy + cIn * sin0;
+            float ix1 = cx + cIn * cos1, iy1 = cy + cIn * sin1;
+            float ox0 = cx + cOut * cos0, oy0 = cy + cOut * sin0;
+            float ox1 = cx + cOut * cos1, oy1 = cy + cOut * sin1;
+
+            // Front bezel face (+Z)
+            quad(vc, p, ix0, iy0, z1, ox0, oy0, z1, ox1, oy1, z1, ix1, iy1, z1, u0, v0, u1, v1, color, light, 0, 0, 1);
+            // Outer rim wall
+            quad(vc, p, ox0, oy0, z1, ox0, oy0, z0, ox1, oy1, z0, ox1, oy1, z1, u0, v0, u1, v1, color, light, nx, ny, 0);
+            // Inner bore wall
+            quad(vc, p, ix0, iy0, z0, ix0, iy0, z1, ix1, iy1, z1, ix1, iy1, z0, u0, v0, u1, v1, color, light, -nx, -ny, 0);
+        }
     }
 
     private static void bakeRoofAndPiping(VertexConsumer vc, PoseStack.Pose p, int light) {

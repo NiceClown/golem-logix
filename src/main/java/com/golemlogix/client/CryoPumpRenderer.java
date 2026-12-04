@@ -156,9 +156,11 @@ public class CryoPumpRenderer implements BlockEntityRenderer<CryoPumpBlockEntity
             box(vc, p, 9.9f, 17.5f, 6.0f, 12.5f, 18.2f, 8.6f, ICE, WHITE, lightAbove);
         }
 
-        // Front plinth glowing cyan rune strip
+        // Front plinth brass-caged cryo sight-tube coupled to piston stroke
         int rune = MachineParts.cyanRuneColor(time, working);
-        fitWall(vc, p, 5.7f, 1.5f, 14.0f, 3.9f, 0.84f, RUNES, rune, working ? LightTexture.FULL_BRIGHT : light);
+        boolean showTubeDetail = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < CREW_SIGHT_SQ;
+        MachineParts.plinthSightTube(vc, p, 5.4f, 1.5f, 14.0f, 3.9f, 0.9f, rune, working,
+                phase * 2.5f + time * 0.35f, working ? stroke : 0f, light, showTubeDetail);
 
         // Animated brass piston rod and clevis yoke pumping inside the cylinder gland
         float rodTop = FULCRUM_Y + pistonDy;

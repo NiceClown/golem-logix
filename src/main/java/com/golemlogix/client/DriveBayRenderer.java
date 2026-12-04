@@ -58,17 +58,20 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
     /** Label colours by capacity (1k, 4k, 16k, 64k, 256k): item disks are metals, fluid disks cold tints. */
     private static final int[] ITEM_LABEL = {0xFFD9803A, 0xFF9AA4B4, 0xFFF0C850, 0xFF55E6E0, 0xFFA070FF};
     private static final int[] FLUID_LABEL = {0xFF7AC8FF, 0xFFC4ECFF, 0xFF3E7CE6, 0xFF2A50B8, 0xFFD070FF};
-    /** Fill LEDs: from green to red. */
-    private static final int[] LED = {0xFF3CE070, 0xFF9AE040, 0xFFE8D030, 0xFFF08828, 0xFFF03A2A};
-    private static final int LED_OFF = 0xFF1E2622;
+    /** Cryo-Source capillary sight-tube palette (empty slot shows dark trough only). */
+    private static final int TUBE_GLASS = 0xFF142228;
+    private static final int TUBE_BRASS = 0xFFC8922E;
+    private static final int TUBE_FROST_CYAN = 0xFF6EF0FF;
+    private static final int TUBE_FROST_AMBER = 0xFFFFC458;
+    private static final int TUBE_FROST_CRIMSON = 0xFFFF5244;
     private static final int CASSETTE_SIDE_TINT = 0xFF7C3A1E;
     private static final int SALOON_BRASS = 0xFFB8862B;
     private static final int SALOON_PANEL = 0xFF6A4A1A;
 
     /** Cassette and reel layout inside each shelf cell. */
     private static final float COL0 = 8.0f, COL1 = 16.0f, CASSETTE_W = 7.0f, CASSETTE_H = 4.0f;
-    private static final float Z_FRONT = 4.6f, Z_BACK = 12.5f;
-    private static final float REEL_R = 1.3f, REEL_DY = 2.35f, REEL_X0 = 1.85f, REEL_X1 = 5.15f;
+    private static final float Z_FRONT = 3.60f, Z_BACK = 12.5f;
+    private static final float REEL_R = 1.12f, REEL_DY = 2.08f, REEL_X0 = 1.85f, REEL_X1 = 5.15f;
     private static final float SHELF_TOP = 28f, SHELF_PITCH = 4.8f, SHELF_FLOOR_OFFSET = 0.5f;
     /** Partition doorways (centre X, height above shelf, Z span from glass into cabinet). */
     private static final float DOOR_X = 15.5f, DOOR_H = 3.4f, DOOR_Z0 = 2.5f, DOOR_Z1 = 6.0f;
@@ -79,7 +82,7 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
     private static final double DETAIL_SIGHT_SQ = 22.0 * 22.0;
 
     private record StaticMeshes(int epoch, boolean detail, TextureAtlasSprite atlasMark,
-                                Baked fronts, Baked bodiesAndOffLeds, Baked litLeds) {
+                                Baked fronts, Baked bodiesAndTubes, Baked litFluid) {
     }
 
     private record ClosedDoorMeshes(TextureAtlasSprite atlasMark, Baked closedDoorBrass, Baked closedDoorGlass) {
@@ -201,7 +204,14 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
 
     // ------------------------------------------------------------------------------------- cassettes (batched by texture)
 
-    /** Builds or returns cached static cassette geometry (fronts, bodies+OFF LEDs, and full-bright lit LEDs) for this BE. */
+    private static int tubeColor(float fill) {
+        if (fill < 0.65f) {
+            return TUBE_FROST_CYAN;
+        }
+        return fill <= 0.85f ? TUBE_FROST_AMBER : TUBE_FROST_CRIMSON;
+    }
+
+    /** Builds or returns cached static cassette geometry (fronts, bodies+trough/caps, and lit cryo column) for this BE. */
     private static StaticMeshes staticMeshes(CopperDriveBayBlockEntity be, boolean detail) {
         TextureAtlasSprite mark = PixelMesh.sprite(SAT_BRASS);
         int epoch = be.clientCacheEpoch;
@@ -222,7 +232,7 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
                 front(vc, p, x0, y0, x1, y1, Z_FRONT, 0f, 0f, 1f, 1f, 0xFFFFFFFF, 0);
             }
         });
-        Baked bodiesAndOffLeds = Baked.bake((vc, pose) -> {
+        Baked bodiesAndTubes = Baked.bake((vc, pose) -> {
             PoseStack.Pose p = pose.last();
             for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
                 int tier = be.clientTier[slot];
@@ -234,34 +244,35 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
                 int label = (be.clientFluid[slot] ? FLUID_LABEL : ITEM_LABEL)[tier];
                 if (detail) {
                     sides(vc, p, x0, y0, x1, y1, Z_FRONT, Z_BACK, CASSETTE_SIDE_TINT, 0);
+                    sides(vc, p, x0 + 0.90f, y0 + 0.08f, x0 + 1.38f, y0 + 0.78f, Z_FRONT - 0.09f, Z_FRONT, TUBE_BRASS, 0);
+                    sides(vc, p, x1 - 1.38f, y0 + 0.08f, x1 - 0.90f, y0 + 0.78f, Z_FRONT - 0.09f, Z_FRONT, TUBE_BRASS, 0);
                 }
-                front(vc, p, x0 + 0.5f, y1 - 0.75f, x1 - 0.5f, y1 - 0.15f, Z_FRONT - 0.02f, 0.5f, 0.5f, 0.5f, 0.5f, label, 0);
-                int lit = be.clientLit[slot];
-                for (int i = lit; i < 4; i++) {
-                    float lx = x1 - 2.05f + i * 0.4f;
-                    front(vc, p, lx, y1 - 0.68f, lx + 0.28f, y1 - 0.22f, Z_FRONT - 0.04f, 0.5f, 0.5f, 0.5f, 0.5f, LED_OFF, 0);
-                }
+                front(vc, p, x0 + 0.5f, y1 - 0.82f, x1 - 0.5f, y1 - 0.24f, Z_FRONT - 0.03f, 0.5f, 0.5f, 0.5f, 0.5f, label, 0);
+                // Recessed frosted-glass Cryo-Source capillary sight-tube: dark glass trough + left/right brass end-caps
+                front(vc, p, x0 + 1.35f, y0 + 0.14f, x1 - 1.35f, y0 + 0.72f, Z_FRONT - 0.03f, 0.5f, 0.5f, 0.5f, 0.5f, TUBE_GLASS, 0);
+                front(vc, p, x0 + 0.90f, y0 + 0.08f, x0 + 1.38f, y0 + 0.78f, Z_FRONT - 0.09f, 0.5f, 0.5f, 0.5f, 0.5f, TUBE_BRASS, 0);
+                front(vc, p, x1 - 1.38f, y0 + 0.08f, x1 - 0.90f, y0 + 0.78f, Z_FRONT - 0.09f, 0.5f, 0.5f, 0.5f, 0.5f, TUBE_BRASS, 0);
             }
         });
-        Baked litLeds = Baked.bake((vc, pose) -> {
+        Baked litFluid = Baked.bake((vc, pose) -> {
             PoseStack.Pose p = pose.last();
             for (int slot = 0; slot < CopperDriveBayBlockEntity.SLOTS; slot++) {
                 if (be.clientTier[slot] < 0) {
                     continue;
                 }
-                int lit = be.clientLit[slot];
-                if (lit <= 0) {
+                float fill = Mth.clamp(be.clientFill[slot], 0f, 1f);
+                if (fill <= 0f) {
                     continue;
                 }
-                float x1 = slotX(slot) + CASSETTE_W;
-                float y1 = shelfBottomY(slot / 2) + CASSETTE_H;
-                for (int i = 0; i < lit; i++) {
-                    float lx = x1 - 2.05f + i * 0.4f;
-                    front(vc, p, lx, y1 - 0.68f, lx + 0.28f, y1 - 0.22f, Z_FRONT - 0.04f, 0.5f, 0.5f, 0.5f, 0.5f, LED[i], 0);
-                }
+                float x0 = slotX(slot), x1 = x0 + CASSETTE_W;
+                float y0 = shelfBottomY(slot / 2);
+                float colX0 = x0 + 1.40f;
+                float colW = Math.max(0.08f, ((x1 - 1.40f) - colX0) * fill);
+                front(vc, p, colX0, y0 + 0.21f, colX0 + colW, y0 + 0.65f, Z_FRONT - 0.06f, 0.5f, 0.5f, 0.5f, 0.5f,
+                        tubeColor(fill), LightTexture.FULL_BRIGHT);
             }
         });
-        StaticMeshes meshes = new StaticMeshes(epoch, detail, mark, fronts, bodiesAndOffLeds, litLeds);
+        StaticMeshes meshes = new StaticMeshes(epoch, detail, mark, fronts, bodiesAndTubes, litFluid);
         be.clientBakedCache = meshes;
         return meshes;
     }
@@ -272,8 +283,8 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
         StaticMeshes meshes = staticMeshes(be, detail);
         meshes.fronts().draw(buffers, RenderType.entityCutoutNoCull(CASSETTE), p, light, 0);
         RenderType whiteType = RenderType.entityCutoutNoCull(WHITE);
-        meshes.bodiesAndOffLeds().draw(buffers, whiteType, p, light, 0);
-        meshes.litLeds().draw(buffers, whiteType, p, LightTexture.FULL_BRIGHT, 0);
+        meshes.bodiesAndTubes().draw(buffers, whiteType, p, light, 0);
+        meshes.litFluid().draw(buffers, whiteType, p, LightTexture.FULL_BRIGHT, 0);
         if (detail) {
             renderTapeWindings(be, p, buffers.getBuffer(RenderType.entityCutoutNoCull(TAPE)), light, active, time);
             if (active) {
@@ -293,8 +304,8 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             float cy = shelfBottomY(slot / 2) + CASSETTE_H - REEL_DY;
             float fill = be.clientFill[slot];
             float spin = active ? time * 7f + slot * 29f : slot * 29f;
-            spun(tape, p, x0 + REEL_X0, cy, 0.55f + 0.7f * fill, Z_FRONT - 0.05f, spin, 0xFFFFFFFF, light);
-            spun(tape, p, x0 + REEL_X1, cy, 1.25f - 0.7f * fill, Z_FRONT - 0.05f, -spin, 0xFFFFFFFF, light);
+            spun(tape, p, x0 + REEL_X0, cy, 0.48f + 0.60f * fill, Z_FRONT - 0.06f, spin, 0xFFFFFFFF, light);
+            spun(tape, p, x0 + REEL_X1, cy, 1.08f - 0.60f * fill, Z_FRONT - 0.06f, -spin, 0xFFFFFFFF, light);
         }
     }
 
@@ -307,8 +318,8 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             float cy = shelfBottomY(slot / 2) + CASSETTE_H - REEL_DY;
             float fill = be.clientFill[slot];
             float spin = time * 7f + slot * 29f;
-            spun(glow, p, x0 + REEL_X0, cy, 0.55f + 0.7f * fill, Z_FRONT - 0.06f, spin, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
-            spun(glow, p, x0 + REEL_X1, cy, 1.25f - 0.7f * fill, Z_FRONT - 0.06f, -spin, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
+            spun(glow, p, x0 + REEL_X0, cy, 0.48f + 0.60f * fill, Z_FRONT - 0.08f, spin, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
+            spun(glow, p, x0 + REEL_X1, cy, 1.08f - 0.60f * fill, Z_FRONT - 0.08f, -spin, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
         }
     }
 
@@ -321,8 +332,8 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             float x0 = slotX(slot);
             float cy = shelfBottomY(slot / 2) + CASSETTE_H - REEL_DY;
             float spin = active ? time * 7f + slot * 29f : slot * 29f;
-            spun(reel, p, x0 + REEL_X0, cy, REEL_R, Z_FRONT - 0.09f, spin, 0xFFFFFFFF, light);
-            spun(reel, p, x0 + REEL_X1, cy, REEL_R, Z_FRONT - 0.09f, -spin * 1.1f, 0xFFFFFFFF, light);
+            spun(reel, p, x0 + REEL_X0, cy, REEL_R, Z_FRONT - 0.11f, spin, 0xFFFFFFFF, light);
+            spun(reel, p, x0 + REEL_X1, cy, REEL_R, Z_FRONT - 0.11f, -spin * 1.1f, 0xFFFFFFFF, light);
         }
     }
 
@@ -373,7 +384,7 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             boolean toRight = phase < 1f;
             float x = golemX(i, time);
             float y = shelfBottomY(GOLEM_ROWS[i]);
-            GOLEM_AT.set((16f - x) * PIXEL, y * PIXEL, 3.6f * PIXEL);
+            GOLEM_AT.set((16f - x) * PIXEL, y * PIXEL, 2.90f * PIXEL);
             CopperGolemPuppet.render(pose, buffers, light, GOLEM_AT, toRight ? FWD_RIGHT : FWD_LEFT, UP,
                     0.115f, time * 0.42f + i * 2f, true, toRight, 0f, i);
         }
@@ -403,6 +414,7 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             doorStrip(vc, p, hinge, dir, c, s, 0f, width, GLASS_Y0, GLASS_Y0 + f, t, brass, light);
             doorStrip(vc, p, hinge, dir, c, s, 0f, f, GLASS_Y0, GLASS_Y1, t, brass, light);
             doorStrip(vc, p, hinge, dir, c, s, width - f, width, GLASS_Y0, GLASS_Y1, t, brass, light);
+            doorStrip(vc, p, hinge, dir, c, s, f, width - f, 15.7f, 16.3f, t, brass, light);
         }
         // handle bracket at the free edge
         float h0 = width - Math.min(2.2f, width * 0.45f), h1 = h0 + 0.7f;

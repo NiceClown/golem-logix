@@ -35,11 +35,10 @@ import static com.golemlogix.client.MachineParts.DIM_BRASS;
 import static com.golemlogix.client.MachineParts.FRAME;
 import static com.golemlogix.client.MachineParts.ICE;
 import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
-import static com.golemlogix.client.MachineParts.RUNES;
+import static com.golemlogix.client.MachineParts.RUNES_WIDE;
 import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.box;
-import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.limb;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
 import static com.golemlogix.client.render.PixelMesh.quad;
@@ -70,7 +69,7 @@ final class JarWholeRenderer {
     private static final BlockPos.MutableBlockPos LIGHT_PROBE = new BlockPos.MutableBlockPos();
 
     /** Pre-baked meshes per atlas generation: near/far hulls, rune bands, reactor rings, and unit Source/ice spheres. */
-    record Meshes(TextureAtlasSprite atlasMark, Baked gigaNear, Baked gigaFar, Baked gigaRunes,
+    record Meshes(TextureAtlasSprite atlasMark, Baked gigaNear, Baked gigaFar,
                   Baked reactorNear, Baked reactorFar, Baked reactorRunes, Baked collar, Baked lowRing,
                   Baked outerRing, Baked outerRunes, Baked levelRing, Baked levelRingFar, Baked innerRing,
                   Baked ballCryo, Baked ballIce) {
@@ -208,7 +207,6 @@ final class JarWholeRenderer {
             meshes = new Meshes(mark,
                     Baked.bake((vc, pose) -> GigaJarRenderer.bakeStatic(vc, pose, true)),
                     Baked.bake((vc, pose) -> GigaJarRenderer.bakeStatic(vc, pose, false)),
-                    Baked.bake((vc, pose) -> runeBands(vc, pose, 32f, 2f, 5.4f, 0.5f)),
                     Baked.bake((vc, pose) -> AntigravityReactorRenderer.bakeStatic(vc, pose, true)),
                     Baked.bake((vc, pose) -> AntigravityReactorRenderer.bakeStatic(vc, pose, false)),
                     Baked.bake(AntigravityReactorRenderer::bakeRunes),
@@ -281,15 +279,6 @@ final class JarWholeRenderer {
         box(vc, p, edge - 0.25f, y + 4.2f, z0, edge + 0.25f, y + 4.7f, z1, BRASS, LIGHT_BRASS, light);
     }
 
-    private static void runeBands(VertexConsumer vc, PoseStack pose, float size, float y0, float y1, float z) {
-        for (int side = 0; side < 4; side++) {
-            pose.pushPose();
-            pose.rotateAround(Axis.YP.rotationDegrees(side * 90f), size / 32f, 0f, size / 32f);
-            fitWall(vc, pose.last(), 3f, y0, size - 3f, y1, z, RUNES, WHITE, 0);
-            pose.popPose();
-        }
-    }
-
     private static void teeth(VertexConsumer vc, PoseStack pose, int count, float r0, float r1, float halfWide, float halfDeep,
                               ResourceLocation tex, int color) {
         for (int i = 0; i < count; i++) {
@@ -316,7 +305,7 @@ final class JarWholeRenderer {
             pose.pushPose();
             pose.mulPose(Axis.ZP.rotationDegrees(i * 360f / segments));
             for (float z : new float[]{-faceZ / 2f - 0.15f, faceZ / 2f + 0.15f}) {
-                box(vc, pose.last(), -1.3f, radius - 0.7f, z - 0.04f, 1.3f, radius + 0.7f, z + 0.04f, RUNES, WHITE, 0);
+                box(vc, pose.last(), -1.3f, radius - 0.7f, z - 0.04f, 1.3f, radius + 0.7f, z + 0.04f, RUNES_WIDE, WHITE, 0);
             }
             pose.popPose();
         }

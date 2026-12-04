@@ -6,6 +6,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -20,6 +22,18 @@ public class PatternEncoderBlockEntity extends BlockEntity implements Clearable 
     private int mode;
     /** Fuzzy mode of the entered recipe (0 off, 1 on). */
     private int fuzzy;
+    private boolean loading;
+    private boolean clientHasInputCard;
+    private boolean clientHasOutputCard;
+    private int clientMode;
+
+    /** Client-only animation state for {@code PatternEncoderRenderer} (never serialized). */
+    public float clientCrankAngle;
+    public float clientDialNeedle;
+    public float clientActiveMix;
+    public float clientStampBurst;
+    public boolean clientPrevHasOut;
+    public long clientAnimTick = Long.MIN_VALUE;
 
     public PatternEncoderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PATTERN_ENCODER.get(), pos, state);
@@ -27,6 +41,37 @@ public class PatternEncoderBlockEntity extends BlockEntity implements Clearable 
 
     public OwnedContainer getItems() {
         return items;
+    }
+
+    private boolean hasCard(int slot) {
+        return !items.getItem(slot).isEmpty();
+    }
+
+    public boolean clientHasInputCard() {
+        return level != null && !level.isClientSide() ? hasCard(PatternEncoderMenu.CARD_IN) : clientHasInputCard;
+    }
+
+    public boolean clientHasOutputCard() {
+        return level != null && !level.isClientSide() ? hasCard(PatternEncoderMenu.CARD_OUT) : clientHasOutputCard;
+    }
+
+    public int clientMode() {
+        return level != null && !level.isClientSide() ? mode : clientMode;
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        if (level != null && !level.isClientSide() && !loading) {
+            boolean in = hasCard(PatternEncoderMenu.CARD_IN);
+            boolean out = hasCard(PatternEncoderMenu.CARD_OUT);
+            if (in != clientHasInputCard || out != clientHasOutputCard || mode != clientMode) {
+                clientHasInputCard = in;
+                clientHasOutputCard = out;
+                clientMode = mode;
+                BlockEntities.sendUpdate(this, 3);
+            }
+        }
     }
 
     @Override
@@ -70,8 +115,42 @@ public class PatternEncoderBlockEntity extends BlockEntity implements Clearable 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        items.fromTag(tag.getList("Items", Tag.TAG_COMPOUND), registries);
-        mode = tag.getInt("Mode");
-        fuzzy = tag.getInt("Fuzzy");
+        loading = true;
+        try {
+            items.fromTag(tag.getList("Items", Tag.TAG_COMPOUND), registries);
+            mode = tag.getInt("Mode");
+            fuzzy = tag.getInt("Fuzzy");
+        } finally {
+            loading = false;
+        }
+        clientHasInputCard = hasCard(PatternEncoderMenu.CARD_IN);
+        clientHasOutputCard = hasCard(PatternEncoderMenu.CARD_OUT);
+        clientMode = mode;
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.putBoolean("ClientHasIn", hasCard(PatternEncoderMenu.CARD_IN));
+        tag.putBoolean("ClientHasOut", hasCard(PatternEncoderMenu.CARD_OUT));
+        tag.putInt("ClientMode", mode);
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        clientHasInputCard = tag.getBoolean("ClientHasIn");
+        clientHasOutputCard = tag.getBoolean("ClientHasOut");
+        clientMode = tag.getInt("ClientMode");
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt, HolderLookup.Provider registries) {
+        handleUpdateTag(pkt.getTag(), registries);
     }
 }

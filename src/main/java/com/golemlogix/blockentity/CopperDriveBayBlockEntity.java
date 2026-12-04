@@ -155,8 +155,9 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
                 m |= 1 << i;
                 int cap = Math.max(1, DiskStorage.capacity(d));
                 long stored = MagneticDiskItem.getStoredCount(d);
-                int level = (int) Math.min(4, stored * 4 / cap + (stored > 0 ? 1 : 0));
-                sig = sig * 31 + (i + 1) * 8 + level + 977 * BuiltInRegistries.ITEM.getId(d.getItem());
+                int pct = stored <= 0 ? 0 : Math.max(1, (int) Math.min(100, stored * 100L / cap));
+                int zone = stored <= 0 ? 0 : (stored * 100L < cap * 65L ? 1 : stored * 100L <= cap * 85L ? 2 : 3);
+                sig = sig * 31 + (i + 1) * 409 + pct * 4 + zone + 977 * BuiltInRegistries.ITEM.getId(d.getItem());
             }
         }
         if (m != mask || sig != visualSig) {

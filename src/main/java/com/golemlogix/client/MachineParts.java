@@ -24,6 +24,7 @@ import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.limb;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
 import static com.golemlogix.client.render.PixelMesh.modBlock;
+import static com.golemlogix.client.render.PixelMesh.smoothstep;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
@@ -34,7 +35,8 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
 final class MachineParts {
     static final ResourceLocation BRICK = mcBlock("nether_bricks"), DARK = modBlock("sat_dark"), BRASS = modBlock("sat_brass"),
             ICE = modBlock("sat_ice"), GLASS = modBlock("sat_glass"), RUNES = modBlock("cryo_panel_matrix"),
-            GAUGE = modBlock("monitor_gauge"), FRAME = mcBlock("weathered_copper"), SNOW = mcBlock("snow"),
+            RUNES_WIDE = modBlock("cryo_panel_wide"), GAUGE = modBlock("monitor_gauge"),
+            FRAME = mcBlock("weathered_copper"), SNOW = mcBlock("snow"),
             CRYO = modBlock("cryo_source_still"), COPPER = mcBlock("copper_block");
     static final int BRICK_TINT = 0xFFC89A8A, WHITE = 0xFFFFFFFF, LIGHT_BRASS = 0xFFF5E2B8, DIM_BRASS = 0xFFDCC49A;
 
@@ -210,5 +212,107 @@ final class MachineParts {
         pose.translate(-0.5f, 0f, -0.5f);
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
+    }
+
+    /**
+     * 3D brass-caged horizontal cryo sight-tube for small machine plinths and the Giga Jar, replacing stretched 2D rune strips.
+     * Draws a dark iron trough, stepped brass end collars, glowing capillary frost fluid, travelling energy beads, a sliding
+     * brass pressure collar, and vertical brass guard ribs without coplanar Z-fighting.
+     */
+    static void plinthSightTube(VertexConsumer vc, PoseStack.Pose p, float x0, float y0, float x1, float y1, float wallZ,
+                                int color, boolean active, float phase, float stroke, int light, boolean detail) {
+        TextureAtlasSprite darkSprite = sprite(DARK), brassSprite = sprite(BRASS), iceSprite = sprite(ICE);
+        // 1. Dark recessed iron trough and top/bottom trim rails
+        box(vc, p, x0 + 0.35f, y0 + 0.12f, wallZ - 0.12f, x1 - 0.35f, y1 - 0.12f, wallZ + 0.04f, darkSprite, WHITE, light);
+        box(vc, p, x0 + 0.40f, y1 - 0.28f, wallZ - 0.34f, x1 - 0.40f, y1, wallZ + 0.02f, darkSprite, 0xFF3E4248, light);
+        box(vc, p, x0 + 0.40f, y0, wallZ - 0.34f, x1 - 0.40f, y0 + 0.28f, wallZ + 0.02f, darkSprite, 0xFF3E4248, light);
+
+        // 2. Stepped warm brass end collars (untinted by cryo color)
+        box(vc, p, x0, y0 - 0.06f, wallZ - 0.50f, x0 + 0.85f, y1 + 0.06f, wallZ + 0.04f, brassSprite, DIM_BRASS, light);
+        box(vc, p, x1 - 0.85f, y0 - 0.06f, wallZ - 0.50f, x1, y1 + 0.06f, wallZ + 0.04f, brassSprite, DIM_BRASS, light);
+        box(vc, p, x0 + 0.85f, y0 + 0.20f, wallZ - 0.40f, x0 + 1.15f, y1 - 0.20f, wallZ + 0.02f, brassSprite, LIGHT_BRASS, light);
+        box(vc, p, x1 - 1.15f, y0 + 0.20f, wallZ - 0.40f, x1 - 0.85f, y1 - 0.20f, wallZ + 0.02f, brassSprite, LIGHT_BRASS, light);
+
+        // 3. Horizontal frosted capillary fluid column and upper specular glint
+        float innerX0 = x0 + 1.10f;
+        float innerX1 = x1 - 1.10f;
+        float innerLen = innerX1 - innerX0;
+        if (innerLen <= 0.8f) {
+            return;
+        }
+        float midY = (y0 + y1) * 0.5f;
+        float tubeHalf = Math.max(0.45f, (y1 - y0 - 0.85f) * 0.5f);
+        int fluidLight = active ? LightTexture.FULL_BRIGHT : light;
+        int fluidCol = active ? scaleColor(color, 0.78f) : 0xFF1A2830;
+        int glintCol = active ? brightenColor(color, 0.45f) : 0xFF4C606A;
+        box(vc, p, innerX0, midY - tubeHalf, wallZ - 0.28f, innerX1, midY + tubeHalf, wallZ - 0.14f,
+                iceSprite, fluidCol, fluidLight);
+        box(vc, p, innerX0, midY + tubeHalf * 0.35f, wallZ - 0.31f, innerX1, midY + tubeHalf * 0.85f, wallZ - 0.29f,
+                iceSprite, glintCol, fluidLight);
+
+        if (!detail) {
+            return;
+        }
+
+        // 4. Travelling frost-energy beads behind the brass cage
+        if (active) {
+            int beadCount = Math.max(2, Math.round(innerLen / 3.8f));
+            float travelMin = innerX0 + 0.35f;
+            float travelMax = innerX1 - 0.35f;
+            int beadCol = brightenColor(color, 0.70f);
+            for (int i = 0; i < beadCount; i++) {
+                float t;
+                if (stroke != 0f) {
+                    t = Mth.clamp((i + 0.5f) / beadCount + 0.16f * stroke + 0.04f * Mth.sin(phase * 0.3f + i), 0.06f, 0.94f);
+                } else {
+                    float raw = (phase * 0.022f + (float) i / beadCount) % 1f;
+                    t = raw < 0f ? raw + 1f : raw;
+                }
+                float edge = smoothstep(Math.min(t, 1f - t) / 0.12f);
+                if (edge > 0.05f) {
+                    float bx = Mth.lerp(t, travelMin, travelMax);
+                    float by = midY + tubeHalf * 0.18f * Mth.sin(phase * 0.18f + i * 2.1f);
+                    float bw = 0.52f * edge;
+                    float bh = tubeHalf * 0.62f * edge;
+                    box(vc, p, bx - bw, by - bh, wallZ - 0.36f, bx + bw, by + bh, wallZ - 0.30f,
+                            iceSprite, beadCol, LightTexture.FULL_BRIGHT);
+                }
+            }
+        }
+
+        // 5. Sliding brass pressure-meniscus collar
+        float ringMin = innerX0 + 0.7f;
+        float ringMax = innerX1 - 0.7f;
+        float ringX = !active
+                ? ringMin
+                : (stroke != 0f
+                        ? Mth.lerp(0.5f + 0.32f * stroke, ringMin, ringMax)
+                        : Mth.lerp(0.5f + 0.24f * Mth.sin(phase * 0.045f) + 0.08f * Mth.sin(phase * 0.11f), ringMin, ringMax));
+        box(vc, p, ringX - 0.24f, midY - tubeHalf - 0.16f, wallZ - 0.43f,
+                ringX + 0.24f, midY + tubeHalf + 0.16f, wallZ - 0.37f, brassSprite, LIGHT_BRASS, light);
+
+        // 6. Vertical brass protective guard ribs standing in front of glass and sliding collar
+        int ribCount = Math.max(2, Math.round(innerLen / 3.6f) - 1);
+        for (int i = 1; i <= ribCount; i++) {
+            float rx = Mth.lerp((float) i / (ribCount + 1), innerX0, innerX1);
+            box(vc, p, rx - 0.17f, y0 + 0.02f, wallZ - 0.47f,
+                    rx + 0.17f, y1 - 0.02f, wallZ - 0.44f, brassSprite, DIM_BRASS, light);
+        }
+    }
+
+    private static int scaleColor(int argb, float scale) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = Math.min(255, (int) (((argb >>> 16) & 0xFF) * scale));
+        int g = Math.min(255, (int) (((argb >>> 8) & 0xFF) * scale));
+        int b = Math.min(255, (int) ((argb & 0xFF) * scale));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private static int brightenColor(int argb, float towardWhite) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = (int) Mth.lerp(towardWhite, (argb >>> 16) & 0xFF, 255f);
+        int g = (int) Mth.lerp(towardWhite, (argb >>> 8) & 0xFF, 255f);
+        int b = (int) Mth.lerp(towardWhite, argb & 0xFF, 255f);
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 }
