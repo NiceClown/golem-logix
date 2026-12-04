@@ -46,6 +46,13 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
     /** Client golem bridge animation state per Direction ordinal. */
     public final float[] bridgePhase = new float[6];
     public long bridgeTick;
+    /** Client cached bridge topology & geometry (refreshed every 20t or on BE update packet). */
+    public transient int clientBridgeMask = -1;
+    public transient long clientBridgeTick = Long.MIN_VALUE;
+    public transient int clientBridgeFacing = -1;
+    public final transient float[] clientBridgeFromX = new float[6], clientBridgeFromY = new float[6], clientBridgeFromZ = new float[6];
+    public final transient float[] clientBridgeAlongX = new float[6], clientBridgeAlongY = new float[6], clientBridgeAlongZ = new float[6];
+    public final transient float[] clientBridgeLen = new float[6];
 
     private final OwnedContainer filter = new OwnedContainer(1, this, s -> true);
     private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.MANOMETER, this);
@@ -58,6 +65,13 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
     private int signal = 0;
     private long stockCount = 0;
     private boolean craftRunning = false;
+    private int lastSentNeedleBucket = -1;
+    private boolean evalCacheValid = false;
+    private long lastEvalNetEpoch = Long.MIN_VALUE;
+    private long lastEvalDiskEpoch = Long.MIN_VALUE;
+    private long lastEvalDiskSum = Long.MIN_VALUE;
+    private long lastEvalFluidEpoch = Long.MIN_VALUE;
+    private boolean lastEvalOnline = false;
 
     public StockManometerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STOCK_MANOMETER.get(), pos, state);
@@ -74,6 +88,12 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
     @Override
     public void clearContent() {
         BlockEntities.clearContainers(upgrades);
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        evalCacheValid = false;
     }
 
     public int getSignal() {
@@ -148,13 +168,35 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
             return;
         }
         GolemNetwork net = GolemNetwork.get(level, pos);
-        if (!net.isOnline() || !net.isDeviceActive(pos)) {
+        boolean online = net.isOnline() && net.isDeviceActive(pos);
+        if (!online) {
+            be.evalCacheValid = false;
+            be.lastEvalOnline = false;
             be.updateSignal(level, pos, state, 0, 0, false);
             return;
         }
         ItemStack ghost = be.filter.getItem(0);
         if (ghost.isEmpty()) {
+            be.evalCacheValid = false;
             be.updateSignal(level, pos, state, 0, 0, false);
+            return;
+        }
+
+        boolean craftMonitor = be.upgrades.count(UpgradeType.CRAFTING) > 0;
+        if (craftMonitor) {
+            if (!net.hasActiveJobs()) {
+                be.updateSignal(level, pos, state, 0, be.stockCount, false);
+                return;
+            }
+            boolean fuzzy = be.upgrades.has(UpgradeType.FUZZY);
+            ItemStack plainGhost = Fuzzy.plain(ghost);
+            ItemKey key = Ingredients.key(plainGhost);
+            boolean isFluid = FluidGhostItem.is(plainGhost) || Ingredients.isFluid(key);
+            FluidStack fluid = isFluid
+                    ? (FluidGhostItem.is(plainGhost) ? FluidGhostItem.fluid(plainGhost) : Ingredients.fluid(key, 1))
+                    : FluidStack.EMPTY;
+            boolean running = isCraftRunning(level, net, pos, ghost, key, isFluid, fluid, fuzzy);
+            be.updateSignal(level, pos, state, running ? 15 : 0, be.stockCount, running);
             return;
         }
 
@@ -167,12 +209,27 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
                 ? (FluidGhostItem.is(plainGhost) ? FluidGhostItem.fluid(plainGhost) : Ingredients.fluid(key, 1))
                 : FluidStack.EMPTY;
 
-        if (be.upgrades.count(UpgradeType.CRAFTING) > 0) {
-            boolean running = isCraftRunning(level, net, pos, ghost, key, isFluid, fluid, fuzzy);
-            be.updateSignal(level, pos, state, running ? 15 : 0, be.stockCount, running);
+        // O(1) skip when no external periscopes exist, not monitoring Cryo-Source, and no storage epoch changed
+        long netEpoch = net.networkEpoch();
+        long diskEpoch = net.core() != null ? net.core().diskEpoch() : 0L;
+        long diskSum = isFluid ? 0L : net.diskItemEpochSum();
+        long fluidEpoch = isFluid ? com.golemlogix.system.DiskStorage.fluidMutationEpoch() : 0L;
+        boolean cryoFluid = isFluid && CryoSource.is(fluid);
+        if (be.evalCacheValid && be.lastEvalOnline && !net.hasExternals() && !cryoFluid
+                && netEpoch == be.lastEvalNetEpoch
+                && diskEpoch == be.lastEvalDiskEpoch
+                && diskSum == be.lastEvalDiskSum
+                && fluidEpoch == be.lastEvalFluidEpoch) {
             return;
         }
+
         long stock = countStock(net, ghost, key, isFluid, fluid, fuzzy);
+        be.evalCacheValid = true;
+        be.lastEvalOnline = true;
+        be.lastEvalNetEpoch = netEpoch;
+        be.lastEvalDiskEpoch = diskEpoch;
+        be.lastEvalDiskSum = diskSum;
+        be.lastEvalFluidEpoch = fluidEpoch;
         be.updateSignal(level, pos, state, be.computeSignal(stock), stock, false);
     }
 
@@ -216,13 +273,7 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
     }
 
     private static long countFuzzyItem(GolemNetwork net, ItemStack ghost) {
-        long total = 0;
-        for (var entry : net.listItemsShared().entrySet()) {
-            if (!Ingredients.isFluid(entry.getKey()) && Fuzzy.matches(ghost, entry.getKey().stack(), true)) {
-                total += entry.getValue();
-            }
-        }
-        return total;
+        return net.fuzzyItemCount(ghost);
     }
 
     private static long countFuzzyFluid(GolemNetwork net, FluidStack fluid) {
@@ -269,9 +320,16 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
         return (int) Math.clamp(Math.round(15.0 * stock / max), 0, 15);
     }
 
+    private int needleBucket(long stock) {
+        long denom = Math.max(1L, 2L * threshold);
+        return (int) Math.min(64L, Math.max(0L, (stock * 64L) / denom));
+    }
+
     private void updateSignal(Level level, BlockPos pos, BlockState state, int newSignal, long newStock, boolean running) {
         boolean signalChanged = this.signal != newSignal;
-        boolean stockChanged = this.stockCount != newStock || this.craftRunning != running;
+        boolean runningChanged = this.craftRunning != running;
+        int bucket = needleBucket(newStock);
+        boolean needleChanged = bucket != this.lastSentNeedleBucket;
         this.signal = newSignal;
         this.stockCount = newStock;
         this.craftRunning = running;
@@ -285,9 +343,10 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
             if (level.isLoaded(attached)) {
                 level.updateNeighborsAt(attached, current.getBlock());
             }
-            setChanged();
+            super.setChanged();
         }
-        if (signalChanged || stockChanged) {
+        if (signalChanged || runningChanged || needleChanged) {
+            this.lastSentNeedleBucket = bucket;
             level.sendBlockUpdated(pos, current, current, 3);
         }
     }
@@ -378,6 +437,7 @@ public class StockManometerBlockEntity extends BlockEntity implements Clearable 
         stockCount = tag.getLong("Stock");
         threshold = Math.max(1, tag.contains("Threshold") ? tag.getInt("Threshold") : 100);
         bridgeModes = tag.getInt("Bridges");
+        clientBridgeMask = -1;
     }
 
     @Override

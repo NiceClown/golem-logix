@@ -349,7 +349,7 @@ public abstract class GolemScreen<T extends AbstractContainerMenu> extends Abstr
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, titleLabelY, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, title, titleLabelX, titleLabelY, imageWidth - titleLabelX - 8, GolemGui.PARCHMENT, false);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GolemGui.PARCHMENT, false);
         if (priorityValue != null) {
             g.drawString(font, PRIORITY_LABEL, priorityX + (54 - font.width(PRIORITY_LABEL)) / 2, priorityY, GolemGui.PARCHMENT, false);

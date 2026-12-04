@@ -31,6 +31,7 @@ import java.util.function.IntFunction;
  * redstone polling, slot ordering, chunk-loaded guards, and container drops.
  */
 final class BlockEntities {
+    static final int PLANNING_DEFERRED_TICKS = 600;
     static final Direction[] DIRECTIONS = Direction.values();
     private static final Direction[][] SINGLE_DIRECTIONS = new Direction[DIRECTIONS.length][];
 

@@ -1,5 +1,6 @@
 package com.golemlogix.client.ghost;
 
+import com.golemlogix.client.GolemGui;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -75,19 +76,24 @@ public final class GhostHud {
             w = Math.max(w, font.width(COMPLETE) + 6);
         }
         int h = 38 + rows * 18 + 14;
-        g.fill(x - 4, y - 4, x + w, y + h, 0xC0140D09);
-        g.fill(x - 4, y - 4, x + w, y - 3, 0xFFB8862B);
-        g.drawString(font, title, x, y, 0xFFF2D070, true);
-        g.drawString(font, state, x, y + 11, GhostProjection.isLocked() ? 0xFF6FD68A : 0xFF38D9D6, true);
+        int x0 = x - 5, y0 = y - 5, x1 = x + w + 1, y1 = y + h + 1;
+        g.fill(x0, y0, x1, y1, GolemGui.WOOD_DARK);
+        g.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, GolemGui.BRASS);
+        g.fill(x0 + 2, y0 + 2, x1 - 2, y1 - 2, 0xD0140D09);
+        g.drawString(font, title, x, y, GolemGui.BRASS_L, true);
+        g.drawString(font, state, x, y + 11, GhostProjection.isLocked() ? GolemGui.GREEN : GolemGui.CYAN, true);
 
         int yy = y + 26;
         if (complete) {
-            g.drawString(font, COMPLETE, x, yy + 4, 0xFF6FD68A, true);
+            g.drawString(font, COMPLETE, x, yy + 4, GolemGui.GREEN, true);
         } else {
+            int maxItemW = Math.max(80, w - 26);
             for (Map.Entry<Item, Integer> e : missing.entrySet()) {
                 ItemStack s = ICON_CACHE.computeIfAbsent(e.getKey(), ItemStack::new);
                 g.renderItem(s, x, yy);
-                g.drawString(font, "\u00d7" + e.getValue() + "  " + font.plainSubstrByWidth(s.getHoverName().getString(), 120), x + 20, yy + 4, 0xFFE8D8B0, true);
+                String prefix = "\u00d7" + e.getValue() + "  ";
+                int nameW = Math.max(20, maxItemW - font.width(prefix));
+                g.drawString(font, prefix + font.plainSubstrByWidth(s.getHoverName().getString(), nameW), x + 20, yy + 4, GolemGui.PARCHMENT, true);
                 yy += 18;
             }
         }

@@ -5,6 +5,7 @@ import com.golemlogix.blocks.CryoMainframeBlock;
 import com.golemlogix.blocks.GolemProperties;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.system.MainframeStructure;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -30,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
@@ -63,11 +65,13 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
     private static final int WHITE = 0xFFFFFFFF;
     private static final int DOOR_GLASS_TINT = 0xB0DDF6FF;
     private static final int DOOR_HANDLE_TINT = 0xFFFFE6A0;
+    private static final double CREW_SIGHT_SQ = 36.0 * 36.0;
     private static final Vector3f SCRATCH_PROJ = new Vector3f();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked cabinet, Baked valveWheel,
+    private record Meshes(int atlasEpoch, Baked cabinet, Baked valveWheel,
                           Baked runeDrum, Baked runeDrumGlow, Baked friezeGear, Baked backGear,
-                          Baked calcIdle, Baked calcActive) {
+                          Baked calcIdle, Baked calcActive,
+                          Baked closedDoorsFrame, Baked closedDoorsGlass) {
     }
 
     private static Meshes meshes;
@@ -77,10 +81,10 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             BlockState calc = ModBlocks.CRYO_CALCULATOR.get().defaultBlockState();
-            meshes = new Meshes(mark,
+            meshes = new Meshes(epoch,
                     Baked.bake(MainframeCabinetMesh::bakeCabinet),
                     Baked.bake(MainframeCabinetMesh::bakeValveWheel),
                     Baked.bake(MainframeCabinetMesh::bakeRuneDrum),
@@ -88,12 +92,60 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
                     Baked.bake(MainframeCabinetMesh::bakeFriezeGear),
                     Baked.bake(MainframeCabinetMesh::bakeBackGear),
                     Baked.bake((vc, p) -> Baked.drawBlock(p.last(), vc, calc.setValue(GolemProperties.ACTIVE, false))),
-                    Baked.bake((vc, p) -> Baked.drawBlock(p.last(), vc, calc.setValue(GolemProperties.ACTIVE, true))));
+                    Baked.bake((vc, p) -> Baked.drawBlock(p.last(), vc, calc.setValue(GolemProperties.ACTIVE, true))),
+                    Baked.bake(CryoMainframeRenderer::bakeClosedDoorsFrame),
+                    Baked.bake(CryoMainframeRenderer::bakeClosedDoorsGlass));
         }
         return meshes;
     }
 
+    private static void bakeClosedDoorsFrame(VertexConsumer vc, PoseStack pose) {
+        bakeDoorFrame(vc, pose, -14f, 8f, 0);
+        bakeDoorFrame(vc, pose, 30f, 8f, 0);
+    }
+
+    private static void bakeClosedDoorsGlass(VertexConsumer vc, PoseStack pose) {
+        bakeDoorGlass(vc, pose, -14f, 8f, 0);
+        bakeDoorGlass(vc, pose, 30f, 8f, 0);
+    }
+
+    private static void bakeDoorFrame(VertexConsumer vc, PoseStack pose, float hinge, float edge, int light) {
+        float w = edge - hinge;
+        pose.pushPose();
+        pose.translate(hinge * PIXEL, 0f, PIXEL);
+        PoseStack.Pose p = pose.last();
+        float x0 = Math.min(0, w), x1 = Math.max(0, w);
+        box(vc, p, x0, 3, -0.6f, x1, 4.4f, 0.6f, BRASS, WHITE, light);
+        box(vc, p, x0, 26.6f, -0.6f, x1, 28, 0.6f, BRASS, WHITE, light);
+        box(vc, p, x0, 4.4f, -0.6f, x0 + 1.4f, 26.6f, 0.6f, BRASS, WHITE, light);
+        box(vc, p, x1 - 1.4f, 4.4f, -0.6f, x1, 26.6f, 0.6f, BRASS, WHITE, light);
+        box(vc, p, x0 + 1.4f, 15f, -0.4f, x1 - 1.4f, 16f, 0.4f, BRASS, WHITE, light);
+        float hx = w > 0 ? x1 - 3.2f : x0 + 2.2f;
+        box(vc, p, hx, 13f, -1.6f, hx + 1f, 18f, -0.6f, BRASS, DOOR_HANDLE_TINT, light);
+        pose.popPose();
+    }
+
+    private static void bakeDoorGlass(VertexConsumer glass, PoseStack pose, float hinge, float edge, int light) {
+        float w = edge - hinge;
+        pose.pushPose();
+        pose.translate(hinge * PIXEL, 0f, PIXEL);
+        PoseStack.Pose gp = pose.last();
+        float x0 = Math.min(0, w), x1 = Math.max(0, w);
+        wall(glass, gp, x0 + 1.4f, 4.4f, x1 - 1.4f, 15f, 0f, GLASS, DOOR_GLASS_TINT, light);
+        wall(glass, gp, x0 + 1.4f, 16f, x1 - 1.4f, 26.6f, 0f, GLASS, DOOR_GLASS_TINT, light);
+        pose.popPose();
+    }
+
     public CryoMainframeRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRender(CryoMainframeBlockEntity be, Vec3 cameraPos) {
+        BlockState state = be.getBlockState();
+        if (!state.hasProperty(CryoMainframeBlock.FORMED) || !state.getValue(CryoMainframeBlock.FORMED)) {
+            return false;
+        }
+        return BlockEntityRenderer.super.shouldRender(be, cameraPos);
     }
 
     @Override
@@ -103,12 +155,24 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
         if (!s.hasProperty(CryoMainframeBlock.FACING)) {
             return new AABB(pos);
         }
-        Direction f = s.getValue(CryoMainframeBlock.FACING);
-        AABB box = new AABB(pos);
-        for (int i = 0; i < MainframeStructure.CELLS.length; i++) {
-            box = box.minmax(new AABB(MainframeStructure.cellPos(pos, f, i)));
-        }
-        return box.inflate(1.0);
+        return computeBounds(pos, s.getValue(CryoMainframeBlock.FACING));
+    }
+
+    public static AABB computeBounds(BlockPos pos, Direction f) {
+        Direction cw = f.getClockWise();
+        Direction back = f.getOpposite();
+        int dxA = Math.abs(cw.getStepX()) * 2;
+        int dzA = Math.abs(cw.getStepZ()) * 2;
+        int dxD = back.getStepX();
+        int dzD = back.getStepZ();
+        return new AABB(
+                pos.getX() - dxA + Math.min(0, dxD) - 1.0,
+                pos.getY() - 1.0,
+                pos.getZ() - dzA + Math.min(0, dzD) - 1.0,
+                pos.getX() + 1 + dxA + Math.max(0, dxD) + 1.0,
+                pos.getY() + 3.0,
+                pos.getZ() + 1 + dzA + Math.max(0, dzD) + 1.0
+        );
     }
 
     @Override
@@ -131,7 +195,8 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
         float spin = Mth.lerp(partialTick, be.spinPrev, be.spin);
         float foreman = Mth.lerp(partialTick, be.foremanPrev, be.foreman);
         Meshes baked = meshes();
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutoutNoCull();
+        boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f) < CREW_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
@@ -148,22 +213,29 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
         MainframeCabinetMesh.furnishBlocks(pose, buffers, light);
 
         renderInstalledCalculators(be, pose, buffers, light, spin, baked);
-        renderShelfSnowCrews(be, level, pose, buffers, light, time, spin, foreman);
-
-        // interior copper golems and animated embedded atlants
-        MainframeCrew.renderShelfGolems(be, pose, buffers, light, time, spin);
+        if (showCrew) {
+            renderShelfSnowCrews(be, level, pose, buffers, light, time, spin, foreman);
+            MainframeCrew.renderShelfGolems(be, pose, buffers, light, time, spin);
+        }
         MainframeCrew.renderEmbeddedAtlants(be, pose, buffers, light, partialTick, time, spin);
 
         // Variant B frieze rotating rune cylinder + flanking gears, horizontal roof valve wheel & roof copper golem
         renderFriezeRuneDrumAndGears(pose, buffers, solid, baked, light, time, spin);
         renderValveWheel(pose, buffers, solid, baked.valveWheel(), light, time, spin);
-        MainframeCrew.renderRoofGolem(be, pose, buffers, light, time, spin);
+        if (showCrew) {
+            MainframeCrew.renderRoofGolem(be, pose, buffers, light, time, spin);
+        }
 
         // translucent exterior side sight-glass sleeves + double glass doors hinged at the outer posts
         renderSideSightGlassSleeves(buffers, p, light);
         float open = PixelMesh.smoothstep(doors) * 95f;
-        renderDoor(pose, buffers, -14f, 8f, open, light);
-        renderDoor(pose, buffers, 30f, 8f, -open, light);
+        if (open <= 0.01f) {
+            baked.closedDoorsFrame().draw(buffers, solid, p, light, 0);
+            baked.closedDoorsGlass().draw(buffers, Sprites.blocksTranslucent(), p, light, 0);
+        } else {
+            renderDoor(pose, buffers, -14f, 8f, open, light);
+            renderDoor(pose, buffers, 30f, 8f, -open, light);
+        }
         pose.popPose();
     }
 
@@ -266,7 +338,7 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
 
     /** Translucent frosted glass sleeves enclosing the left & right exterior cryo sight-glass columns. */
     private static void renderSideSightGlassSleeves(MultiBufferSource buffers, PoseStack.Pose p, int light) {
-        VertexConsumer glass = buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer glass = buffers.getBuffer(Sprites.blocksTranslucent());
         TextureAtlasSprite glassSprite = sprite(GLASS);
         box(glass, p, -17.10f, 18.97f, 27.3f, -16.65f, 26.03f, 28.7f, glassSprite, DOOR_GLASS_TINT, light);
         box(glass, p, 32.65f, 18.97f, 27.3f, 33.10f, 26.03f, 28.7f, glassSprite, DOOR_GLASS_TINT, light);
@@ -318,7 +390,7 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
         pose.pushPose();
         pose.translate(hinge * PIXEL, 0f, PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(angle));
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         PoseStack.Pose p = pose.last();
         float x0 = Math.min(0, w), x1 = Math.max(0, w);
         // brass door frame and crossbar
@@ -331,7 +403,7 @@ public class CryoMainframeRenderer implements BlockEntityRenderer<CryoMainframeB
         float hx = w > 0 ? x1 - 3.2f : x0 + 2.2f;
         box(vc, p, hx, 13f, -1.6f, hx + 1f, 18f, -0.6f, BRASS, DOOR_HANDLE_TINT, light);
         // upper and lower glass panes
-        VertexConsumer glass = buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer glass = buffers.getBuffer(Sprites.blocksTranslucent());
         PoseStack.Pose gp = pose.last();
         wall(glass, gp, x0 + 1.4f, 4.4f, x1 - 1.4f, 15f, 0f, GLASS, DOOR_GLASS_TINT, light);
         wall(glass, gp, x0 + 1.4f, 16f, x1 - 1.4f, 26.6f, 0f, GLASS, DOOR_GLASS_TINT, light);

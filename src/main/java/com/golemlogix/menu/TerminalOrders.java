@@ -153,6 +153,7 @@ final class TerminalOrders {
             case RESERVE_FAILED -> CraftPlanPayload.Status.RESERVE_FAILED;
             case OFFLINE -> CraftPlanPayload.Status.OFFLINE;
             case NO_PATTERN -> CraftPlanPayload.Status.NO_PATTERN;
+            case DEFERRED -> CraftPlanPayload.Status.RESERVE_FAILED;
         };
     }
 
