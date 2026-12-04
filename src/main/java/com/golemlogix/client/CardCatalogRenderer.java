@@ -53,7 +53,7 @@ public class CardCatalogRenderer extends LegacyBer<CardCatalogBlockEntity> {
 
     static final Identifier RUST = modBlock("resonator_body"), BRASS = modBlock("sat_brass"), BRONZE = modBlock("sat_bronze"),
             DARK = modBlock("sat_dark"), DRAWER = modBlock("catalog_drawer"), DRUM = modBlock("catalog_drum"),
-            SCREEN = modBlock("catalog_screen"), PANEL = modBlock("cryo_panel"), FROST_PIPE = modBlock("resonator_pipe"),
+            SCREEN = modBlock("catalog_screen"), FROST_PIPE = modBlock("resonator_pipe"),
             ICE = modBlock("sat_ice"), CARD = modBlock("encoder_cards"), VINE = mcBlock("vine"), PIPE = mcBlock("copper_block");
     private static final Identifier[] PEDESTAL = {
             mcBlock("copper_block"), mcBlock("exposed_copper"),
@@ -217,19 +217,16 @@ public class CardCatalogRenderer extends LegacyBer<CardCatalogBlockEntity> {
         }
     }
 
-    /** Middle console: glowing porthole screen, teal fill bar, and three tilting brass levers. */
+    /** Middle console: frosted crystal portholes, brass-capped cryo sight-tube fill gauge, and three tilting brass levers. */
     private static void renderConsoleAndLevers(VertexConsumer vc, PoseStack pose, PoseStack.Pose p, int light,
                                                float time, float open, float fill, TextureAtlasSprite brassSprite) {
         fitWall(vc, p, 3.4f, 17.1f, 12.6f, 26.9f, -0.5f, SCREEN, WHITE, LightCoordsUtil.FULL_BRIGHT);
-        // Square 8.0 x 8.0 rear Archivist CRT porthole inside the rear center bezel (+Z face at z = 33.3f)
+        // Rear 8.0 x 8.0 frosted crystal viewport framed inside the octagonal rear brass porthole (+Z face at z = 33.30f)
         TextureAtlasSprite scr = sprite(SCREEN);
         com.golemlogix.client.render.PixelMesh.quad(vc, p,
                 2.2f, 18.6f, 33.3f, 10.2f, 18.6f, 33.3f, 10.2f, 26.6f, 33.3f, 2.2f, 26.6f, 33.3f,
                 scr.getU0(), scr.getV0(), scr.getU1(), scr.getV1(), WHITE, LightCoordsUtil.FULL_BRIGHT, 0, 0, 1);
-        if (fill > 0f) {
-            float fx = 4.6f + 6.8f * fill;
-            box(vc, p, 4.6f, 14.5f, -0.5f, fx, 15.3f, -0.35f, PANEL, 0xFF40F0E8, LightCoordsUtil.FULL_BRIGHT);
-        }
+        renderCryoSightTubeGauge(vc, p, light, fill, brassSprite);
         for (int k = 0; k < 3; k++) {
             float lx = 5.4f + k * 2.6f;
             float tilt = (k == 1 ? 1 : -1) * 28f * (open > 0.5f ? -1 : 1) + 4f * Mth.sin(time * 0.05f + k);
@@ -239,6 +236,24 @@ public class CardCatalogRenderer extends LegacyBer<CardCatalogBlockEntity> {
             box(vc, pose.last(), -0.35f, 0f, -0.35f, 0.35f, 4.6f, 0.35f, brassSprite, 0xFFB0B0B0, light);
             box(vc, pose.last(), -0.75f, 4.4f, -0.75f, 0.75f, 5.9f, 0.75f, brassSprite, k == 1 ? 0xFFC8432F : 0xFFFFE6A0, light);
             pose.popPose();
+        }
+    }
+
+    /** Brass-capped frosted-glass cryo sight-tube fill gauge (all faces separated >= 0.02 px from housing z=-0.40f). */
+    private static void renderCryoSightTubeGauge(VertexConsumer vc, PoseStack.Pose p, int light, float fill,
+                                                 TextureAtlasSprite brassSprite) {
+        TextureAtlasSprite iceSprite = sprite(ICE);
+        // Dark glass trough recessed slightly ahead of the dark gauge slot (z=-0.40f)
+        box(vc, p, 4.72f, 14.48f, -0.46f, 11.28f, 15.32f, -0.38f, DARK, 0xFF14222B, light);
+        // Frosted-glass upper & lower tube rails
+        box(vc, p, 4.74f, 14.36f, -0.56f, 11.26f, 14.46f, -0.42f, iceSprite, 0xFF9ACCE0, light);
+        box(vc, p, 4.74f, 15.34f, -0.56f, 11.26f, 15.44f, -0.42f, iceSprite, 0xFFBCE8F4, light);
+        // Brass end-caps bracketing the sight tube
+        box(vc, p, 4.25f, 14.32f, -0.60f, 4.75f, 15.48f, -0.36f, brassSprite, 0xFFE8D8BC, light);
+        box(vc, p, 11.25f, 14.32f, -0.60f, 11.75f, 15.48f, -0.36f, brassSprite, 0xFFE8D8BC, light);
+        if (fill > 0f) {
+            float fx = 4.77f + 6.46f * fill;
+            box(vc, p, 4.77f, 14.56f, -0.54f, fx, 15.24f, -0.48f, iceSprite, 0xFFC4EEFA, LightCoordsUtil.FULL_BRIGHT);
         }
     }
 

@@ -16,8 +16,12 @@ import static com.golemlogix.client.CryoMainframeRenderer.BRONZE;
 import static com.golemlogix.client.CryoMainframeRenderer.DARK;
 import static com.golemlogix.client.CryoMainframeRenderer.FLOOR;
 import static com.golemlogix.client.CryoMainframeRenderer.GAUGE;
+import static com.golemlogix.client.CryoMainframeRenderer.PLINTH_RUNES;
+import static com.golemlogix.client.CryoMainframeRenderer.RUNE_DRUM;
 import static com.golemlogix.client.CryoMainframeRenderer.SHELF_0_FLOOR;
 import static com.golemlogix.client.CryoMainframeRenderer.SHELF_1_FLOOR;
+import static com.golemlogix.client.CryoMainframeRenderer.WALNUT;
+import static com.golemlogix.client.CryoMainframeRenderer.WEATH_COPPER;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.fitWall;
@@ -28,17 +32,14 @@ import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Static geometry baking and interior vanilla block props for {@link CryoMainframeRenderer}: cabinet hull, brass frame,
- * shelf floors, workshop furniture, atlant pedestal housings, roof crest/pipes, and the red valve wheel.
+ * Static geometry baking and interior vanilla block props for {@link CryoMainframeRenderer}: weathered copper/walnut
+ * cabinet hull, brass frame, rune plinth, snow caps and icicles, shelf floors, workshop furniture, atlant pedestal
+ * housings, top frieze gauges, roof valve pedestal/pipes, and animated drum/gear meshes.
  */
 final class MainframeCabinetMesh {
     private static final Identifier COPPER = mcBlock("copper_block");
-    private static final Identifier CASING = modBlock("atlas_casing");
-    private static final Identifier RIM_COPPER = modBlock("atlas_rim_copper");
-    private static final Identifier RIM_IRON = modBlock("atlas_rim_iron");
     private static final Identifier FROST_PIPE = modBlock("resonator_pipe");
     private static final Identifier ICE = modBlock("sat_ice");
-    private static final Identifier PANEL = modBlock("cryo_panel");
     private static final Identifier SPRUCE = mcBlock("spruce_planks");
     private static final Identifier STRIPPED = mcBlock("stripped_spruce_log");
     private static final Identifier WOOL = mcBlock("white_wool");
@@ -52,9 +53,12 @@ final class MainframeCabinetMesh {
     private static final int WHITE = 0xFFFFFFFF;
     private static final int FRAME_TINT = 0xFFE4D4BA;
     private static final int GARLAND_CORD_TINT = 0xFFB8B0A0;
+    private static final int GEAR_TINT = 0xFFFFE6A0;
     private static final int VALVE_RED = 0xFFC8432F;
     private static final int VALVE_HUB = 0xFFFFE6A0;
-    private static final float VALVE_RADIUS = 3.4f;
+    private static final float VALVE_RADIUS = 2.1f;
+    private static final float DRUM_RADIUS = 1.95f;
+    private static final float DRUM_STAVE_H = 0.82f;
 
     private static final float[] SHELF_FLOORS = {SHELF_0_FLOOR, SHELF_1_FLOOR};
     private static final float[][] SNOWBALL_OFFSETS = {{24.4f, 4.4f}, {26.3f, 4.6f}, {27.6f, 6.2f}, {25, 6.4f}, {26.6f, 5.2f}};
@@ -83,17 +87,94 @@ final class MainframeCabinetMesh {
         for (int k = 0; k < 12; k++) {
             pose.pushPose();
             pose.mulPose(Axis.ZP.rotationDegrees(k * 30f));
-            box(vc, pose.last(), -0.95f, VALVE_RADIUS - 0.5f, -0.5f, 0.95f, VALVE_RADIUS + 0.5f, 0.5f, BRASS, VALVE_RED, 0);
+            box(vc, pose.last(), -0.62f, VALVE_RADIUS - 0.35f, -0.35f, 0.62f, VALVE_RADIUS + 0.35f, 0.35f, BRASS, VALVE_RED, 0);
             pose.popPose();
         }
         for (int k = 0; k < 4; k++) {
             pose.pushPose();
             pose.mulPose(Axis.ZP.rotationDegrees(k * 90f + 45f));
-            box(vc, pose.last(), -0.3f, 0f, -0.3f, 0.3f, VALVE_RADIUS - 0.4f, 0.3f, BRASS, VALVE_RED, 0);
+            box(vc, pose.last(), -0.24f, 0f, -0.24f, 0.24f, VALVE_RADIUS - 0.3f, 0.24f, BRASS, VALVE_RED, 0);
             pose.popPose();
         }
-        box(vc, pose.last(), -0.9f, -0.9f, -0.8f, 0.9f, 0.9f, 0.6f, BRASS, VALVE_HUB, 0);
+        box(vc, pose.last(), -0.65f, -0.65f, -0.55f, 0.65f, 0.65f, 0.45f, BRASS, VALVE_HUB, 0);
         pose.popPose();
+    }
+
+    /** Bakes the 8-sided rotating rune cylinder spanning x=0..16 around the X axis. */
+    static void bakeRuneDrum(VertexConsumer vc, PoseStack pose) {
+        bakeRuneDrumStaves(vc, pose, RUNE_DRUM, false);
+    }
+
+    /** Bakes only the glowing rune overlay quads of the rotating rune cylinder. */
+    static void bakeRuneDrumGlow(VertexConsumer vc, PoseStack pose) {
+        bakeRuneDrumStaves(vc, pose, CryoMainframeRenderer.RUNE_DRUM_GLOW, true);
+    }
+
+    private static void bakeRuneDrumStaves(VertexConsumer vc, PoseStack pose, Identifier tex, boolean glowOnly) {
+        TextureAtlasSprite s = sprite(tex);
+        if (!glowOnly) {
+            box(vc, pose.last(), 0.0f, -1.55f, -1.55f, 16.0f, 1.55f, 1.55f, DARK, WHITE, 0);
+            for (float rx : new float[]{0.0f, 7.82f, 15.7f}) {
+                float rw = rx == 7.82f ? 0.36f : 0.3f;
+                for (int f = 0; f < 8; f++) {
+                    pose.pushPose();
+                    pose.mulPose(Axis.XP.rotationDegrees(f * 45f));
+                    box(vc, pose.last(), rx, -DRUM_STAVE_H - 0.08f, -DRUM_RADIUS - 0.14f,
+                            rx + rw, DRUM_STAVE_H + 0.08f, -DRUM_RADIUS + 0.08f, BRASS, GEAR_TINT, 0);
+                    pose.popPose();
+                }
+            }
+        }
+        float zFace = glowOnly ? -DRUM_RADIUS - 0.03f : -DRUM_RADIUS;
+        for (int f = 0; f < 8; f++) {
+            pose.pushPose();
+            pose.mulPose(Axis.XP.rotationDegrees(f * 45f));
+            PoseStack.Pose p = pose.last();
+            int rowL = f % 4;
+            int rowR = (f + 2) % 4;
+            float v0L = s.getV(rowL / 4f), v1L = s.getV((rowL + 1) / 4f);
+            float v0R = s.getV(rowR / 4f), v1R = s.getV((rowR + 1) / 4f);
+            float u0 = s.getU(0f), u1 = s.getU(1f);
+            quad(vc, p, 7.8f, -DRUM_STAVE_H, zFace, 0.32f, -DRUM_STAVE_H, zFace,
+                    0.32f, DRUM_STAVE_H, zFace, 7.8f, DRUM_STAVE_H, zFace, u0, v0L, u1, v1L, WHITE, 0, 0, 0, -1);
+            quad(vc, p, 15.68f, -DRUM_STAVE_H, zFace, 8.2f, -DRUM_STAVE_H, zFace,
+                    8.2f, DRUM_STAVE_H, zFace, 15.68f, DRUM_STAVE_H, zFace, u0, v0R, u1, v1R, WHITE, 0, 0, 0, -1);
+            pose.popPose();
+        }
+    }
+
+    /** Bakes an 8-tooth brass frieze gear centred at the origin in the XY plane. */
+    static void bakeFriezeGear(VertexConsumer vc, PoseStack pose) {
+        box(vc, pose.last(), -1.35f, -1.35f, -0.25f, 1.35f, 1.35f, 0.25f, BRASS, GEAR_TINT, 0);
+        for (int t = 0; t < 8; t++) {
+            pose.pushPose();
+            pose.mulPose(Axis.ZP.rotationDegrees(t * 45f));
+            box(vc, pose.last(), -0.35f, 1.35f, -0.22f, 0.35f, 1.92f, 0.22f, BRASS, GEAR_TINT, 0);
+            pose.popPose();
+        }
+        box(vc, pose.last(), -0.55f, -0.55f, -0.45f, 0.55f, 0.55f, 0.45f, DARK, WHITE, 0);
+    }
+
+    /** Bakes an open-spoked 12-tooth brass cogwheel for the interior clockwork back wall (hollow center shows the cryo diamond). */
+    static void bakeBackGear(VertexConsumer vc, PoseStack pose) {
+        for (int k = 0; k < 8; k++) {
+            pose.pushPose();
+            pose.mulPose(Axis.ZP.rotationDegrees(k * 45f));
+            box(vc, pose.last(), -2.1f, 4.6f, -0.18f, 2.1f, 6.0f, 0.18f, BRASS, GEAR_TINT, 0);
+            pose.popPose();
+        }
+        for (int t = 0; t < 12; t++) {
+            pose.pushPose();
+            pose.mulPose(Axis.ZP.rotationDegrees(t * 30f));
+            box(vc, pose.last(), -0.65f, 6.0f, -0.16f, 0.65f, 7.15f, 0.16f, BRASS, GEAR_TINT, 0);
+            pose.popPose();
+        }
+        for (int s = 0; s < 4; s++) {
+            pose.pushPose();
+            pose.mulPose(Axis.ZP.rotationDegrees(s * 90f + 45f));
+            box(vc, pose.last(), -0.35f, 2.4f, -0.12f, 0.35f, 4.58f, 0.12f, BRASS, FRAME_TINT, 0);
+            pose.popPose();
+        }
     }
 
     /** Bakes ambient vanilla block props inside the cabinet (barrels and potted orchid). */
@@ -129,21 +210,49 @@ final class MainframeCabinetMesh {
     private static void bakeHullAndFrame(VertexConsumer vc, PoseStack.Pose p, int light) {
         // Strictly disjoint core hull: plinth (y=0..2), left (-16..-14), right (30..32), back (-14..30), roof (y=30..32)
         box(vc, p, -16, 0, 0, 32, 2, 32, DARK, WHITE, light);
-        box(vc, p, -14, 2, 29, 30, 30, 32, RIM_IRON, WHITE, light);
-        box(vc, p, -16, 2, 2, -14, 30, 32, RIM_COPPER, WHITE, light);
-        box(vc, p, 30, 2, 2, 32, 30, 32, RIM_COPPER, WHITE, light);
-        box(vc, p, -16, 30, 0, 32, 32, 32, RIM_COPPER, WHITE, light);
-        // Aged-brass outer front frame: horizontal bars span strictly between vertical posts (-14..30) for zero Z-fighting
-        box(vc, p, -16, 2, -0.5f, -14, 30, 2, BRASS, FRAME_TINT, light);
-        box(vc, p, 30, 2, -0.5f, 32, 30, 2, BRASS, FRAME_TINT, light);
+        box(vc, p, -14, 2, 29, 30, 30, 32, WALNUT, WHITE, light);
+        box(vc, p, -16, 2, 2, -14, 30, 32, WEATH_COPPER, WHITE, light);
+        box(vc, p, 30, 2, 2, 32, 30, 32, WEATH_COPPER, WHITE, light);
+        box(vc, p, -16, 30, 0, 32, 32, 32, WEATH_COPPER, WHITE, light);
+        box(vc, p, -16, 2, 0, -14, 3, 2, WEATH_COPPER, WHITE, light);
+        box(vc, p, 30, 2, 0, 32, 3, 2, WEATH_COPPER, WHITE, light);
+
+        // Aged-brass outer front frame (strictly disjoint from plinth facade below y=3)
+        box(vc, p, -16, 3, -0.5f, -14, 30, 2, BRASS, FRAME_TINT, light);
+        box(vc, p, 30, 3, -0.5f, 32, 30, 2, BRASS, FRAME_TINT, light);
         box(vc, p, -14, 28, -0.5f, 30, 30, 2, BRASS, FRAME_TINT, light);
-        box(vc, p, -14, 2, -0.5f, 30, 3, 2, BRASS, FRAME_TINT, light);
+
+        // Lower carved-rune plinth facade (y=0..3, z=-0.78..0, strictly disjoint from core y=0..2 & door sill y=2.46..3)
+        box(vc, p, -16, 0.02f, -0.65f, -14.02f, 2.98f, -0.02f, WEATH_COPPER, WHITE, light);
+        box(vc, p, 30.02f, 0.02f, -0.65f, 32, 2.98f, -0.02f, WEATH_COPPER, WHITE, light);
+        box(vc, p, -14.0f, 0.02f, -0.62f, 30.0f, 0.44f, -0.02f, BRASS, FRAME_TINT, light);
+        box(vc, p, -14.0f, 2.02f, 0.0f, 30.0f, 2.46f, 2.0f, DARK, WHITE, light);
+        box(vc, p, -14.0f, 2.46f, -0.55f, 5.4f, 3.0f, 2.0f, BRASS, FRAME_TINT, light);
+        box(vc, p, 10.6f, 2.46f, -0.55f, 30.0f, 3.0f, 2.0f, BRASS, FRAME_TINT, light);
+        box(vc, p, -14.0f, 0.44f, -0.42f, 5.4f, 2.46f, -0.02f, DARK, WHITE, light);
+        box(vc, p, 10.6f, 0.44f, -0.42f, 30.0f, 2.46f, -0.02f, DARK, WHITE, light);
+
+        // Central raised brass bezel & cryo crystal pocket (x=5.4..10.6, y=0.44..3.0)
+        box(vc, p, 5.4f, 2.52f, -0.78f, 10.6f, 3.0f, 2.0f, BRASS, FRAME_TINT, light);
+        box(vc, p, 5.4f, 0.44f, -0.78f, 6.2f, 2.52f, -0.02f, BRASS, FRAME_TINT, light);
+        box(vc, p, 9.8f, 0.44f, -0.78f, 10.6f, 2.52f, -0.02f, BRASS, FRAME_TINT, light);
+        box(vc, p, 6.2f, 0.44f, -0.58f, 9.8f, 2.52f, -0.02f, DARK, WHITE, light);
+
+        TextureAtlasSprite ps = sprite(PLINTH_RUNES);
+        float u0 = ps.getU(0f), u1 = ps.getU(1f);
+        quad(vc, p, 4.8f, 0.48f, -0.45f, -13.0f, 0.48f, -0.45f, -13.0f, 2.42f, -0.45f, 4.8f, 2.42f, -0.45f,
+                u0, ps.getV(1f / 32f), u1, ps.getV(9f / 32f), WHITE, light, 0, 0, -1);
+        quad(vc, p, 29.0f, 0.48f, -0.45f, 11.2f, 0.48f, -0.45f, 11.2f, 2.42f, -0.45f, 29.0f, 2.42f, -0.45f,
+                u0, ps.getV(22f / 32f), u1, ps.getV(30f / 32f), WHITE, light, 0, 0, -1);
+        quad(vc, p, 9.6f, 0.50f, -0.61f, 6.4f, 0.50f, -0.61f, 6.4f, 2.46f, -0.61f, 9.6f, 2.46f, -0.61f,
+                ps.getU(11f / 32f), ps.getV(11f / 32f), ps.getU(21f / 32f), ps.getV(21f / 32f),
+                WHITE, light, 0, 0, -1);
     }
 
     private static void bakeShelves(VertexConsumer vc, PoseStack.Pose p, int light) {
         box(vc, p, -13.95f, 15, 3, 29.95f, 16, 28.95f, BRASS, WHITE, light);
-        box(vc, p, -13.95f, 3, 3, 29.95f, SHELF_0_FLOOR, 28.95f, BRONZE, WHITE, light);
-        box(vc, p, -13.95f, 16, 3, 29.95f, SHELF_1_FLOOR, 28.95f, BRONZE, WHITE, light);
+        box(vc, p, -13.95f, 3, 3, 29.95f, SHELF_0_FLOOR, 28.95f, WALNUT, WHITE, light);
+        box(vc, p, -13.95f, 16, 3, 29.95f, SHELF_1_FLOOR, 28.95f, WALNUT, WHITE, light);
         shelfFloor(vc, p, SHELF_0_FLOOR + 0.12f, light);
         shelfFloor(vc, p, SHELF_1_FLOOR + 0.12f, light);
     }
@@ -208,12 +317,19 @@ final class MainframeCabinetMesh {
         }
     }
 
-    /** Static pedestal housings and frosted coolant pipes under both embedded side atlants (strictly non-overlapping with x=+-16 & y=0). */
+    /** Static pedestal housings, snow caps, icicles, and frosted coolant pipes under both embedded side atlants. */
     private static void bakeAtlantPedestals(VertexConsumer vc, PoseStack pose, int light) {
         for (int k = 0; k < 2; k++) {
             boolean right = k == 1;
-            mbox(vc, pose, right, -25, 0.02f, 0.5f, -16.02f, 10.5f, 15.5f, CASING, WHITE, light);
+            mbox(vc, pose, right, -25, 0.02f, 0.5f, -16.02f, 10.5f, 15.5f, WEATH_COPPER, WHITE, light);
+            mbox(vc, pose, right, -22.5f, 3.2f, 0.16f, -18.5f, 7.2f, 0.48f, BRASS, GEAR_TINT, light);
             mbox(vc, pose, right, -25.5f, 10.5f, 0, -16.02f, 12, 16, BRASS, WHITE, light);
+            // Non-Z-fighting snow cap on front pedestal ledge (strictly in front of atlant belt z=2..14) + hanging icicles
+            mbox(vc, pose, right, -25.4f, 12.02f, 0.04f, -17.2f, 12.58f, 1.88f, SNOW, WHITE, light);
+            mbox(vc, pose, right, -25.0f, 12.58f, 0.2f, -20.5f, 12.95f, 1.4f, SNOW, WHITE, light);
+            mbox(vc, pose, right, -24.4f, 9.6f, -0.35f, -23.7f, 11.98f, -0.02f, ICE, WHITE, light);
+            mbox(vc, pose, right, -23.3f, 10.4f, -0.35f, -22.7f, 11.98f, -0.02f, ICE, WHITE, light);
+            mbox(vc, pose, right, -19.2f, 10.2f, -0.35f, -18.6f, 11.98f, -0.02f, ICE, WHITE, light);
             for (int zi = 0; zi < 2; zi++) {
                 float z = zi == 0 ? 3.2f : 10.0f;
                 mbox(vc, pose, right, -26.5f, 2.5f, z, -25.02f, 5.5f, z + 2.8f, FROST_PIPE, WHITE, light);
@@ -227,8 +343,8 @@ final class MainframeCabinetMesh {
 
     /**
      * Sculpted 3D side and rear exterior architecture for the Cryo-Mainframe:
-     * 3-bay rear Cryo-Radiator & Arcane Backplane (dual frosted fin heat-exchangers + central diagnostic spine)
-     * and framed side coolant manifold bays behind the Atlants — every sub-box strictly disjoint so zero Z-fighting occurs.
+     * 3-bay rear Cryo-Radiator & Arcane Backplane (dual frosted fin heat-exchangers + central clockwork inspection hatch)
+     * and framed side coolant manifold bays with frosted sight-glass tube housings — every sub-box strictly disjoint.
      */
     private static void bakeExteriorSidesAndBack(VertexConsumer vc, PoseStack.Pose p, int light) {
         // --- 1. Exposed left & right rear side bays (Z = 16.4..31.4, behind the Atlants)
@@ -246,19 +362,25 @@ final class MainframeCabinetMesh {
             box(vc, p, xIn, 15.0f, 17.6f, xOut, 16.4f, 30.2f, BRASS, FRAME_TINT, light);
             box(vc, p, xIn, 2.02f, 17.6f, xOut, 3.4f, 30.2f, BRASS, FRAME_TINT, light);
 
-            // Recessed dark-slate side armor backing inside upper & lower bays
+            // Recessed dark-walnut side paneling inside upper & lower bays
             float back0 = right ? 32.02f : -16.32f;
             float back1 = right ? 32.32f : -16.02f;
-            box(vc, p, back0, 3.4f, 17.6f, back1, 15.0f, 30.2f, DARK, WHITE, light);
-            box(vc, p, back0, 16.4f, 17.6f, back1, 28.6f, 30.2f, DARK, WHITE, light);
+            box(vc, p, back0, 3.4f, 17.6f, back1, 15.0f, 30.2f, WALNUT, WHITE, light);
+            box(vc, p, back0, 16.4f, 17.6f, back1, 28.6f, 30.2f, WALNUT, WHITE, light);
 
-            // Upper side bay: 3 horizontal frosted cryo-fin louvers + brass sight-glass bezel
+            // Upper side bay: 3 horizontal frosted cryo-fin louvers + brass sight-glass tube caps
             float fin0 = right ? 32.32f : -16.85f;
             float fin1 = right ? 32.85f : -16.32f;
             for (float fy : new float[]{18.4f, 21.6f, 24.8f}) {
                 box(vc, p, fin0, fy, 18.6f, fin1, fy + 1.3f, 25.8f, ICE, WHITE, light);
             }
-            box(vc, p, fin0, 18.0f, 26.8f, fin1, 27.0f, 29.2f, BRASS, WHITE, light);
+            float bez0 = right ? 32.32f : -16.65f;
+            float bez1 = right ? 32.65f : -16.32f;
+            float cap0 = right ? 32.32f : -17.15f;
+            float cap1 = right ? 33.15f : -16.32f;
+            box(vc, p, bez0, 18.95f, 26.8f, bez1, 26.05f, 29.2f, BRASS, WHITE, light);
+            box(vc, p, cap0, 18.0f, 27.1f, cap1, 18.95f, 28.9f, BRASS, FRAME_TINT, light);
+            box(vc, p, cap0, 26.05f, 27.1f, cap1, 27.0f, 28.9f, BRASS, FRAME_TINT, light);
 
             // Lower side bay: bolted dark-iron cryo-collector chest with brass straps & frost pipe feeding toward Atlant
             float man0 = right ? 32.32f : -17.25f;
@@ -272,20 +394,17 @@ final class MainframeCabinetMesh {
         }
 
         // --- 2. Rear 3-Bay Cryo-Radiator & Arcane Backplane (Z = 32.02..34.2, X = -16..32)
-        // Four vertical aged-brass structural pilasters dividing the back into 3 bays
         float[][] rearPosts = {{-16.35f, -14.5f}, {-0.9f, 0.7f}, {15.3f, 16.9f}, {30.5f, 32.35f}};
         for (float[] rp : rearPosts) {
             box(vc, p, rp[0], 0.02f, 32.02f, rp[1], 32.3f, 33.25f, BRASS, FRAME_TINT, light);
         }
-        // Disjoint horizontal cornice, mid-deck belt, and base rail across each of the 3 bays
         float[][] bays = {{-14.5f, -0.9f}, {0.7f, 15.3f}, {16.9f, 30.5f}};
         for (float[] b : bays) {
             box(vc, p, b[0], 29.2f, 32.02f, b[1], 31.2f, 32.95f, BRASS, FRAME_TINT, light);
             box(vc, p, b[0], 14.9f, 32.02f, b[1], 16.5f, 32.95f, BRASS, FRAME_TINT, light);
             box(vc, p, b[0], 2.02f, 32.02f, b[1], 3.4f, 32.95f, BRASS, FRAME_TINT, light);
-            // Dark recessed armor wells inside upper & lower bay openings
-            box(vc, p, b[0], 3.4f, 32.02f, b[1], 14.9f, 32.35f, DARK, WHITE, light);
-            box(vc, p, b[0], 16.5f, 32.02f, b[1], 29.2f, 32.35f, DARK, WHITE, light);
+            box(vc, p, b[0], 3.4f, 32.02f, b[1], 14.9f, 32.35f, WALNUT, WHITE, light);
+            box(vc, p, b[0], 16.5f, 32.02f, b[1], 29.2f, 32.35f, WALNUT, WHITE, light);
         }
 
         // Left & Right Rear Bays: Dual-tier frosted Cryo-Fin Heat-Sink Louvers + vertical frost collector headers
@@ -297,47 +416,84 @@ final class MainframeCabinetMesh {
             float finX0 = side == 0 ? -11.1f : 17.7f;
             float finX1 = side == 0 ? -1.7f : 27.1f;
 
-            // Vertical frosted manifold header rising from plinth up onto roof (y=3.4..33.8) + brass clamps
             box(vc, p, hdr0, 3.4f, 32.35f, hdr1, 33.8f, 34.15f, FROST_PIPE, WHITE, light);
             for (float cy : new float[]{8.2f, 18.6f, 26.8f}) {
                 box(vc, p, hdr0 - 0.25f, cy, 32.35f, hdr1 + 0.25f, cy + 1.1f, 34.4f, BRASS, WHITE, light);
             }
-            // Lower & upper stepped cryo-fins
             for (float fy : new float[]{4.6f, 7.2f, 9.8f, 12.4f, 17.8f, 20.4f, 23.0f, 25.6f}) {
                 box(vc, p, finX0, fy, 32.35f, finX1, fy + 1.25f, 33.25f, ICE, WHITE, light);
             }
-            // Copper return strap at outer edge
             float cx0 = side == 0 ? bx0 + 0.2f : bx1 - 0.6f;
             box(vc, p, cx0, 3.4f, 32.35f, cx0 + 0.4f, 29.2f, 32.7f, COPPER, WHITE, light);
         }
 
-        // Center Rear Bay (X = 0.7..15.3): Arcane Data-Bus Backplane & Diagnostic Hatch
-        // Lower junction chest with pressure dial & twin copper busbars
-        box(vc, p, 2.1f, 4.2f, 32.35f, 13.9f, 13.8f, 33.45f, RIM_COPPER, WHITE, light);
+        // Center Rear Bay (X = 0.7..15.3): Arcane Data-Bus Backplane & Clockwork Inspection Hatch
+        box(vc, p, 2.1f, 4.2f, 32.35f, 13.9f, 13.8f, 33.45f, WEATH_COPPER, WHITE, light);
         box(vc, p, 5.3f, 6.3f, 33.45f, 10.7f, 11.7f, 33.85f, BRASS, WHITE, light);
         quad(vc, p, 5.6f, 6.6f, 33.88f, 10.4f, 6.6f, 33.88f, 10.4f, 11.4f, 33.88f, 5.6f, 11.4f, 33.88f,
                 sprite(GAUGE).getU0(), sprite(GAUGE).getV0(), sprite(GAUGE).getU1(), sprite(GAUGE).getV1(), WHITE, light, 0, 0, 1);
         box(vc, p, 3.2f, 13.8f, 32.45f, 4.4f, 17.4f, 33.25f, COPPER, WHITE, light);
         box(vc, p, 11.6f, 13.8f, 32.45f, 12.8f, 17.4f, 33.25f, COPPER, WHITE, light);
 
-        // Upper inspection bezel framing the glowing Matrix core window (drawn full-bright in CryoMainframeRenderer)
+        // Upper inspection bezel framing the clockwork & rune core window (drawn in CryoMainframeRenderer)
         box(vc, p, 2.0f, 17.4f, 32.35f, 14.0f, 18.6f, 33.35f, BRASS, WHITE, light);
         box(vc, p, 2.0f, 27.0f, 32.35f, 14.0f, 28.2f, 33.35f, BRASS, WHITE, light);
         box(vc, p, 2.0f, 18.6f, 32.35f, 3.2f, 27.0f, 33.35f, BRASS, WHITE, light);
         box(vc, p, 12.8f, 18.6f, 32.35f, 14.0f, 27.0f, 33.35f, BRASS, WHITE, light);
-        // Protective horizontal brass bars across the rear matrix window
         box(vc, p, 3.2f, 21.1f, 33.05f, 12.8f, 21.7f, 33.4f, BRASS, FRAME_TINT, light);
         box(vc, p, 3.2f, 23.9f, 33.05f, 12.8f, 24.5f, 33.4f, BRASS, FRAME_TINT, light);
     }
 
-    /** Frieze backing, brass roof crest, pressure gauge, and roof coolant manifolds (all strictly above y=32.02). */
+    /** Variant B frieze housing, two round analog gauges, snow caps, hanging icicles, valve pedestal, and roof manifolds. */
     private static void bakeCrestAndPipes(VertexConsumer vc, PoseStack.Pose p, int light) {
-        box(vc, p, -15.95f, 32.02f, -0.5f, 31.95f, 34, 3, BRONZE, WHITE, light);
-        box(vc, p, -16.5f, 34, -1.5f, 32.5f, 37.4f, 16, BRASS, WHITE, light);
-        box(vc, p, -15.5f, 37.4f, -0.8f, 31.5f, 38.4f, 15, BRONZE, WHITE, light);
-        box(vc, p, -15, 34.6f, -1.8f, 31, 36.8f, -1.51f, BRONZE, WHITE, light);
-        box(vc, p, -13.2f, 34.2f, -2.4f, -7.8f, 37.8f, -1.81f, BRASS, WHITE, light);
-        fitWall(vc, p, -13f, 34.4f, -8f, 37.6f, -2.45f, GAUGE, WHITE, light);
+        // Lower frieze neck & front brass molding
+        box(vc, p, -15.95f, 32.02f, -0.5f, 31.95f, 33.58f, 3.0f, WALNUT, WHITE, light);
+        box(vc, p, -15.8f, 32.02f, -1.75f, 31.8f, 32.55f, -0.52f, BRASS, FRAME_TINT, light);
+
+        // Copper corner piers & walnut frieze wings framing the central recessed rune-drum bay (z = -0.1..16)
+        box(vc, p, -16.5f, 33.6f, -1.6f, -13.52f, 36.78f, 16.0f, WEATH_COPPER, WHITE, light);
+        box(vc, p, -16.7f, 36.8f, -1.85f, -13.52f, 38.38f, 1.5f, BRASS, FRAME_TINT, light);
+        box(vc, p, -16.5f, 36.8f, 1.52f, -13.52f, 38.4f, 16.0f, WEATH_COPPER, WHITE, light);
+        box(vc, p, 29.52f, 33.6f, -1.6f, 32.5f, 36.78f, 16.0f, WEATH_COPPER, WHITE, light);
+        box(vc, p, 29.52f, 36.8f, -1.85f, 32.7f, 38.38f, 1.5f, BRASS, FRAME_TINT, light);
+        box(vc, p, 29.52f, 36.8f, 1.52f, 32.5f, 38.4f, 16.0f, WEATH_COPPER, WHITE, light);
+        box(vc, p, -13.5f, 33.6f, -1.5f, -1.4f, 37.38f, 16.0f, WALNUT, WHITE, light);
+        box(vc, p, 17.4f, 33.6f, -1.5f, 29.5f, 37.38f, 16.0f, WALNUT, WHITE, light);
+        box(vc, p, -1.4f, 33.6f, -0.1f, 17.4f, 37.38f, 16.0f, WALNUT, WHITE, light);
+        box(vc, p, -1.35f, 34.4f, -2.5f, -0.15f, 36.8f, -0.12f, BRASS, FRAME_TINT, light);
+        box(vc, p, 16.15f, 34.4f, -2.5f, 17.35f, 36.8f, -0.12f, BRASS, FRAME_TINT, light);
+
+        // Flush top roof deck (y=38.4 matches MainframeCrew.ROOF_FLOOR) + upper brass front rail
+        box(vc, p, -13.5f, 37.4f, -1.5f, 29.5f, 38.4f, 15.5f, WEATH_COPPER, WHITE, light);
+        box(vc, p, -13.5f, 37.4f, -1.95f, 29.5f, 38.0f, -1.52f, BRASS, FRAME_TINT, light);
+
+        // Two symmetrical round analog brass pressure gauges (left at x=-10.5 aligns with roof golem idle tap)
+        bakePressureGauge(vc, p, -10.5f, 35.5f, light);
+        bakePressureGauge(vc, p, 26.5f, 35.5f, light);
+        box(vc, p, -7.8f, 35.1f, -1.85f, -5.5f, 35.9f, -1.52f, BRONZE, WHITE, light);
+        box(vc, p, 21.5f, 35.1f, -1.85f, 23.8f, 35.9f, -1.52f, BRONZE, WHITE, light);
+
+        // Non-Z-fighting snow caps at top corners (strictly clear of roof golem path x=-10.5..24.5)
+        box(vc, p, -16.8f, 38.42f, -1.9f, -13.3f, 39.15f, 3.6f, SNOW, WHITE, light);
+        box(vc, p, -16.4f, 39.15f, -1.4f, -14.2f, 39.65f, 2.0f, SNOW, WHITE, light);
+        box(vc, p, 29.3f, 38.42f, -1.9f, 32.8f, 39.15f, 3.6f, SNOW, WHITE, light);
+        box(vc, p, 30.2f, 39.15f, -1.4f, 32.4f, 39.65f, 2.0f, SNOW, WHITE, light);
+        box(vc, p, -16.2f, 32.02f, 28.2f, -13.9f, 32.75f, 32.0f, SNOW, WHITE, light);
+        box(vc, p, 29.9f, 32.02f, 28.2f, 32.2f, 32.75f, 32.0f, SNOW, WHITE, light);
+
+        // Hanging icicles at top corners and frieze overhangs (strictly disjoint from corner brackets & door lintel)
+        for (float[] ic : new float[][]{{-16.1f, 33.6f}, {-15.1f, 34.4f}, {-14.2f, 35.1f},
+                {30.0f, 35.0f}, {31.0f, 34.1f}, {31.9f, 33.5f}}) {
+            box(vc, p, ic[0], ic[1], -1.82f, ic[0] + 0.65f, 36.76f, -1.62f, ICE, WHITE, light);
+        }
+        for (float[] ic : new float[][]{{-8.4f, 30.2f}, {-7.5f, 30.8f}, {23.5f, 30.7f}, {24.4f, 30.1f}}) {
+            box(vc, p, ic[0], ic[1], -1.65f, ic[0] + 0.65f, 32.0f, -0.95f, ICE, WHITE, light);
+        }
+
+        // Brass valve stem & base collar on the roof deck for the horizontal red valve wheel (clear of golem feet at z=3.2)
+        box(vc, p, 23.5f, 38.42f, -1.2f, 25.5f, 39.1f, 0.6f, BRASS, WHITE, light);
+        box(vc, p, 24.0f, 39.1f, -0.8f, 25.0f, 40.5f, 0.2f, BRONZE, WHITE, light);
+
         // Twin roof manifold pipes elevated on brass saddles (zero coplanar contact with roof y=32)
         for (float pz : new float[]{20.0f, 25.2f}) {
             box(vc, p, -13.7f, 32.35f, pz, 29.7f, 33.9f, pz + 1.8f, FROST_PIPE, WHITE, light);
@@ -345,8 +501,16 @@ final class MainframeCabinetMesh {
                 box(vc, p, sx, 32.02f, pz - 0.2f, sx + 1.6f, 32.35f, pz + 2.0f, BRASS, WHITE, light);
             }
         }
-        // Elbows joining rear vertical frost headers (z=32.35..34.15) forward to the roof manifolds
         box(vc, p, -13.7f, 32.35f, 21.8f, -11.5f, 33.8f, 32.35f, FROST_PIPE, WHITE, light);
         box(vc, p, 27.5f, 32.35f, 21.8f, 29.7f, 33.8f, 32.35f, FROST_PIPE, WHITE, light);
+    }
+
+    private static void bakePressureGauge(VertexConsumer vc, PoseStack.Pose p, float cx, float cy, int light) {
+        box(vc, p, cx - 1.7f, cy - 1.7f, -2.3f, cx + 1.7f, cy + 1.7f, -1.52f, BRASS, WHITE, light);
+        box(vc, p, cx - 1.1f, cy + 1.7f, -2.25f, cx + 1.1f, cy + 2.2f, -1.52f, BRASS, WHITE, light);
+        box(vc, p, cx - 1.1f, cy - 2.2f, -2.25f, cx + 1.1f, cy - 1.7f, -1.52f, BRASS, WHITE, light);
+        box(vc, p, cx - 2.2f, cy - 1.1f, -2.25f, cx - 1.7f, cy + 1.1f, -1.52f, BRASS, WHITE, light);
+        box(vc, p, cx + 1.7f, cy - 1.1f, -2.25f, cx + 2.2f, cy + 1.1f, -1.52f, BRASS, WHITE, light);
+        fitWall(vc, p, cx - 1.5f, cy - 1.5f, cx + 1.5f, cy + 1.5f, -2.34f, GAUGE, WHITE, light);
     }
 }

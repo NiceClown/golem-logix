@@ -9,24 +9,124 @@ import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import static com.golemlogix.client.render.PixelMesh.PIXEL;
+import static com.golemlogix.client.render.PixelMesh.box;
+import static com.golemlogix.client.render.PixelMesh.modBlock;
+import static com.golemlogix.client.render.PixelMesh.sprite;
+
 /**
- * Cryo-Calculator at work: on the roof a crew of snowmen of different heights assembles the item, tossing ice parts
- * into a mini model of what the calculator is making right now (the output of the current step); when idle the snowmen loaf around.
- * When the coprocessors really speed up the work, a foreman with an atlant head appears (see {@link SnowCrew}).
- * The running "matrix rain" on the side panels is an animated texture of the model in the ACTIVE state.
+ * Cryo-Calculator at work: inside the glazed brass-and-copper arithmometer bays, three horizontal toothed brass counting drums
+ * and interlocking copper side cogwheels turn smoothly with {@code spin}. On the walnut roof deck, a crew of snowmen of
+ * different heights assembles the item, tossing packed-ice parts into a mini model of the current step (and a foreman with an
+ * atlant head appears when coprocessors boost the work; see {@link SnowCrew}).
  */
 public class CryoCalculatorRenderer extends LegacyBer<CryoCalculatorBlockEntity> {
+    private static final Identifier DRUM_BRASS = modBlock("calc_drum_brass");
+    private static final Identifier GEAR_COPPER = modBlock("calc_gear_copper");
+    private static final Identifier BRASS = modBlock("calc_brass");
+    private static final Identifier IRON = modBlock("calc_iron");
+
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final float[] DRUM_Y = {4.50f, 6.65f, 8.80f};
+    private static final float[] DRUM_Z = {3.10f, 12.90f};
+    private static final float[] DRUM_RATIO = {1.0f, -0.65f, 0.40f};
+    private static final float[] PINION_X = {3.55f, 12.45f};
+    private static final float[] PINION_Y = {5.58f, 7.72f};
+    private static final float[] SIDE_X = {2.72f, 13.28f};
+
     private static final Vector3f PROJ = new Vector3f();
+    private static final BlockPos.MutableBlockPos LIGHT_POS = new BlockPos.MutableBlockPos();
+    private static final Map<CryoCalculatorBlockEntity, ClockworkState> CLOCKWORK = new WeakHashMap<>();
+
+    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked countingDrum, BerBuffers.Baked sideGear) {
+    }
+
+    private static final class ClockworkState {
+        long lastTick = Long.MIN_VALUE;
+        float angle;
+    }
+
+    private static Meshes meshes;
 
     public CryoCalculatorRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    public static void clearBaked() {
+        meshes = null;
+        CLOCKWORK.clear();
+    }
+
+    private static Meshes meshes() {
+        TextureAtlasSprite mark = sprite(BRASS);
+        if (meshes == null || meshes.atlasMark() != mark) {
+            meshes = new Meshes(
+                    mark,
+                    BerBuffers.bake(CryoCalculatorRenderer::bakeCountingDrum),
+                    BerBuffers.bake(CryoCalculatorRenderer::bakeSideGear)
+            );
+        }
+        return meshes;
+    }
+
+    private static void bakeCountingDrum(com.mojang.blaze3d.vertex.VertexConsumer vc, PoseStack pose) {
+        TextureAtlasSprite drum = sprite(DRUM_BRASS);
+        TextureAtlasSprite brass = sprite(BRASS);
+        TextureAtlasSprite iron = sprite(IRON);
+
+        // Axle rod extending into the vertical brass stanchions (x = -3.50..+3.50)
+        box(vc, pose.last(), -3.50f, -0.22f, -0.22f, 3.50f, 0.22f, 0.22f, iron, WHITE, 0);
+        // Brass end flange collars
+        box(vc, pose.last(), -2.95f, -0.82f, -0.82f, -2.65f, 0.82f, 0.82f, brass, WHITE, 0);
+        box(vc, pose.last(), 2.65f, -0.82f, -0.82f, 2.95f, 0.82f, 0.82f, brass, WHITE, 0);
+
+        // 8-sided toothed counting drum barrel (alternating X inset eliminates coplanar overlap)
+        for (int i = 0; i < 8; i++) {
+            float dx = (i % 2 == 0) ? 0f : 0.025f;
+            pose.pushPose();
+            pose.mulPose(Axis.XP.rotationDegrees(i * 45f));
+            box(vc, pose.last(), -2.64f + dx, 0.34f, -0.32f, 2.64f - dx, 0.66f, 0.32f, drum, WHITE, 0);
+            box(vc, pose.last(), -2.48f + dx, 0.66f, -0.15f, 2.48f - dx, 0.86f, 0.15f, drum, WHITE, 0);
+            pose.popPose();
+        }
+    }
+
+    private static void bakeSideGear(com.mojang.blaze3d.vertex.VertexConsumer vc, PoseStack pose) {
+        TextureAtlasSprite copper = sprite(GEAR_COPPER);
+        TextureAtlasSprite brass = sprite(BRASS);
+        TextureAtlasSprite iron = sprite(IRON);
+
+        // Axle & brass center hub
+        box(vc, pose.last(), -0.42f, -0.20f, -0.20f, 0.42f, 0.20f, 0.20f, iron, WHITE, 0);
+        box(vc, pose.last(), -0.34f, -0.36f, -0.36f, 0.34f, 0.36f, 0.36f, brass, WHITE, 0);
+        // Copper gear body
+        box(vc, pose.last(), -0.24f, -0.76f, -0.76f, 0.24f, 0.76f, 0.76f, copper, WHITE, 0);
+        // 8 interlocking copper teeth in YZ plane (alternating X inset avoids overlap flicker)
+        for (int t = 0; t < 8; t++) {
+            float tx = (t % 2 == 0) ? 0.02f : 0.05f;
+            pose.pushPose();
+            pose.mulPose(Axis.XP.rotationDegrees(t * 45f));
+            box(vc, pose.last(), -0.24f + tx, 0.74f, -0.17f, 0.24f - tx, 1.06f, 0.17f, copper, WHITE, 0);
+            pose.popPose();
+        }
     }
 
     @Override
@@ -41,18 +141,24 @@ public class CryoCalculatorRenderer extends LegacyBer<CryoCalculatorBlockEntity>
 
     @Override
     public void render(CryoCalculatorBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight, int packedOverlay) {
-        if (be.getLevel() == null) {
+        Level level = be.getLevel();
+        if (level == null) {
             return;
         }
-        float time = (be.getLevel().getGameTime() % 72000L) + partialTick;
+        long gameTime = level.getGameTime();
+        float time = (gameTime % 72000L) + partialTick;
         float spin = Mth.lerp(partialTick, be.spinPrev, be.spin);
         float foreman = Mth.lerp(partialTick, be.foremanPrev, be.foreman);
-        int light = LevelRenderer.getLightCoords(be.getLevel(), be.getBlockPos().above());
+        int topLight = LevelRenderer.getLightCoords(level, be.getBlockPos().above());
+        int bayLight = bayLight(level, be.getBlockPos(), spin);
+
+        float drumAngle = advanceClockwork(be, gameTime, partialTick, spin);
+        renderClockwork(pose, buffers, bayLight, drumAngle);
 
         float appear = PixelMesh.smoothstep(spin);
         float bob = Mth.sin(time * 0.1f) * 0.03f;
         PROJ.set(0.5f, 1.0f + 0.78f * appear + bob, 0.5f);
-        SnowCrew.render(pose, buffers, light, time, be.getBlockPos().asLong(), 1.0f, spin, foreman, PROJ);
+        SnowCrew.render(pose, buffers, topLight, time, be.getBlockPos().asLong(), 1.0f, spin, foreman, PROJ);
 
         // mini model of the current item: floats above the roof while the calculator works (held by the visual window)
         ItemStack current = be.clientDisplayItem();
@@ -62,8 +168,86 @@ public class CryoCalculatorRenderer extends LegacyBer<CryoCalculatorBlockEntity>
             pose.translate(PROJ.x, PROJ.y, PROJ.z);
             pose.mulPose(Axis.YP.rotationDegrees(time * 3f));
             pose.scale(size, size, size);
-            BerBuffers.item(buffers, current, ItemDisplayContext.FIXED, LightCoordsUtil.FULL_BRIGHT, pose, be.getLevel(), 0);
+            BerBuffers.item(buffers, current, ItemDisplayContext.FIXED, LightCoordsUtil.FULL_BRIGHT, pose, level, 0);
             pose.popPose();
         }
+    }
+
+    private static float advanceClockwork(CryoCalculatorBlockEntity be, long gameTime, float partialTick, float spin) {
+        float speed = 0.25f + 4.5f * spin;
+        ClockworkState st = CLOCKWORK.computeIfAbsent(be, k -> new ClockworkState());
+        if (st.lastTick == Long.MIN_VALUE) {
+            st.lastTick = gameTime;
+        } else if (gameTime != st.lastTick) {
+            long dt = gameTime - st.lastTick;
+            if (dt > 0L) {
+                st.angle = (st.angle + speed * Math.min(4L, dt)) % 3600f;
+            }
+            st.lastTick = gameTime;
+        }
+        return st.angle + speed * partialTick;
+    }
+
+    private static void renderClockwork(PoseStack pose, MultiBufferSource buffers, int light, float angle) {
+        Meshes m = meshes();
+        RenderType cutout = RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS);
+
+        // 1. 3 horizontal brass toothed counting drums inside front & back bays
+        for (int b = 0; b < DRUM_Z.length; b++) {
+            float dir = (b == 0) ? 1f : -1f;
+            float z = DRUM_Z[b];
+            for (int i = 0; i < DRUM_Y.length; i++) {
+                pose.pushPose();
+                pose.translate(8.0f * PIXEL, DRUM_Y[i] * PIXEL, z * PIXEL);
+                pose.mulPose(Axis.XP.rotationDegrees(angle * DRUM_RATIO[i] * dir));
+                m.countingDrum().draw(buffers, cutout, pose.last(), light, 0);
+                pose.popPose();
+            }
+
+            // Meshing copper pinion cogwheels on both ends of the counting drums
+            for (int px = 0; px < PINION_X.length; px++) {
+                for (int py = 0; py < PINION_Y.length; py++) {
+                    float gearDir = ((px + py) % 2 == 0) ? 1.25f : -1.25f;
+                    float phaseOffset = ((px + py) % 2 == 0) ? 0f : 22.5f;
+                    pose.pushPose();
+                    pose.translate(PINION_X[px] * PIXEL, PINION_Y[py] * PIXEL, z * PIXEL);
+                    pose.scale(0.85f, 0.85f, 0.85f);
+                    pose.mulPose(Axis.XP.rotationDegrees(angle * gearDir + phaseOffset));
+                    m.sideGear().draw(buffers, cutout, pose.last(), light, 0);
+                    pose.popPose();
+                }
+            }
+        }
+
+        // 2. Interlocking copper side cogwheels flanking the glowing side frost diamonds
+        for (int sx = 0; sx < SIDE_X.length; sx++) {
+            float x = SIDE_X[sx];
+            drawSideGear(pose, buffers, cutout, m.sideGear(), light, x, 5.00f, 5.60f, 1.0f, angle * 1.1f);
+            drawSideGear(pose, buffers, cutout, m.sideGear(), light, x, 10.00f, 10.40f, 1.0f, -angle * 1.1f + 22.5f);
+            drawSideGear(pose, buffers, cutout, m.sideGear(), light, x, 5.00f, 10.40f, 0.80f, angle * 1.4f + 22.5f);
+            drawSideGear(pose, buffers, cutout, m.sideGear(), light, x, 10.00f, 5.60f, 0.80f, -angle * 1.4f);
+        }
+    }
+
+    private static void drawSideGear(PoseStack pose, MultiBufferSource buffers, RenderType cutout, BerBuffers.Baked gear,
+                                     int light, float x, float y, float z, float scale, float deg) {
+        pose.pushPose();
+        pose.translate(x * PIXEL, y * PIXEL, z * PIXEL);
+        pose.scale(scale, scale, scale);
+        pose.mulPose(Axis.XP.rotationDegrees(deg));
+        gear.draw(buffers, cutout, pose.last(), light, 0);
+        pose.popPose();
+    }
+
+    private static int bayLight(Level level, BlockPos pos, float spin) {
+        int block = spin > 0.05f ? 8 : 5;
+        int sky = 0;
+        for (Direction d : Direction.values()) {
+            LIGHT_POS.setWithOffset(pos, d);
+            int c = LevelRenderer.getLightCoords(level, LIGHT_POS);
+            block = Math.max(block, LightCoordsUtil.block(c));
+            sky = Math.max(sky, LightCoordsUtil.sky(c));
+        }
+        return LightCoordsUtil.pack(block, sky);
     }
 }

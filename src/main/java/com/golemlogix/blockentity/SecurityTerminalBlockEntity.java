@@ -6,12 +6,16 @@ import com.golemlogix.security.SecurityPermission;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -30,6 +34,15 @@ public class SecurityTerminalBlockEntity extends BlockEntity implements Clearabl
     private UUID ownerId;
     private String ownerName = "";
     private final OwnedContainer cards = new OwnedContainer(SLOTS, this, s -> s.getItem() instanceof IdentityPunchCardItem);
+    private int clientCardCount;
+    private boolean clientSecured;
+    private boolean loading;
+
+    /** Client-only animation state for {@code SecurityTerminalRenderer} (never serialized). */
+    public float clientHeadYaw;
+    public float clientFlagMix;
+    public float clientDialAngle;
+    public long clientAnimTick = Long.MIN_VALUE;
 
     public SecurityTerminalBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SECURITY_TERMINAL.get(), pos, state);
@@ -52,6 +65,38 @@ public class SecurityTerminalBlockEntity extends BlockEntity implements Clearabl
 
     public Container getCards() {
         return cards;
+    }
+
+    public int clientCardCount() {
+        return level != null && !level.isClientSide() ? countCards() : clientCardCount;
+    }
+
+    public boolean clientSecured() {
+        return level != null && !level.isClientSide() ? ownerId != null : clientSecured;
+    }
+
+    private int countCards() {
+        int count = 0;
+        for (int i = 0; i < cards.getContainerSize(); i++) {
+            if (!cards.getItem(i).isEmpty()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        if (level != null && !level.isClientSide() && !loading) {
+            int count = countCards();
+            boolean secured = ownerId != null;
+            if (count != clientCardCount || secured != clientSecured) {
+                clientCardCount = count;
+                clientSecured = secured;
+                BlockEntities.sendUpdate(this, 3);
+            }
+        }
     }
 
     @Override
@@ -105,15 +150,38 @@ public class SecurityTerminalBlockEntity extends BlockEntity implements Clearabl
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
+    protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         BlockEntities.save(this, output, this::saveTag);
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+    protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         BlockEntities.load(input, this::loadTag);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.putInt("ClientCardCount", countCards());
+        tag.putBoolean("ClientSecured", ownerId != null);
+        return tag;
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput in) {
+        BlockEntities.load(in, this::loadClientTag);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ValueInput in) {
+        handleUpdateTag(in);
     }
 
     protected void saveTag(CompoundTag tag, HolderLookup.Provider registries) {
@@ -125,13 +193,25 @@ public class SecurityTerminalBlockEntity extends BlockEntity implements Clearabl
     }
 
     protected void loadTag(CompoundTag tag, HolderLookup.Provider registries) {
-        ownerId = null;
-        tag.getString("OwnerId").ifPresent(str -> {
-            try {
-                ownerId = UUID.fromString(str);
-            } catch (Exception ignored) {}
-        });
-        ownerName = tag.getStringOr("OwnerName", "");
-        cards.fromTag(tag.getListOrEmpty("Cards"), registries);
+        loading = true;
+        try {
+            ownerId = null;
+            tag.getString("OwnerId").ifPresent(str -> {
+                try {
+                    ownerId = UUID.fromString(str);
+                } catch (Exception ignored) {}
+            });
+            ownerName = tag.getStringOr("OwnerName", "");
+            cards.fromTag(tag.getListOrEmpty("Cards"), registries);
+        } finally {
+            loading = false;
+        }
+        clientCardCount = countCards();
+        clientSecured = ownerId != null;
+    }
+
+    private void loadClientTag(CompoundTag tag) {
+        clientCardCount = tag.getIntOr("ClientCardCount", 0);
+        clientSecured = tag.getBooleanOr("ClientSecured", false);
     }
 }

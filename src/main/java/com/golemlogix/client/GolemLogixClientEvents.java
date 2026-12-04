@@ -59,6 +59,9 @@ public class GolemLogixClientEvents {
         ManaSaturatorRenderer.clearBaked();
         HoistTerminalRenderer.clearBaked();
         ForgeTerminalRenderer.clearBaked();
+        SecurityTerminalRenderer.clearBaked();
+        CryoCalculatorRenderer.clearBaked();
+        PatternEncoderRenderer.clearBaked();
     }
 
     @SubscribeEvent
@@ -94,6 +97,8 @@ public class GolemLogixClientEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.STOCK_MANOMETER.get(), StockManometerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STOCK_REQUESTER.get(), StockRequesterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRYO_DIODE.get(), CryoDiodeRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.SECURITY_TERMINAL.get(), SecurityTerminalRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.PATTERN_ENCODER.get(), PatternEncoderRenderer::new);
     }
 
     @SubscribeEvent

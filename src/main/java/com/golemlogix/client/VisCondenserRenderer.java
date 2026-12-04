@@ -36,7 +36,6 @@ import static com.golemlogix.client.MachineParts.FRAME;
 import static com.golemlogix.client.MachineParts.GLASS;
 import static com.golemlogix.client.MachineParts.ICE;
 import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
-import static com.golemlogix.client.MachineParts.RUNES;
 import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
@@ -142,8 +141,8 @@ public class VisCondenserRenderer extends LegacyBer<VisCondenserBlockEntity> {
         baked.plinth().draw(buffers, solid, p, light, 0);
         baked.condenser().draw(buffers, solid, p, lightTop, 0);
 
-        // State-colored runes on the lower plinth
-        renderRunes(vc, p, status, danger, floorPaused, work, time, light);
+        // State-colored brass-caged cryo sight-tube on the lower plinth
+        renderRunes(vc, p, status, danger, floorPaused, work, time, light, showCrew);
         // Live brass Aura manometer dial with red low-Vis danger arc, gold floor pip, and animated needle
         renderManometer(vc, pose, needle, be.clientThreshold, be.clientMode, be.clientBase, be.clientLowVisPercent, danger, light);
         // Rotating top brass armillary rings + glowing Vis focus bead
@@ -182,7 +181,7 @@ public class VisCondenserRenderer extends LegacyBer<VisCondenserBlockEntity> {
     }
 
     private static void renderRunes(VertexConsumer vc, PoseStack.Pose p, int status, boolean danger, boolean floorPaused,
-                                    float work, float time, int light) {
+                                    float work, float time, int light, boolean showCrew) {
         int runeColor;
         boolean fullBright = true;
         if (danger) {
@@ -202,7 +201,8 @@ public class VisCondenserRenderer extends LegacyBer<VisCondenserBlockEntity> {
             runeColor = 0xFF3E4A52;
             fullBright = false;
         }
-        fitWall(vc, p, 1.2f, 2.3f, 14.8f, 4.9f, 0.52f, RUNES, runeColor, fullBright ? LightCoordsUtil.FULL_BRIGHT : light);
+        float flowPhase = danger ? time * 2.4f : floorPaused ? time * 0.25f : work * time * 1.1f + time * 0.35f;
+        MachineParts.plinthSightTube(vc, p, 2.0f, 2.3f, 14.0f, 4.9f, 0.6f, runeColor, fullBright, flowPhase, 0f, light, showCrew);
     }
 
     private static void renderManometer(VertexConsumer vc, PoseStack pose, float needleFrac, int threshold, int mode, int base,
