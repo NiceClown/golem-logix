@@ -59,9 +59,35 @@ public class CalculatorScreen extends GolemScreen<CalculatorMenu> {
     @Override
     protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
         super.renderTooltip(g, mouseX, mouseY);
+        CalculatorStatusPayload s = menu.clientStatus;
+        if (s == null) {
+            return;
+        }
+        // Hover tooltip on the job status line when active
+        if (s.state() >= 0 && mouseX >= leftPos + 14 && mouseX < leftPos + 162 && mouseY >= topPos + 39 && mouseY < topPos + 50) {
+            Component stComp = s.helping()
+                    ? Component.translatable("gui.golem_logix.calc.helping")
+                    : Component.translatable("gui.golem_logix.calc.status." + status(s.state()).name().toLowerCase(Locale.ROOT));
+            g.renderTooltip(font, stComp, mouseX, mouseY);
+            return;
+        }
+        // Hover tooltips on contents items inside the calculator frame
+        int cx = leftPos + 13;
+        int cy = topPos + 76;
+        if (mouseY >= cy && mouseY < cy + 16 && mouseX >= cx) {
+            int idx = (mouseX - cx) / 19;
+            int rem = (mouseX - cx) % 19;
+            if (idx >= 0 && idx < Math.min(8, s.contents().size()) && rem < 16) {
+                ItemStack item = s.contents().get(idx);
+                if (!item.isEmpty()) {
+                    g.renderTooltip(font, item, mouseX, mouseY);
+                    return;
+                }
+            }
+        }
         // tooltip for the speed-up line
-        if (menu.clientStatus != null && mouseX >= leftPos + 8 && mouseX < leftPos + 168 && mouseY >= topPos + 98 && mouseY < topPos + 111) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.calc.power", menu.clientStatus.coprocessors(), menu.clientStatus.workers()),
+        if (mouseX >= leftPos + 8 && mouseX < leftPos + 168 && mouseY >= topPos + 98 && mouseY < topPos + 111) {
+            g.renderTooltip(font, Component.translatable("gui.golem_logix.calc.power", s.coprocessors(), s.workers()),
                     mouseX, mouseY);
         }
     }
@@ -93,27 +119,32 @@ public class CalculatorScreen extends GolemScreen<CalculatorMenu> {
 
         int x = leftPos + 14;
         int y = topPos + 24;
-        if (s.state() < 0) {
+        if (!s.online() && s.state() < 0) {
+            g.drawWordWrap(font, Component.translatable("gui.golem_logix.calc.offline"), x, y, 148, GolemGui.RED);
+        } else if (s.state() < 0) {
             g.drawWordWrap(font, Component.translatable("gui.golem_logix.calc.idle"), x, y, 148, GolemGui.CYAN);
         } else {
             ItemStack target = s.target();
             if (!target.isEmpty()) {
-                g.renderItem(target, x, y - 3);
-                String name = font.plainSubstrByWidth(s.amount() + "x " + target.getHoverName().getString(), 128);
-                g.drawString(font, name, x + 20, y + 1, GolemGui.PARCHMENT, false);
+                if (!FluidIcons.drawGhost(g, font, target, x, y - 3, false)) {
+                    g.renderItem(target, x, y - 3);
+                }
+                GolemGui.drawFitted(g, font, s.amount() + "x " + target.getHoverName().getString(), x + 20, y + 1, 128, GolemGui.PARCHMENT, false);
             }
             CraftingJob.Status st = status(s.state());
-            if (s.helping()) {
-                g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.golem_logix.calc.helping").getString(), 148), x, y + 16, GolemGui.CYAN, false);
+            if (!s.online()) {
+                GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.calc.offline"), x, y + 16, 148, GolemGui.RED);
+            } else if (s.helping()) {
+                GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.calc.helping"), x, y + 16, 148, GolemGui.CYAN);
             } else {
-                g.drawString(font, Component.translatable("gui.golem_logix.calc.status." + st.name().toLowerCase(Locale.ROOT)), x, y + 16, statusColor(st), false);
+                GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.calc.status." + st.name().toLowerCase(Locale.ROOT)), x, y + 16, 148, statusColor(st));
             }
             double frac = s.total() <= 0 ? 0 : (double) s.done() / s.total();
             GolemGui.bar(g, x, y + 28, 148, 10, frac, GolemGui.CYAN_DARK);
             g.drawCenteredString(font, s.done() + " / " + s.total(), x + 74, y + 29, GolemGui.PARCHMENT);
             if (s.awaiting() > 0) {
-                g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.golem_logix.calc.awaiting", s.awaiting()).getString(), 148),
-                        x, y + 41, GolemGui.PARCHMENT, false);
+                GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.calc.awaiting", s.awaiting()),
+                        x, y + 41, 148, GolemGui.PARCHMENT);
             }
         }
         // speed-up: icons of placed and compressed coprocessors with counts, steps per cycle on the right

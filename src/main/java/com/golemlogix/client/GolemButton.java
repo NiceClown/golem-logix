@@ -52,16 +52,16 @@ public class GolemButton extends Button {
             }
         }
         boolean hover = hoveredOrFocused && active;
-        int edge = hover ? GolemGui.CYAN : GolemGui.BRASS;
-        int fill = !active ? 0xFF2A2018 : hover ? GolemGui.WOOD_LIGHT : GolemGui.WOOD;
+        int edge = !active ? GolemGui.BRASS_DARK : hover ? GolemGui.CYAN : GolemGui.BRASS;
+        int fill = !active ? GolemGui.WOOD_DISABLED : hover ? GolemGui.WOOD_LIGHT : GolemGui.WOOD;
         g.fill(getX(), getY(), getX() + width, getY() + height, GolemGui.WOOD_DARK);
         g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, edge);
         g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, fill);
-        if (highlighted.get()) {
+        if (highlighted.get() && active) {
             g.fill(getX() + 2, getY() + height - 4, getX() + width - 2, getY() + height - 2, GolemGui.CYAN);
         }
         var font = Minecraft.getInstance().font;
-        int color = !active ? 0xFF7A6A55 : hover ? GolemGui.CYAN : GolemGui.PARCHMENT;
+        int color = !active ? 0xFF6B5C4A : hover ? GolemGui.CYAN : GolemGui.PARCHMENT;
         // a long label is scaled down so it does not stick out of the button frame
         int textWidth = font.width(getMessage());
         float fit = Math.min(1f, (width - 6f) / Math.max(1, textWidth));

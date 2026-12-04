@@ -215,6 +215,19 @@ public class FilterSlotScreen extends Screen {
     }
 
     @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        return picker != null && picker.dragged(mouseY) || super.mouseDragged(mouseX, mouseY, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (picker != null) {
+            picker.released();
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         return picker != null && picker.scrolled(sy) || super.mouseScrolled(mx, my, sx, sy);
     }
@@ -222,7 +235,7 @@ public class FilterSlotScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawString(font, title, left + 8, top + 7, GolemGui.PARCHMENT, false);
+        GolemGui.drawFitted(g, font, title, left + 8, top + 7, W - 16, GolemGui.PARCHMENT, false);
         ItemStack cfg = filter();
         ItemStack plain = Fuzzy.plain(cfg);
         if (!FluidIcons.drawGhost(g, font, cfg, left + 9, top + 21, false)) {
@@ -233,7 +246,7 @@ public class FilterSlotScreen extends Screen {
         Component what = count ? LABEL_COUNT_WHAT : keep ? LABEL_KEEP_WHAT : LABEL_SLOT_WHAT;
         g.drawString(font, lang.getVisualOrder(font.substrByWidth(what, W - 38)), left + 30, top + 30, 0xFFA89880, false);
         if (keep) {
-            g.drawString(font, count ? LABEL_COUNT : LABEL_KEEP, left + 8, top + 52, GolemGui.PARCHMENT, false);
+            GolemGui.drawFitted(g, font, count ? LABEL_COUNT : LABEL_KEEP, left + 8, top + 50, 48, GolemGui.PARCHMENT, false);
             g.drawString(font, fluid ? SlotAmountHelper.UNIT_MB : SlotAmountHelper.UNIT_ITEMS, left + 128, top + 50, 0xFFA89880, false);
             int v = value();
             Component info = count ? INFO_COUNT

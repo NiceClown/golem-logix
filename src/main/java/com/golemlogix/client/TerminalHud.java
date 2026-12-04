@@ -39,7 +39,23 @@ final class TerminalHud {
     private String cachedBucketsText = "";
     private String cachedSingleText = "";
     private String cachedChannelsText = "";
+    private Component cachedShortError = Component.empty();
     private Component cachedError = Component.empty();
+
+    static Component shortError(String errorKey) {
+        String shortKey = switch (errorKey) {
+            case "message.golem_logix.no_core" -> "gui.golem_logix.error.no_core";
+            case "message.golem_logix.no_power" -> "gui.golem_logix.error.no_power";
+            case "message.golem_logix.no_channels" -> "gui.golem_logix.error.no_channels";
+            case "message.golem_logix.security_denied" -> "gui.golem_logix.error.security_denied";
+            default -> errorKey;
+        };
+        return Component.translatable(shortKey);
+    }
+
+    static Component fullError(String errorKey) {
+        return Component.translatable(errorKey);
+    }
 
     private void ensureInfoCache(TerminalInfoPayload info, TerminalCatalog.ViewMode mode) {
         Language lang = Language.getInstance();
@@ -50,9 +66,11 @@ final class TerminalHud {
         cachedMode = mode;
         cachedLang = lang;
         if (!info.error().isEmpty()) {
-            cachedError = Component.translatable(info.error());
+            cachedShortError = shortError(info.error());
+            cachedError = fullError(info.error());
             return;
         }
+        cachedShortError = Component.empty();
         cachedError = Component.empty();
         cachedChannelsText = Component.translatable("gui.golem_logix.channels_short",
                 info.channelsUsed(), info.channelCapacity()).getString();
@@ -79,42 +97,44 @@ final class TerminalHud {
         }
         ensureInfoCache(info, viewMode);
         if (!info.error().isEmpty()) {
-            g.drawCenteredString(font, cachedError, ix + 81, iy + 2, GolemGui.RED);
+            g.fill(ix + 1, iy + 1, ix + 161, iy + 11, 0x606A1E1A);
+            GolemGui.drawFittedCentered(g, font, cachedShortError, ix + 81, iy + 2, 154, GolemGui.RED, false);
             return;
         }
         double itemFrac = info.itemsCapacity() <= 0 ? 0 : (double) info.itemsUsed() / info.itemsCapacity();
         double fluidFrac = info.fluidsCapacity() <= 0 ? 0 : (double) info.fluidsUsed() / info.fluidsCapacity();
         if (viewMode == TerminalCatalog.ViewMode.ALL) {
-            // two bars: items on top, fluids below; the numbers are items and buckets
+            // two crisp bottom gauge strips (items above fluids) so fill bars never cut across the numbers
             int wi = (int) Math.round(160 * Math.min(1.0, itemFrac));
             int wf = (int) Math.round(160 * Math.min(1.0, fluidFrac));
             if (wi > 0) {
-                g.fill(ix + 1, iy + 1, ix + 1 + wi, iy + 6, fillColor(itemFrac));
+                g.fill(ix + 1, iy + 9, ix + 1 + wi, iy + 10, fillColor(itemFrac));
             }
             if (wf > 0) {
-                g.fill(ix + 1, iy + 6, ix + 1 + wf, iy + 11, fluidFrac > 0.9 ? GolemGui.RED : 0xFF2A6FC8);
+                g.fill(ix + 1, iy + 10, ix + 1 + wf, iy + 11, fluidFrac > 0.9 ? GolemGui.RED : 0xFF3E8CE6);
             }
-            g.drawString(font, cachedItemsText, ix + 4, iy + 2, GolemGui.PARCHMENT, true);
-            int fx = ix + 4 + font.width(cachedItemsText) + 6;
-            drawDropAt(g, fx, iy + 3);
-            g.drawString(font, cachedBucketsText, fx + 7, iy + 2, GolemGui.PARCHMENT, true);
-            drawChannels(g, font, fx + 7 + font.width(cachedBucketsText) + 6, ix, iy);
+            g.drawString(font, cachedItemsText, ix + 4, iy + 1, GolemGui.PARCHMENT, true);
+            int fx = ix + 4 + font.width(cachedItemsText) + 4;
+            drawDropAt(g, fx, iy + 2);
+            g.drawString(font, cachedBucketsText, fx + 7, iy + 1, GolemGui.PARCHMENT, true);
+            drawChannels(g, font, fx + 7 + font.width(cachedBucketsText) + 3, ix, iy);
             return;
         }
         double frac = viewMode == TerminalCatalog.ViewMode.FLUIDS ? fluidFrac : itemFrac;
         int w = (int) Math.round(160 * Math.min(1.0, frac));
         if (w > 0) {
-            g.fill(ix + 1, iy + 1, ix + 1 + w, iy + 11, fillColor(frac));
+            int barCol = viewMode == TerminalCatalog.ViewMode.FLUIDS ? (frac > 0.9 ? GolemGui.RED : 0xFF3E8CE6) : fillColor(frac);
+            g.fill(ix + 1, iy + 9, ix + 1 + w, iy + 11, barCol);
         }
-        g.drawString(font, cachedSingleText, ix + 4, iy + 2, GolemGui.PARCHMENT, true);
-        drawChannels(g, font, ix + 4 + font.width(cachedSingleText) + 6, ix, iy);
+        g.drawString(font, cachedSingleText, ix + 4, iy + 1, GolemGui.PARCHMENT, true);
+        drawChannels(g, font, ix + 4 + font.width(cachedSingleText) + 3, ix, iy);
     }
 
     /** "Ch 9/320" at the right edge of the status line, if it does not overlap the text on the left. */
     private void drawChannels(GuiGraphics g, Font font, int from, int ix, int iy) {
-        int x = ix + 158 - font.width(cachedChannelsText);
+        int x = ix + 159 - font.width(cachedChannelsText);
         if (x >= from) {
-            g.drawString(font, cachedChannelsText, x, iy + 2, GolemGui.CYAN, true);
+            g.drawString(font, cachedChannelsText, x, iy + 1, GolemGui.CYAN, true);
         }
     }
 
@@ -176,6 +196,15 @@ final class TerminalHud {
         if (menu.clientInfo != null && mouseX >= leftPos + TerminalMenu.LIST_X && mouseX < leftPos + TerminalMenu.LIST_X + 162
                 && mouseY >= iy && mouseY < iy + 12) {
             TerminalInfoPayload info = menu.clientInfo;
+            if (!info.error().isEmpty()) {
+                List<Component> errLines = new ArrayList<>();
+                errLines.add(shortError(info.error()).copy().withStyle(ChatFormatting.RED));
+                for (var part : font.getSplitter().splitLines(fullError(info.error()), 190, net.minecraft.network.chat.Style.EMPTY)) {
+                    errLines.add(Component.literal(part.getString()).withStyle(ChatFormatting.GRAY));
+                }
+                g.renderComponentTooltip(font, errLines, mouseX, mouseY);
+                return;
+            }
             g.renderComponentTooltip(font, List.of(
                     Component.translatable("gui.golem_logix.info.items", GolemGui.formatCount(info.itemsUsed()), GolemGui.formatCount(info.itemsCapacity())),
                     Component.translatable("gui.golem_logix.info.fluids", GolemGui.formatCount(info.fluidsUsed()), GolemGui.formatCount(info.fluidsCapacity())),

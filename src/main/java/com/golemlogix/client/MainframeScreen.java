@@ -53,11 +53,11 @@ public class MainframeScreen extends GolemScreen<MainframeMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         super.renderLabels(g, mouseX, mouseY);
-        int x = 11, y = 66;
-        g.drawString(font, Component.translatable("gui.golem_logix.mainframe.cores", menu.cores(), menu.busy()), x, y, GolemGui.CYAN, false);
-        g.drawString(font, Component.translatable("gui.golem_logix.mainframe.per_calc", menu.calculators(),
-                CryoMainframeBlockEntity.coresPerCalculator()), x, y + 10, GolemGui.PARCHMENT, false);
-        g.drawString(font, Component.translatable("gui.golem_logix.mainframe.workers", menu.workersPerCore()), x, y + 20, GolemGui.PARCHMENT, false);
-        g.drawString(font, Component.translatable("gui.golem_logix.mainframe.multiplier", menu.multiplier()), x, y + 30, 0xFFA89880, false);
+        int x = 11, y = 66, maxW = 154;
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.mainframe.cores", menu.cores(), menu.busy()), x, y, maxW, GolemGui.CYAN);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.mainframe.per_calc", menu.calculators(),
+                CryoMainframeBlockEntity.coresPerCalculator()), x, y + 10, maxW, GolemGui.PARCHMENT);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.mainframe.workers", menu.workersPerCore()), x, y + 20, maxW, GolemGui.PARCHMENT);
+        GolemGui.drawFitted(g, font, Component.translatable("gui.golem_logix.mainframe.multiplier", menu.multiplier()), x, y + 30, maxW, GolemGui.PARCHMENT_DIM);
     }
 }

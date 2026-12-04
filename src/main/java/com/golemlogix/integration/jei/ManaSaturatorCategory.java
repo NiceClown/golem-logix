@@ -1,6 +1,7 @@
 package com.golemlogix.integration.jei;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.client.GolemGui;
 import com.golemlogix.init.ModBlocks;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -87,7 +88,7 @@ public class ManaSaturatorCategory implements IRecipeCategory<ManaSaturatorRecip
         slot.draw(g, OUT_X, SLOT_Y);
         arrow.draw(g, (IN_X + OUT_X + 18) / 2 - 12, SLOT_Y + 1);
         Component cost = costLineCache.computeIfAbsent(recipe, ManaSaturatorCategory::formatCostLine);
-        g.drawString(font, cost, (W - font.width(cost)) / 2, SLOT_Y + 24, 0xFF5A3C9A, false);
+        GolemGui.drawFittedCentered(g, font, cost, W / 2, SLOT_Y + 24, W - 4, 0xFF5A3C9A, false);
     }
 
     private static Component formatCostLine(ManaSaturatorRecipe recipe) {

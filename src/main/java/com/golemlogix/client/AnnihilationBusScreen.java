@@ -70,10 +70,10 @@ public class AnnihilationBusScreen extends GolemScreen<AnnihilationBusMenu> {
     protected void renderExtraBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         GolemGui.inset(g, leftPos + AnnihilationBusMenu.FILTER_X, topPos + 18, 56, 56);
         Component label = Component.translatable("gui.golem_logix.annihilation.tool");
-        g.drawString(font, label, leftPos + AnnihilationBusMenu.TOOL_X + 8 - font.width(label) / 2, topPos + AnnihilationBusMenu.TOOL_Y - 11,
-                GolemGui.CYAN_DARK, false);
+        GolemGui.drawFittedCentered(g, font, label, leftPos + AnnihilationBusMenu.TOOL_X + 8, topPos + AnnihilationBusMenu.TOOL_Y - 11,
+                44, GolemGui.HINT_TEXT, false);
         Component hint = Component.translatable("gui.golem_logix.bus.annihilation_hint." + mode());
-        g.drawWordWrap(font, hint, leftPos + 8, topPos + 90, imageWidth - 16, GolemGui.CYAN_DARK);
+        g.drawWordWrap(font, hint, leftPos + 8, topPos + 90, imageWidth - 16, GolemGui.HINT_TEXT);
     }
 
     /** Over the slot frames: with the tool slot empty, a faded iron pickaxe - the strength the bare golem brings. */
