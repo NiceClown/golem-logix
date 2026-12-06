@@ -60,6 +60,10 @@ public class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("ouija_board", () ->
                     new BlockEntityType<>(OuijaBoardBlockEntity::new, ModBlocks.OUIJA_BOARD.get()));
 
+    public static final Supplier<BlockEntityType<LogicalManaReceiverBlockEntity>> LOGICAL_MANA_RECEIVER =
+            BLOCK_ENTITY_TYPES.register("logical_mana_receiver", () ->
+                    new BlockEntityType<>(LogicalManaReceiverBlockEntity::new, ModBlocks.LOGICAL_MANA_RECEIVER.get()));
+
     public static final Supplier<BlockEntityType<com.golemlogix.blockentity.TelegraphBlockEntity>> TELEGRAPH =
             BLOCK_ENTITY_TYPES.register("cryo_source_telegraph", () ->
                     new BlockEntityType<>(com.golemlogix.blockentity.TelegraphBlockEntity::new, ModBlocks.CRYO_SOURCE_TELEGRAPH.get()));

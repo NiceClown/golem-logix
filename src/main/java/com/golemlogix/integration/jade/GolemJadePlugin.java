@@ -9,6 +9,7 @@ import com.golemlogix.blocks.CryoMainframeBlock;
 import com.golemlogix.blocks.CryoPumpBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.blocks.EssentiaCauldronBlock;
+import com.golemlogix.blocks.LogicalManaReceiverBlock;
 import com.golemlogix.blocks.MainframePartBlock;
 import com.golemlogix.blocks.ManaSaturatorBlock;
 import com.golemlogix.blocks.OuijaBoardBlock;
@@ -37,6 +38,7 @@ public class GolemJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(CryoPumpProvider.Server.INSTANCE, CryoPumpBlock.class);
         registration.registerBlockDataProvider(PrometheusCageProvider.Server.INSTANCE, PrometheusCageBlock.class);
         registration.registerBlockDataProvider(OuijaBoardProvider.Server.INSTANCE, OuijaBoardBlock.class);
+        registration.registerBlockDataProvider(LogicalManaReceiverProvider.Server.INSTANCE, LogicalManaReceiverBlock.class);
         registration.registerBlockDataProvider(ChannelCounterProvider.Server.INSTANCE, ChannelCounterBlock.class);
     }
 
@@ -50,6 +52,7 @@ public class GolemJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
         registration.registerBlockComponent(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
         registration.registerBlockComponent(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
+        registration.registerBlockComponent(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
         registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
         registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
         registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);
