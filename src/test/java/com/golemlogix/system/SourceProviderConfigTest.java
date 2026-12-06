@@ -20,7 +20,9 @@ class SourceProviderConfigTest {
                 "AUTO disables Cryo-Pump when Thaumaturge Source is enabled");
         assertFalse(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, false, false, false, true),
                 "AUTO disables Cryo-Pump when Occultism Source is enabled");
-        assertFalse(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, true, true, true, true),
+        assertFalse(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, false, false, false, false, true),
+                "AUTO disables Cryo-Pump when Botania Source is enabled");
+        assertFalse(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, true, true, true, true, true),
                 "AUTO disables Cryo-Pump when all magic providers are enabled");
     }
 
@@ -30,10 +32,12 @@ class SourceProviderConfigTest {
             for (boolean distill : new boolean[]{false, true}) {
                 for (boolean thaum : new boolean[]{false, true}) {
                     for (boolean occ : new boolean[]{false, true}) {
-                        assertTrue(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.ALWAYS, ars, distill, thaum, occ),
-                                "ALWAYS enables Cryo-Pump regardless of magic mods");
-                        assertFalse(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.NEVER, ars, distill, thaum, occ),
-                                "NEVER disables Cryo-Pump regardless of magic mods");
+                        for (boolean botania : new boolean[]{false, true}) {
+                            assertTrue(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.ALWAYS, ars, distill, thaum, occ, botania),
+                                    "ALWAYS enables Cryo-Pump regardless of magic mods");
+                            assertFalse(SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.NEVER, ars, distill, thaum, occ, botania),
+                                    "NEVER disables Cryo-Pump regardless of magic mods");
+                        }
                     }
                 }
             }
@@ -66,7 +70,12 @@ class SourceProviderConfigTest {
         assertFalse(pumpOccultismOnly);
         assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, true, pumpOccultismOnly));
 
+        // Botania enabled + Cryo-Pump AUTO -> Cryo-Pump disabled, Cryo-Source Jar enabled
+        boolean pumpBotaniaOnly = SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, false, false, false, false, true);
+        assertFalse(pumpBotaniaOnly);
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, true, pumpBotaniaOnly));
+
         // Every producer disabled -> no Cryo-Source Jar producer active
-        assertFalse(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, false));
+        assertFalse(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, false, false));
     }
 }

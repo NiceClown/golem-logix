@@ -1,0 +1,48 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "botania"
+    },
+    {
+      "type": "golem_logix:source_provider",
+      "provider": "botania"
+    }
+  ],
+  "type": "botania:runic_altar",
+  "catalysts": [
+    {
+      "item": "botania:rune_of_winter"
+    },
+    {
+      "item": "botania:rune_of_mana"
+    }
+  ],
+  "ingredients": [
+    {
+      "item": "golem_logix:overgrown_atlas_core"
+    },
+    [
+      {
+        "item": "botania:hopperhock"
+      },
+      {
+        "item": "botania:floating_hopperhock"
+      },
+      {
+        "item": "botania:hopperhock_petite"
+      },
+      {
+        "item": "botania:floating_hopperhock_petite"
+      }
+    ]
+  ],
+  "reagent": {
+    "item": "botania:livingrock"
+  },
+  "mana": 12000,
+  "output": {
+    "id": "golem_logix:logical_mana_receiver",
+    "count": 1
+  }
+}

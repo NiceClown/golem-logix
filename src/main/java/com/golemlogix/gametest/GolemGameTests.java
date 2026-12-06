@@ -2948,6 +2948,11 @@ public class GolemGameTests {
                                         items = true;
                                         break;
                                     }
+                                } else if ("botania_source".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
                                 } else if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
                                     items = true;
                                     break;
@@ -2972,7 +2977,7 @@ public class GolemGameTests {
                             var page = pe.getAsJsonObject();
                             String type = page.get("type").getAsString();
                             String when = page.has("when") ? page.get("when").getAsString() : "";
-                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one", "no_source_mod").contains(when),
+                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one", "no_source_mod", "botania_source").contains(when),
                                     "entry " + id + ": bad page condition " + when);
                             sig.append(type).append(page.has("recipe") ? page.get("recipe").getAsString() : "")
                                     .append(page.has("texture") ? page.get("texture").getAsString() : "")
@@ -2989,7 +2994,9 @@ public class GolemGameTests {
                                     sig.append(t.getAsJsonObject().get("id").getAsString()).append("+");
                                 }
                             }
-                            boolean pageItems = items && (!"no_source_mod".equals(when) || com.golemlogix.system.SourceHelper.cryoPumpEnabled());
+                            boolean pageItems = items
+                                    && (!"no_source_mod".equals(when) || com.golemlogix.system.SourceHelper.cryoPumpEnabled())
+                                    && (!"botania_source".equals(when) || com.golemlogix.system.SourceHelper.botaniaSourceEnabled());
                             if (page.has("recipe") && pageItems) {
                                 Identifier rid = Identifier.parse(page.get("recipe").getAsString());
                                 helper.assertTrue(server.getRecipeManager().byKey(com.golemlogix.system.Recipes.key(rid)).isPresent(), "entry " + id + ": unknown recipe " + rid);

@@ -73,6 +73,7 @@ public class GolemLogixClientEvents {
         DistillationTowerRenderer.clearBaked();
         VisCondenserRenderer.clearBaked();
         PrometheusCageRenderer.clearBaked();
+        LogicalManaReceiverRenderer.clearBaked();
     }
 
     @SubscribeEvent
@@ -104,6 +105,7 @@ public class GolemLogixClientEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.ESSENTIA_CAULDRON.get(), EssentiaCauldronRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PROMETHEUS_CAGE.get(), PrometheusCageRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.OUIJA_BOARD.get(), OuijaBoardRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.LOGICAL_MANA_RECEIVER.get(), LogicalManaReceiverRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PERISCOPE.get(), PeriscopeEyeRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STOCK_MANOMETER.get(), StockManometerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STOCK_REQUESTER.get(), StockRequesterRenderer::new);
@@ -141,6 +143,7 @@ public class GolemLogixClientEvents {
         event.register(ModMenus.ESSENTIA_CAULDRON.get(), EssentiaCauldronScreen::new);
         event.register(ModMenus.PROMETHEUS_CAGE.get(), PrometheusCageScreen::new);
         event.register(ModMenus.OUIJA_BOARD.get(), OuijaBoardScreen::new);
+        event.register(ModMenus.LOGICAL_MANA_RECEIVER.get(), LogicalManaReceiverScreen::new);
         event.register(ModMenus.CARD_CATALOG.get(), CardCatalogScreen::new);
         event.register(ModMenus.CONCENTRATOR.get(), ConcentratorScreen::new);
         event.register(ModMenus.TELEGRAPH.get(), TelegraphScreen::new);

@@ -138,6 +138,14 @@ public class GolemLogixJeiPlugin implements IModPlugin {
             jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
                     List.of(new ItemStack(ModItems.INCOMPLETE_COMPRESSED_COPROCESSOR.get())));
         }
+        // Botania blocks stay hidden from JEI when Botania is absent or disabled in config
+        if (!SourceHelper.botaniaSourceEnabled()) {
+            jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
+                    List.of(
+                            new ItemStack(ModBlocks.OVERGROWN_ATLAS_CORE.get()),
+                            new ItemStack(ModBlocks.LOGICAL_MANA_RECEIVER.get())
+                    ));
+        }
         // the mod's terminal search <-> the JEI search line
         ClientHooks.jeiSetSearch = text -> {
             if (runtime != null && !text.equals(runtime.getIngredientFilter().getFilterText())) {
@@ -439,17 +447,18 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registerOuijaRecipes(registration, level);
     }
 
-    /** Cryo-distillation, standalone Cryo-Pump, Thaumaturge, and Occultism info pages shown when active. */
+    /** Cryo-distillation, standalone Cryo-Pump, Thaumaturge, Occultism, and Botania info pages shown when active. */
     private static void registerDistillationInfo(IRecipeRegistration registration) {
         boolean distill = SourceHelper.distillationEnabled();
         boolean thaum = SourceHelper.thaumaturgeSourceEnabled();
         boolean occultism = SourceHelper.occultismSourceEnabled();
+        boolean botania = SourceHelper.botaniaSourceEnabled();
         boolean cryoPump = SourceHelper.cryoPumpEnabled();
         if (distill) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_DISTILLATION_TOWER.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.distillation_tower"));
         }
-        if (distill || thaum || occultism || cryoPump) {
+        if (distill || thaum || occultism || botania || cryoPump) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_SOURCE_JAR.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.cryo_jar"));
         }
@@ -480,6 +489,12 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                 registration.addIngredientInfo(gem, VanillaTypes.ITEM_STACK,
                         Component.translatable("jei.golem_logix.info.spirit_gems"));
             }
+        }
+        if (botania) {
+            registration.addIngredientInfo(new ItemStack(ModBlocks.OVERGROWN_ATLAS_CORE.get()),
+                    VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.overgrown_atlas_core"));
+            registration.addIngredientInfo(new ItemStack(ModBlocks.LOGICAL_MANA_RECEIVER.get()),
+                    VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.logical_mana_receiver"));
         }
     }
 
