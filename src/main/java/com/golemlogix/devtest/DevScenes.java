@@ -289,15 +289,40 @@ final class DevScenes {
                 if (level.getBlockEntity(at) instanceof com.golemlogix.blockentity.CardCatalogBlockEntity cat) {
                     int cards = a.length > 4 ? Integer.parseInt(a[4]) : 0, provs = a.length > 5 ? Integer.parseInt(a[5]) : 2;
                     cat.getProviders().setItem(0, new ItemStack(ModBlocks.PATTERN_PROVIDER.get(), provs));
-                    Item[] outs = {Items.OAK_PLANKS, Items.STICK, Items.CHEST, Items.CRAFTING_TABLE, Items.TORCH, Items.LADDER, Items.BOWL,
-                            Items.OAK_SLAB, Items.OAK_STAIRS, Items.OAK_FENCE, Items.BARREL, Items.IRON_BLOCK, Items.GOLD_BLOCK, Items.HOPPER};
+                    Item[][] recipes = {
+                            {Items.OAK_LOG, null, null, null, null, null, null, null, null},                                                  // oak_planks
+                            {Items.OAK_PLANKS, null, null, Items.OAK_PLANKS, null, null, null, null, null},                                   // stick
+                            {Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, null, Items.OAK_PLANKS,
+                                    Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS},                                                    // chest
+                            {Items.OAK_PLANKS, Items.OAK_PLANKS, null, Items.OAK_PLANKS, Items.OAK_PLANKS, null, null, null, null},           // crafting_table
+                            {Items.COAL, null, null, Items.STICK, null, null, null, null, null},                                              // torch
+                            {Items.STICK, null, Items.STICK, Items.STICK, Items.STICK, Items.STICK, Items.STICK, null, Items.STICK},          // ladder
+                            {Items.OAK_PLANKS, null, Items.OAK_PLANKS, null, Items.OAK_PLANKS, null, null, null, null},                       // bowl
+                            {Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, null, null, null, null, null, null},                       // oak_slab
+                            {Items.OAK_PLANKS, null, null, Items.OAK_PLANKS, Items.OAK_PLANKS, null,
+                                    Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS},                                                    // oak_stairs
+                            {Items.OAK_PLANKS, Items.STICK, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.STICK, Items.OAK_PLANKS,
+                                    null, null, null},                                                                                        // oak_fence
+                            {Items.OAK_PLANKS, Items.OAK_SLAB, Items.OAK_PLANKS, Items.OAK_PLANKS, null, Items.OAK_PLANKS,
+                                    Items.OAK_PLANKS, Items.OAK_SLAB, Items.OAK_PLANKS},                                                      // barrel
+                            {Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT,
+                                    Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT},                                                    // iron_block
+                            {Items.GOLD_INGOT, Items.GOLD_INGOT, Items.GOLD_INGOT, Items.GOLD_INGOT, Items.GOLD_INGOT, Items.GOLD_INGOT,
+                                    Items.GOLD_INGOT, Items.GOLD_INGOT, Items.GOLD_INGOT},                                                    // gold_block
+                            {Items.IRON_INGOT, null, Items.IRON_INGOT, Items.IRON_INGOT, Items.CHEST, Items.IRON_INGOT,
+                                    null, Items.IRON_INGOT, null}                                                                             // hopper
+                    };
                     for (int i = 0; i < Math.min(cards, cat.capacity()); i++) {
-                        java.util.List<ItemStack> grid = new java.util.ArrayList<>();
+                        Item[] r = recipes[i % recipes.length];
+                        java.util.List<ItemStack> grid = new java.util.ArrayList<>(9);
                         for (int k = 0; k < 9; k++) {
-                            grid.add(k <= i % 4 ? new ItemStack(Items.OAK_LOG) : ItemStack.EMPTY);
+                            grid.add(r[k] != null ? new ItemStack(r[k]) : ItemStack.EMPTY);
                         }
-                        cat.getCards().setItem(i, card(new com.golemlogix.data.PatternData(true, grid,
-                                java.util.List.of(new ItemStack(outs[i % outs.length], 1 + i % 4)))));
+                        java.util.List<ItemStack> out = com.golemlogix.crafting.CraftingJob.craftResult(level, grid);
+                        if (out == null || out.isEmpty()) {
+                            throw new IllegalStateException("catalog recipe " + (i % recipes.length) + " has no crafting result");
+                        }
+                        cat.getCards().setItem(i, card(new com.golemlogix.data.PatternData(true, grid, out)));
                     }
                     cat.syncNow();
                 }

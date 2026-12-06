@@ -136,6 +136,12 @@ public class GolemLogixClientEvents {
                 return flow;
             }
         }, com.golemlogix.init.ModFluids.CRYO_SOURCE_TYPE.get());
+        event.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return PunchCardModel.renderer();
+            }
+        }, com.golemlogix.init.ModItems.COPPER_PUNCH_CARD.get());
     }
 
     @SubscribeEvent
