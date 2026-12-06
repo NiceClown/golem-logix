@@ -108,6 +108,11 @@ public final class BookModel {
                             met = true;
                             break;
                         }
+                    } else if ("botania_source".equals(mod)) {
+                        if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
+                            met = true;
+                            break;
+                        }
                     } else if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
                         met = true;
                         break;
@@ -243,6 +248,9 @@ public final class BookModel {
         String cond = page.get("when").getAsString();
         if ("no_source_mod".equals(cond)) {
             return com.golemlogix.system.SourceHelper.cryoPumpEnabled();
+        }
+        if ("botania_source".equals(cond)) {
+            return com.golemlogix.system.SourceHelper.botaniaSourceEnabled();
         }
         boolean w = com.golemlogix.client.ClientSecrets.wither(), d = com.golemlogix.client.ClientSecrets.dimension();
         return switch (cond) {

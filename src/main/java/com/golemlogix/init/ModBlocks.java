@@ -210,6 +210,14 @@ public class ModBlocks {
             "tooltip.golem_logix.prometheus_cage",
             () -> new PrometheusCageBlock(props()));
 
+    // Botania integration: Overgrown Atlas Core (Pure Daisy) and Logical Mana Receiver (Runic Altar)
+    public static final DeferredBlock<OvergrownAtlasCoreBlock> OVERGROWN_ATLAS_CORE = registerBlock("overgrown_atlas_core",
+            "tooltip.golem_logix.overgrown_atlas_core",
+            () -> new OvergrownAtlasCoreBlock(props()));
+    public static final DeferredBlock<LogicalManaReceiverBlock> LOGICAL_MANA_RECEIVER = registerBlock("logical_mana_receiver",
+            "tooltip.golem_logix.logical_mana_receiver",
+            () -> new LogicalManaReceiverBlock(props()));
+
     public static final DeferredBlock<StockManometerBlock> STOCK_MANOMETER = registerBlock("stock_manometer",
             "tooltip.golem_logix.stock_manometer",
             () -> new StockManometerBlock(props()));

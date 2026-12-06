@@ -345,6 +345,10 @@ public final class GolemGameTestRegistry {
             new Test("occultismouijaunbreakingandpipesourceflow", OccultismGameTests::occultismOuijaUnbreakingAndPipeSourceFlow, 120, 0),
             new Test("occultismprometheusplacementandtiers", OccultismGameTests::occultismPrometheusPlacementAndTiers, 100, 0),
             new Test("occultismprometheusupgradesenchantsandconfig", OccultismGameTests::occultismPrometheusUpgradesEnchantsAndConfig, 100, 0),
+            // Botania dormant bridge & Logical Mana Receiver tests
+            new Test("botaniadormantgatingandcryopumpauto", BotaniaDormantAndReceiverGameTests::botaniaDormantGatingAndCryoPumpAuto, 60, 0),
+            new Test("botaniareceiverconversionremainderandnetworkjars", BotaniaDormantAndReceiverGameTests::botaniaReceiverConversionRemainderAndNetworkJars, 100, 0),
+            new Test("botaniareceivercoprocessorcapredstonebackpressureandspark", BotaniaDormantAndReceiverGameTests::botaniaReceiverCoprocessorCapRedstoneBackpressureAndSpark, 120, 0),
             // Wave 2 Server TPS & Client BER Performance stress/soak tests
             new Test("bussleepwakestorm", BusSleepWakeStormGameTest::busSleepWakeStorm, 400, 0),
             new Test("buswakerecovery", BusSleepWakeStormGameTest::busWakeRecovery, 360, 0),

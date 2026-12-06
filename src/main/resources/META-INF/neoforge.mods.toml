@@ -15,7 +15,7 @@ description='''
 Cold, occult, analog logistics for Minecraft 1.21.1 and 26.1.2 (this build: 26.1.2): a storage network with channels
 and an Atlas Array multiblock, 2x2 copper drive cabinets with cassette disks, glass frost pipes with running snowmen,
 buses, terminals and autocrafting on punch cards. The network runs on Source from Ars Nouveau, Thaumaturge, Neo Vitae,
-Occultism, or the built-in Cryo-Pump when no magic mods are installed. Includes an in-game guide book in English and Russian.
+Occultism, Botania, or the built-in Cryo-Pump when no magic mods are installed. Includes an in-game guide book in English and Russian.
 '''
 
 [[accessTransformers]]
@@ -58,6 +58,13 @@ file="META-INF/accesstransformer.cfg"
 
 [[dependencies.golem_logix]]
     modId="occultism"
+    type="optional"
+    versionRange="*"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.golem_logix]]
+    modId="botania"
     type="optional"
     versionRange="*"
     ordering="NONE"
