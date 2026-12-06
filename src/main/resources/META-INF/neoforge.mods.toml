@@ -94,3 +94,10 @@ file="META-INF/accesstransformer.cfg"
     versionRange="*"
     ordering="NONE"
     side="BOTH"
+
+[[dependencies.golem_logix]]
+    modId="botania"
+    type="optional"
+    versionRange="*"
+    ordering="NONE"
+    side="BOTH"
