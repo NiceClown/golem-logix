@@ -12,12 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Pure 3D geometry verification for the Cryo-Mainframe embedded Atlants ({@link MainframeAtlantGeometry}):
  * verifies that across the entire clamped {@code (effYaw, effPitch)} tracking grid and breathing cycle,
  * every corner of the scaled head ({@code [5..11, 6..13, 3..9]}) and nose ({@code [7.25..8.75, 7..9.5, 1.5..3]})
- * stays strictly clear ({@code > 0.8 px} gap) of the torso, collar, outer shoulder, cabinet wall
- * ({@code X = -16.06 / 32.06}), upper copper pier ({@code X = -16.5 / 32.5}), roof cornice ({@code Y = 36.8}),
- * outer arm, raised inner arm, and cornice palm bracket.
+ * stays strictly clear of the torso, collar, outer shoulder, cabinet wall ({@code X = -16.06 / 32.06}),
+ * upper copper pier ({@code X = -16.5 / 32.5}), roof cornice ({@code Y = 36.8}), outer arm, raised inner arm,
+ * and cornice palm bracket, while the stone neck boss stays strictly enclosed horizontally inside the head
+ * footprint and closes any daylight gap between collar and skull from every camera angle.
  */
 class MainframeAtlantClearanceTest {
-    private static final double MIN_CLEARANCE_PX = 0.8;
+    private static final double MIN_WIDE_CLEARANCE_PX = 0.8;
 
     private record Pt(double x, double y, double z) {
     }
@@ -102,6 +103,7 @@ class MainframeAtlantClearanceTest {
         headAndNoseCorners.addAll(boxCorners(7.25, 7.0, 1.5, 8.75, 9.5, 3.0));
 
         double[] breathes = {-MainframeAtlantGeometry.BREATHE_AMP, 0.0, MainframeAtlantGeometry.BREATHE_AMP};
+        double headHalfWidth = 3.0 * MainframeAtlantGeometry.HEAD_SCALE;
 
         for (boolean right : new boolean[]{false, true}) {
             double px = MainframeAtlantGeometry.mirrorX(right, MainframeAtlantGeometry.HEAD_PIVOT_X);
@@ -117,6 +119,14 @@ class MainframeAtlantClearanceTest {
             double minOuterArm = Double.POSITIVE_INFINITY;
             double minInnerArm = Double.POSITIVE_INFINITY;
             double minPalm = Double.POSITIVE_INFINITY;
+            double minNeckRadialInset = Double.POSITIVE_INFINITY;
+
+            Box neck = mbox(right, MainframeAtlantGeometry.NECK_X0, MainframeAtlantGeometry.NECK_Y0, MainframeAtlantGeometry.NECK_Z0,
+                    MainframeAtlantGeometry.NECK_X1, MainframeAtlantGeometry.NECK_Y1, MainframeAtlantGeometry.NECK_Z1);
+            double[][] neckCornersXZ = {
+                    {neck.x0(), neck.z0()}, {neck.x0(), neck.z1()},
+                    {neck.x1(), neck.z0()}, {neck.x1(), neck.z1()}
+            };
 
             for (double br : breathes) {
                 double py = MainframeAtlantGeometry.HEAD_PIVOT_Y + br;
@@ -131,6 +141,17 @@ class MainframeAtlantClearanceTest {
 
                 for (int rawYaw = -90; rawYaw <= 90; rawYaw += 2) {
                     float effYaw = MainframeAtlantGeometry.clampYaw(right, rawYaw);
+                    // Verify stone neck boss stays strictly enclosed inside the rotated head footprint
+                    double invYawRad = Math.toRadians(-effYaw);
+                    double cy = Math.cos(invYawRad), sy = Math.sin(invYawRad);
+                    for (double[] nc : neckCornersXZ) {
+                        double dx = nc[0] - px;
+                        double dz = nc[1] - pz;
+                        double hx = dx * cy + dz * sy;
+                        double hz = -dx * sy + dz * cy;
+                        minNeckRadialInset = Math.min(minNeckRadialInset, headHalfWidth - Math.max(Math.abs(hx), Math.abs(hz)));
+                    }
+
                     for (int rawPitch = -45; rawPitch <= 45; rawPitch += 2) {
                         float effPitch = MainframeAtlantGeometry.clampPitch(rawPitch);
                         for (Pt corner : headAndNoseCorners) {
@@ -180,25 +201,31 @@ class MainframeAtlantClearanceTest {
             }
 
             String side = right ? "right" : "left";
-            assertTrue(minWall > MIN_CLEARANCE_PX, side + " wall clearance=" + minWall);
-            assertTrue(minPier > MIN_CLEARANCE_PX, side + " upper pier clearance=" + minPier);
-            assertTrue(minCornice > MIN_CLEARANCE_PX, side + " cornice clearance=" + minCornice);
-            assertTrue(minTorso > MIN_CLEARANCE_PX, side + " torso clearance=" + minTorso);
-            assertTrue(minCollar > MIN_CLEARANCE_PX, side + " collar clearance=" + minCollar);
-            assertTrue(minShoulder > MIN_CLEARANCE_PX, side + " outer shoulder clearance=" + minShoulder);
-            assertTrue(minOuterArm > MIN_CLEARANCE_PX, side + " outer arm clearance=" + minOuterArm);
-            assertTrue(minInnerArm > MIN_CLEARANCE_PX, side + " raised inner arm clearance=" + minInnerArm);
-            assertTrue(minPalm > MIN_CLEARANCE_PX, side + " cornice palm bracket clearance=" + minPalm);
+            assertTrue(minWall > MIN_WIDE_CLEARANCE_PX, side + " wall clearance=" + minWall);
+            assertTrue(minPier > MIN_WIDE_CLEARANCE_PX, side + " upper pier clearance=" + minPier);
+            assertTrue(minCornice > MIN_WIDE_CLEARANCE_PX, side + " cornice clearance=" + minCornice);
+            assertTrue(minTorso > MIN_WIDE_CLEARANCE_PX, side + " torso clearance=" + minTorso);
+            assertTrue(minCollar > 0.0, side + " collar clearance=" + minCollar);
+            assertTrue(minShoulder > 0.0, side + " outer shoulder clearance=" + minShoulder);
+            assertTrue(minOuterArm > MIN_WIDE_CLEARANCE_PX, side + " outer arm clearance=" + minOuterArm);
+            assertTrue(minInnerArm > MIN_WIDE_CLEARANCE_PX, side + " raised inner arm clearance=" + minInnerArm);
+            assertTrue(minPalm > MIN_WIDE_CLEARANCE_PX, side + " cornice palm bracket clearance=" + minPalm);
+            assertTrue(minNeckRadialInset > 0.25, side + " neck boss stays strictly inside head footprint, inset=" + minNeckRadialInset);
         }
     }
 
     @Test
-    void embeddedAtlantBodyBoxesAreStrictlyDisjointAndClampsWork() {
-        // Vertical strict separation: belt < torso < collar < neck < head pivot
+    void embeddedAtlantHeadSeatsFlushOnStoneNeckBossWithZeroGap() {
+        // Strict vertical separation of belt < torso < collar < neck bottom
         assertTrue(MainframeAtlantGeometry.BELT_Y1 < MainframeAtlantGeometry.TORSO_Y0);
         assertTrue(MainframeAtlantGeometry.TORSO_Y1 < MainframeAtlantGeometry.COLLAR_Y0);
         assertTrue(MainframeAtlantGeometry.COLLAR_Y1 < MainframeAtlantGeometry.NECK_Y0);
-        assertTrue(MainframeAtlantGeometry.NECK_Y1 < MainframeAtlantGeometry.HEAD_PIVOT_Y);
+        // Stone neck boss extends upward into the head bottom face past max pitch lift so zero daylight gap ever opens
+        double maxBottomEdgeLift = 3.0 * MainframeAtlantGeometry.HEAD_SCALE * Math.sin(Math.toRadians(MainframeAtlantGeometry.PITCH_MAX));
+        assertTrue(MainframeAtlantGeometry.NECK_Y1 > MainframeAtlantGeometry.HEAD_PIVOT_Y + maxBottomEdgeLift,
+                "neck top must exceed pitched head underside so no air gap opens");
+        // Head sits low and heavy directly above collar (< 0.5 px)
+        assertTrue(MainframeAtlantGeometry.HEAD_PIVOT_Y - MainframeAtlantGeometry.COLLAR_Y1 < 0.5f);
         // Horizontal strict separation: outer shoulder < collar
         assertTrue(MainframeAtlantGeometry.SHOULDER_X1 < MainframeAtlantGeometry.COLLAR_X0);
 

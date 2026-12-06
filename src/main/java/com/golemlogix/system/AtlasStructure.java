@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -185,6 +186,70 @@ public final class AtlasStructure {
                 && level.getBlockState(corePos.below()).is(ModBlocks.ATLAS_CONDUIT.get())
                 && level.getBlockState(corePos.below(2)).is(ModBlocks.ATLAS_CONDUIT.get())
                 && level.getBlockState(corePos.below(3)).is(ModBlocks.CABLE_BUSHING.get());
+    }
+
+    /**
+     * One-time automatic migration for previously valid 3x3x4 Atlas Arrays built before middle side-edge walls
+     * switched from {@link AtlasCasingBlock} to {@link AtlasConduitBlock}. Only triggers on the server when ALL 36
+     * cells are loaded and 100% valid except for 1..8 middle-edge {@code ATLAS_CASING} blocks; incomplete structures
+     * are never mutated.
+     *
+     * @return {@code true} if at least one legacy middle-edge casing was replaced with an {@code AtlasConduitBlock}
+     */
+    public static boolean migrateLegacyEdgeCasings(Level level, BlockPos corePos) {
+        if (level.isClientSide()) {
+            return false;
+        }
+        BlockPos origin = corePos.below(3);
+        List<BlockPos> legacyCasings = null;
+        for (int dy = 0; dy <= 3; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos pos = origin.offset(dx, dy, dz);
+                    if (!level.isLoaded(pos)) {
+                        return false;
+                    }
+                    Cell cell = cell(dx, dz);
+                    BlockState state = level.getBlockState(pos);
+                    if ((dy == 1 || dy == 2) && cell == Cell.EDGE && state.is(ModBlocks.ATLAS_CASING.get())) {
+                        if (legacyCasings == null) {
+                            legacyCasings = new ArrayList<>();
+                        }
+                        legacyCasings.add(pos.immutable());
+                        continue;
+                    }
+                    boolean ok = false;
+                    for (Supplier<? extends Block> option : allowed(dy, cell)) {
+                        if (state.is(option.get())) {
+                            ok = true;
+                            break;
+                        }
+                    }
+                    if (ok && (dy == 1 || dy == 2) && cell == Cell.CORNER) {
+                        DoubleBlockHalf half = state.getValue(AtlantBlock.HALF);
+                        ok = half == (dy == 1 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
+                    }
+                    if (!ok) {
+                        return false;
+                    }
+                }
+            }
+        }
+        if (legacyCasings == null || legacyCasings.isEmpty()) {
+            return false;
+        }
+        BlockState baseConduit = ModBlocks.ATLAS_CONDUIT.get().defaultBlockState();
+        for (BlockPos pos : legacyCasings) {
+            level.setBlock(pos, baseConduit, Block.UPDATE_ALL);
+        }
+        for (BlockPos pos : legacyCasings) {
+            BlockState updated = baseConduit
+                    .setValue(AtlasConduitBlock.UP, AtlasConduitBlock.isPillar(level.getBlockState(pos.above())))
+                    .setValue(AtlasConduitBlock.DOWN, AtlasConduitBlock.isPillar(level.getBlockState(pos.below())));
+            level.setBlock(pos, updated, Block.UPDATE_ALL);
+        }
+        GolemNetwork.nodesChanged(level, corePos);
+        return true;
     }
 
     public static Result check(Level level, BlockPos corePos) {

@@ -6,7 +6,9 @@ import com.golemlogix.blockentity.CryoJarBlockEntity;
 import com.golemlogix.blockentity.LogicalManaReceiverBlockEntity;
 import com.golemlogix.blockentity.PipeBlockEntity;
 import com.golemlogix.blocks.AtlantBlock;
+import com.golemlogix.blocks.AtlasCasingBlock;
 import com.golemlogix.blocks.AtlasConduitBlock;
+import com.golemlogix.blocks.ChannelExpanderBlock;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.LogicalManaReceiverBlock;
 import com.golemlogix.blocks.SnowPipeBlock;
@@ -294,5 +296,101 @@ public final class WorldFixesGameTests {
             }
             helper.succeed();
         });
+    }
+
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void legacyCasingArrayAutoMigratesToConduits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = new BlockPos(4, 1, 4);
+        BlockPos corePos = origin.offset(0, 3, 0);
+
+        // Build a complete legacy Atlas Array: 6 middle-edge ATLAS_CASING blocks + 2 CHANNEL_EXPANDER blocks
+        int expandersLeft = 2;
+        for (int dy = 0; dy <= 3; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos p = origin.offset(dx, dy, dz);
+                    boolean corner = dx != 0 && dz != 0;
+                    boolean center = dx == 0 && dz == 0;
+                    switch (dy) {
+                        case 0 -> helper.setBlock(p, corner || center ? ModBlocks.CABLE_BUSHING.get() : ModBlocks.ATLAS_CONDUIT.get());
+                        case 1, 2 -> {
+                            if (corner) {
+                                BlockState atl = ModBlocks.ATLAS_ATLANT.get().defaultBlockState()
+                                        .setValue(AtlantBlock.HALF, dy == 1 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
+                                helper.setBlock(p, atl);
+                            } else if (center) {
+                                helper.setBlock(p, ModBlocks.ATLAS_CONDUIT.get());
+                            } else if (expandersLeft > 0) {
+                                helper.setBlock(p, ModBlocks.CHANNEL_EXPANDER.get());
+                                expandersLeft--;
+                            } else {
+                                helper.setBlock(p, ModBlocks.ATLAS_CASING.get());
+                            }
+                        }
+                        default -> helper.setBlock(p, center ? ModBlocks.ATLAS_CORE.get() : ModBlocks.ATLAS_CASING.get());
+                    }
+                }
+            }
+        }
+
+        // Negative safety check first: remove 1 crown casing so the array is incomplete, then refresh -> ZERO conversion
+        BlockPos missingCrown = origin.offset(1, 3, 0);
+        helper.setBlock(missingCrown, Blocks.AIR);
+        AtlasCoreBlockEntity core = (AtlasCoreBlockEntity) helper.getBlockEntity(corePos);
+        core.refresh(level, helper.absolutePos(corePos));
+
+        int untouchedCasings = 0;
+        for (int dy = 1; dy <= 2; dy++) {
+            for (int[] edge : new int[][]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}) {
+                if (helper.getBlockState(origin.offset(edge[0], dy, edge[1])).is(ModBlocks.ATLAS_CASING.get())) {
+                    untouchedCasings++;
+                }
+            }
+        }
+        helper.assertTrue(untouchedCasings == 6,
+                "Incomplete legacy array must NOT convert middle-edge casings, remaining=" + untouchedCasings);
+
+        // Now restore the crown block so the legacy structure is 100% validly assembled -> refresh auto-migrates all 6 casings
+        helper.setBlock(missingCrown, ModBlocks.ATLAS_CASING.get());
+        core.refresh(level, helper.absolutePos(corePos));
+
+        AtlasStructure.Result res = AtlasStructure.check(level, helper.absolutePos(corePos));
+        helper.assertTrue(res.valid() && res.expanders() == 2,
+                "Migrated legacy Atlas Array must be valid with 2 expanders, got valid=" + res.valid() + " exp=" + res.expanders());
+
+        int migratedConduits = 0;
+        int preservedExpanders = 0;
+        for (int dy = 1; dy <= 2; dy++) {
+            for (int[] edge : new int[][]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}) {
+                BlockState st = helper.getBlockState(origin.offset(edge[0], dy, edge[1]));
+                if (st.is(ModBlocks.ATLAS_CONDUIT.get())) {
+                    migratedConduits++;
+                    boolean expectUp = dy == 1;
+                    helper.assertTrue(st.getValue(AtlasConduitBlock.UP) == expectUp && st.getValue(AtlasConduitBlock.DOWN),
+                            "Migrated conduit at dy=" + dy + " must have UP=" + expectUp + ", DOWN=true");
+                } else if (st.is(ModBlocks.CHANNEL_EXPANDER.get())) {
+                    preservedExpanders++;
+                    helper.assertTrue(st.getValue(ChannelExpanderBlock.FORMED),
+                            "Preserved Channel Expander must be FORMED=true");
+                }
+            }
+        }
+        helper.assertTrue(migratedConduits == 6 && preservedExpanders == 2,
+                "Expected 6 migrated conduits and 2 preserved expanders, got " + migratedConduits + "/" + preservedExpanders);
+
+        // Verify all 8 crown ATLAS_CASING blocks remained casings and dressed properly
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                BlockState crown = helper.getBlockState(origin.offset(dx, 3, dz));
+                helper.assertTrue(crown.is(ModBlocks.ATLAS_CASING.get())
+                                && crown.getValue(AtlasCasingBlock.PART) != AtlasCasingBlock.Part.NONE,
+                        "Crown casing at (" + dx + ",3," + dz + ") must remain a dressed Atlas Casing");
+            }
+        }
+        helper.succeed();
     }
 }
