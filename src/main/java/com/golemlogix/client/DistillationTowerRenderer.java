@@ -1,13 +1,13 @@
 package com.golemlogix.client;
 
 import com.golemlogix.blockentity.DistillationTowerBlockEntity;
+import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
 import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,11 +16,12 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -63,6 +64,7 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
     private static final Vector3f GOLEM_POS = new Vector3f(-3.2f * PIXEL, 18f * PIXEL, 3.9f * PIXEL);
     private static final Vector3f FWD_EAST = new Vector3f(1f, 0f, 0f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
+    private static final BlockPos.MutableBlockPos JAR_PROBE = new BlockPos.MutableBlockPos();
     private static final double CREW_SIGHT_SQ = 40.0 * 40.0;
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
@@ -109,7 +111,8 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
     @Override
     public AABB getRenderBoundingBox(DistillationTowerBlockEntity be) {
         BlockPos p = be.getBlockPos();
-        return new AABB(p.getX() - 0.6, p.getY(), p.getZ() - 0.6, p.getX() + 1.6, p.getY() + 3.3, p.getZ() + 1.6);
+        // outlet pipes extend over neighbouring jars
+        return new AABB(p.getX() - 1.1, p.getY(), p.getZ() - 1.1, p.getX() + 2.1, p.getY() + 3.3, p.getZ() + 2.1);
     }
 
     @Override
@@ -134,48 +137,79 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         float time = ((level.getGameTime() + Math.floorMod(pos.asLong(), 53L)) % 72000L) + partialTick;
         Meshes baked = meshes();
         RenderType solid = Sprites.blocksCutoutNoCull();
+
+        VertexConsumer vc = buffers.getBuffer(solid);
+        // world-aligned outlet pipes connecting to adjacent Cryo-Source Jars
+        boolean piped = renderJarPipes(vc, pose.last(), level, pos, lightTop);
+
+        Direction facing = state.getValue(DistillationTowerBlock.FACING);
         boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.5f, 0.5f) < CREW_SIGHT_SQ;
+        float golemTurn = showCrew ? MachineParts.golemTurn(level, pos, facing, 2) : 0f;
 
         pose.pushPose();
-        Quads.faceModel(pose, state.getValue(DistillationTowerBlock.FACING));
+        Quads.faceModel(pose, facing);
         PoseStack.Pose p = pose.last();
 
         // static plinth, column frame, and static louvred head
         baked.lower().draw(buffers, solid, p, light, 0);
         baked.head().draw(buffers, solid, p, lightTop, 0);
 
-        VertexConsumer vc = buffers.getBuffer(solid);
+        vc = buffers.getBuffer(solid);
         float runeGlow = 0.45f + 0.55f * work * (0.75f + 0.25f * Mth.sin(time * 0.12f));
         int rune = 0xFF000000 | ((int) (0xF0 * runeGlow) << 16) | ((int) (0x30 * runeGlow) << 8) | (int) (0x28 * runeGlow);
         MachineParts.plinthSightTube(vc, p, 1.4f, 2.4f, 14.6f, 5.4f, 0.6f, rune, work > 0.05f,
                 phase * 3.5f + time * 0.45f, 0f, light, showCrew);
 
-        if (showCrew) {
-            float turn = work > 0.05f ? phase * 14f : 0f;
-            baked.bracket().draw(buffers, solid, p, light, 0);
-
-            PoseStack.Pose wp = SCRATCH_POSE.last();
-            SCRATCH_QUAT.rotationX(turn * Mth.DEG_TO_RAD);
-            wp.pose().set(p.pose()).translate(-1.2f * PIXEL, 24f * PIXEL, 3.9f * PIXEL).rotate(SCRATCH_QUAT);
-            wp.normal().set(p.normal()).rotate(SCRATCH_QUAT);
-            baked.wheel().draw(buffers, solid, wp, light, 0);
+        if (!piped) {
+            // open outlet spout when no adjacent jar is piped
+            box(vc, p, 2.4f, 48f, 6.6f, 6.6f, 50.2f, 9.4f, BRASS, WHITE, lightTop);
+            box(vc, p, 1.6f, 47.6f, 6.2f, 2.6f, 50.6f, 9.8f, ICE, WHITE, lightTop);
         }
 
-        renderCoil(buffers.getBuffer(solid), buffers, solid, baked.coilRing(), p, phase, work, time);
+        if (showCrew) {
+            float turn = work > 0.05f ? phase * 14f : 0f;
+            PoseStack.Pose bp = SCRATCH_POSE.last();
+            bp.pose().set(p.pose());
+            bp.normal().set(p.normal());
+            if (golemTurn != 0f) {
+                SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
+                bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
+                bp.normal().rotate(SCRATCH_QUAT);
+            }
+            baked.bracket().draw(buffers, solid, bp, light, 0);
+
+            SCRATCH_QUAT.rotationX(turn * Mth.DEG_TO_RAD);
+            bp.pose().translate(-1.2f * PIXEL, 24f * PIXEL, 3.9f * PIXEL).rotate(SCRATCH_QUAT);
+            bp.normal().rotate(SCRATCH_QUAT);
+            baked.wheel().draw(buffers, solid, bp, light, 0);
+        }
+
+        renderCoil(buffers.getBuffer(solid), buffers, solid, baked.coilRing(), p, phase, work, time, blood);
 
         // side golem last: its own buffer closes the block-atlas cutout buffer
         if (showCrew) {
             float reach = work > 0.05f ? -1.2f + 0.15f * Mth.sin(phase * 0.7f) : -0.85f;
             CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.25f, reach, -0.25f, 0.2f * Mth.sin(time * 0.013f));
-            CopperGolemPuppet.render(pose, buffers, light, GOLEM_POS, FWD_EAST,
+            PoseStack.Pose bp = SCRATCH_POSE.last();
+            bp.pose().set(p.pose());
+            bp.normal().set(p.normal());
+            if (golemTurn != 0f) {
+                SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
+                bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
+                bp.normal().rotate(SCRATCH_QUAT);
+            }
+            CopperGolemPuppet.render(SCRATCH_POSE, buffers, light, GOLEM_POS, FWD_EAST,
                     UP, 0.45f, new CopperGolemPuppet.Anim(time * 0.1f, false, false, 0.1f), 1, null, arms);
         }
 
         // translucent blood pool and column glass
         VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
         if (blood > 0.002f) {
-            float top = COLUMN_BOTTOM + 0.6f + 7f * Math.min(1f, blood);
-            box(tv, p, 2.8f, COLUMN_BOTTOM + 0.6f, 2.8f, 13.2f, top, 13.2f, BLOOD, 0xE8901018, light);
+            float top = bloodLevelY(blood);
+            TextureAtlasSprite bloodSprite = sprite(BLOOD);
+            box(tv, p, 2.8f, COLUMN_BOTTOM + 0.6f, 2.8f, 13.2f, top, 13.2f, bloodSprite, 0xE8901018, light);
+            float wave = work > 0.05f ? 0.12f * Mth.sin(time * 0.35f) : 0f;
+            box(tv, p, 2.9f, top - 0.25f + wave, 2.9f, 13.1f, top + wave, 13.1f, bloodSprite, 0xF0C02838, LightTexture.FULL_BRIGHT);
         }
         // a hair inside the frame rings (their faces are at 15.4 and 33.4: glass in the same planes flickered)
         box(tv, p, 2.6f, 15.43f, 2.6f, 13.4f, 33.37f, 13.4f, GLASS, 0x80F0F4FF, light);
@@ -217,9 +251,12 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
             box(vc, p, 0.1f, 44f - i[1] * 0.8f, i[0], 0.8f, 44f, i[0] + 0.7f, ICE, WHITE, light);
         }
         box(vc, p, 6.6f, 46.6f, 6.6f, 9.4f, 50.2f, 9.4f, BRASS, WHITE, light);
-        box(vc, p, 2.4f, 48f, 6.6f, 6.6f, 50.2f, 9.4f, BRASS, WHITE, light);
-        box(vc, p, 1.6f, 47.6f, 6.2f, 2.6f, 50.6f, 9.8f, ICE, WHITE, light);
         box(vc, p, 6.2f, 50.2f, 6.2f, 9.8f, 50.8f, 9.8f, ICE, WHITE, light);
+    }
+
+    /** Pixel Y height of the blood surface for tank fill fraction {@code blood} ({@code 0..1}). */
+    private static float bloodLevelY(float blood) {
+        return COLUMN_BOTTOM + 0.6f + (COLUMN_TOP - COLUMN_BOTTOM - 1.2f) * Math.min(1f, blood);
     }
 
     private static void bakeCoilRing(VertexConsumer vc, PoseStack pose) {
@@ -233,14 +270,15 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         }
     }
 
-    /** The coil: five glowing rings stacked up the column, a pulse running up them while the tower works. */
+    /** The coil: five glowing rings stacked up the column; rings submerged in blood glow and pulse while distilling. */
     private static void renderCoil(VertexConsumer vc, MultiBufferSource buffers, RenderType solid, Baked coilRing,
-                                   PoseStack.Pose basePose, float phase, float work, float time) {
+                                   PoseStack.Pose basePose, float phase, float work, float time, float blood) {
+        float surface = blood > 0.002f ? bloodLevelY(blood) : COLUMN_BOTTOM;
         PoseStack.Pose cp = SCRATCH_POSE.last();
         for (int k = 0; k < COIL.length; k++) {
             float y = COLUMN_BOTTOM + 2.6f + k * 3.6f;
             float pulse = 0.5f + 0.5f * Mth.sin(phase * 1.6f - k * 1.2f);
-            float b = 0.35f + 0.65f * (0.25f + 0.75f * work) * (0.55f + 0.45f * pulse);
+            float b = y > surface ? 0.12f : 0.35f + 0.65f * (0.25f + 0.75f * work) * (0.55f + 0.45f * pulse);
             int col = PixelMesh.scaledRgb(COIL[k], b);
             SCRATCH_QUAT.rotationY((phase * 22f + k * 17f) * Mth.DEG_TO_RAD);
             cp.pose().set(basePose.pose()).translate(8f * PIXEL, y * PIXEL, 8f * PIXEL).rotate(SCRATCH_QUAT);
@@ -251,5 +289,39 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         float g = 0.2f + 0.5f * work * (0.8f + 0.2f * Mth.sin(time * 0.2f));
         int core = 0xFF000000 | ((int) (0x60 * g) << 16) | ((int) (0xC8 * g) << 8) | (int) (0xFF * g);
         box(vc, basePose, 7.4f, COLUMN_BOTTOM + 2f, 7.4f, 8.6f, COLUMN_TOP - 1.5f, 8.6f, sprite(GLOW), core, LightTexture.FULL_BRIGHT);
+    }
+
+    /** Overhead brass outlet pipes running from the tower riser down into adjacent Cryo-Source Jars. */
+    private static boolean renderJarPipes(VertexConsumer vc, PoseStack.Pose p, Level level, BlockPos base, int light) {
+        boolean any = false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            JAR_PROBE.set(base.getX() + d.getStepX(), base.getY(), base.getZ() + d.getStepZ());
+            BlockState s = level.getBlockState(JAR_PROBE);
+            if (!(s.getBlock() instanceof CryoJarBlock) || s.getValue(CryoJarBlock.HALF) != DoubleBlockHalf.LOWER) {
+                continue;
+            }
+            JAR_PROBE.setY(base.getY() + 2);
+            if (!level.getBlockState(JAR_PROBE).isAir()) {
+                continue;
+            }
+            any = true;
+            pipeRun(vc, p, d, 1.4f, 14.4f, 1.0f, 47.8f, 49.8f, BRASS, WHITE, light);
+            pipeRun(vc, p, d, 7.4f, 8.4f, 1.3f, 47.5f, 50.1f, ICE, WHITE, light);
+            pipeRun(vc, p, d, 14.4f, 17.6f, 1.6f, 47.2f, 50.4f, BRASS, 0xFFE8C878, light);
+            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 32.4f, 47.2f, BRASS, WHITE, light);
+            pipeRun(vc, p, d, 14.6f, 17.4f, 1.4f, 38.6f, 39.4f, ICE, WHITE, light);
+        }
+        return any;
+    }
+
+    private static void pipeRun(VertexConsumer vc, PoseStack.Pose p, Direction d, float u0, float u1, float halfW,
+                                float y0, float y1, ResourceLocation tex, int tint, int light) {
+        float a0 = 8 + (d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? u0 : -u1);
+        float a1 = 8 + (d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? u1 : -u0);
+        if (d.getAxis() == Direction.Axis.X) {
+            box(vc, p, a0, y0, 8 - halfW, a1, y1, 8 + halfW, tex, tint, light);
+        } else {
+            box(vc, p, 8 - halfW, y0, a0, 8 + halfW, y1, a1, tex, tint, light);
+        }
     }
 }

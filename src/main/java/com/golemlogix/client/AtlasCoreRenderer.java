@@ -55,8 +55,8 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
     private static final ResourceLocation RIM_BRASS = PixelMesh.modBlock("atlas_rim_wheel");
     private static final ResourceLocation RIM_IRON = PixelMesh.modBlock("atlas_rim_iron");
     private static final int WHITE = 0xFFFFFFFF;
-    /** Plating cells on a side face (a = along the face, b = height) in core coordinates: middle column and top row. */
-    private static final int[][] SIDE_CELLS = {{0, -2}, {0, -1}, {-1, 0}, {0, 0}, {1, 0}};
+    /** Plating cells on side and top faces eligible for drifting purple array glyphs. */
+    private static final int[][] SIDE_CELLS = {{-1, 0}, {0, 0}, {1, 0}};
     private static final int[][] TOP_CELLS = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
     private static final float GLYPH_MOVE = 40f, GLYPH_STAY = 30f, GLYPH_HALF = 0.17f;
     private static final double GOLEM_SIGHT_SQ = 32.0 * 32.0;

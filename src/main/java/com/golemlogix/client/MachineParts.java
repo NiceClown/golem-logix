@@ -41,7 +41,9 @@ final class MachineParts {
     static final int BRICK_TINT = 0xFFC89A8A, WHITE = 0xFFFFFFFF, LIGHT_BRASS = 0xFFF5E2B8, DIM_BRASS = 0xFFDCC49A;
 
     private static final Direction[] DIRS = Direction.values();
+    private static final float[] GOLEM_TURNS = {0f, 180f, 90f, 270f};
     private static final BlockPos.MutableBlockPos LIGHT_POS = new BlockPos.MutableBlockPos();
+    private static final BlockPos.MutableBlockPos PROBE_POS = new BlockPos.MutableBlockPos();
     private static final BlockPos.MutableBlockPos SOCKET_POS = new BlockPos.MutableBlockPos();
 
     private MachineParts() {
@@ -91,6 +93,30 @@ final class MachineParts {
             }
         }
         return LightTexture.pack(block, sky);
+    }
+
+    /**
+     * Extra vertical-axis turn (degrees in the model frame) for a side-mounted golem bracket: prefers the right side ({@code -X}),
+     * falling back to left, back, or front when a neighbouring block occupies that space up to {@code height} blocks high.
+     */
+    static float golemTurn(Level level, BlockPos pos, Direction facing, int height) {
+        for (int i = 0; i < 4; i++) {
+            Direction side = switch (i) {
+                case 0 -> facing.getCounterClockWise();
+                case 1 -> facing.getClockWise();
+                case 2 -> facing.getOpposite();
+                default -> facing;
+            };
+            boolean free = true;
+            for (int k = 0; k < height && free; k++) {
+                PROBE_POS.set(pos.getX() + side.getStepX(), pos.getY() + k, pos.getZ() + side.getStepZ());
+                free = level.getBlockState(PROBE_POS).getCollisionShape(level, PROBE_POS).isEmpty();
+            }
+            if (free) {
+                return GOLEM_TURNS[i];
+            }
+        }
+        return 0f;
     }
 
     /**

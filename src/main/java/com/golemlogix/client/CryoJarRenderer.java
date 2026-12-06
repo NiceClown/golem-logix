@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
@@ -172,32 +173,55 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
         float time = ((level.getGameTime() + Math.floorMod(pos.asLong(), 61L)) % 72000L) + partialTick;
         boolean charged = be.clientSource() > 0;
         RenderType solid = Sprites.blocksCutoutNoCull();
+
+        VertexConsumer vc = buffers.getBuffer(solid);
+        boolean pipeAbove = MachineParts.jarSockets(vc, pose.last(), level, pos, light);
+        Direction facing = state.getValue(CryoJarBlock.FACING);
         boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f) < CREW_SIGHT_SQ;
+        float golemTurn = showCrew ? MachineParts.golemTurn(level, pos, facing, 2) : 0f;
 
         pose.pushPose();
-        Quads.faceModel(pose, state.getValue(CryoJarBlock.FACING));
+        Quads.faceModel(pose, facing);
         PoseStack.Pose p = pose.last();
 
         SingleMeshes baked = singleMeshes();
         baked.body().draw(buffers, solid, p, light, 0);
 
-        VertexConsumer vc = buffers.getBuffer(solid);
+        vc = buffers.getBuffer(solid);
         int rune = MachineParts.cyanRuneColor(time, charged);
         MachineParts.plinthSightTube(vc, p, 1.5f, 1.65f, 14.5f, 3.70f, 1.0f, rune, charged, time, 0f, light, showCrew);
+        if (!pipeAbove) {
+            box(vc, p, 6.8f, 29.4f, 6.8f, 9.2f, 31.4f, 9.2f, BRASS, WHITE, light);
+            box(vc, p, 6.6f, 31.4f, 6.6f, 9.4f, 32.4f, 9.4f, ICE, WHITE, light);
+        }
 
         if (showCrew) {
             float turn = MachineParts.valveTurnAngle(time, charged);
-            baked.bracket().draw(buffers, solid, p, light, 0);
+            PoseStack.Pose bp = SCRATCH_POSE.last();
+            bp.pose().set(p.pose());
+            bp.normal().set(p.normal());
+            if (golemTurn != 0f) {
+                SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
+                bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
+                bp.normal().rotate(SCRATCH_QUAT);
+            }
+            baked.bracket().draw(buffers, solid, bp, light, 0);
 
-            PoseStack.Pose wp = SCRATCH_POSE.last();
             SCRATCH_QUAT.rotationX(turn * Mth.DEG_TO_RAD);
-            wp.pose().set(p.pose()).translate(0.6f * PIXEL, 14.2f * PIXEL, 2.8f * PIXEL).rotate(SCRATCH_QUAT);
-            wp.normal().set(p.normal()).rotate(SCRATCH_QUAT);
-            baked.wheel().draw(buffers, solid, wp, light, 0);
+            bp.pose().translate(0.6f * PIXEL, 14.2f * PIXEL, 2.8f * PIXEL).rotate(SCRATCH_QUAT);
+            bp.normal().rotate(SCRATCH_QUAT);
+            baked.wheel().draw(buffers, solid, bp, light, 0);
 
+            bp.pose().set(p.pose());
+            bp.normal().set(p.normal());
+            if (golemTurn != 0f) {
+                SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
+                bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
+                bp.normal().rotate(SCRATCH_QUAT);
+            }
             float reach = charged ? -1.15f + 0.12f * Mth.sin(turn * Mth.DEG_TO_RAD) : -0.9f;
             CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.2f, reach, -0.2f, 0.15f * Mth.sin(time * 0.017f));
-            CopperGolemPuppet.render(pose, buffers, light, GOLEM_POS, FWD_EAST,
+            CopperGolemPuppet.render(SCRATCH_POSE, buffers, light, GOLEM_POS, FWD_EAST,
                     UP, 0.36f, new CopperGolemPuppet.Anim(time * 0.1f, false, false, 0.08f), 1, null, arms);
         }
 
@@ -239,7 +263,5 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
         for (float[] i : CAP_ICICLES) {
             box(vc, p, i[0], 28f - i[1], 1.2f, i[0] + 0.6f, 28f, 1.8f, ICE, WHITE, light);
         }
-        box(vc, p, 6.8f, 29.4f, 6.8f, 9.2f, 31.4f, 9.2f, BRASS, WHITE, light);
-        box(vc, p, 6.6f, 31.4f, 6.6f, 9.4f, 32.4f, 9.4f, ICE, WHITE, light);
     }
 }
