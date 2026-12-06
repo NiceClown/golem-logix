@@ -1,5 +1,6 @@
 package com.golemlogix.system;
 
+import com.golemlogix.data.PatternData;
 import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.items.FluidGhostItem;
 import net.minecraft.ChatFormatting;
@@ -20,6 +21,10 @@ import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -205,6 +210,48 @@ public final class Fuzzy {
     /** Per recipe map (a reload makes a new one): grid (item keys, "-" for an empty cell) -> what each cell accepts. */
     private static final Map<RecipeMap, Map<List<Object>, List<Optional<Ingredient>>>> SUBSTITUTES =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Per-cell recipe ingredients for any internal-CPU pattern (crafting, stonecutting, smithing). */
+    public static List<Optional<Ingredient>> recipeSubstitutes(Level level, PatternData pattern) {
+        return switch (pattern.mode()) {
+            case CRAFTING -> craftingSubstitutes(level, pattern.inputs());
+            case STONECUTTING -> stonecutSubstitutes(level, pattern.inputs(), pattern.primaryOutput());
+            case SMITHING -> smithingSubstitutes(level, pattern.inputs());
+            case PROCESSING -> List.of();
+        };
+    }
+
+    private static List<Optional<Ingredient>> stonecutSubstitutes(Level level, List<ItemStack> inputs, ItemStack output) {
+        if (inputs.isEmpty() || inputs.get(0).isEmpty() || output.isEmpty()) {
+            return List.of(Optional.empty());
+        }
+        SingleRecipeInput in = new SingleRecipeInput(inputs.get(0).copyWithCount(1));
+        ItemKey wanted = ItemKey.of(output);
+        for (RecipeHolder<StonecutterRecipe> holder : Recipes.map(level).getRecipesFor(RecipeType.STONECUTTING, in, level).toList()) {
+            ItemStack out = holder.value().assemble(in);
+            if (!out.isEmpty() && ItemKey.of(out).equals(wanted)) {
+                return List.of(Optional.of(holder.value().input()));
+            }
+        }
+        return List.of(Optional.empty());
+    }
+
+    private static List<Optional<Ingredient>> smithingSubstitutes(Level level, List<ItemStack> inputs) {
+        ItemStack t = !inputs.isEmpty() ? inputs.get(0) : ItemStack.EMPTY;
+        ItemStack b = inputs.size() > 1 ? inputs.get(1) : ItemStack.EMPTY;
+        ItemStack a = inputs.size() > 2 ? inputs.get(2) : ItemStack.EMPTY;
+        SmithingRecipeInput in = new SmithingRecipeInput(t, b, a);
+        Optional<RecipeHolder<SmithingRecipe>> found = Recipes.find(level, RecipeType.SMITHING, in);
+        if (found.isEmpty()) {
+            return List.of(Optional.empty(), Optional.empty(), Optional.empty());
+        }
+        SmithingRecipe r = found.get().value();
+        return List.of(
+                t.isEmpty() ? Optional.empty() : r.templateIngredient(),
+                b.isEmpty() ? Optional.empty() : Optional.of(r.baseIngredient()),
+                a.isEmpty() ? Optional.empty() : r.additionIngredient()
+        );
+    }
 
     /**
      * For a crafting table grid (9 cells): in every cell, what the recipe accepts there (nothing where the cell is empty or

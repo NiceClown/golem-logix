@@ -10,6 +10,7 @@ import com.golemlogix.items.CopperPunchCardItem;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.system.Fuzzy;
 import com.golemlogix.system.Ingredients;
+import com.golemlogix.system.ItemKey;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -31,7 +32,7 @@ import java.util.function.Consumer;
 
 /**
  * Pattern encoder: 3x3 ghost inputs, up to 3 ghost outputs, a blank punch card at the input,
- * the encoded one at the output. Modes: crafting table (the recipe is found by itself) and processing (any machine).
+ * the encoded one at the output. Modes: crafting table, processing (any machine), stonecutting, and smithing.
  */
 public class PatternEncoderMenu extends GolemMenu {
     public static final int IMAGE_HEIGHT = 214;
@@ -40,11 +41,21 @@ public class PatternEncoderMenu extends GolemMenu {
     public static final int CARD_IN = 12;
     public static final int CARD_OUT = 13;
 
+    public static final int STONECUT_SLOT = 4;
+    public static final int SMITH_TEMPLATE = 3;
+    public static final int SMITH_BASE = 4;
+    public static final int SMITH_ADDITION = 5;
+
     public static final int BUTTON_TOGGLE = 0;
     public static final int BUTTON_ENCODE = 1;
     public static final int BUTTON_CLEAR = 2;
     public static final int BUTTON_LOAD = 3;
     public static final int BUTTON_FUZZY = 4;
+    public static final int BUTTON_MODE_CRAFTING = 20;
+    public static final int BUTTON_MODE_PROCESSING = 21;
+    public static final int BUTTON_MODE_STONECUTTING = 22;
+    public static final int BUTTON_MODE_SMITHING = 23;
+    public static final int BUTTON_SELECT_STONECUT_BASE = 30;
 
     public static final int SLOT_COUNT = 14;
     private static final int MAX_ITEM_GHOST = 99;
@@ -106,38 +117,76 @@ public class PatternEncoderMenu extends GolemMenu {
         }
     }
 
-    public boolean isCraftingMode() {
-        return data.get(0) == 0;
+    public PatternData.Mode mode() {
+        return PatternData.Mode.byOrdinal(data.get(0));
     }
 
-    /** Fuzzy mode: a crafting table recipe takes in each cell what the recipe accepts there; a processing input, its chosen tag or any components. */
+    public boolean isCraftingMode() {
+        return mode() == PatternData.Mode.CRAFTING;
+    }
+
+    public boolean isProcessingMode() {
+        return mode() == PatternData.Mode.PROCESSING;
+    }
+
+    public boolean isInternalCpuMode() {
+        return mode() != PatternData.Mode.PROCESSING;
+    }
+
+    public boolean isInputSlotActive(int slotId) {
+        return switch (mode()) {
+            case CRAFTING, PROCESSING -> slotId >= GRID_START && slotId < GRID_START + 9;
+            case STONECUTTING -> slotId == STONECUT_SLOT;
+            case SMITHING -> slotId >= SMITH_TEMPLATE && slotId <= SMITH_ADDITION;
+        };
+    }
+
+    public boolean isSlotActiveInMode(int slotId) {
+        if (slotId >= GRID_START && slotId < GRID_START + 9) {
+            return isInputSlotActive(slotId);
+        }
+        if (isOutputSlot(slotId)) {
+            return isProcessingMode() || slotId == OUT_START;
+        }
+        return true;
+    }
+
+    /** Available Stonecutter outputs for the item currently in {@link #STONECUT_SLOT} (works on both sides). */
+    public List<ItemStack> stonecutOptions() {
+        if (mode() != PatternData.Mode.STONECUTTING) {
+            return List.of();
+        }
+        return CraftingJob.stonecutOptions(level, container.getItem(STONECUT_SLOT));
+    }
+
+    /** Fuzzy mode: an internal-CPU recipe takes what the recipe accepts; a processing input takes its chosen tag or any components. */
     public boolean isFuzzy() {
         return data.get(1) != 0;
     }
 
     @Override
     public boolean fuzzyActive(int slotId) {
-        return isFuzzy() && slotId >= GRID_START && slotId < GRID_START + 9 && itemGhost(slotId);
+        return isFuzzy() && isInputSlotActive(slotId) && itemGhost(slotId);
     }
 
-    /** A tag is chosen for processing inputs only: a crafting recipe decides for itself. */
+    /** A tag is chosen for processing inputs only: internal-CPU recipes decide for themselves. */
     @Override
     public boolean canCycleFuzzy(int slotId) {
-        return fuzzyActive(slotId) && !isCraftingMode();
+        return fuzzyActive(slotId) && isProcessingMode();
     }
 
     @Override
     public Component fuzzyLine(int slotId) {
-        if (fuzzyActive(slotId) && isCraftingMode()) {
+        if (fuzzyActive(slotId) && isInternalCpuMode()) {
             return Component.translatable("tooltip.golem_logix.fuzzy",
                     Component.translatable("tooltip.golem_logix.fuzzy.recipe")).withStyle(ChatFormatting.AQUA);
         }
         return super.fuzzyLine(slotId);
     }
 
-    /** The slot window: how many of a processing cell's item (1..99) or mB of its fluid; a crafting grid takes one each. */
+    /** The slot window: how many of a processing cell's item (1..99) or mB of its fluid; internal-CPU modes take one each. */
     public void setCount(int slot, int amount) {
-        if (slot < 0 || slot >= OUT_START + 3 || isCraftingMode()) {
+        if (slot < 0 || slot >= OUT_START + 3 || !isProcessingMode()) {
             return;
         }
         ItemStack s = container.getItem(slot);
@@ -152,8 +201,8 @@ public class PatternEncoderMenu extends GolemMenu {
 
     @Override
     public void setGhost(Player player, int slotId, ItemStack stack) {
-        // fluids and manual outputs belong to processing patterns only, never crafting table recipes
-        if (isCraftingMode() && (FluidGhostItem.is(stack) || isOutputSlot(slotId))) {
+        // fluids, manual outputs, and grated-out cells belong to processing patterns only
+        if (!isProcessingMode() && (FluidGhostItem.is(stack) || isOutputSlot(slotId) || !isInputSlotActive(slotId))) {
             return;
         }
         super.setGhost(player, slotId, stack);
@@ -186,14 +235,23 @@ public class PatternEncoderMenu extends GolemMenu {
 
     @Override
     public void clicked(int slotId, int button, ContainerInput clickType, Player player) {
-        // fluids are inputs and outputs of processing patterns, never in the crafting table grid
-        boolean fluid = FluidGhostItem.is(ghostFor(getCarried()));
-        if (fluid && clickType == ContainerInput.PICKUP && isGhost(slotId) && isCraftingMode()) {
-            return;
+        if (isGhost(slotId) && !isProcessingMode()) {
+            if (slotId == OUT_START && mode() == PatternData.Mode.STONECUTTING && clickType == ContainerInput.PICKUP) {
+                if (!level.isClientSide()) {
+                    cycleStonecut(button == 1 ? -1 : 1);
+                }
+                return;
+            }
+            if (!isInputSlotActive(slotId)) {
+                return;
+            }
+            boolean fluid = FluidGhostItem.is(ghostFor(getCarried()));
+            if (fluid && clickType == ContainerInput.PICKUP) {
+                return;
+            }
         }
         if (handleGhostClick(slotId, button, clickType)) {
-            // the crafting table recipe output is computed by itself and cannot be changed by hand
-            if (isCraftingMode() && isOutputSlot(slotId)) {
+            if (!isProcessingMode()) {
                 refreshCraftingResult();
             }
             return;
@@ -209,25 +267,57 @@ public class PatternEncoderMenu extends GolemMenu {
         }
     }
 
+    private void normalizeInternalInputs() {
+        for (int i = 0; i < 9; i++) {
+            ItemStack s = container.getItem(i);
+            if (!isInputSlotActive(i) || FluidGhostItem.is(s)) {
+                if (!s.isEmpty()) {
+                    container.setItem(i, ItemStack.EMPTY);
+                }
+            } else if (!s.isEmpty() && s.getCount() != 1) {
+                container.setItem(i, s.copyWithCount(1));
+            }
+        }
+    }
+
     private void refreshCraftingResult() {
-        if (!isCraftingMode() || level.isClientSide()) {
+        PatternData.Mode m = mode();
+        if (m == PatternData.Mode.PROCESSING || level.isClientSide()) {
             return;
         }
         withUpdating(() -> {
-            for (int i = 0; i < 9; i++) {
-                ItemStack s = container.getItem(i);
-                if (FluidGhostItem.is(s)) {
-                    container.setItem(i, ItemStack.EMPTY);
-                } else if (!s.isEmpty() && s.getCount() != 1) {
-                    container.setItem(i, s.copyWithCount(1));
+            normalizeInternalInputs();
+            ItemStack out = ItemStack.EMPTY;
+            if (m == PatternData.Mode.CRAFTING) {
+                List<ItemStack> grid = new ArrayList<>(9);
+                for (int i = 0; i < 9; i++) {
+                    grid.add(container.getItem(i));
                 }
+                List<ItemStack> result = CraftingJob.craftResult(level, grid);
+                out = result == null ? ItemStack.EMPTY : result.get(0);
+            } else if (m == PatternData.Mode.STONECUTTING) {
+                List<ItemStack> opts = CraftingJob.stonecutOptions(level, container.getItem(STONECUT_SLOT));
+                if (!opts.isEmpty()) {
+                    ItemStack cur = container.getItem(OUT_START);
+                    out = opts.get(0).copy();
+                    if (!cur.isEmpty()) {
+                        ItemKey curKey = ItemKey.of(cur);
+                        for (ItemStack o : opts) {
+                            if (ItemKey.of(o).equals(curKey)) {
+                                out = o.copy();
+                                break;
+                            }
+                        }
+                    }
+                }
+            } else if (m == PatternData.Mode.SMITHING) {
+                List<ItemStack> cells = List.of(
+                        container.getItem(SMITH_TEMPLATE),
+                        container.getItem(SMITH_BASE),
+                        container.getItem(SMITH_ADDITION));
+                List<ItemStack> result = CraftingJob.smithResult(level, cells);
+                out = result == null ? ItemStack.EMPTY : result.get(0);
             }
-            List<ItemStack> grid = new ArrayList<>(9);
-            for (int i = 0; i < 9; i++) {
-                grid.add(container.getItem(i));
-            }
-            List<ItemStack> result = CraftingJob.craftResult(level, new PatternData(true, grid, List.of()));
-            ItemStack out = result == null ? ItemStack.EMPTY : result.get(0);
             if (!ItemStack.matches(container.getItem(OUT_START), out)) {
                 container.setItem(OUT_START, out);
             }
@@ -239,17 +329,129 @@ public class PatternEncoderMenu extends GolemMenu {
         });
     }
 
+    private void selectStonecut(int idx) {
+        if (mode() != PatternData.Mode.STONECUTTING || level.isClientSide()) {
+            return;
+        }
+        List<ItemStack> opts = CraftingJob.stonecutOptions(level, container.getItem(STONECUT_SLOT));
+        if (idx >= 0 && idx < opts.size()) {
+            withUpdating(() -> container.setItem(OUT_START, opts.get(idx).copy()));
+            broadcastChanges();
+        }
+    }
+
+    private void cycleStonecut(int delta) {
+        List<ItemStack> opts = CraftingJob.stonecutOptions(level, container.getItem(STONECUT_SLOT));
+        if (opts.size() <= 1) {
+            return;
+        }
+        ItemStack cur = container.getItem(OUT_START);
+        int idx = 0;
+        if (!cur.isEmpty()) {
+            ItemKey curKey = ItemKey.of(cur);
+            for (int i = 0; i < opts.size(); i++) {
+                if (ItemKey.of(opts.get(i)).equals(curKey)) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
+        selectStonecut(Math.floorMod(idx + delta, opts.size()));
+    }
+
+    /** Switches mode; switching into Processing carries over summed active inputs and the current output for customization. */
+    private void switchMode(PatternData.Mode next) {
+        PatternData.Mode prev = mode();
+        if (next == prev) {
+            return;
+        }
+        List<ItemStack> activeInputs = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            if (isInputSlotActive(i)) {
+                ItemStack s = container.getItem(i);
+                if (!s.isEmpty()) {
+                    activeInputs.add(s.copy());
+                }
+            }
+        }
+        ItemStack prevOut = container.getItem(OUT_START).copy();
+        if (next == PatternData.Mode.PROCESSING) {
+            withUpdating(() -> {
+                clearRecipeSlots();
+                data.set(0, next.ordinal());
+                int slot = 0;
+                for (ItemStack s : activeInputs) {
+                    ItemStack clean = sanitizeProcessingStack(s);
+                    if (!clean.isEmpty() && !mergeProcessingInput(slot, clean) && slot < 9) {
+                        container.setItem(slot++, clean);
+                    }
+                }
+                ItemStack cleanOut = sanitizeProcessingStack(prevOut);
+                if (!cleanOut.isEmpty()) {
+                    container.setItem(OUT_START, cleanOut);
+                }
+            });
+            broadcastChanges();
+            return;
+        }
+        withUpdating(() -> {
+            if (next == PatternData.Mode.CRAFTING) {
+                for (int i = 0; i < 9; i++) {
+                    ItemStack s = container.getItem(i);
+                    container.setItem(i, s.isEmpty() || FluidGhostItem.is(s) ? ItemStack.EMPTY : Fuzzy.plain(s).copyWithCount(1));
+                }
+                for (int i = 0; i < 3; i++) {
+                    container.setItem(OUT_START + i, ItemStack.EMPTY);
+                }
+            } else {
+                clearRecipeSlots();
+                List<ItemStack> plain = new ArrayList<>();
+                for (ItemStack s : activeInputs) {
+                    if (!FluidGhostItem.is(s)) {
+                        plain.add(Fuzzy.plain(s).copyWithCount(1));
+                    }
+                }
+                if (next == PatternData.Mode.STONECUTTING) {
+                    if (!plain.isEmpty()) {
+                        container.setItem(STONECUT_SLOT, plain.get(0));
+                    }
+                } else if (next == PatternData.Mode.SMITHING) {
+                    for (int i = 0; i < Math.min(3, plain.size()); i++) {
+                        container.setItem(SMITH_TEMPLATE + i, plain.get(i));
+                    }
+                }
+            }
+            data.set(0, next.ordinal());
+        });
+        refreshCraftingResult();
+        broadcastChanges();
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id >= BUTTON_SELECT_STONECUT_BASE) {
+            selectStonecut(id - BUTTON_SELECT_STONECUT_BASE);
+            return true;
+        }
         switch (id) {
             case BUTTON_TOGGLE -> {
-                data.set(0, isCraftingMode() ? 1 : 0);
-                withUpdating(() -> {
-                    for (int i = 0; i < 3; i++) {
-                        container.setItem(OUT_START + i, ItemStack.EMPTY);
-                    }
-                });
-                refreshCraftingResult();
+                switchMode(isCraftingMode() ? PatternData.Mode.PROCESSING : PatternData.Mode.CRAFTING);
+                return true;
+            }
+            case BUTTON_MODE_CRAFTING -> {
+                switchMode(PatternData.Mode.CRAFTING);
+                return true;
+            }
+            case BUTTON_MODE_PROCESSING -> {
+                switchMode(PatternData.Mode.PROCESSING);
+                return true;
+            }
+            case BUTTON_MODE_STONECUTTING -> {
+                switchMode(PatternData.Mode.STONECUTTING);
+                return true;
+            }
+            case BUTTON_MODE_SMITHING -> {
+                switchMode(PatternData.Mode.SMITHING);
                 return true;
             }
             case BUTTON_CLEAR -> {
@@ -286,18 +488,38 @@ public class PatternEncoderMenu extends GolemMenu {
         }
     }
 
-    /**
-     * A recipe from JEI ("+"): crafting table = nine cells in place (one item each), processing in a machine = inputs in a row
-     * (identical ones are summed) and up to three outputs. The slots are ghosts: items are not taken from anywhere.
-     */
+    /** Legacy helper kept for existing callers/tests. */
     public void fillFromRecipe(boolean craftingRecipe, List<List<ItemStack>> inputs, List<ItemStack> outputs) {
+        fillFromRecipe(craftingRecipe ? PatternData.Mode.CRAFTING : PatternData.Mode.PROCESSING, inputs, outputs);
+    }
+
+    /**
+     * A recipe from JEI ("+"): populates the encoder in the recipe's mode without consuming real items.
+     */
+    public void fillFromRecipe(PatternData.Mode targetMode, List<List<ItemStack>> inputs, List<ItemStack> outputs) {
         withUpdating(() -> {
             clearRecipeSlots();
-            data.set(0, craftingRecipe ? 0 : 1);
-            if (craftingRecipe) {
-                fillCraftingInputs(inputs);
-            } else {
-                fillProcessingRecipe(inputs, outputs);
+            data.set(0, targetMode.ordinal());
+            switch (targetMode) {
+                case CRAFTING -> fillCraftingInputs(inputs);
+                case PROCESSING -> fillProcessingRecipe(inputs, outputs);
+                case STONECUTTING -> {
+                    ItemStack first = inputs.isEmpty() ? ItemStack.EMPTY : firstOf(inputs.get(0));
+                    if (!first.isEmpty() && !FluidGhostItem.is(first)) {
+                        container.setItem(STONECUT_SLOT, first.copyWithCount(1));
+                    }
+                    if (!outputs.isEmpty() && !outputs.get(0).isEmpty() && !FluidGhostItem.is(outputs.get(0))) {
+                        container.setItem(OUT_START, outputs.get(0).copy());
+                    }
+                }
+                case SMITHING -> {
+                    for (int i = 0; i < Math.min(3, inputs.size()); i++) {
+                        ItemStack first = firstOf(inputs.get(i));
+                        if (!first.isEmpty() && !FluidGhostItem.is(first)) {
+                            container.setItem(SMITH_TEMPLATE + i, first.copyWithCount(1));
+                        }
+                    }
+                }
             }
         });
         refreshCraftingResult();
@@ -384,12 +606,34 @@ public class PatternEncoderMenu extends GolemMenu {
         }
         withUpdating(() -> {
             clearRecipeSlots();
-            data.set(0, pattern.crafting() ? 0 : 1);
+            PatternData.Mode m = pattern.mode();
+            data.set(0, m.ordinal());
             data.set(1, pattern.isFuzzy() ? 1 : 0);
-            for (int i = 0; i < Math.min(9, pattern.inputs().size()); i++) {
-                ItemStack in = pattern.inputs().get(i).copy();
-                // a processing input's chosen tag goes back onto its ghost
-                container.setItem(i, pattern.crafting() ? in : Fuzzy.withTag(in, Fuzzy.tagOfSpec(pattern.spec(i))));
+            switch (m) {
+                case CRAFTING -> {
+                    for (int i = 0; i < Math.min(9, pattern.inputs().size()); i++) {
+                        container.setItem(i, pattern.inputs().get(i).copy());
+                    }
+                }
+                case PROCESSING -> {
+                    for (int i = 0; i < Math.min(9, pattern.inputs().size()); i++) {
+                        ItemStack in = pattern.inputs().get(i).copy();
+                        container.setItem(i, Fuzzy.withTag(in, Fuzzy.tagOfSpec(pattern.spec(i))));
+                    }
+                }
+                case STONECUTTING -> {
+                    for (ItemStack in : pattern.inputs()) {
+                        if (!in.isEmpty()) {
+                            container.setItem(STONECUT_SLOT, in.copyWithCount(1));
+                            break;
+                        }
+                    }
+                }
+                case SMITHING -> {
+                    for (int i = 0; i < Math.min(3, pattern.inputs().size()); i++) {
+                        container.setItem(SMITH_TEMPLATE + i, pattern.inputs().get(i).copy());
+                    }
+                }
             }
             for (int i = 0; i < Math.min(3, pattern.outputs().size()); i++) {
                 container.setItem(OUT_START + i, pattern.outputs().get(i).copy());
@@ -434,37 +678,66 @@ public class PatternEncoderMenu extends GolemMenu {
     private PatternData buildPatternData(Player player) {
         List<ItemStack> inputs = new ArrayList<>();
         List<ItemStack> outputs = new ArrayList<>();
-        // fuzziness per input: the recipe's own choice in a crafting grid, the ghost's tag (or any components) in processing
+        // fuzziness per input: the recipe's own choice in internal-CPU modes, the ghost's tag (or any components) in processing
         List<String> fuzzy = new ArrayList<>();
-        boolean crafting = isCraftingMode();
-        if (crafting) {
-            for (int i = 0; i < 9; i++) {
-                ItemStack s = Fuzzy.plain(container.getItem(i));
-                inputs.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
-                fuzzy.add(isFuzzy() && !s.isEmpty() ? Fuzzy.RECIPE : Fuzzy.EXACT);
-            }
-            List<ItemStack> result = CraftingJob.craftResult(level, new PatternData(true, inputs, List.of()));
-            if (result == null) {
-                player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.no_recipe"));
-                return null;
-            }
-            outputs.add(result.get(0));
-        } else {
-            for (int i = 0; i < 9; i++) {
-                ItemStack s = container.getItem(i);
-                if (!s.isEmpty()) {
-                    inputs.add(Fuzzy.plain(s).copy());
-                    fuzzy.add(isFuzzy() ? Fuzzy.specOf(s) : Fuzzy.EXACT);
+        PatternData.Mode m = mode();
+        switch (m) {
+            case CRAFTING -> {
+                for (int i = 0; i < 9; i++) {
+                    ItemStack s = Fuzzy.plain(container.getItem(i));
+                    inputs.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
+                    fuzzy.add(isFuzzy() && !s.isEmpty() ? Fuzzy.RECIPE : Fuzzy.EXACT);
                 }
+                List<ItemStack> result = CraftingJob.craftResult(level, inputs);
+                if (result == null) {
+                    player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.no_recipe"));
+                    return null;
+                }
+                outputs.add(result.get(0));
             }
-            for (int i = 0; i < 3; i++) {
-                ItemStack s = container.getItem(OUT_START + i);
-                if (!s.isEmpty()) {
-                    outputs.add(s.copy());
+            case STONECUTTING -> {
+                ItemStack in = Fuzzy.plain(container.getItem(STONECUT_SLOT));
+                if (!in.isEmpty()) {
+                    inputs.add(in.copyWithCount(1));
+                    fuzzy.add(isFuzzy() ? Fuzzy.RECIPE : Fuzzy.EXACT);
+                }
+                List<ItemStack> result = CraftingJob.stonecutResult(level, inputs, container.getItem(OUT_START));
+                if (result == null) {
+                    player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.no_recipe"));
+                    return null;
+                }
+                outputs.add(result.get(0));
+            }
+            case SMITHING -> {
+                for (int i = SMITH_TEMPLATE; i <= SMITH_ADDITION; i++) {
+                    ItemStack s = Fuzzy.plain(container.getItem(i));
+                    inputs.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
+                    fuzzy.add(isFuzzy() && !s.isEmpty() ? Fuzzy.RECIPE : Fuzzy.EXACT);
+                }
+                List<ItemStack> result = CraftingJob.smithResult(level, inputs);
+                if (result == null) {
+                    player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.no_recipe"));
+                    return null;
+                }
+                outputs.add(result.get(0));
+            }
+            case PROCESSING -> {
+                for (int i = 0; i < 9; i++) {
+                    ItemStack s = container.getItem(i);
+                    if (!s.isEmpty()) {
+                        inputs.add(Fuzzy.plain(s).copy());
+                        fuzzy.add(isFuzzy() ? Fuzzy.specOf(s) : Fuzzy.EXACT);
+                    }
+                }
+                for (int i = 0; i < 3; i++) {
+                    ItemStack s = container.getItem(OUT_START + i);
+                    if (!s.isEmpty()) {
+                        outputs.add(s.copy());
+                    }
                 }
             }
         }
-        PatternData pattern = new PatternData(crafting, inputs, outputs, fuzzy);
+        PatternData pattern = new PatternData(m, inputs, outputs, fuzzy);
         if (!pattern.isValid()) {
             player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.incomplete"));
             return null;

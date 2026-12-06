@@ -9,7 +9,10 @@ import com.golemlogix.blockentity.CryoMixerBlockEntity;
 import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.blockentity.PatternEncoderBlockEntity;
 import com.golemlogix.blockentity.SecurityTerminalBlockEntity;
+import com.golemlogix.crafting.CraftingJob;
+import com.golemlogix.data.PatternData;
 import com.golemlogix.init.ModBlocks;
+import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.items.IdentityPunchCardItem;
@@ -41,6 +44,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
@@ -96,7 +101,10 @@ public final class MenusRegressionTests {
             new Entry("menusslotandghostsafety", MenusRegressionTests::slotAndGhostSafety, 120),
             new Entry("menusterminalcachefreshness", MenusRegressionTests::terminalCacheFreshness, 120),
             new Entry("menusterminalclientindex", MenusRegressionTests::terminalClientIndex, 40),
-            new Entry("menusterminalinfoliverefresh", MenusRegressionTests::terminalInfoLiveRefresh, 120)
+            new Entry("menusterminalinfoliverefresh", MenusRegressionTests::terminalInfoLiveRefresh, 120),
+            new Entry("menusencoderstonecuttingautocraft", MenusRegressionTests::encoderStonecuttingAutocraft, 140),
+            new Entry("menusencodersmithingautocraft", MenusRegressionTests::encoderSmithingAutocraft, 140),
+            new Entry("menusencodermodeswitchandlegacy", MenusRegressionTests::encoderModeSwitchAndLegacy, 60)
     );
 
     private MenusRegressionTests() {
@@ -284,7 +292,7 @@ public final class MenusRegressionTests {
         // RecipeFillPayload rejects oversized slot count
         RegistryFriendlyByteBuf bigFill = new RegistryFriendlyByteBuf(Unpooled.buffer(), reg, ConnectionType.NEOFORGE);
         bigFill.writeVarInt(1);
-        bigFill.writeBoolean(true);
+        bigFill.writeVarInt(0);
         bigFill.writeBoolean(false);
         bigFill.writeVarInt(RecipeFillPayload.MAX_SLOTS + 1);
         threw = false;
@@ -686,5 +694,262 @@ public final class MenusRegressionTests {
 
             helper.succeed();
         });
+    }
+
+    private static void buildFormedCatalog(GameTestHelper helper, BlockPos ctl) {
+        helper.setBlock(ctl, ModBlocks.CARD_CATALOG.get().defaultBlockState()
+                .setValue(com.golemlogix.blocks.CardCatalogBlock.FACING, Direction.NORTH));
+        BlockPos abs = helper.absolutePos(ctl);
+        var statue = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                Identifier.withDefaultNamespace("copper_golem_statue"));
+        for (int i = 0; i < com.golemlogix.system.CatalogStructure.CELLS.length; i++) {
+            BlockPos p = com.golemlogix.system.CatalogStructure.cellPos(abs, Direction.NORTH, i);
+            net.minecraft.world.level.block.Block b = com.golemlogix.system.CatalogStructure.isShelf(i) ? Blocks.BOOKSHELF
+                    : com.golemlogix.system.CatalogStructure.isStatueCell(i) ? statue : Blocks.COPPER_BLOCK;
+            helper.getLevel().setBlock(p, b.defaultBlockState(), 3);
+        }
+    }
+
+    /**
+     * 4-Mode Encoder: encoding & autocrafting Stonecutting recipes (Stone -> Stone Bricks AND non-first Stone Slab x2)
+     * directly inside a CardCatalog + CryoCalculator with no external machine.
+     */
+    private static void encoderStonecuttingAutocraft(GameTestHelper helper) {
+        BlockPos bay = baseNetwork(helper);
+        BlockPos ctl = new BlockPos(5, 1, 1);
+        BlockPos encPos = new BlockPos(1, 1, 3);
+        helper.setBlock(encPos, ModBlocks.PATTERN_ENCODER.get().defaultBlockState());
+        helper.runAfterDelay(5, () -> {
+            helper.setBlock(new BlockPos(6, 1, 3), ModBlocks.CRYO_CALCULATOR.get().defaultBlockState());
+            helper.setBlock(new BlockPos(4, 1, 3), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState());
+            buildFormedCatalog(helper, ctl);
+        });
+        helper.runAfterDelay(35, () -> {
+            helper.assertTrue(helper.getBlockState(ctl).getValue(com.golemlogix.blocks.CardCatalogBlock.FORMED),
+                    "catalog formed for stonecutting test");
+            CardCatalogBlockEntity cat = helper.getBlockEntity(ctl, CardCatalogBlockEntity.class);
+            cat.getProviders().setItem(0, new ItemStack(ModBlocks.PATTERN_PROVIDER.get(), 1));
+
+            ServerPlayer player = testPlayer(helper);
+            PatternEncoderBlockEntity enc = helper.getBlockEntity(encPos, PatternEncoderBlockEntity.class);
+            PatternEncoderMenu menu = new PatternEncoderMenu(105, player.getInventory(), enc.getItems(), enc.data(),
+                    ContainerLevelAccess.NULL);
+            menu.getContainer().setItem(PatternEncoderMenu.CARD_IN, new ItemStack(ModItems.COPPER_PUNCH_CARD.get(), 4));
+            menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_MODE_STONECUTTING);
+            helper.assertTrue(menu.mode() == PatternData.Mode.STONECUTTING, "encoder switched to STONECUTTING");
+            menu.getContainer().setItem(PatternEncoderMenu.STONECUT_SLOT, new ItemStack(Items.STONE));
+            List<ItemStack> opts = menu.stonecutOptions();
+            helper.assertTrue(opts.size() > 2, "stone has multiple stonecutter variants, got " + opts.size());
+
+            int bricksIdx = -1, slabIdx = -1;
+            for (int i = 0; i < opts.size(); i++) {
+                if (opts.get(i).is(Items.STONE_BRICKS)) {
+                    bricksIdx = i;
+                } else if (opts.get(i).is(Items.STONE_SLAB)) {
+                    slabIdx = i;
+                }
+            }
+            helper.assertTrue(bricksIdx >= 0 && slabIdx >= 0, "stone options include stone_bricks and stone_slab");
+
+            // Encode Stone -> Stone Bricks
+            menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_SELECT_STONECUT_BASE + bricksIdx);
+            helper.assertTrue(menu.getContainer().getItem(PatternEncoderMenu.OUT_START).is(Items.STONE_BRICKS),
+                    "stone bricks selected");
+            menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_ENCODE);
+            ItemStack bricksCard = menu.getContainer().removeItemNoUpdate(PatternEncoderMenu.CARD_OUT);
+            PatternData bricksPat = bricksCard.get(ModDataComponents.PATTERN.get());
+            helper.assertTrue(bricksPat != null && bricksPat.mode() == PatternData.Mode.STONECUTTING
+                    && bricksPat.primaryOutput().is(Items.STONE_BRICKS), "stone bricks card encoded");
+
+            // Encode Stone -> Stone Slab x2 (explicitly selecting variant)
+            menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_SELECT_STONECUT_BASE + slabIdx);
+            helper.assertTrue(menu.getContainer().getItem(PatternEncoderMenu.OUT_START).is(Items.STONE_SLAB)
+                    && menu.getContainer().getItem(PatternEncoderMenu.OUT_START).getCount() == 2, "stone slab x2 selected");
+            menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_ENCODE);
+            ItemStack slabCard = menu.getContainer().removeItemNoUpdate(PatternEncoderMenu.CARD_OUT);
+            PatternData slabPat = slabCard.get(ModDataComponents.PATTERN.get());
+            helper.assertTrue(slabPat != null && slabPat.mode() == PatternData.Mode.STONECUTTING
+                    && slabPat.primaryOutput().is(Items.STONE_SLAB) && slabPat.primaryOutput().getCount() == 2,
+                    "stone slab x2 card encoded");
+
+            // Catalog accepts stonecutting cards
+            helper.assertTrue(CardCatalogBlockEntity.isCraftingCard(bricksCard) && CardCatalogBlockEntity.isCraftingCard(slabCard),
+                    "CardCatalog accepts stonecutting cards");
+            cat.getCards().setItem(0, bricksCard);
+            cat.getCards().setItem(1, slabCard);
+
+            GolemNetwork n = net(helper, bay);
+            n.insertItem(new ItemStack(Items.STONE, 16), false);
+            var start1 = n.startCrafting(ItemKey.of(new ItemStack(Items.STONE_BRICKS)), 4);
+            helper.assertTrue(start1.type() == GolemNetwork.StartType.STARTED, "stone bricks autocraft starts: " + start1.type());
+        });
+        helper.runAfterDelay(75, () -> {
+            GolemNetwork n = net(helper, bay);
+            helper.assertTrue(n.countOf(ItemKey.of(new ItemStack(Items.STONE_BRICKS))) >= 4,
+                    "stone bricks autocrafted via CardCatalog + CryoCalculator");
+            var start2 = n.startCrafting(ItemKey.of(new ItemStack(Items.STONE_SLAB)), 6);
+            helper.assertTrue(start2.type() == GolemNetwork.StartType.STARTED, "stone slab autocraft starts: " + start2.type());
+        });
+        helper.runAfterDelay(115, () -> {
+            GolemNetwork n = net(helper, bay);
+            helper.assertTrue(n.countOf(ItemKey.of(new ItemStack(Items.STONE_SLAB))) >= 6,
+                    "stone slabs (non-first variant) autocrafted via CardCatalog + CryoCalculator");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * 4-Mode Encoder: encoding & autocrafting a Smithing recipe (Netherite Upgrade + Diamond Pickaxe + Netherite Ingot
+     * -> Netherite Pickaxe) directly inside CardCatalog + CryoCalculator, plus component preservation on enchanted tools.
+     */
+    private static void encoderSmithingAutocraft(GameTestHelper helper) {
+        BlockPos bay = baseNetwork(helper);
+        BlockPos ctl = new BlockPos(5, 1, 1);
+        BlockPos encPos = new BlockPos(1, 1, 3);
+        helper.setBlock(encPos, ModBlocks.PATTERN_ENCODER.get().defaultBlockState());
+        helper.runAfterDelay(5, () -> {
+            helper.setBlock(new BlockPos(6, 1, 3), ModBlocks.CRYO_CALCULATOR.get().defaultBlockState());
+            helper.setBlock(new BlockPos(4, 1, 3), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState());
+            buildFormedCatalog(helper, ctl);
+        });
+        helper.runAfterDelay(35, () -> {
+            helper.assertTrue(helper.getBlockState(ctl).getValue(com.golemlogix.blocks.CardCatalogBlock.FORMED),
+                    "catalog formed for smithing test");
+            CardCatalogBlockEntity cat = helper.getBlockEntity(ctl, CardCatalogBlockEntity.class);
+            cat.getProviders().setItem(0, new ItemStack(ModBlocks.PATTERN_PROVIDER.get(), 1));
+
+            ServerPlayer player = testPlayer(helper);
+            PatternEncoderBlockEntity enc = helper.getBlockEntity(encPos, PatternEncoderBlockEntity.class);
+            PatternEncoderMenu menu = new PatternEncoderMenu(106, player.getInventory(), enc.getItems(), enc.data(),
+                    ContainerLevelAccess.NULL);
+            menu.getContainer().setItem(PatternEncoderMenu.CARD_IN, new ItemStack(ModItems.COPPER_PUNCH_CARD.get(), 2));
+            menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_MODE_SMITHING);
+            helper.assertTrue(menu.mode() == PatternData.Mode.SMITHING, "encoder switched to SMITHING");
+            menu.getContainer().setItem(PatternEncoderMenu.SMITH_TEMPLATE, new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
+            menu.getContainer().setItem(PatternEncoderMenu.SMITH_BASE, new ItemStack(Items.DIAMOND_PICKAXE));
+            menu.getContainer().setItem(PatternEncoderMenu.SMITH_ADDITION, new ItemStack(Items.NETHERITE_INGOT));
+            helper.assertTrue(menu.getContainer().getItem(PatternEncoderMenu.OUT_START).is(Items.NETHERITE_PICKAXE),
+                    "smithing preview produces netherite pickaxe");
+            menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_ENCODE);
+            ItemStack smithCard = menu.getContainer().removeItemNoUpdate(PatternEncoderMenu.CARD_OUT);
+            PatternData smithPat = smithCard.get(ModDataComponents.PATTERN.get());
+            helper.assertTrue(smithPat != null && smithPat.mode() == PatternData.Mode.SMITHING
+                    && smithPat.inputs().size() == 3 && smithPat.primaryOutput().is(Items.NETHERITE_PICKAXE),
+                    "smithing pattern encoded with 3 inputs");
+
+            // Verify component preservation (custom name + damage) via CraftingJob.smithResult
+            ItemStack namedPick = new ItemStack(Items.DIAMOND_PICKAXE);
+            namedPick.set(DataComponents.CUSTOM_NAME, Component.literal("Golem Delver"));
+            namedPick.setDamageValue(42);
+            List<ItemStack> upgraded = CraftingJob.smithResult(helper.getLevel(), List.of(
+                    new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), namedPick, new ItemStack(Items.NETHERITE_INGOT)));
+            helper.assertTrue(upgraded != null && upgraded.size() == 1
+                    && upgraded.get(0).is(Items.NETHERITE_PICKAXE)
+                    && upgraded.get(0).getDamageValue() == 42
+                    && upgraded.get(0).getHoverName().getString().equals("Golem Delver"),
+                    "smithResult preserves custom name and damage components");
+
+            helper.assertTrue(CardCatalogBlockEntity.isCraftingCard(smithCard), "CardCatalog accepts smithing cards");
+            cat.getCards().setItem(0, smithCard);
+
+            GolemNetwork n = net(helper, bay);
+            n.insertItem(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 2), false);
+            n.insertItem(new ItemStack(Items.DIAMOND_PICKAXE, 1), false);
+            n.insertItem(new ItemStack(Items.NETHERITE_INGOT, 2), false);
+            var start = n.startCrafting(ItemKey.of(new ItemStack(Items.NETHERITE_PICKAXE)), 1);
+            helper.assertTrue(start.type() == GolemNetwork.StartType.STARTED, "smithing autocraft starts: " + start.type());
+        });
+        helper.runAfterDelay(85, () -> {
+            GolemNetwork n = net(helper, bay);
+            helper.assertTrue(n.countOf(ItemKey.of(new ItemStack(Items.NETHERITE_PICKAXE))) >= 1,
+                    "netherite pickaxe autocrafted via CardCatalog + CryoCalculator");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Verifies mode-switch carryover into Processing (from Crafting, Stonecutting, Smithing)
+     * and legacy PatternData CODEC / STREAM_CODEC backward compatibility.
+     */
+    private static void encoderModeSwitchAndLegacy(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        BlockPos encPos = new BlockPos(2, 1, 2);
+        helper.setBlock(encPos, ModBlocks.PATTERN_ENCODER.get().defaultBlockState());
+        PatternEncoderBlockEntity enc = helper.getBlockEntity(encPos, PatternEncoderBlockEntity.class);
+        PatternEncoderMenu menu = new PatternEncoderMenu(107, player.getInventory(), enc.getItems(), enc.data(),
+                ContainerLevelAccess.NULL);
+
+        // 1. Crafting (2 Oak Planks -> 4 Sticks) -> Processing carries over summed 2x Oak Planks and 4x Stick
+        menu.getContainer().setItem(0, new ItemStack(Items.OAK_PLANKS));
+        menu.getContainer().setItem(3, new ItemStack(Items.OAK_PLANKS));
+        helper.assertTrue(menu.getContainer().getItem(PatternEncoderMenu.OUT_START).is(Items.STICK)
+                && menu.getContainer().getItem(PatternEncoderMenu.OUT_START).getCount() == 4, "crafting sticks preview");
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_MODE_PROCESSING);
+        helper.assertTrue(menu.mode() == PatternData.Mode.PROCESSING, "switched to PROCESSING from CRAFTING");
+        helper.assertTrue(menu.getContainer().getItem(0).is(Items.OAK_PLANKS)
+                && menu.getContainer().getItem(0).getCount() == 2
+                && menu.getContainer().getItem(1).isEmpty(), "crafting inputs compacted & summed into slot 0");
+        helper.assertTrue(menu.getContainer().getItem(PatternEncoderMenu.OUT_START).is(Items.STICK)
+                && menu.getContainer().getItem(PatternEncoderMenu.OUT_START).getCount() == 4, "crafting output carried over");
+
+        // 2. Stonecutting (Stone -> Stone Slab x2) -> Processing carries over 1x Stone and 2x Stone Slab
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_CLEAR);
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_MODE_STONECUTTING);
+        menu.getContainer().setItem(PatternEncoderMenu.STONECUT_SLOT, new ItemStack(Items.STONE));
+        List<ItemStack> stoneOpts = menu.stonecutOptions();
+        int slabIdx = -1;
+        for (int i = 0; i < stoneOpts.size(); i++) {
+            if (stoneOpts.get(i).is(Items.STONE_SLAB)) {
+                slabIdx = i;
+                break;
+            }
+        }
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_SELECT_STONECUT_BASE + slabIdx);
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_MODE_PROCESSING);
+        helper.assertTrue(menu.getContainer().getItem(0).is(Items.STONE) && menu.getContainer().getItem(0).getCount() == 1
+                && menu.getContainer().getItem(PatternEncoderMenu.OUT_START).is(Items.STONE_SLAB)
+                && menu.getContainer().getItem(PatternEncoderMenu.OUT_START).getCount() == 2,
+                "stonecutting input and selected output carried over to PROCESSING");
+
+        // 3. Smithing (Template + Diamond Pickaxe + Netherite Ingot -> Netherite Pickaxe) -> Processing
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_CLEAR);
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_MODE_SMITHING);
+        menu.getContainer().setItem(PatternEncoderMenu.SMITH_TEMPLATE, new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
+        menu.getContainer().setItem(PatternEncoderMenu.SMITH_BASE, new ItemStack(Items.DIAMOND_PICKAXE));
+        menu.getContainer().setItem(PatternEncoderMenu.SMITH_ADDITION, new ItemStack(Items.NETHERITE_INGOT));
+        menu.clickMenuButton(player, PatternEncoderMenu.BUTTON_MODE_PROCESSING);
+        helper.assertTrue(menu.getContainer().getItem(0).is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE)
+                && menu.getContainer().getItem(1).is(Items.DIAMOND_PICKAXE)
+                && menu.getContainer().getItem(2).is(Items.NETHERITE_INGOT)
+                && menu.getContainer().getItem(PatternEncoderMenu.OUT_START).is(Items.NETHERITE_PICKAXE),
+                "smithing inputs and output carried over to PROCESSING");
+
+        // 4. Legacy PatternData CODEC (crafting boolean without "mode") + dual-field encode + STREAM_CODEC
+        var reg = helper.getLevel().registryAccess();
+        var ops = reg.createSerializationContext(NbtOps.INSTANCE);
+        PatternData origCraft = new PatternData(true, List.of(new ItemStack(Items.OAK_LOG)), List.of(new ItemStack(Items.OAK_PLANKS, 4)));
+        CompoundTag encodedTag = (CompoundTag) PatternData.CODEC.encodeStart(ops, origCraft).getOrThrow();
+        helper.assertTrue(encodedTag.contains("mode") && encodedTag.contains("crafting"),
+                "PatternData CODEC writes both mode and crafting");
+        encodedTag.remove("mode");
+        PatternData legacyCraft = PatternData.CODEC.parse(ops, encodedTag).getOrThrow();
+        helper.assertTrue(legacyCraft.mode() == PatternData.Mode.CRAFTING && legacyCraft.crafting(),
+                "legacy crafting:true without mode decodes as CRAFTING");
+
+        encodedTag.putBoolean("crafting", false);
+        PatternData legacyProc = PatternData.CODEC.parse(ops, encodedTag).getOrThrow();
+        helper.assertTrue(legacyProc.mode() == PatternData.Mode.PROCESSING && !legacyProc.crafting(),
+                "legacy crafting:false without mode decodes as PROCESSING");
+
+        for (PatternData.Mode m : PatternData.Mode.values()) {
+            PatternData p = new PatternData(m, List.of(new ItemStack(Items.STONE)), List.of(new ItemStack(Items.STONE_BRICKS)));
+            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), reg, ConnectionType.NEOFORGE);
+            PatternData.STREAM_CODEC.encode(buf, p);
+            PatternData dec = PatternData.STREAM_CODEC.decode(buf);
+            helper.assertTrue(dec.equals(p) && dec.mode() == m && buf.readableBytes() == 0,
+                    "STREAM_CODEC round-trips mode " + m);
+        }
+
+        helper.succeed();
     }
 }

@@ -1958,21 +1958,27 @@ The Copper Card Perforator uses 1 channel when connected, though encoding cards 
 
 #### How to encode
 
-Window: a 3x3 grid on the left, up to three output slots on the right, plus blank and finished card slots.
+Four mode tabs sit below the grid: **Crafting**, **Processing**, **Stonecutting**, and **Smithing**.
 
-##### “Crafting” mode
+##### Crafting & Processing
 
-Lay out a recipe; output fills automatically. **Punch** refuses invalid recipes.
-
-##### “Machine” mode
-
-Set exact inputs and up to three outputs. Left-click +1, right-click -1, Shift-click clears.
+In **Crafting**, lay out a 3x3 recipe; output fills automatically. In **Processing**, set exact counts (left +1, right -1, Shift clears) and up to 3 outputs. Switching into **Processing** carries over current inputs and output for manual tweaking.
 
 ##### Buttons
 
-**Punch** encodes, **Read** loads an existing card for editing, **Clear** resets.
+**Punch** encodes, **Read** loads a card for editing, **Clear** resets. In JEI, **+** picks the matching mode automatically.
 
-Encoded cards glint and list I/O in their tooltip. In a recipe viewer, **+** loads crafting recipes or switches to **Machine** mode with exact counts.
+#### Stonecutting & Smithing
+
+Both modes execute directly inside a **Cryo-Arithmometer** or **Cryo-Mainframe** with no external machine, and their cards store cleanly in a **Punch Card Catalog**.
+
+##### Stonecutting
+
+Place 1 input in the center cell and pick any output variant from the grid on the right (or click the output slot to cycle).
+
+##### Smithing
+
+Fill the middle row (**Template**, **Base**, **Addition**) to encode Netherite upgrades or armor trims while preserving enchantments and durability.
 
 #### Fuzzy mode
 

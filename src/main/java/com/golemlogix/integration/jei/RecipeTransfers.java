@@ -1,5 +1,6 @@
 package com.golemlogix.integration.jei;
 
+import com.golemlogix.data.PatternData;
 import com.golemlogix.init.ModMenus;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.menu.PatternEncoderMenu;
@@ -28,6 +29,8 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import javax.annotation.Nullable;
@@ -277,7 +280,93 @@ final class RecipeTransfers {
                 for (IRecipeSlotView view : inputs) {
                     options.add(options(view));
                 }
-                ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, true, false, options, List.of()));
+                ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.CRAFTING, false, options, List.of()));
+            }
+            return null;
+        }
+    }
+
+    static final class EncoderStonecutting implements IRecipeTransferHandler<PatternEncoderMenu, RecipeHolder<StonecutterRecipe>> {
+        private final IRecipeTransferHandlerHelper helper;
+
+        EncoderStonecutting(IRecipeTransferHandlerHelper helper) {
+            this.helper = helper;
+        }
+
+        @Override
+        public Class<? extends PatternEncoderMenu> getContainerClass() {
+            return PatternEncoderMenu.class;
+        }
+
+        @Override
+        public Optional<MenuType<PatternEncoderMenu>> getMenuType() {
+            return Optional.of(ModMenus.PATTERN_ENCODER.get());
+        }
+
+        @Override
+        public IRecipeType<RecipeHolder<StonecutterRecipe>> getRecipeType() {
+            return RecipeTypes.STONECUTTING;
+        }
+
+        @Nullable
+        @Override
+        public IRecipeTransferError transferRecipe(PatternEncoderMenu menu, RecipeHolder<StonecutterRecipe> recipe, IRecipeSlotsView slots,
+                                                   Player player, boolean maxTransfer, boolean doTransfer) {
+            List<IRecipeSlotView> inputs = slots.getSlotViews(RecipeIngredientRole.INPUT);
+            List<IRecipeSlotView> outputs = slots.getSlotViews(RecipeIngredientRole.OUTPUT);
+            if (inputs.isEmpty() || outputs.isEmpty()) {
+                return helper.createInternalError();
+            }
+            List<ItemStack> inOpts = options(inputs.get(0));
+            Optional<ItemStack> out = outputs.get(0).getDisplayedItemStack();
+            if (inOpts.isEmpty() || out.isEmpty() || out.get().isEmpty()) {
+                return helper.createInternalError();
+            }
+            if (doTransfer) {
+                ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.STONECUTTING,
+                        false, List.of(inOpts), List.of(out.get().copy())));
+            }
+            return null;
+        }
+    }
+
+    static final class EncoderSmithing implements IRecipeTransferHandler<PatternEncoderMenu, RecipeHolder<SmithingRecipe>> {
+        private final IRecipeTransferHandlerHelper helper;
+
+        EncoderSmithing(IRecipeTransferHandlerHelper helper) {
+            this.helper = helper;
+        }
+
+        @Override
+        public Class<? extends PatternEncoderMenu> getContainerClass() {
+            return PatternEncoderMenu.class;
+        }
+
+        @Override
+        public Optional<MenuType<PatternEncoderMenu>> getMenuType() {
+            return Optional.of(ModMenus.PATTERN_ENCODER.get());
+        }
+
+        @Override
+        public IRecipeType<RecipeHolder<SmithingRecipe>> getRecipeType() {
+            return RecipeTypes.SMITHING;
+        }
+
+        @Nullable
+        @Override
+        public IRecipeTransferError transferRecipe(PatternEncoderMenu menu, RecipeHolder<SmithingRecipe> recipe, IRecipeSlotsView slots,
+                                                   Player player, boolean maxTransfer, boolean doTransfer) {
+            List<IRecipeSlotView> inputs = slots.getSlotViews(RecipeIngredientRole.INPUT);
+            if (inputs.size() < 2) {
+                return helper.createInternalError();
+            }
+            if (doTransfer) {
+                List<List<ItemStack>> opts = new ArrayList<>(3);
+                for (int i = 0; i < 3; i++) {
+                    opts.add(i < inputs.size() ? options(inputs.get(i)) : List.of());
+                }
+                ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.SMITHING,
+                        false, opts, List.of()));
             }
             return null;
         }

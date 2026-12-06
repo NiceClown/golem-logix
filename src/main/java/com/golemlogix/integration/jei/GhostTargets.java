@@ -31,15 +31,16 @@ public final class GhostTargets<T extends GolemScreen<?>> implements IGhostIngre
         if (stack.isEmpty() || !(screen.getMenu() instanceof GolemMenu menu)) {
             return out;
         }
-        boolean encoderCrafting = menu instanceof PatternEncoderMenu enc && enc.isCraftingMode();
-        if (encoderCrafting && FluidGhostItem.is(stack)) {
+        PatternEncoderMenu enc = menu instanceof PatternEncoderMenu e ? e : null;
+        boolean encoderInternal = enc != null && !enc.isProcessingMode();
+        if (encoderInternal && FluidGhostItem.is(stack)) {
             return out;
         }
         for (int i = 0; i < menu.slots.size(); i++) {
             if (!menu.isGhost(i)) {
                 continue;
             }
-            if (encoderCrafting && i >= PatternEncoderMenu.OUT_START && i < PatternEncoderMenu.OUT_START + 3) {
+            if (encoderInternal && !enc.isInputSlotActive(i)) {
                 continue;
             }
             Slot slot = menu.slots.get(i);

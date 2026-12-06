@@ -61,6 +61,8 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.fml.ModList;
@@ -274,8 +276,17 @@ public class GolemLogixJeiPlugin implements IModPlugin {
     @Nullable
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static CategoryMatch findCategoryAndRecipe(Identifier recipeId, RecipeHolder<?> holder) {
-        if (holder.value() instanceof CraftingRecipe || holder.value() instanceof SmeltingRecipe) {
-            IRecipeType type = holder.value() instanceof CraftingRecipe ? RecipeTypes.CRAFTING : RecipeTypes.SMELTING;
+        IRecipeType type = null;
+        if (holder.value() instanceof CraftingRecipe) {
+            type = RecipeTypes.CRAFTING;
+        } else if (holder.value() instanceof SmeltingRecipe) {
+            type = RecipeTypes.SMELTING;
+        } else if (holder.value() instanceof StonecutterRecipe) {
+            type = RecipeTypes.STONECUTTING;
+        } else if (holder.value() instanceof SmithingRecipe) {
+            type = RecipeTypes.SMITHING;
+        }
+        if (type != null) {
             return new CategoryMatch(runtime.getRecipeManager().getRecipeCategory(type), holder);
         }
         // another mod's machine (a Create mixer...): the category that shows this recipe
@@ -364,9 +375,23 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipeClickArea(CryoMixerScreen.class,
                 CryoMixerScreen.ARROW_X, CryoMixerScreen.ARROW_Y, CryoMixerScreen.ARROW_W, CryoMixerScreen.ARROW_H,
                 CryoMixerCategory.TYPE);
-        registration.addRecipeClickArea(PatternEncoderScreen.class,
-                PatternEncoderScreen.ARROW_X, PatternEncoderScreen.ARROW_Y, PatternEncoderScreen.ARROW_W, PatternEncoderScreen.ARROW_H,
-                RecipeTypes.CRAFTING);
+        registration.addGuiContainerHandler(PatternEncoderScreen.class, new IGuiContainerHandler<>() {
+            @Override
+            public Collection<IGuiClickableArea> getGuiClickableAreas(PatternEncoderScreen screen, double guiMouseX, double guiMouseY) {
+                IRecipeType<?> type = switch (screen.getMenu().mode()) {
+                    case CRAFTING -> RecipeTypes.CRAFTING;
+                    case STONECUTTING -> RecipeTypes.STONECUTTING;
+                    case SMITHING -> RecipeTypes.SMITHING;
+                    case PROCESSING -> null;
+                };
+                if (type == null) {
+                    return List.of();
+                }
+                return List.of(IGuiClickableArea.createBasic(
+                        PatternEncoderScreen.ARROW_X, PatternEncoderScreen.ARROW_Y,
+                        PatternEncoderScreen.ARROW_W, PatternEncoderScreen.ARROW_H, type));
+            }
+        });
         if (OccultismCompat.isLoaded()) {
             registration.addRecipeClickArea(OuijaBoardScreen.class,
                     OuijaBoardScreen.ARROW_X, OuijaBoardScreen.ARROW_Y, OuijaBoardScreen.ARROW_W, OuijaBoardScreen.ARROW_H,
@@ -401,6 +426,8 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         var helper = registration.getTransferHelper();
         registration.addRecipeTransferHandler(new RecipeTransfers.CraftingTerminal(helper), RecipeTypes.CRAFTING);
         registration.addRecipeTransferHandler(new RecipeTransfers.EncoderCrafting(helper), RecipeTypes.CRAFTING);
+        registration.addRecipeTransferHandler(new RecipeTransfers.EncoderStonecutting(helper), RecipeTypes.STONECUTTING);
+        registration.addRecipeTransferHandler(new RecipeTransfers.EncoderSmithing(helper), RecipeTypes.SMITHING);
         registration.addUniversalRecipeTransferHandler(new RecipeTransfers.EncoderProcessing(helper));
     }
 
