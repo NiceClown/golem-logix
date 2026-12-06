@@ -70,7 +70,7 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(int atlasEpoch, Baked lower, Baked upper, Baked gear, Baked wheel) {
+    private record Meshes(int atlasEpoch, Baked lower, Baked upper, Baked gear, Baked bracket, Baked wheel) {
     }
 
     private static Meshes meshes;
@@ -86,6 +86,10 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
                     Baked.bake(CryoMixerRenderer::bakeLower),
                     Baked.bake(CryoMixerRenderer::bakeUpper),
                     Baked.bake(CryoMixerRenderer::bakeGear),
+                    Baked.bake((vc, p) -> {
+                        box(vc, p.last(), 0.2f, 6.4f, 3.0f, 1.2f, 14.6f, 4.0f, COPPER, WHITE, 0);
+                        MachineParts.platform(vc, p, -3.8f, 1.0f, 6.0f, 1.6f, 5.4f, 1.4f, 0.4f, 0);
+                    }),
                     Baked.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.0f, 0f, 0)));
         }
         return meshes;
@@ -132,6 +136,7 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
         Direction facing = state.getValue(CryoMixerBlock.FACING);
         double distSq = MachineParts.cameraDistSq(pose, 0.5f, 1.0f, 0.5f);
         boolean showCrew = distSq < CREW_SIGHT_SQ;
+        float golemTurn = showCrew ? MachineParts.golemTurn(level, pos, facing, 2) : 0f;
         Meshes baked = meshes();
         RenderType solid = Sprites.blocksCutoutNoCull();
 
@@ -163,18 +168,34 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
             renderSpiral(vc, pose, cryo, phase, work);
         }
 
-        // valve wheel and side golem (golem last: its buffer closes the block-atlas cutout buffer)
+        // valve bracket, wheel, and side golem (golem last: its buffer closes the block-atlas cutout buffer)
         if (showCrew) {
             float turn = work > 0.05f ? phase * 30f : 0f;
-            PoseStack.Pose wp = SCRATCH_POSE.last();
-            SCRATCH_QUAT.rotationX(turn * Mth.DEG_TO_RAD);
-            wp.pose().set(p.pose()).translate(-0.2f * PIXEL, 10.4f * PIXEL, 3.5f * PIXEL).rotate(SCRATCH_QUAT);
-            wp.normal().set(p.normal()).rotate(SCRATCH_QUAT);
-            baked.wheel().draw(buffers, solid, wp, light, 0);
+            PoseStack.Pose bp = SCRATCH_POSE.last();
+            bp.pose().set(p.pose());
+            bp.normal().set(p.normal());
+            if (golemTurn != 0f) {
+                SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
+                bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
+                bp.normal().rotate(SCRATCH_QUAT);
+            }
+            baked.bracket().draw(buffers, solid, bp, light, 0);
 
+            SCRATCH_QUAT.rotationX(turn * Mth.DEG_TO_RAD);
+            bp.pose().translate(-0.2f * PIXEL, 10.4f * PIXEL, 3.5f * PIXEL).rotate(SCRATCH_QUAT);
+            bp.normal().rotate(SCRATCH_QUAT);
+            baked.wheel().draw(buffers, solid, bp, light, 0);
+
+            bp.pose().set(p.pose());
+            bp.normal().set(p.normal());
+            if (golemTurn != 0f) {
+                SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
+                bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
+                bp.normal().rotate(SCRATCH_QUAT);
+            }
             float reach = work > 0.05f ? -1.1f + 0.12f * Mth.sin(phase * 0.8f) : -0.85f;
             CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.2f, reach, -0.2f, 0.15f * Mth.sin(phase * 0.05f));
-            CopperGolemPuppet.render(pose, buffers, light, GOLEM_POS, FWD_EAST,
+            CopperGolemPuppet.render(SCRATCH_POSE, buffers, light, GOLEM_POS, FWD_EAST,
                     UP, 0.36f, new CopperGolemPuppet.Anim(phase * 0.5f, false, false, 0.08f), 1, null, arms);
         }
 
@@ -238,9 +259,6 @@ public class CryoMixerRenderer implements BlockEntityRenderer<CryoMixerBlockEnti
         box(vc, p, 9.4f, 6.2f, -1.6f, 15.4f, 7.2f, -1.0f, BRASS, WHITE, light);
         box(vc, p, 9.4f, 6.2f, -1.0f, 10.0f, 7.2f, 2.4f, BRASS, WHITE, light);
         box(vc, p, 14.8f, 6.2f, -1.0f, 15.4f, 7.2f, 2.4f, BRASS, WHITE, light);
-        // valve pipe and golem bracket platform on the right side
-        box(vc, p, 0.2f, 6.4f, 3.0f, 1.2f, 14.6f, 4.0f, COPPER, WHITE, light);
-        MachineParts.platform(vc, pose, -3.8f, 1.0f, 6.0f, 1.6f, 5.4f, 1.4f, 0.4f, light);
     }
 
     private static void bakeUpper(VertexConsumer vc, PoseStack pose) {

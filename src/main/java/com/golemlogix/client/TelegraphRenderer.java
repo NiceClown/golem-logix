@@ -51,7 +51,7 @@ public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEnti
             CUT = mcBlock("exposed_cut_copper"), COPPER = mcBlock("copper_block"), BRASS = modBlock("sat_brass"), DARK = modBlock("sat_dark"),
             ICE = modBlock("sat_ice"), GAUGE = modBlock("monitor_gauge"), DIAL = modBlock("resonator_dial"),
             CRYSTAL = modBlock("core_crystal"), GEM = modBlock("sat_crystal"), WHITE = mcBlock("white_concrete"),
-            DARK_OAK = mcBlock("dark_oak_planks"),
+            PANEL = modBlock("telegraph_panel"), BAND = modBlock("telegraph_band"), DARK_OAK = mcBlock("dark_oak_planks"),
             WALNUT = modBlock("mainframe_walnut"), RED_WOOL = mcBlock("red_wool"),
             CRYO_COIL = modBlock("telegraph_cryo_coil"), MIRROR_PORTAL = modBlock("telegraph_mirror_portal"),
             GIMBAL_RUNES = modBlock("telegraph_gimbal_runes");
@@ -73,6 +73,14 @@ public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEnti
 
     private static final float[][] BASE_CORNERS = {{-16.5f, -0.5f}, {14.5f, -0.5f}, {-16.5f, 30.5f}, {14.5f, 30.5f}};
     private static final float[][] BASE_ICICLES = {{-13f, 2.4f}, {-9.5f, 1.4f}, {-4f, 3.2f}, {1.5f, 1.8f}, {6f, 2.8f}, {12f, 1.2f}};
+    private static final float[][][] SIDE_PANELS = {
+            {{90f, -16.06f}, {-21.4f, -14.6f}},
+            {{-90f, -16.06f}, {16.6f, 22.8f}, {23.6f, 29.8f}},
+            {{180f, -32.06f}, {-14.4f, -8.2f}, {-6.6f, -0.4f}, {0.4f, 6.6f}, {8.2f, 14.4f}}
+    };
+    private static final float[][] BAND_WALLS = {
+            {0f, -0.06f, -16f, 16f}, {90f, -16.06f, -32f, 0f}, {-90f, -16.06f, 0f, 32f}, {180f, -32.06f, -16f, 16f}
+    };
     private static final float[][] CAGE_POSTS = {{-6.5f, -6.5f}, {4.5f, -6.5f}, {-6.5f, 4.5f}, {4.5f, 4.5f}};
     private static final float[][] LANTERN_CORNERS = {{-4.9f, -4.9f}, {4.9f, -4.9f}, {-4.9f, 4.9f}, {4.9f, 4.9f}};
     private static final float[] COIL_RINGS = {18.4f, 20.7f, 23.0f, 25.3f, 27.6f};
@@ -490,6 +498,22 @@ public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEnti
         pose.mulPose(Axis.YP.rotationDegrees(-90f));
         fitWall(vc, pose.last(), 6f, 3f, 14f, 11f, -16.06f, DIAL, white, light);
         pose.popPose();
+        for (float[][] wall : SIDE_PANELS) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(wall[0][0]));
+            for (int i = 1; i < wall.length; i++) {
+                fitWall(vc, pose.last(), wall[i][0], 2.6f, wall[i][1], 8.9f, wall[0][1], PANEL, OPAQUE_WHITE, light);
+            }
+            pose.popPose();
+        }
+        for (float[] w : BAND_WALLS) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(w[0]));
+            for (float x = w[2]; x < w[3] - 0.5f; x += 8f) {
+                fitWall(vc, pose.last(), x, 10.7f, Math.min(x + 8f, w[3]), 12.7f, w[1], BAND, OPAQUE_WHITE, light);
+            }
+            pose.popPose();
+        }
         box(vc, p, KEY_X + 1f, 15f, 8.4f, KEY_X + 1.8f, 15.7f, 19.8f, COPPER, white, light);
         box(vc, p, MAST_X, 15f, 18.8f, KEY_X + 1f, 15.7f, 19.8f, COPPER, white, light);
     }
