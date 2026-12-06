@@ -162,4 +162,8 @@ public class ModBlockEntities {
     public static final Supplier<BlockEntityType<OuijaBoardBlockEntity>> OUIJA_BOARD =
             BLOCK_ENTITY_TYPES.register("ouija_board", () ->
                     BlockEntityType.Builder.of(OuijaBoardBlockEntity::new, ModBlocks.OUIJA_BOARD.get()).build(null));
+
+    public static final Supplier<BlockEntityType<LogicalManaReceiverBlockEntity>> LOGICAL_MANA_RECEIVER =
+            BLOCK_ENTITY_TYPES.register("logical_mana_receiver", () ->
+                    BlockEntityType.Builder.of(LogicalManaReceiverBlockEntity::new, ModBlocks.LOGICAL_MANA_RECEIVER.get()).build(null));
 }

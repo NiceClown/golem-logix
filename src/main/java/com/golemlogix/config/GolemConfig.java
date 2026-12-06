@@ -14,6 +14,7 @@ public final class GolemConfig {
     public static final ModConfigSpec.BooleanValue SOURCE_DISTILLATION;
     public static final ModConfigSpec.BooleanValue SOURCE_THAUMATURGE;
     public static final ModConfigSpec.BooleanValue SOURCE_OCCULTISM;
+    public static final ModConfigSpec.BooleanValue SOURCE_BOTANIA;
     public static final ModConfigSpec.EnumValue<SourceProviderPolicy.CryoPumpMode> SOURCE_CRYO_PUMP;
     public static final ModConfigSpec.BooleanValue GIVE_GUIDE_BOOK_ON_FIRST_JOIN;
     public static final ModConfigSpec.IntValue CORE_SOURCE_PER_SECOND;
@@ -88,6 +89,10 @@ public final class GolemConfig {
     public static final ModConfigSpec.IntValue OUIJA_BASE_TICKS;
     public static final ModConfigSpec.IntValue OUIJA_SOURCE_PER_CRAFT;
     public static final ModConfigSpec.IntValue OUIJA_RECIPES_PER_CATALYST;
+    public static final ModConfigSpec.IntValue BOTANIA_MANA_PER_SOURCE;
+    public static final ModConfigSpec.IntValue BOTANIA_RECEIVER_MANA_BUFFER;
+    public static final ModConfigSpec.IntValue BOTANIA_RECEIVER_BASE_SOURCE_PER_SEC;
+    public static final ModConfigSpec.IntValue BOTANIA_RECEIVER_COPROCESSOR_BONUS_PER_SEC;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -100,7 +105,7 @@ public final class GolemConfig {
 
         b.push("network");
         REQUIRE_SOURCE = b.comment("If false the network and the Mana Saturator work without any Source (creative-like).",
-                        "When true, Source is always required: supplied by enabled [source_providers] (Ars Nouveau, Cryo-Distillation, Thaumaturge, Occultism, or the built-in Cryo-Pump).")
+                        "When true, Source is always required: supplied by enabled [source_providers] (Ars Nouveau, Cryo-Distillation, Thaumaturge, Occultism, Botania, or the built-in Cryo-Pump).")
                 .define("requireSource", true);
         CORE_SOURCE_PER_SECOND = b.comment("Source drained every second by the Atlas Core itself.")
                 .defineInRange("coreSourcePerSecond", 1, 0, 100000);
@@ -128,6 +133,9 @@ public final class GolemConfig {
         SOURCE_OCCULTISM = b.comment(
                         "Allow Occultism Source generators (Prometheus Engine) to produce Cryo-Source.")
                 .define("occultism", true);
+        SOURCE_BOTANIA = b.comment(
+                        "Allow Botania Mana-to-Source conversion (Logical Mana Receiver) to produce Cryo-Source.")
+                .define("botania", true);
         SOURCE_CRYO_PUMP = b.comment(
                         "Controls the built-in standalone Cryo-Pump: AUTO = active only when no enabled magic Source provider is present, ALWAYS = always enabled, NEVER = always disabled.")
                 .defineEnum("cryoPump", SourceProviderPolicy.CryoPumpMode.AUTO);
@@ -300,6 +308,17 @@ public final class GolemConfig {
                 .defineInRange("ouijaSourcePerCraft", 200, 0, 100000);
         OUIJA_RECIPES_PER_CATALYST = b.comment("Spirit Fire crafts charged into the fire bar per 1 Demon's Dream Fruit.")
                 .defineInRange("ouijaRecipesPerCatalyst", 16, 1, 1024);
+        b.pop();
+
+        b.push("botania");
+        BOTANIA_MANA_PER_SOURCE = b.comment("Botania Mana consumed per 1 Cryo-Source produced by the Logical Mana Receiver.")
+                .defineInRange("manaPerSource", 25, 1, 10000);
+        BOTANIA_RECEIVER_MANA_BUFFER = b.comment("Internal Botania Mana buffer capacity of the Logical Mana Receiver.")
+                .defineInRange("receiverManaBuffer", 10000, 100, 1000000);
+        BOTANIA_RECEIVER_BASE_SOURCE_PER_SEC = b.comment("Base Cryo-Source per second converted by the Logical Mana Receiver without Compressed Co-Processors.")
+                .defineInRange("receiverBaseSourcePerSecond", 30, 1, 10000);
+        BOTANIA_RECEIVER_COPROCESSOR_BONUS_PER_SEC = b.comment("Extra Cryo-Source per second per Compressed Co-Processor in the Logical Mana Receiver (up to 4).")
+                .defineInRange("receiverCoprocessorBonusPerSecond", 30, 0, 10000);
         b.pop();
 
         SPEC = b.build();

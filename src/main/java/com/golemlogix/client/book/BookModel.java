@@ -113,6 +113,11 @@ public final class BookModel {
                             met = true;
                             break;
                         }
+                    } else if ("botania_source".equals(mod) || "botania".equals(mod)) {
+                        if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
+                            met = true;
+                            break;
+                        }
                     } else if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
                         met = true;
                         break;
@@ -251,6 +256,9 @@ public final class BookModel {
         }
         if ("no_copper_golem".equals(cond)) {
             return !com.golemlogix.system.SourceHelper.hasCopperGolemMod();
+        }
+        if ("botania_source".equals(cond) || "botania".equals(cond)) {
+            return com.golemlogix.system.SourceHelper.botaniaSourceEnabled();
         }
         boolean w = com.golemlogix.client.ClientSecrets.wither(), d = com.golemlogix.client.ClientSecrets.dimension();
         return switch (cond) {

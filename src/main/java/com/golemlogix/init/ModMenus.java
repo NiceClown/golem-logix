@@ -80,4 +80,7 @@ public class ModMenus {
 
     public static final Supplier<MenuType<OuijaBoardMenu>> OUIJA_BOARD =
             MENUS.register("ouija_board", () -> IMenuTypeExtension.create(OuijaBoardMenu::fromNetwork));
+
+    public static final Supplier<MenuType<LogicalManaReceiverMenu>> LOGICAL_MANA_RECEIVER =
+            MENUS.register("logical_mana_receiver", () -> IMenuTypeExtension.create(LogicalManaReceiverMenu::fromNetwork));
 }

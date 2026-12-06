@@ -72,6 +72,10 @@ public class ModCreativeTabs {
                             output.accept(ModItems.AFRIT_SPIRIT_GEM.get());
                             output.accept(ModItems.MARID_SPIRIT_GEM.get());
                         }
+                        if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
+                            output.accept(ModBlocks.OVERGROWN_ATLAS_CORE.get());
+                            output.accept(ModBlocks.LOGICAL_MANA_RECEIVER.get());
+                        }
                         output.accept(ModBlocks.MANA_SATURATOR.get());
                         output.accept(ModItems.FORGE_HAMMER.get());
 
