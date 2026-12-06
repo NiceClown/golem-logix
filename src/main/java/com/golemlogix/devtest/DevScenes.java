@@ -584,15 +584,9 @@ final class DevScenes {
                 if (level.getBlockEntity(at) instanceof com.golemlogix.blockentity.CardCatalogBlockEntity cat) {
                     int cards = a.length > 4 ? Integer.parseInt(a[4]) : 0, provs = a.length > 5 ? Integer.parseInt(a[5]) : 2;
                     cat.getProviders().setItem(0, new ItemStack(ModBlocks.PATTERN_PROVIDER.get(), provs));
-                    Item[] outs = {Items.OAK_PLANKS, Items.STICK, Items.CHEST, Items.CRAFTING_TABLE, Items.TORCH, Items.LADDER, Items.BOWL,
-                            Items.OAK_SLAB, Items.OAK_STAIRS, Items.OAK_FENCE, Items.BARREL, Items.IRON_BLOCK, Items.GOLD_BLOCK, Items.HOPPER};
+                    List<ItemStack> samples = sampleCatalogCards(level);
                     for (int i = 0; i < Math.min(cards, cat.capacity()); i++) {
-                        java.util.List<ItemStack> grid = new java.util.ArrayList<>();
-                        for (int k = 0; k < 9; k++) {
-                            grid.add(k <= i % 4 ? new ItemStack(Items.OAK_LOG) : ItemStack.EMPTY);
-                        }
-                        cat.getCards().setItem(i, card(new com.golemlogix.data.PatternData(true, grid,
-                                java.util.List.of(new ItemStack(outs[i % outs.length], 1 + i % 4)))));
+                        cat.getCards().setItem(i, samples.get(i % samples.size()).copy());
                     }
                     cat.syncNow();
                 }
@@ -1474,6 +1468,46 @@ final class DevScenes {
         for (int i = 0; i < CopperDriveBayBlockEntity.SLOTS && i < disks.size(); i++) {
             bay.getContainer().setItem(i, new ItemStack(disks.get(i).get()));
         }
+    }
+
+    private static ItemStack craftingCard(ServerLevel level, Item... items) {
+        java.util.List<ItemStack> grid = new java.util.ArrayList<>(9);
+        for (int k = 0; k < 9; k++) {
+            grid.add(k < items.length && items[k] != null ? new ItemStack(items[k]) : ItemStack.EMPTY);
+        }
+        List<ItemStack> out = com.golemlogix.crafting.CraftingJob.craftResult(level, grid);
+        if (out == null || out.isEmpty()) {
+            throw new IllegalStateException("DevScenes catalog sample is not a valid crafting recipe: " + java.util.Arrays.toString(items));
+        }
+        return card(new com.golemlogix.data.PatternData(true, grid, out));
+    }
+
+    private static List<ItemStack> sampleCatalogCards(ServerLevel level) {
+        Item p = Items.OAK_PLANKS, o = Items.OBSIDIAN, s = Items.SHULKER_SHELL, c = Items.CHEST,
+                rw = Items.RED_WOOL, ww = Items.WHITE_WOOL, st = Items.STICK, b = Items.BRICK,
+                sl = Items.OAK_SLAB, i = Items.IRON_INGOT;
+        return List.of(
+                craftingCard(level, p, p, p, p, null, p, p, p, p),                           // Chest
+                craftingCard(level, o, o, o, o, Items.ENDER_EYE, o, o, o, o),                // Ender Chest
+                craftingCard(level, null, s, null, null, c, null, null, s, null),            // Shulker Box
+                craftingCard(level, rw, rw, rw, p, p, p),                                    // Red Bed
+                craftingCard(level, ww, ww, ww, ww, ww, ww, null, st, null),                 // White Banner
+                craftingCard(level, null, b, null, b, null, b, null, b, null),               // Decorated Pot
+                card(new com.golemlogix.data.PatternData(false,                              // Grass Block (tinted, processing)
+                        List.of(new ItemStack(Items.DIRT)), List.of(new ItemStack(Items.GRASS_BLOCK)))),
+                craftingCard(level, Items.OAK_LOG),                                          // Oak Planks
+                craftingCard(level, p, sl, p, p, null, p, p, sl, p),                         // Barrel
+                craftingCard(level, Items.COAL, null, null, st),                             // Torch
+                craftingCard(level, p, null, null, p),                                       // Stick
+                craftingCard(level, p, p, null, p, p),                                       // Crafting Table
+                craftingCard(level, st, null, st, st, st, st, st, null, st),                 // Ladder
+                craftingCard(level, i, i, i, i, i, i, i, i, i),                              // Iron Block
+                craftingCard(level, i, null, i, i, c, i, null, i, null),                     // Hopper
+                card(new com.golemlogix.data.PatternData(false,                              // Water fluid ghost (processing)
+                        List.of(new ItemStack(Items.WATER_BUCKET)),
+                        List.of(com.golemlogix.items.FluidGhostItem.of(
+                                new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000)))))
+        );
     }
 
     @SuppressWarnings("unused")
