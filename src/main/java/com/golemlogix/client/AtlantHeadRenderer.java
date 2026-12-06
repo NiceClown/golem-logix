@@ -7,6 +7,7 @@ import com.golemlogix.client.render.Baked;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -55,12 +56,16 @@ public class AtlantHeadRenderer implements BlockEntityRenderer<AtlantHeadBlockEn
         float pitch = Mth.lerp(partialTick, be.pitchPrev, be.pitch);
         pose.pushPose();
         Quads.faceModel(pose, be.getBlockState().getValue(AtlantBlock.FACING));
-        pose.translate(0.5, 10 / 16.0, 0.5);
+        pose.translate(0.5, 6 / 16.0, 0.5);
         // the model faces north (-Z); a positive yaw turns towards a player from right to left, pitch is a nod upwards
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
-        pose.translate(-0.5, -10 / 16.0, -0.5);
-        headMesh().draw(buffers, RenderType.cutout(), pose.last(), light, 0);
+        pose.translate(-0.5, -6 / 16.0, -0.5);
+        int headLight = be.getBlockState().hasProperty(AtlantBlock.FORMED)
+                && be.getBlockState().getValue(AtlantBlock.FORMED)
+                ? LightTexture.FULL_BRIGHT
+                : light;
+        headMesh().draw(buffers, RenderType.cutout(), pose.last(), headLight, 0);
         pose.popPose();
     }
 }

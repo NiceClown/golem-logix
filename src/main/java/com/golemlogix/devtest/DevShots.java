@@ -462,6 +462,18 @@ public final class DevShots {
         switch (op) {
             case "wait":
                 return waitTicks(Integer.parseInt(t[1]));
+            case "waitmod": {
+                long mod = Long.parseLong(t[1]);
+                long lo = Long.parseLong(t[2]);
+                long hi = Long.parseLong(t[3]);
+                return mc -> {
+                    if (mc.level == null) {
+                        return false;
+                    }
+                    long rem = Math.floorMod(mc.level.getGameTime(), mod);
+                    return rem >= lo && rem <= hi;
+                };
+            }
             case "log":
                 return mc -> {
                     log(rest);
@@ -853,6 +865,28 @@ public final class DevShots {
                         fy.setDouble(mc.mouseHandler, my);
                     } catch (ReflectiveOperationException e) {
                         throw new IllegalStateException("cannot set the cursor position", e);
+                    }
+                    return true;
+                };
+            }
+            case "hoverhotbar": {
+                int slot = Integer.parseInt(t[1]);
+                return mc -> {
+                    if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) {
+                        throw new IllegalStateException("no container screen: " + mc.screen);
+                    }
+                    double scale = mc.getWindow().getGuiScale();
+                    double mx = (screen.getGuiLeft() + 16 + slot * 18) * scale;
+                    double my = (screen.getGuiTop() + 150) * scale;
+                    try {
+                        var fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+                        var fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+                        fx.setAccessible(true);
+                        fy.setAccessible(true);
+                        fx.setDouble(mc.mouseHandler, mx);
+                        fy.setDouble(mc.mouseHandler, my);
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException("cannot set hoverhotbar cursor", e);
                     }
                     return true;
                 };

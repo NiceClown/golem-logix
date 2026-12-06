@@ -75,7 +75,7 @@ public final class JarReworkTests {
                             helper.setBlock(p, ModBlocks.QUANTUM_CHANNEL_EXPANDER.get());
                             q--;
                         } else {
-                            helper.setBlock(p, ModBlocks.ATLAS_CASING.get());
+                            helper.setBlock(p, ModBlocks.ATLAS_CONDUIT.get());
                         }
                     } else {
                         helper.setBlock(p, center ? ModBlocks.ATLAS_CORE.get() : ModBlocks.ATLAS_CASING.get());

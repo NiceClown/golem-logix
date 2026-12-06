@@ -21,8 +21,8 @@ import java.util.function.Supplier;
  *
  * <pre>
  * layer 3 (top):  casing casing casing / casing  CORE  casing / casing casing casing
- * layer 2:        atlant (upper) in the corners, conduit in the middle, casing or expander on the sides
- * layer 1:        atlant (lower) in the corners, conduit in the middle, casing or expander on the sides
+ * layer 2:        atlant (upper) in the corners, conduit in the middle, conduit or expander on the sides
+ * layer 1:        atlant (lower) in the corners, conduit in the middle, conduit or expander on the sides
  * layer 0 (base): bushings in the corners and in the middle, conduits on the sides
  * </pre>
  */
@@ -58,7 +58,7 @@ public final class AtlasStructure {
             case 1, 2 -> switch (cell) {
                 case CORNER -> List.of(ModBlocks.ATLAS_ATLANT);
                 case CENTER -> List.of(ModBlocks.ATLAS_CONDUIT);
-                case EDGE -> List.of(ModBlocks.ATLAS_CASING, ModBlocks.CHANNEL_EXPANDER, ModBlocks.QUANTUM_CHANNEL_EXPANDER);
+                case EDGE -> List.of(ModBlocks.ATLAS_CONDUIT, ModBlocks.CHANNEL_EXPANDER, ModBlocks.QUANTUM_CHANNEL_EXPANDER);
             };
             default -> cell == Cell.CENTER ? List.of(ModBlocks.ATLAS_CORE) : List.of(ModBlocks.ATLAS_CASING);
         };
@@ -152,6 +152,8 @@ public final class AtlasStructure {
                     } else if (state.getBlock() instanceof AtlasConduitBlock) {
                         want = state.setValue(AtlasConduitBlock.UP, AtlasConduitBlock.isPillar(level.getBlockState(pos.above())))
                                 .setValue(AtlasConduitBlock.DOWN, AtlasConduitBlock.isPillar(level.getBlockState(pos.below())));
+                    } else if (state.getBlock() instanceof AtlantBlock && cell(dx, dz) == Cell.CORNER && (dy == 1 || dy == 2)) {
+                        want = state.setValue(AtlantBlock.FORMED, formed);
                     }
                     if (want != state) {
                         level.setBlock(pos, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -165,24 +167,16 @@ public final class AtlasStructure {
                                                  BlockState state, boolean formed) {
         BlockState want = state.setValue(AtlasCasingBlock.PART, AtlasCasingBlock.Part.NONE)
                 .setValue(AtlasCasingBlock.FACING, Direction.NORTH);
-        if (!formed) {
+        if (!formed || dy != 3) {
             return want;
         }
         Direction xOut = dx < 0 ? Direction.WEST : Direction.EAST;
         Direction zOut = dz < 0 ? Direction.NORTH : Direction.SOUTH;
         boolean corner = dx != 0 && dz != 0;
-        if (dy == 3) {
-            // A corner faces the outer side whose counter-clockwise neighbour is its other outer side
-            Direction face = !corner ? (dx != 0 ? xOut : zOut) : zOut.getCounterClockWise() == xOut ? zOut : xOut;
-            return want.setValue(AtlasCasingBlock.PART, corner ? AtlasCasingBlock.Part.TOP_CORNER : AtlasCasingBlock.Part.TOP_EDGE)
-                    .setValue(AtlasCasingBlock.FACING, face);
-        }
-        if (!corner && level.getBlockState(origin.offset(dx, 1, dz)).getBlock() instanceof AtlasCasingBlock
-                && level.getBlockState(origin.offset(dx, 2, dz)).getBlock() instanceof AtlasCasingBlock) {
-            return want.setValue(AtlasCasingBlock.PART, dy == 1 ? AtlasCasingBlock.Part.COLUMN_LOW : AtlasCasingBlock.Part.COLUMN_HIGH)
-                    .setValue(AtlasCasingBlock.FACING, dx != 0 ? xOut : zOut);
-        }
-        return want;
+        // A corner faces the outer side whose counter-clockwise neighbour is its other outer side
+        Direction face = !corner ? (dx != 0 ? xOut : zOut) : zOut.getCounterClockWise() == xOut ? zOut : xOut;
+        return want.setValue(AtlasCasingBlock.PART, corner ? AtlasCasingBlock.Part.TOP_CORNER : AtlasCasingBlock.Part.TOP_EDGE)
+                .setValue(AtlasCasingBlock.FACING, face);
     }
 
     /** The starter tower: the core on two Atlas Conduits and a Cable Bushing, one above the other (the first step to the array). */

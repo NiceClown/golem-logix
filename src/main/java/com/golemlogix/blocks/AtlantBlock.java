@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
@@ -46,11 +47,16 @@ public class AtlantBlock extends HorizontalDirectionalBlock implements AtlasPart
 
     public static final MapCodec<AtlantBlock> CODEC = simpleCodec(AtlantBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
+    public static final BooleanProperty FORMED = ChannelExpanderBlock.FORMED;
 
     public AtlantBlock(Properties properties) {
         super(properties.sound(SoundType.ANVIL).strength(6.0f, 9.0f).requiresCorrectToolForDrops().noOcclusion()
+                .lightLevel(state -> state.getValue(FORMED) ? 12 : 0)
                 .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(HALF, DoubleBlockHalf.LOWER));
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.NORTH)
+                .setValue(HALF, DoubleBlockHalf.LOWER)
+                .setValue(FORMED, false));
     }
 
     @Override
@@ -81,6 +87,7 @@ public class AtlantBlock extends HorizontalDirectionalBlock implements AtlasPart
         if (direction.getAxis() == Direction.Axis.Y && (half == DoubleBlockHalf.LOWER) == (direction == Direction.UP)) {
             return neighbor.is(this) && neighbor.getValue(HALF) != half
                     ? state.setValue(FACING, neighbor.getValue(FACING))
+                           .setValue(FORMED, neighbor.getValue(FORMED))
                     : Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
@@ -104,6 +111,6 @@ public class AtlantBlock extends HorizontalDirectionalBlock implements AtlasPart
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, HALF);
+        builder.add(FACING, HALF, FORMED);
     }
 }

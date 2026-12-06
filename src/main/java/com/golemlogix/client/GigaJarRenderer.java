@@ -1,19 +1,28 @@
 package com.golemlogix.client;
 
+import com.google.common.base.Suppliers;
 import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Vector3f;
+
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static com.golemlogix.client.JarWholeRenderer.FWD_EAST;
 import static com.golemlogix.client.JarWholeRenderer.FWD_SOUTH;
-import static com.golemlogix.client.JarWholeRenderer.FWD_WEST;
 import static com.golemlogix.client.JarWholeRenderer.UP;
 import static com.golemlogix.client.MachineParts.BRASS;
 import static com.golemlogix.client.MachineParts.BRICK;
@@ -33,7 +42,10 @@ import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.limb;
+import static com.golemlogix.client.render.PixelMesh.mcBlock;
+import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.smoothstep;
+import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
  * Static mesh baking and animated rendering of the 2x2 Giga Jar ({@link JarWholeRenderer}): a large glass tank on a brick
@@ -47,6 +59,9 @@ final class GigaJarRenderer {
     private static final float CRANK_X = 25.4f, CRANK_Y = 41f, CRANK_Z = 20.2f;
     private static final float TANK_BOTTOM = 8.26f, TANK_TOP = 26.74f;
     private static final float GOLEM_SCALE = 0.36f;
+    private static final float INSPECTOR_CYCLE_TICKS = 600f;
+    private static final float INSPECTOR_NW_YAW = (float) Math.atan2(-0.85, -0.52);
+    private static final ResourceLocation GRATE = mcBlock("iron_trapdoor");
 
     private static final float[][] TANK_CORNERS = {{1.6f, 1.6f}, {28.9f, 1.6f}, {1.6f, 28.9f}, {28.9f, 28.9f}};
     private static final float[][] DECK_SNOW = {{1.2f, 1.2f, 7f, 4f}, {25.8f, 1.2f, 30.8f, 3.4f}, {1.2f, 26f, 5f, 30.8f}, {26.5f, 27f, 30.8f, 30.8f}};
@@ -56,6 +71,11 @@ final class GigaJarRenderer {
     private static final float[] SAMSON_LEVELS = {0f, 0.3f, 0.58f, 0.82f};
 
     private static final Vector3f SCRATCH_POS = new Vector3f();
+    private static final Vector3f SCRATCH_FWD = new Vector3f();
+
+    private static final Supplier<ItemStack> WRENCH_STACK = Suppliers.memoize(() -> new ItemStack(Items.LEVER));
+    private static final Supplier<ItemStack> LOGBOOK_STACK = Suppliers.memoize(() -> new ItemStack(Items.WRITABLE_BOOK));
+    private static final Supplier<ItemStack> BRUSH_STACK = Suppliers.memoize(() -> new ItemStack(Items.BRUSH));
 
     private GigaJarRenderer() {
     }
@@ -147,9 +167,26 @@ final class GigaJarRenderer {
             for (float[] i : DECK_ICICLES) {
                 box(vc, p, i[0], 26.8f - i[1], 1.0f, i[0] + 0.6f, 26.8f, 1.6f, ICE, WHITE, light);
             }
-            // ladder up the right side from plinth to catwalk, plus a valve catwalk on the left
-            JarWholeRenderer.ladder(vc, p, 31.2f, 7.4f, 30.8f, 20f, 25f, light);
-            JarWholeRenderer.catwalk(vc, pose, 30.4f, 36.4f, 18.6f, 26.4f, 30.8f, 30.4f, 25.4f, light);
+            // open ladder well on the right side with safety grab-bars, lower service step, and adjacent inspection catwalk
+            JarWholeRenderer.ladder(vc, p, 31.2f, 7.4f, 31.3f, 17.6f, 22.0f, light);
+            for (float gz : new float[]{17.65f, 21.35f}) {
+                box(vc, p, 31.35f, 31.3f, gz, 32.05f, 34.8f, gz + 0.6f, BRASS, LIGHT_BRASS, light);
+                box(vc, p, 30.3f, 34.3f, gz, 32.05f, 34.8f, gz + 0.6f, BRASS, WHITE, light);
+                box(vc, p, 30.3f, 31.6f, gz, 30.85f, 34.3f, gz + 0.6f, BRASS, DIM_BRASS, light);
+            }
+            box(vc, p, 31.5f, 6.9f, 17.4f, 34.8f, 7.4f, 22.2f, GRATE, 0xFF6E6A66, light);
+            box(vc, p, 34.55f, 6.75f, 17.3f, 34.95f, 7.45f, 22.3f, BRASS, DIM_BRASS, light);
+            limb(vc, pose, 34.6f, 6.85f, 17.8f, 31.2f, 5.5f, 17.8f, 0.55f, BRASS, light);
+            limb(vc, pose, 34.6f, 6.85f, 21.8f, 31.2f, 5.5f, 21.8f, 0.55f, BRASS, light);
+
+            // grated inspection catwalk beside the ladder top (ladder entry side z = 22.0 stays open)
+            JarWholeRenderer.catwalk(vc, pose, 30.4f, 36.6f, 22.0f, 29.6f, 30.8f, 30.4f, 25.4f, light);
+            box(vc, p, 36.45f, 33.1f, 22.2f, 36.75f, 33.45f, 29.35f, BRASS, DIM_BRASS, light);
+            box(vc, p, 30.85f, 31.3f, 28.95f, 31.35f, 35.2f, 29.45f, BRASS, WHITE, light);
+            box(vc, p, 30.85f, 35.0f, 28.95f, 36.35f, 35.5f, 29.45f, BRASS, LIGHT_BRASS, light);
+            box(vc, p, 31.35f, 33.1f, 29.05f, 36.45f, 33.45f, 29.35f, BRASS, DIM_BRASS, light);
+
+            // valve catwalk on the left
             JarWholeRenderer.catwalk(vc, pose, -4.4f, 1.6f, 0.6f, 7f, 30.8f, 1.6f, 25.4f, light);
         }
     }
@@ -192,6 +229,15 @@ final class GigaJarRenderer {
             box(vc, p, 2.8f, 31.61f, 2.2f, 5.6f, 32.35f, 5f, BRASS, DIM_BRASS, light);
             box(vc, p, 21.6f, 31.6f, 8f, 27.4f, 38f, 9f, FRAME, WHITE, light);
             fitWall(vc, p, 22.2f, 32.6f, 26.8f, 37.2f, 7.7f, GAUGE, WHITE, light);
+            // side pressure gauge and copper lubrication valve stud on the gearbox wall facing the right catwalk (+X)
+            box(vc, p, 29.4f, 32.8f, 23.8f, 29.9f, 35.8f, 26.8f, BRASS, DIM_BRASS, light);
+            TextureAtlasSprite sideGauge = sprite(GAUGE);
+            quad(vc, p, 29.93f, 33.05f, 26.55f, 29.93f, 33.05f, 24.05f,
+                    29.93f, 35.55f, 24.05f, 29.93f, 35.55f, 26.55f,
+                    sideGauge.getU0(), sideGauge.getV0(), sideGauge.getU1(), sideGauge.getV1(), WHITE, light, 1f, 0f, 0f);
+            box(vc, p, 29.4f, 32.0f, 25.05f, 29.75f, 32.8f, 25.55f, COPPER, WHITE, light);
+            box(vc, p, 29.4f, 33.5f, 27.05f, 30.15f, 34.2f, 27.75f, COPPER, WHITE, light);
+            box(vc, p, 30.15f, 33.35f, 26.9f, 30.55f, 34.35f, 27.9f, BRASS, LIGHT_BRASS, light);
         }
     }
 
@@ -248,16 +294,179 @@ final class GigaJarRenderer {
         CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, FWD_SOUTH, UP,
                 GOLEM_SCALE, new CopperGolemPuppet.Anim(time * 0.08f, false, false, 0.03f), 2, null,
                 new CopperGolemPuppet.Arms(-0.5f + 0.2f * Mth.sin(time * 0.05f), 0.15f, -0.2f, -0.1f, look));
-        // on the ladder: climbs up, pauses, climbs down, pauses
-        float cycle = (time * 0.0035f) % 1f;
-        float k = cycle < 0.4f ? cycle / 0.4f : cycle < 0.5f ? 1f : cycle < 0.9f ? 1f - (cycle - 0.5f) / 0.4f : 0f;
-        float climb = smoothstep(k);
-        boolean moving = cycle < 0.4f || (cycle > 0.5f && cycle < 0.9f);
-        float hands = moving ? 0.35f * Mth.sin(time * 0.35f) : 0f;
-        SCRATCH_POS.set(35.2f * PIXEL, (7.4f + 17f * climb) * PIXEL, 22.5f * PIXEL);
-        CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, FWD_WEST, UP,
-                GOLEM_SCALE, new CopperGolemPuppet.Anim(time * 0.15f, false, false, 0f), 0, null,
-                new CopperGolemPuppet.Arms(-1.9f + hands, 0.1f, -1.9f - hands, -0.1f, 0f));
+        // right-side station inspector: 7-stage continuous 30s routine (ladder -> catwalk -> gearbox gauge -> logbook -> lower seam)
+        renderStationInspector(pose, buffers, light, time);
+    }
+
+    /** Multi-stage station inspector routine with smooth transitions across ladder, upper catwalk, gearbox gauge, and plinth seam. */
+    private static void renderStationInspector(PoseStack pose, MultiBufferSource buffers, int light, float time) {
+        float cycle = (time / INSPECTOR_CYCLE_TICKS) % 1f;
+        float x, y, z;
+        float yaw = -Mth.HALF_PI;
+        float phase = time * 0.1f;
+        boolean walking = false;
+        float bow = 0f;
+        float rightX = -0.45f, rightZ = 0.10f;
+        float leftX = -0.45f, leftZ = -0.10f;
+        float headYaw = 0f;
+        Consumer<PoseStack> heldRight = null;
+        Consumer<PoseStack> heldLeft = null;
+
+        if (cycle < 0.20f) {
+            // Phase 1 (0.00..0.20): climb up the ladder with alternating hand-over-hand arms and subtle leg climb motion
+            float t = cycle / 0.20f;
+            float e = smoothstep(t);
+            float env = edgeRamp(t, 0.12f);
+            float grab = edgeRamp(t, 0.14f);
+            float wave = Mth.sin(time * 0.36f);
+            float hands = 0.42f * env * wave;
+            float baseArm = Mth.lerp(grab, -0.45f, -1.85f);
+            x = 33.4f;
+            y = Mth.lerp(e, 7.4f, 31.3f);
+            z = 19.8f;
+            phase = 0.44f * env * wave;
+            walking = true;
+            bow = 0.04f * env;
+            rightX = baseArm + hands;
+            leftX = baseArm - hands;
+        } else if (cycle < 0.26f) {
+            // Phase 2 (0.20..0.26): step smoothly off the ladder top onto the grated catwalk landing facing the gearbox gauge
+            float t = (cycle - 0.20f) / 0.06f;
+            float e = smoothstep(t);
+            x = Mth.lerp(e, 33.4f, 32.8f) + 0.55f * Mth.sin(e * Mth.PI);
+            y = 31.3f;
+            z = Mth.lerp(e, 19.8f, 25.4f);
+            yaw = -Mth.HALF_PI + 1.25f * Mth.sin(e * Mth.PI);
+            walking = true;
+            phase = t * Mth.TWO_PI * 2f;
+            float armSwing = 0.35f * Mth.sin(phase);
+            rightX = -0.45f - armSwing;
+            leftX = -0.45f + armSwing;
+        } else if (cycle < 0.46f) {
+            // Phase 3 (0.26..0.46): inspect gearbox side gauge & ratchet copper lubrication fitting while glancing at counterweight
+            float t = (cycle - 0.26f) / 0.20f;
+            float env = edgeRamp(t, 0.12f);
+            float sub = smoothstep(Mth.clamp((t - 0.50f) / 0.10f, 0f, 1f));
+            float ratchet = Mth.sin(time * 0.72f);
+            float tap = Math.max(0f, Mth.sin(time * 0.85f));
+            float workRightX = Mth.lerp(sub, -1.25f + 0.30f * ratchet, -1.35f - 0.18f * tap);
+            float workRightZ = Mth.lerp(sub, 0.18f, 0.08f);
+            float workLeftX = Mth.lerp(sub, -0.85f, -0.55f);
+            float glance = Mth.lerp(sub, 0.12f + 0.08f * Mth.sin(time * 0.25f), -0.22f + 0.28f * Mth.sin(time * 0.09f));
+            x = 32.8f;
+            y = 31.3f;
+            z = 25.4f;
+            bow = 0.22f * env;
+            rightX = Mth.lerp(env, -0.45f, workRightX);
+            rightZ = Mth.lerp(env, 0.10f, workRightZ);
+            leftX = Mth.lerp(env, -0.45f, workLeftX);
+            headYaw = glance * env;
+            if (t > 0.03f && t < 0.97f) {
+                heldRight = held(WRENCH_STACK.get(), 0.36f, 90f, light, buffers);
+            }
+        } else if (cycle < 0.64f) {
+            // Phase 4 (0.46..0.64): check Cryo-Source tank level and jot readings into the open shift logbook
+            float t = (cycle - 0.46f) / 0.18f;
+            float move = smoothstep(Mth.clamp(t / 0.16f, 0f, 1f));
+            x = Mth.lerp(move, 32.8f, 32.6f);
+            y = 31.3f;
+            z = Mth.lerp(move, 25.4f, 23.2f);
+            yaw = Mth.lerp(move, -Mth.HALF_PI, INSPECTOR_NW_YAW);
+            if (t < 0.16f) {
+                walking = true;
+                phase = (t / 0.16f) * Mth.TWO_PI;
+                float armSwing = 0.28f * Mth.sin(phase);
+                rightX = -0.45f - armSwing;
+                leftX = -0.45f + armSwing;
+            } else {
+                float wt = (t - 0.16f) / 0.84f;
+                float workEnv = edgeRamp(wt, 0.14f);
+                float jot = Mth.sin(time * 0.65f);
+                float nod = Mth.sin(time * 0.16f);
+                bow = (0.14f + 0.07f * nod) * workEnv;
+                rightX = Mth.lerp(workEnv, -0.45f, -1.05f + 0.14f * jot);
+                rightZ = Mth.lerp(workEnv, 0.10f, 0.24f + 0.08f * Mth.cos(time * 0.50f));
+                leftX = Mth.lerp(workEnv, -0.45f, -1.08f);
+                leftZ = Mth.lerp(workEnv, -0.10f, -0.22f);
+                headYaw = 0.28f * workEnv * Mth.sin(time * 0.08f);
+                if (wt > 0.02f && wt < 0.97f) {
+                    heldLeft = held(LOGBOOK_STACK.get(), 0.35f, 0f, light, buffers);
+                }
+            }
+        } else if (cycle < 0.70f) {
+            // Phase 5 (0.64..0.70): walk smoothly back to the open ladder hatch
+            float t = (cycle - 0.64f) / 0.06f;
+            float e = smoothstep(t);
+            x = Mth.lerp(e, 32.6f, 33.4f) + 0.55f * Mth.sin(e * Mth.PI);
+            y = 31.3f;
+            z = Mth.lerp(e, 23.2f, 19.8f);
+            yaw = Mth.lerp(e, INSPECTOR_NW_YAW, -Mth.HALF_PI) - 0.85f * Mth.sin(e * Mth.PI);
+            walking = true;
+            phase = t * Mth.TWO_PI * 2f;
+            float armSwing = 0.35f * Mth.sin(phase);
+            rightX = -0.45f - armSwing;
+            leftX = -0.45f + armSwing;
+        } else if (cycle < 0.88f) {
+            // Phase 6 (0.70..0.88): climb smoothly down the ladder
+            float t = (cycle - 0.70f) / 0.18f;
+            float e = smoothstep(t);
+            float env = edgeRamp(t, 0.12f);
+            float grab = edgeRamp(t, 0.14f);
+            float wave = Mth.sin(-time * 0.36f);
+            float hands = 0.42f * env * wave;
+            float baseArm = Mth.lerp(grab, -0.45f, -1.85f);
+            x = 33.4f;
+            y = Mth.lerp(e, 31.3f, 7.4f);
+            z = 19.8f;
+            phase = 0.44f * env * wave;
+            walking = true;
+            bow = 0.04f * env;
+            rightX = baseArm + hands;
+            leftX = baseArm - hands;
+        } else {
+            // Phase 7 (0.88..1.00): brush frost off lower glass seam & inspect the glowing cyan plinth sight-tube
+            float t = (cycle - 0.88f) / 0.12f;
+            float env = edgeRamp(t, 0.18f);
+            float sweep = Mth.sin(time * 0.55f);
+            x = Mth.lerp(env, 33.4f, 33.2f);
+            y = 7.4f;
+            z = 19.8f;
+            bow = 0.26f * env;
+            rightX = Mth.lerp(env, -0.45f, -1.05f + 0.24f * sweep);
+            rightZ = Mth.lerp(env, 0.10f, 0.16f + 0.22f * Mth.cos(time * 0.55f));
+            leftX = Mth.lerp(env, -0.45f, -0.55f);
+            headYaw = 0.22f * env * Mth.sin(time * 0.18f);
+            if (t > 0.04f && t < 0.96f) {
+                heldRight = held(BRUSH_STACK.get(), 0.36f, 90f, light, buffers);
+            }
+        }
+
+        SCRATCH_POS.set(x * PIXEL, y * PIXEL, z * PIXEL);
+        SCRATCH_FWD.set(Mth.sin(yaw), 0f, Mth.cos(yaw));
+        CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, SCRATCH_FWD, UP,
+                GOLEM_SCALE, new CopperGolemPuppet.Anim(phase, walking, false, bow), 0, null,
+                new CopperGolemPuppet.Arms(rightX, rightZ, leftX, leftZ, headYaw, heldRight, heldLeft));
+    }
+
+    private static float edgeRamp(float t, float margin) {
+        if (t < margin) {
+            return smoothstep(t / margin);
+        }
+        if (t > 1f - margin) {
+            return smoothstep((1f - t) / margin);
+        }
+        return 1f;
+    }
+
+    private static Consumer<PoseStack> held(ItemStack stack, float scale, float rotX, int light, MultiBufferSource buffers) {
+        return hp -> {
+            hp.scale(scale, scale, scale);
+            if (rotX != 0f) {
+                hp.mulPose(Axis.XP.rotationDegrees(rotX));
+            }
+            Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light,
+                    OverlayTexture.NO_OVERLAY, hp, buffers, null, 0);
+        };
     }
 
     /** Translucent Source column and outer glass (glass skipped under shader packs, see {@link JarWholeRenderer}). */

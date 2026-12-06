@@ -284,6 +284,12 @@ public class SnowPipeBlock extends Block implements GolemNode, EntityBlock {
                 || neighborState.getBlock() instanceof PrometheusCageBlock) {
             return Link.DEVICE;
         }
+        // Logical Mana Receiver connects to Frost Pipes strictly through its bottom face (LOWER half, pipe below linking UP)
+        if (neighborState.getBlock() instanceof LogicalManaReceiverBlock) {
+            return dir == Direction.UP
+                    && neighborState.getValue(LogicalManaReceiverBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER
+                    ? Link.DEVICE : Link.NONE;
+        }
         if (neighborState.getBlock() instanceof SnowPipeBlock other) {
             // pipes of different thickness: the thin one enters the adapter washer on the dense one's end with its cuff, without a gap
             if (other.isDense == this.isDense) {
