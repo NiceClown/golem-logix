@@ -28,22 +28,22 @@ The mod gives you **network storage** (disks and cabinets), **terminals** to bro
 
 #### How this book works
 
-Tabs on the left switch between chapters. On the map, each entry appears as a node, and connecting lines show how topics link and which order to read them in. Newly added entries pulse white.
+Left tabs switch between core Golem Logix chapters; right tabs cover installed mod integrations. Open [Cryo-Source Generators](cryo_gen_overview) to see every Source route active in your pack.
 
-Drag the map with the mouse and zoom with the scroll wheel. The search bar at the top searches across every entry (press **Tab** or **/**).
+On the map, each entry is a node and lines show how topics link. Newly added entries pulse white. Drag to pan, scroll to zoom, and press **Tab** or **/** to search.
 
-Inside an entry, turn pages with the corner arrows, mouse wheel, or **← →**. Press **Backspace** or **Esc** to return to the map.
+Inside an entry, turn pages with corner arrows, mouse wheel, or **← →**. Press **Backspace** or **Esc** to return to the map.
 
-To go straight from zero to your first storage screen, open **Quick start**.
+To go straight from zero to your first storage screen, open [Quick start](quickstart).
 
 ### No Magic Mods
 <!-- {"id": "free_mode", "icon": "golem_logix:cryo_pump", "x": 0, "y": -1, "parents": ["intro"], "requires": "no_source_mod", "gold": true} -->
 
 #### Standalone Cryo-Source
 
-&6None of **Ars Nouveau**, **Neo Vitae**, **Thaumaturge**, or **Occultism** are installed.&r Golem Logix has no hard dependencies and runs completely standalone.
+&6None of **Ars Nouveau**, **Neo Vitae**, **Thaumaturge**, **Occultism**, or **Botania** are installed.&r Golem Logix has no hard dependencies and runs completely standalone.
 
-The network still runs on **Source**: craft a **Cryo-Pump** and Cryo-Source Jars to turn water and snow or ice into Cryo-Source (see Cryo-Pump).
+The network still runs on **Source**: craft a [Cryo-Pump](cryo_pump) and [Cryo-Source Jars](src_jars) to turn water and snow or ice into Cryo-Source.
 
 #### Optional Magic Mods
 
@@ -57,7 +57,9 @@ Optional magic mods add their own Source generators and rituals:
 
 - **Occultism:** **Prometheus Cage** (Spirit Gems), **Ouija Spirit Board**, and shared Wormhole storage.
 
-*Installing any of them disables the Cryo-Pump.*
+- **Botania:** **Logical Mana Receiver** converting Mana Spreaders and Sparks into Cryo-Source.
+
+*Installing any of them disables the Cryo-Pump in AUTO mode.*
 
 ### Source, the Only Energy
 <!-- {"id": "source", "icon": "golem_logix:creative_source_jar", "x": 1, "y": 0, "parents": ["intro"]} -->
@@ -65,17 +67,17 @@ Optional magic mods add their own Source generators and rituals:
 #### Standalone Cryo-Pump
 <!-- {"when": "no_source_mod"} -->
 
-&6No magic Source mod (**Ars Nouveau**, **Neo Vitae**, **Thaumaturge**, or **Occultism**) is installed.&r
+&6No magic Source mod (**Ars Nouveau**, **Neo Vitae**, **Thaumaturge**, **Occultism**, or **Botania**) is installed.&r
 
-Source is still required for every network, Saturator, hammer, and Chronometer. Craft the **Cryo-Pump** and **Cryo-Source Jars** (see **Cryo-Pump**).
+Source is still required for every network, Saturator, hammer, and Chronometer. Craft the [Cryo-Pump](cryo_pump) and [Cryo-Source Jars](src_jars).
 
-*Adding a magic mod later disables the Cryo-Pump.*
+*Adding a magic mod later disables the Cryo-Pump in AUTO mode.*
 
 #### Powering the network
 
-No RF or FE exists here. The network runs on magical **Source**, the same power bound in runes, blood, aura, and spirit gems. Valid supplies include:
+No RF or FE exists here. The network runs on magical **Source**, the same power bound in runes, blood, aura, spirits, and living mana. Valid supplies include:
 
-- a **Cryo-Source Jar** filled by a Cryo-Distillation Tower (Neo Vitae), Vis Condenser or Essentia Cryo-Cauldron (Thaumaturge), Prometheus Cage (Occultism), or the built-in Cryo-Pump (standalone),
+- a [Cryo-Source Jar](src_jars) filled by any active generator in [Cryo-Source Generators](cryo_gen_overview),
 
 - a Source Jar from Ars Nouveau (or any Ars Nouveau block holding Source),
 
@@ -83,7 +85,7 @@ No RF or FE exists here. The network runs on magical **Source**, the same power 
 
 The supply must touch **any block of the network** (a bushing, bus, pipe, cabinet, or core).
 
-*The Eternal Frost Source Resonator does not power the network itself; it beams Source through the aether to Portable Chronometers (see “Chronometer and late game”).*
+*The Eternal Frost Source Resonator does not power the network itself; it beams Source through the aether to Portable Chronometers.*
 
 #### What it costs
 
@@ -97,9 +99,7 @@ An infinite jar never runs dry. If Source runs out, the core goes dark and the w
 
 Every autocrafting step also costs **2 Source**.
 
-Connecting a **Giga Jar** cuts total network Source consumption by **7%** (once per network; extra Giga Jars add capacity only).
-
-*Without Neo Vitae, Thaumaturge, Occultism, or Ars Nouveau, the built-in **Cryo-Pump** supplies Cryo-Source for the network, Saturator, hammer, and Chronometer.*
+Connecting a [Giga Jar](src_multiblocks) cuts total network Source consumption by **7%** (once per network; extra Giga Jars add capacity only).
 
 ### Quick start
 <!-- {"id": "quickstart", "icon": "golem_logix:analog_terminal", "x": 2, "y": 0, "parents": ["source"], "gold": true} -->
@@ -122,7 +122,7 @@ Your first network takes **4 cores and 6 matrices**.
 
 The network runs solely on **Source**. Set a supply against any block of the network:
 
-- a **Cryo-Source Jar** filled by the Cryo-Distillation Tower (Neo Vitae), Vis Condenser or Essentia Cryo-Cauldron (Thaumaturge), Prometheus Cage (Occultism), or the Cryo-Pump (standalone),
+- a [Cryo-Source Jar](src_jars) filled by any generator listed in [Cryo-Source Generators](cryo_gen_overview) (Neo Vitae, Thaumaturge, Occultism, Botania, or the standalone Cryo-Pump),
 
 - an Ars Nouveau Source Jar,
 
@@ -130,7 +130,7 @@ The network runs solely on **Source**. Set a supply against any block of the net
 
 The core draws 1 Source per second, plus 1/4 per active channel.
 
-*With no magic mods installed, start with a **Cryo-Pump** and a **Cryo-Source Jar**.*
+*Open the **Cryo-Source Generators** tab right below Basics to pick your power path.*
 
 #### The first network
 
@@ -242,16 +242,102 @@ The builders left no names, only rules: never cripple a golem without need, neve
 
 *Italics* mark tips and field notes.
 
+## Cryo-Source Generators
+<!-- {"id": "cryo_generators", "icon": "golem_logix:cryo_source_jar", "color": "4ae0d2"} -->
+> Source & jars
+
+### Cryo-Source Overview
+<!-- {"id": "cryo_gen_overview", "icon": "golem_logix:creative_source_jar", "x": 0, "y": 0, "gold": true} -->
+
+#### Reading the columns
+
+Each vertical column on this map is an **independent Cryo-Source route** currently active in your modpack. Follow any column from top to bottom to go from raw input to steady network power.
+
+- **Column 1 (always shown):** [Cryo-Source Jar](src_jars) storage and [Giga Jar & Antigravity Reactor](src_multiblocks) network bonuses.
+
+- **Extra columns:** appear automatically for every installed magic mod (Neo Vitae, Ars Nouveau, Thaumaturge, Occultism, Botania), or the standalone **Cryo-Pump** when no magic Source mod is present.
+
+*Every installed mod also has its own deep-dive tab along the **right edge** of this book.*
+
+#### Adjacent vs networked jars
+
+Every Cryo-Source generator obeys one simple rule for moving power:
+
+- **Single jars** fill when placed **directly touching** a generator (or through connected pipes when supported).
+
+- **Giga Jars (2x2)** and **Antigravity Reactors (3x3)** receive Source from **any generator touching the same pipe network**, anywhere on your base.
+
+In default **AUTO** mode, the built-in Cryo-Pump turns off whenever any magic Source mod is loaded (configurable under `[source_providers]`). See [Source, the Only Energy](source) for upkeep formulas.
+
+### Cryo-Source Jar
+<!-- {"id": "src_jars", "icon": "golem_logix:cryo_source_jar", "x": 0, "y": 1, "parents": ["cryo_gen_overview"]} -->
+
+#### Storage vessel
+
+The **Cryo-Source Jar** holds **10 000 Source**. Set it directly against a generator to catch Cryo-Source, and against any network block so the Atlas Core can draw from it.
+
+Right-click a jar to check stored Source; a comparator reads its fill level.
+
+Group jars on one level to form a [Giga Jar or Antigravity Reactor](src_multiblocks) for network-wide bonuses.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_source_jar", "when": "cryo_jar"} -->
+
+Two blocks tall. Docks onto cryogenic pipes with a brass socket and feeds any adjacent core, Saturator, or forge hammer.
+
+### Giga Jar & Antigravity Reactor
+<!-- {"id": "src_multiblocks", "icon": "golem_logix:aether_resonance_core", "x": 0, "y": 2, "parents": ["src_jars"], "gold": true} -->
+
+#### Three sizes
+
+[Cryo-Source Jars](src_jars) placed side by side on the same level merge automatically as soon as the square finishes:
+
+- **Single Jar:** 10 000 Source.
+
+- **Giga Jar (2x2):** 4 jars -> **44 000 Source** (+10% bonus capacity), 4 blocks tall. Cuts total network Source costs by **7%**.
+
+- **Antigravity Reactor (3x3):** 9 jars -> **108 000 Source** (+20% bonus capacity), 5 blocks tall. Raises all network channel limits by **25%**.
+
+Leave clearance overhead; only the bottom two layers are solid. Adding five jars around a Giga Jar upgrades it straight into a Reactor.
+
+#### Giga Jar discount (-7%)
+
+While at least one **Giga Jar** touches your network, **all Source costs drop by 7%**: core upkeep, autocrafting, networked Mana Saturators, and Liquid Cryo-Source pumping alike (fractional savings accrue accurately).
+
+Applies **once per network**; extra Giga Jars add storage only. Keep one beside Reactors, since the Reactor's channel boost does not replace this discount.
+
+*Atop its nodding walking-beam pumpjack, a copper golem crew tends valves and gauges, with the ladder inspector climbing onto the grated catwalk to check the gearbox manometer and jot readings in its logbook.*
+
+#### Reactor field (+25% channels)
+
+While at least one **Antigravity Reactor** touches your network, **every channel limit increases by 25%**: basic pipes and device chains carry 20 channels instead of 16, while dense pipes, telegraphs, and base bushing lines jump from 64 to 80 (a base array grows from 320 to 400, and eight aetherial expanders reach **2 000**).
+
+This boost applies **once per network** and stacks cleanly alongside a Giga Jar's 7% discount.
+
+*With Thaumaturge installed, a charged Reactor centered under an Infusion Altar also adds roughly **+1.0** stability.*
+
+#### Anywhere on the network
+
+Both Giga Jars and Reactors only need to touch your pipes. **Any generator touching the network fills them remotely**, so build them wherever they fit your workshop best.
+
+Breaking any block splits stored Source evenly among the remaining jars up to their individual caps (excess is lost), so drain a full Reactor before relocating it.
+
 ### Cryo-Pump
-<!-- {"id": "cryo_pump", "icon": "golem_logix:cryo_pump", "x": 1, "y": -1, "parents": ["source"], "requires": "no_source_mod", "gold": true} -->
+<!-- {"id": "cryo_pump", "icon": "golem_logix:cryo_pump", "x": 1, "y": 0, "requires": "cryo_pump", "gold": true} -->
 
 #### Standalone Cryo-Source
 
-Active **only without magic Source mods** (Ars Nouveau, Neo Vitae, Thaumaturge, or Occultism); dormant when any of them is installed.
+Active when **no magic Source mod** is installed (or when `cryo_pump = ALWAYS` is set under `[source_providers]`). In default **AUTO** mode, adding Neo Vitae, Ars Nouveau, Thaumaturge, Occultism, or Botania puts the Cryo-Pump to sleep.
 
-Aim its **rear intake** at a 1x3 or 2x2 water pool to fill its 8 000 mB tank (pipes and buckets work too).
+Aim its **rear intake** at a 1x3 or 2x2 water pool to fill its 8 000 mB tank (pipes and buckets also work).
 
-Consumes **10 mB** of water per Source, up to **20/s**. Set a **Cryo-Source Jar** beside it or link jars through pipes (waits if no jar has room; redstone pauses it).
+It spends **10 mB** of water per Source, up to **20 Source/s**, into touching [Cryo-Source Jars](src_jars) or networked [Giga Jars & Reactors](src_multiblocks). Redstone pauses it cleanly.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_pump"} -->
+
+Requires no Source to craft your first pump. Pair with [Water & Frost Catalysts](cryo_pump_catalysts) to run continuously.
+
+### Water & Frost Catalysts
+<!-- {"id": "cryo_pump_catalysts", "icon": "minecraft:blue_ice", "x": 1, "y": 1, "parents": ["cryo_pump"], "requires": "cryo_pump"} -->
 
 #### Frost catalysts
 <!-- {"type": "table", "widths": [84, 64]} -->
@@ -264,190 +350,140 @@ Consumes **10 mB** of water per Source, up to **20/s**. Set a **Cryo-Source Jar*
 | Packed Ice | 720 Source |
 | Blue Ice | 6 480 Source |
 
-Feed snow or ice by hand, hopper, or bus. The pump never burns catalysts once nearby jars are full.
+Feed snow or ice into the [Cryo-Pump](cryo_pump) by hand, hopper, or bus. It never burns catalysts when nearby jars are full.
 
-<!-- {"type": "crafting", "recipe": "golem_logix:cryo_pump"} -->
+#### Automating catalysts
 
-Craftable only when no magic mod is installed. Requires no Source to craft your first pump.
+A simple snow golem trap with a hopper yields endless snowballs early on. Once your network is running, an Export Bus can feed Ice or Packed Ice directly from storage.
 
-<!-- {"type": "crafting", "recipe": "golem_logix:cryo_source_jar"} -->
+Pair the pump with a [Cryo-Source Jar](src_jars) and upgrade to a 2x2 [Giga Jar](src_multiblocks) to cut every Source bill by 7%.
 
-Holds **10 000 Source** beside the pump and powers any touching network block. Merges into a **2x2 Giga Jar** (-7% Source cost) or **3x3 Antigravity Reactor** (+25% channels).
+### Distillable Blood (Essentia Vitae)
+<!-- {"id": "gen_vitae_blood", "icon": "golem_logix:copper_tank", "x": 2, "y": 0, "requires": "distillation_source", "gold": true} -->
 
-### Cryo-Distillation
-<!-- {"id": "distillation", "icon": "golem_logix:cryo_distillation_tower", "x": 1, "y": -1, "parents": ["source"], "requires": "neovitae"} -->
+#### Blood into cold magic
 
-#### Source from blood
+With **Neo Vitae** installed (or any fluid tagged `golem_logix:cryo_distillable`), warm **Essentia Vitae** collected by an **Ara Vitae** altar serves as high-density fuel for your network.
 
-Blood collected by the **Ara Vitae** altar (Neo Vitae), **Essentia Vitae**, carries plenty of Source, though warm and volatile.
+Pipe Essentia Vitae from the altar into a [Cryo-Distillation Tower](gen_vitae_tower) using fluid pipes, a **Copper Tank**, or network fluid buses.
 
-The **Cryo-Distillation Tower** freezes living heat and turbulence out of it until clean, icy **Cryo-Source** settles for the network to burn.
+#### Ratio and scaling
 
-*If Ars Nouveau is installed alongside it, Source Jars and Cryo-Source Jars feed the same network together.*
+Every **20 mB** of Essentia Vitae distills cleanly into **30 Source** (1.5 Source per mB), making even a modest blood altar able to sustain a full Atlas Array.
 
-#### How it works
+*See the right-side **Neo Vitae** tab for full piping notes: [Essentia Vitae Supply](vitae_blood_pipeline).*
 
-Feed **Essentia Vitae** into any of the tower's three blocks through pipes from an Ara Vitae, network buses, or buckets. The tower holds **8 000 mB**.
+### Cryo-Distillation Tower
+<!-- {"id": "gen_vitae_tower", "icon": "golem_logix:cryo_distillation_tower", "x": 2, "y": 1, "parents": ["gen_vitae_blood"], "requires": "distillation_source"} -->
 
-Every second it distills **20 mB** of blood into **30 Source** and sends it to **Cryo-Source Jars** (or Source Jars) placed **directly against it**; a lone jar even one block away gets nothing. Giga Jars and Reactors receive flow from anywhere on the connected network. If all jars are full, the tower waits.
+#### Column generator
 
-Set jars against the plinth on ground level so a transfer pipe reaches from the tower head into each jar's vent. Any face works; the tower's copper golem shifts to a clear side on its own.
+The three-block **Cryo-Distillation Tower** freezes incoming [Essentia Vitae](gen_vitae_blood) at **30 Source/s** base rate (20 mB/s), holding 8 000 mB internally.
 
-Each jar stores **10 000 Source**. Place it against any block of the network, and a pipe docks onto it with a brass socket.
+Slot up to **28 Compressed Cryo-Accelerators** to scale throughput up to **870 Source/s** (580 mB/s) and expand its tank up to 20 000 mB.
 
-#### Speeding the tower up
+Single [Cryo-Source Jars](src_jars) fill when touching the plinth; networked [Giga Jars & Reactors](src_multiblocks) fill from anywhere on the connected network.
 
-Slide up to **28 Compressed Cryo-Accelerators** into the upgrade slot. Each adds **20 mB/s** blood throughput: four process 100 mB (150 Source/s); all 28 distill 580 mB (870 Source/s).
+*Full recipe and setup details live in the Neo Vitae tab: [Cryo-Distillation](distillation).*
 
-Past four accelerators, every four extra add **2 000 mB** tank capacity, up to 20 000 mB.
+### Ars Sourcelinks
+<!-- {"id": "gen_ars_links", "icon": "ars_nouveau:source_gem", "x": 3, "y": 0, "requires": "ars_nouveau", "gold": true} -->
 
-The tower fills **Cryo-Source Jars** (see their entry for merged multiblock jars).
+#### Native Source production
 
-<!-- {"type": "crafting", "recipe": "golem_logix:cryo_distillation_tower"} -->
+With **Ars Nouveau** installed, you do not need a converter machine at all: every native **Sourcelink** (Agronomic, Alchemical, Volcanic, Mycelial, or Vitalic) generates Source directly for Golem Logix.
 
-Three blocks tall: a runed plinth, a glass column around the cooling coil, and a snowy brass cap. A Tabula Rasa from the Ara Vitae seals the plinth.
+Point any Sourcelink at nearby [Ars Source Jars](gen_ars_jars) and relay them toward your logistics room with Source Relays.
 
-<!-- {"type": "crafting", "recipe": "golem_logix:cryo_source_jar"} -->
+#### Mix and match
 
-Two blocks tall. Right-click to inspect stored Source; a comparator reads its fill level.
+Ars Nouveau Sourcelinks scale cleanly from early crop farms to late-game Volcanic or Potion setups, and their jars work side by side with [Cryo-Source Jars](src_jars) on the same network.
 
-### Cryo-Source Jars
-<!-- {"id": "src_jars", "icon": "golem_logix:cryo_source_jar", "x": 2, "y": 1, "parents": ["source"], "requires": "neovitae|thaumaturge|occultism|botania_source|no_source_mod", "gold": true} -->
+*Open the right-side **Ars Nouveau** tab for full integration details: [Ars Source Jars & Bridge](ars_source_bridge).*
 
-#### Three sizes
+### Ars Source Jars
+<!-- {"id": "gen_ars_jars", "icon": "ars_nouveau:source_jar", "x": 3, "y": 1, "parents": ["gen_ars_links"], "requires": "ars_nouveau"} -->
 
-Source sits in jars, and jars merge as you group them:
+#### Direct network power
 
-- **Jar:** 10 000 Source. Stands beside a generator or against any network block.
-- **Giga Jar:** 4 jars (2x2), 44 000 Source. Cuts network Source cost by **7%**.
-- **Antigravity Reactor:** 9 jars (3x3), 108 000 Source. Raises network channel limits by **25%**.
+Set any **Ars Nouveau Source Jar** (or `ISourceTile`) against any block of your network: the Atlas Core draws Source directly from it.
 
-#### Joining jars
+Golem Logix generators also fill adjacent Ars Source Jars, uniting both mods' reserves.
 
-Jars set side by side on the same level merge automatically as soon as the square finishes:
-
-- four in a 2x2 square form a **Giga Jar**, a copper derrick over one tall tank tended by copper golems, holding **44 000 Source** (10% extra capacity);
-- nine in a 3x3 square form an **Antigravity Reactor**, where Source hovers inside brass rings under a crew of all three golem kinds, holding **108 000 Source** (20% extra capacity).
-
-Leave clearance overhead: a Giga Jar rises 4 blocks high, and an Antigravity Reactor rises 5. Only the bottom two layers are solid.
-
-Adding five more jars around a Giga Jar upgrades it into a Reactor. To the network and distillation tower, the multiblock acts as one large jar: touching any outer block connects to the whole.
-
-Break one jar and the structure separates, splitting stored Source evenly among the remaining jars up to their limits. Excess Source is lost, so drain a full reactor before moving it.
-
-#### The Giga Jar's derrick
-
-While at least one **Giga Jar** touches the network, all Source costs drop by **7%**: core upkeep, autocrafting, networked Mana Saturators, and Liquid Cryo-Source pumping alike (fractional savings accrue accurately).
-
-This discount applies **once per network**; extra Giga Jars add capacity only. Keep a Giga Jar connected beside reactors, since the Reactor's channel bonus does not replace the 7% discount.
-
-#### The Reactor's field
-
-While at least one **Antigravity Reactor** touches the network, every channel limit increases by **25%**: basic pipes and device chains carry 20 channels instead of 16, while dense pipes, telegraphs, and base bushing lines jump from 64 to 80 (128 becomes 160, a base array grows from 320 to 400, and eight aetherial expanders reach **2 000**).
-
-This boost applies **once per network**; extra reactors add storage only. A Giga Jar and a Reactor stack cleanly side by side, each granting its own bonus.
-
-With Thaumaturge installed, a charged **Antigravity Reactor** centered directly under an Infusion Altar also grants around **+1.0** infusion stability (see **Infusion Stabilization**). Single jars and Giga Jars never disrupt altar symmetry.
-
-#### Anywhere on the network
-
-Both Giga Jars and Reactors only need to touch the network. **Any generator connected to the network fills them through the pipes**, so you can build them wherever they fit your base best.
-
-Single jars work differently: towers and condensers only fill a lone jar placed right next to them.
+*Full details in the Ars Nouveau tab: [Ars Source Jars & Bridge](ars_source_bridge).*
 
 ### Vis Condenser
-<!-- {"id": "vis_condenser", "icon": "golem_logix:vis_condenser", "x": 2, "y": -1, "parents": ["source"], "requires": "thaumaturge"} -->
+<!-- {"id": "gen_thaum_vis", "icon": "golem_logix:vis_condenser", "x": 4, "y": 0, "requires": "thaumaturge_source", "gold": true} -->
 
-#### Source from the aura
+#### Early aura power
 
-The **Vis Condenser** is the early Thaumaturge bridge into Golem Logix. Two blocks tall, its goggled copper golem sweeps a brass Vis antenna beneath spinning armillary rings, combing raw Vis from the chunk aura into **Cryo-Source**.
+The **Vis Condenser** combs ambient chunk **Vis** into **15 Source/s** (6 Vis/s) into adjacent [Cryo-Source Jars](src_jars) or networked [Giga Jars & Reactors](src_multiblocks).
 
-Every second it converts **6 Vis** into **15 Source**. Place a **Cryo-Source Jar** (or Ars Nouveau jar) directly against either block, or reach Giga Jars and Reactors over network pipes (it waits if no jar has room).
+Right-click its plinth to set a **stop floor** (default 25%) safely above the **10% Flux line**.
 
-*Keep an eye on the brass manometer on its plinth: the needle tracks current chunk Vis against its natural baseline.*
-
-#### Safety floor and Flux
-
-Right-click the condenser to open its control dial. Because chunk aura recovers slowly, you can set a **stop floor** so the condenser rests before bleeding the sky dry:
-
-- **Percentage (`%`):** stops between 0% and 95% of base Vis (default **25%**) and waits until aura rises **+5%** above that mark before resuming.
-
-- **Exact (`Vis`):** stops between 0 and 500 Vis and restarts once aura climbs **+5 Vis** above the floor (lowering the threshold below current Vis resumes right away).
-
-The red arc marks **10% Vis**: pulling aura below that line strains the chunk and spills **Flux**. A redstone signal pauses the condenser cleanly.
-
-<!-- {"type": "crafting", "recipe": "golem_logix:vis_condenser"} -->
-
-Two blocks tall: an Arcane Stone plinth with copper lattice, frosted glass condenser, Salis Mundus focus, and gold rings.
-
-<!-- {"type": "crafting", "recipe": "golem_logix:cryo_source_jar"} -->
-
-Holds **10 000 Source** beside the condenser or cauldron. Four (2x2) merge into a **Giga Jar** (44 000 Source, -7% Source cost); nine (3x3) form an **Antigravity Reactor** (108 000 Source, +25% channels).
+*See recipe in [Vis Condenser](vis_condenser). To scale higher, see [Essentia Cryo-Cauldron](gen_thaum_cauldron).*
 
 ### Essentia Cryo-Cauldron
-<!-- {"id": "essentia_cauldron", "icon": "golem_logix:essentia_cryo_cauldron", "x": 2, "y": -2, "parents": ["vis_condenser"], "requires": "thaumaturge", "gold": true} -->
+<!-- {"id": "gen_thaum_cauldron", "icon": "golem_logix:essentia_cryo_cauldron", "x": 4, "y": 1, "parents": ["gen_thaum_vis"], "requires": "thaumaturge_source"} -->
 
-#### Hollow Golem Head
-<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["golem_logix:flattened_iron_core"], "outputs": ["golem_logix:hollow_golem_head"]} -->
+#### High-output essentia brewing
 
-> 20 Vacuos, 20 Gelum, 15 Auram (no research gate).
+Awaken a **Hollow Golem Head** atop a Warded Jar with Salis Mundus to build the **Essentia Cryo-Cauldron**.
 
-To scale past thin chunk Vis, steep a Flattened Iron Core in a boiling **Crucible** (20 Vacuos, 20 Gelum, 15 Auram) to form a **Hollow Golem Head**. That scoured iron skull becomes the upper half of the Essentia Cryo-Cauldron.
+Feed **Auram** into its left nozzle and **Gelum** into its right nozzle over Ice to brew **40 Source/s** with zero Flux, scaling up to **600 Source/s** with 28 Compressed Cryo-Accelerators.
 
-#### Salis Mundus assembly
-<!-- {"type": "ritual", "station": "thaumaturge:salis_mundus", "inputs": ["thaumaturge:jar_normal", "golem_logix:hollow_golem_head"], "outputs": ["golem_logix:essentia_cryo_cauldron"]} -->
+Because brewing melts the ice underneath, pair it with a Mason's Formation Bus to keep cooling continuous.
 
-> Stack the Hollow Golem Head on a Warded Jar, then dust with Salis Mundus.
+*See full rituals and Flux safety rules in the Thaumaturge tab: [Essentia Cryo-Cauldron](essentia_cauldron).*
 
-The cauldron has no crafting-table recipe. Place a **Warded Jar** on the floor, stack the **Hollow Golem Head** on top, and right-click with **Salis Mundus** to awaken the two-block machine.
+### Spirit Gems & Shackles
+<!-- {"id": "gen_occ_gems", "icon": "golem_logix:marid_spirit_gem", "x": 5, "y": 0, "requires": "occultism_source", "gold": true} -->
 
-#### Sided Essentia and brewing
+#### Bound spirit fuel
 
-Hook Thaumaturge essentia tubes to the lower block's side nozzles (facing the front of the cauldron):
+In **Occultism**, **Spirit Gems** store bound spirit power in four tiers:
 
-- **Left nozzle:** draws Auram only (holds up to 64).
+- **Foliot:** 20/s (15k total, 0 Source start).
+- **Djinni:** 50/s (50k total).
+- **Afrit:** 120/s (150k total).
+- **Marid:** 250/s (500k total).
 
-- **Right nozzle:** draws Gelum only (holds up to 64). Other aspects are ignored; right-clicking with filled **Essentia Phials** tops up either side too.
+Higher tiers need **Cryo-Shackles** from the [Ouija Spirit Board](occ_ouija). See [Spirit Gems](occ_gems).
 
-Over ice, the Archmage brews **1 Auram + 2 Gelum** every 4 s into **160 Source** (**40 Source/s**) with zero Flux. Set a **Cryo-Source Jar** (or Ars Nouveau jar) right beside it, or connect jars, Giga Jars, and Reactors via network pipes (waits if jars are full).
+### Prometheus Cage
+<!-- {"id": "gen_occ_prometheus", "icon": "golem_logix:prometheus_cage", "x": 5, "y": 1, "parents": ["gen_occ_gems"], "requires": "occultism_source"} -->
 
-Up to **28 Compressed Cryo-Accelerators** fit in its upgrade slot (+20 Source/s each, reaching **600 Source/s**).
+#### Caged spirit generator
 
-#### Ice cooling and automation
+Slot [Spirit Gems](gen_occ_gems) into the **Prometheus Cage** (active + queue slot for seamless swap) to ground spirit fire into steady Cryo-Source.
 
-Brewing heats the block directly **underneath** the cauldron, thawing it tier by tier as Source flows:
+Attach a [Cryo-Source Jar](src_jars) directly or link [Giga Jars & Reactors](src_multiblocks) via cryogenic pipes. Up to 4 Cryo-Accelerators multiply output and wear together.
 
-- **Blue Ice** (9 000 Source) melts to Packed Ice;
+*Read ritual ingredients and upgrade details in the Occultism tab: [Prometheus Cage](occ_prometheus).*
 
-- **Packed Ice** (3 000 Source) melts to Ice;
+### Overgrown Atlas Core
+<!-- {"id": "gen_bot_core", "icon": "golem_logix:overgrown_atlas_core", "x": 6, "y": 0, "requires": "botania_source", "gold": true} -->
 
-- **Ice** (1 000 Source) melts to Water.
+#### Botanical starting step
 
-Aim a **Mason's Formation Bus** under the cauldron with Replace fluids on and Ice filtered: the instant Ice turns to water, the bus slides a fresh block underneath.
+With **Botania** installed, place a spare **Atlas Central Core** beside a **Pure Daisy** for roughly 60 seconds (0 Source) to transmute it into an **Overgrown Atlas Core**.
 
-**Flux boil-off:** if Ice or Gelum runs out while Auram remains inside, the Archmage waits 2 seconds and then boils 1 Auram into **Flux** every 2 seconds. A redstone signal pauses the cauldron cleanly with zero Flux.
+It carries no network channels on its own; it serves as the living heart required on a Runic Altar to forge the [Logical Mana Receiver](gen_bot_receiver).
 
-### Infusion Stabilization
-<!-- {"id": "thaum_stabilization", "icon": "golem_logix:eternal_frost_resonator", "x": 3, "y": -1, "parents": ["vis_condenser", "src_jars"], "requires": "thaumaturge"} -->
+*Full Pure Daisy details live in the Botania tab: [Overgrown Atlas Core](bot_overgrown_core).*
 
-#### Eternal Frost Resonators
+### Logical Mana Receiver
+<!-- {"id": "gen_bot_receiver", "icon": "golem_logix:logical_mana_receiver", "x": 6, "y": 1, "parents": ["gen_bot_core"], "requires": "botania_source"} -->
 
-Two Golem Logix blocks calm the Thaumaturge **Infusion Altar**, steadying delicate infusions straight from your cryo-network.
+#### Mana into Cryo-Source
 
-Place **Eternal Frost Source Resonators** in matching pairs across the **Runic Matrix**. Each pair adds **+0.25** stability, tapering with extra pairs just like standard altar stabilizers.
+Craft the **Logical Mana Receiver** on a Runic Altar from an [Overgrown Atlas Core](gen_bot_core), any Hopperhock, a Rune of Winter, and a Rune of Mana (both runes return intact).
 
-#### Antigravity Reactor
-<!-- {"type": "image", "texture": "reactor_stabilization"} -->
+Feed Mana via any **Mana Spreader** or a **Mana Spark** attached to its lower basin: it converts **25 Mana -> 1 Source** losslessly, from **30 Source/s** base up to **150 Source/s** with 4 Compressed Cryo-Accelerators.
 
-3x3 Antigravity Reactor centered beneath an Infusion Altar (4 to 7 blocks from reactor base to Matrix), flanked by symmetric Resonators.
+Output goes either into an adjacent [Cryo-Source Jar](src_jars) or into your network through a **Frost Pipe connected strictly to its bottom face** (pipes do not connect to its sides or top).
 
-Build a 3x3 **Antigravity Reactor** centered straight under a valid Infusion Altar so the Runic Matrix sits **4 to 7 blocks** above the reactor's base layer, and keep Source stored inside it.
-
-- While charged, the reactor grants roughly **+1.0** stability without throwing off symmetry; two inverted copper golems brace the levitating core beneath the altar.
-
-- If the reactor runs empty (0 Source) or sits off-center, it adds no stability and incurs no penalty.
-
-- Single Cryo-Source Jars and 2x2 Giga Jars never count as stabilizers, so Source storage next to your altar will not unbalance infusions.
+*See full Spark behavior and scaling table in the Botania tab: [Logical Mana Receiver](bot_mana_receiver).*
 
 ## Golem Rituals
 <!-- {"id": "rituals", "icon": "golem_logix:flattened_iron_core", "color": "e0b04a"} -->
@@ -490,36 +526,6 @@ Matrices form the core of disks, buses, punch cards, and cabinets.
 A snow golem starts with only 4 HP. Hit it once bare-handed to drop it to 3 HP, then drop the anvil (snowballs do no damage to snow golems).
 
 Substrates go into pipes, cryo blocks, and fluid disks.
-
-### Crucible: Ethical Plates
-<!-- {"id": "thaum_ethical_plates", "icon": "thaumaturge:crucible", "x": 0, "y": -1, "parents": ["anvil"], "requires": "thaumaturge"} -->
-
-#### Plates without harm
-
-With Thaumaturge's **Basic Alchemy** research, you do not need to crush a living golem for your first plates. Steep the raw block straight in a boiling **Crucible** with aspects of mind, spirit, and order.
-
-Each bath yields **1 plate** cleanly without harming anything. Once you build the **Mana Saturator**, its forge still doubles output to **2 plates** per block for Source alone.
-
-#### Flattened Iron Core
-<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:iron_block"], "outputs": ["golem_logix:flattened_iron_core"]} -->
-
-> 25 Cognitio, 20 Spiritus, 20 Machina, 10 Ordo (Basic Alchemy).
-
-Drop an Iron Block into the boiling Crucible to extract a Flattened Iron Core.
-
-#### Flattened Copper Matrix
-<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:copper_block"], "outputs": ["golem_logix:flattened_copper_matrix"]} -->
-
-> 20 Cognitio, 15 Spiritus, 15 Permutatio, 10 Machina (Basic Alchemy).
-
-Drop a Copper Block into the boiling Crucible to extract a Flattened Copper Matrix.
-
-#### Flattened Cryo-Substrate
-<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:blue_ice"], "outputs": ["golem_logix:flattened_cryo_substrate"]} -->
-
-> 20 Gelum, 15 Cognitio, 10 Spiritus, 10 Ordo (Basic Alchemy).
-
-Drop Blue Ice into the boiling Crucible to extract a Flattened Cryo-Substrate.
 
 ### Mana Saturator
 <!-- {"id": "saturator", "icon": "golem_logix:mana_saturator", "x": 1, "y": 0, "parents": ["anvil"]} -->
@@ -583,11 +589,11 @@ The forge draws Source from any network connector (if connected to a powered cor
 
 #### Roof cooling
 
-Five **ventilation grilles** sit along the roof. Hold a **Cryo-Accelerator** and right-click a grille **from above** to mount a cooling fan over it.
+Five **ventilation grilles** sit along the roof. Hold a **Cryo-Accelerator** and right-click a grille **from above** to mount a roof cooler over it.
 
 Each cryo-accelerator speeds the smith up by **40%**. With all five installed, rituals finish nearly three times as fast, under two seconds, and the carrier golems still keep pace.
 
-Sneak and right-click a radiator with an empty hand to remove it. Breaking the multiblock drops all mounted accelerators cleanly.
+Sneak and right-click a roof cooler with an empty hand to remove it. Breaking the multiblock drops all mounted accelerators cleanly.
 
 *Notice how the roof fans spin faster whenever the smith swings.*
 
@@ -597,7 +603,7 @@ Because the Saturator has no GUI, insert a **Redstone Module** straight onto the
 
 Right-clicking again with a module cycles modes (with signal, without signal, per pulse, ignore). Redstone signals work against any side.
 
-Sneak and right-click any wall with an empty hand (away from the roof radiators) to pop the module back out.
+Sneak and right-click any wall with an empty hand (away from the roof coolers) to pop the module back out.
 
 #### Auto-output
 
@@ -653,159 +659,6 @@ Inspect live phase progress, inserted reagents, and missing ice tier through **J
 
 To cancel mid-ritual and recover the diamond block and every inserted reagent, press **Shift + Right-Click** with an empty hand.
 
-### Source Gems in the Saturator
-<!-- {"id": "saturator_gems", "icon": "ars_nouveau:source_gem", "x": 2, "y": 1, "parents": ["saturator"], "requires": "ars_nouveau"} -->
-
-#### Faster than the chamber
-
-With Ars Nouveau installed, the assembled Saturator also runs **Imbuement Chamber** recipes for Source Gems using amethyst shards, amethyst blocks, or lapis.
-
-It finishes **twice as fast** as the chamber, though each craft uses **a third more Source**. Roof fans speed it up as usual, and buses or Stamping Gateways automate it just like plates.
-
-#### Source Gem
-<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:amethyst_shard"], "outputs": ["ars_nouveau:source_gem"]} -->
-
-> 665 Source, 2.5 s (chamber: 500 Source, 5 s).
-
-Lapis Lazuli works the same way.
-
-#### Source Gem Block
-<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:amethyst_block"], "outputs": ["ars_nouveau:source_gem_block"]} -->
-
-> 2 660 Source, 5 s (chamber: 2 000 Source, 10 s).
-
-The Saturator's buffer holds 5 000 Source and refills automatically.
-
-### Thaumaturge in the Saturator
-<!-- {"id": "thaum_saturator", "icon": "thaumaturge:ingot_brass", "x": 2, "y": 2, "parents": ["saturator"], "requires": "thaumaturge"} -->
-
-#### Source-forged alchemy
-
-With Thaumaturge installed, the **assembled** Mana Saturator presses core alchemical materials for pure **Source** alone, skipping the Crucible and keeping Flux out of your workshop.
-
-These recipes require the full 3x3x2 multiblock and cannot be hammered by hand. Roof coolers, buses, and Stamping Gateways automate them just like plates.
-
-#### Alchemical Brass Ingot
-<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:copper_ingot"], "outputs": ["thaumaturge:ingot_brass"]} -->
-
-> 1 000 Source, 5 s (assembled Saturator only).
-
-Turns a Copper Ingot straight into an Alchemical Brass Ingot.
-
-#### Thaumium Ingot
-<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:iron_ingot"], "outputs": ["thaumaturge:ingot_thaumium"]} -->
-
-> 2 500 Source, 6 s (assembled Saturator only).
-
-Turns an Iron Ingot into a Thaumium Ingot.
-
-#### Alumentum
-<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:coal"], "outputs": ["thaumaturge:alumentum"]} -->
-
-> 3 500 Source, 7 s (coal or charcoal; assembled Saturator only).
-
-Presses Coal or Charcoal into Alumentum.
-
-#### Yellow Nitor
-<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:glowstone_dust"], "outputs": ["thaumaturge:nitor_yellow"]} -->
-
-> 4 000 Source, 7 s (assembled Saturator only).
-
-Condenses Glowstone Dust into Yellow Nitor.
-
-### Dispel: the Mind of Metal
-<!-- {"id": "dispel", "icon": "golem_logix:raw_copper_mind", "x": 1, "y": -1, "parents": ["anvil"], "secret": "mind", "requires": "ars_nouveau"} -->
-
-#### Unbinding a mind
-
-Your first anvil-forged plate hinted at what binds a golem together. Cast Ars Nouveau's **Dispel** at a **battered** golem to unbind its mind: the golem vanishes and drops a **raw mind** of its kind.
-
-"Battered" follows the same rule as the anvil: 4 HP or less for iron or copper golems, or anything below full 4 HP for a snow golem. A healthy golem's mind refuses to let go.
-
-#### Iron Golem
-<!-- {"type": "ritual", "station": "ars_nouveau:glyph_dispel", "inputs": ["minecraft:iron_block"], "outputs": ["golem_logix:raw_iron_mind"]} -->
-
-> A golem with 1-4 HP (out of 100).
-
-Lower its health first with a harming potion or a long fall.
-
-#### Copper Golem
-<!-- {"type": "ritual", "station": "ars_nouveau:glyph_dispel", "inputs": ["minecraft:copper_block"], "outputs": ["golem_logix:raw_copper_mind"]} -->
-
-> A golem with 1-4 HP (out of 12).
-
-Build a copper golem by placing a carved pumpkin on a copper block.
-
-#### Snow Golem
-<!-- {"type": "ritual", "station": "ars_nouveau:glyph_dispel", "inputs": ["minecraft:snow_block"], "outputs": ["golem_logix:raw_snow_mind"]} -->
-
-> A golem with 1-3 HP (out of 4).
-
-One bare-handed tap puts it in range.
-
-#### Pressing an iron mind
-<!-- {"type": "ritual", "station": "ars_nouveau:enchanting_apparatus", "inputs": ["golem_logix:raw_iron_mind", "minecraft:iron_ingot*6"], "outputs": ["golem_logix:flattened_iron_core*2"]} -->
-
-> Six ingots on the pedestals, 1 000 Source.
-
-Place the raw mind in the Enchanting Apparatus with six iron ingots on surrounding Arcane Pedestals.
-
-#### Pressing a copper mind
-<!-- {"type": "ritual", "station": "ars_nouveau:enchanting_apparatus", "inputs": ["golem_logix:raw_copper_mind", "minecraft:copper_ingot*6"], "outputs": ["golem_logix:flattened_copper_matrix*2"]} -->
-
-> Six ingots on the pedestals, 1 000 Source.
-
-Place six copper ingots on the pedestals around the Apparatus.
-
-#### Pressing a snow mind
-<!-- {"type": "ritual", "station": "ars_nouveau:enchanting_apparatus", "inputs": ["golem_logix:raw_snow_mind", "minecraft:snow_block*6"], "outputs": ["golem_logix:flattened_cryo_substrate*2"]} -->
-
-> Six snow blocks on the pedestals, 1 000 Source.
-
-Use snow blocks on the pedestals here instead of ingots.
-
-#### Anvil, Dispel, Saturator
-
-Dispel doubles your output over the anvil: **two** plates from one battered golem instead of one.
-
-Even so, every pair still costs a golem, a manual spell cast, and six ingots, whereas the assembled Saturator forges two plates straight from a single block around the clock.
-
-### Create: Torn Minds
-<!-- {"id": "create_minds", "icon": "golem_logix:torn_copper_mind", "x": 2, "y": -1, "parents": ["saturator"], "requires": "create"} -->
-
-#### Mixer and press
-
-With Create installed, a **Mechanical Mixer** rips the mind straight out of a block: combine the block with **250 mB of Liquid Cryo-Source** in a Basin to form a **torn mind**.
-
-A **Mechanical Press** then flattens that torn mind into a plate. Both steps automate cleanly with Stamping Gateways.
-
-#### Torn Iron Mind
-<!-- {"type": "ritual", "station": "create:mechanical_mixer", "inputs": ["minecraft:iron_block", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:torn_iron_mind"]} -->
-
-> Then press into one Flattened Iron Core.
-
-Mix in a Basin under the Mechanical Mixer.
-
-#### Torn Copper Mind
-<!-- {"type": "ritual", "station": "create:mechanical_mixer", "inputs": ["minecraft:copper_block", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:torn_copper_mind"]} -->
-
-> Then press into one Flattened Copper Matrix.
-
-Mix in a Basin under the Mechanical Mixer.
-
-#### Torn Snow Mind
-<!-- {"type": "ritual", "station": "create:mechanical_mixer", "inputs": ["minecraft:packed_ice", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:torn_snow_mind"]} -->
-
-> Then press into one Flattened Cryo-Substrate.
-
-Mix in a Basin under the Mechanical Mixer.
-
-#### As an autocraft chain
-
-Encode two machine cards: block + 250 mB cryo-source -> torn mind, and torn mind -> plate.
-
-Return outputs with an Import Bus. The network synthesizes Liquid Cryo-Source on demand (see **Liquid Cryo-Source**).
-
 ### Plates and their uses
 <!-- {"id": "plates", "icon": "golem_logix:flattened_copper_matrix", "x": 2, "y": 0, "parents": ["saturator"]} -->
 
@@ -825,48 +678,8 @@ Plates have no crafting-table recipes. Early on, get them from the anvil ritual.
 
 *Packed ice for cryo-substrates can be harvested directly with a Silk Touch pickaxe.*
 
-### Create: Cryo-Accelerator Line
-<!-- {"id": "create_assembly", "icon": "golem_logix:incomplete_compressed_coprocessor", "x": 3, "y": -1, "parents": ["create_minds"], "requires": "create"} -->
-
-#### An assembly line
-
-With Create, a **Cryo-Accelerator** can be compressed on a belt instead of inside the Saturator: a **Spout** pours Liquid Cryo-Source, two **Deployers** apply an iron sheet and a popped chorus fruit, and a **Mechanical Press** flattens the stack.
-
-Three loops round (nine steps total) give a 90% chance at a **Compressed Cryo-Accelerator** and 10% scrap.
-
-#### One pass
-<!-- {"type": "ritual", "station": "create:spout", "inputs": ["golem_logix:incomplete_compressed_coprocessor", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:incomplete_compressed_coprocessor"]} -->
-
-> Then Deployers with an iron sheet and popped chorus fruit, then a Press.
-
-Place an Export Bus beside the Spout to supply Liquid Cryo-Source from the network.
-
-#### Line or Saturator?
-
-The Saturator needs **1 000 Source** per accelerator and no extra items.
-
-The belt line spends 750 mB cryo-source (**750 Source**), three iron sheets, and three popped chorus fruits per try (10% fail chance). It frees your Saturator for plates and scales across parallel belts.
-
-*Plates remain Saturator-exclusive.*
-
-### Imbuement: Blue Ice
-<!-- {"id": "ars_substrate", "icon": "minecraft:blue_ice", "x": 3, "y": 0, "parents": ["plates"], "requires": "ars_nouveau"} -->
-
-#### Cryo-Substrate
-<!-- {"type": "ritual", "station": "ars_nouveau:imbuement_chamber", "inputs": ["minecraft:blue_ice", "minecraft:amethyst_shard*3"], "outputs": ["golem_logix:flattened_cryo_substrate*2"]} -->
-
-> 1 000 Source; three amethyst shards or quartz on pedestals.
-
-The Imbuement Chamber infuses one Blue Ice block into two cryo-substrates.
-
-#### Before the Saturator
-
-No golem and no multiblock needed, just an early Ars Nouveau Imbuement Chamber.
-
-The catch is ice cost: one Blue Ice costs nine packed ice, whereas the Saturator turns a single packed ice into two cryo-substrates for the exact same Source.
-
 ### Cryo-Mixer
-<!-- {"id": "cryo_mixer", "icon": "golem_logix:cryo_mixer", "x": 3, "y": 1, "parents": ["plates"]} -->
+<!-- {"id": "cryo_mixer", "icon": "golem_logix:cryo_mixer", "x": 3, "y": 0, "parents": ["plates"]} -->
 
 <!-- {"type": "crafting", "recipe": "golem_logix:cryo_mixer"} -->
 
@@ -1007,7 +820,7 @@ Checked against your inventory: a green checkmark means you have everything read
 
 The button activates **ghost blocks**: turquoise marks where each block goes, red highlights anything blocking the footprint. Ghosts follow your cursor; press **Y** to lock and **N** to clear. Aiming near an existing Core snaps the blueprint right onto it.
 
-*Both halves of an Atlant place from one item; wall casings can later swap for Channel Expanders.*
+*Both halves of an Atlant place from one item; side conduits can later swap for Channel Expanders.*
 
 #### Exploded view
 <!-- {"type": "image", "texture": "array_layers"} -->
@@ -1024,19 +837,19 @@ Four layers from bottom to top. Your starter tower sits right down the center ax
 
 Corners: **Atlants** (lower half).
 
-Center: a **conduit**. Edges: **casing** or a **Channel Expander** (cycling in the diagram).
+Center: a **conduit**. Edges: **conduit** or a **Channel Expander** (cycling in the diagram).
 
 #### Layer 3: the shoulders
 <!-- {"type": "blueprint", "layer": 2} -->
 
 Corners: Atlants (upper half).
 
-Center: a conduit. Edges: casing or expanders.
+Center: a conduit. Edges: conduit or expanders.
 
 #### Layer 4: the crown
 <!-- {"type": "blueprint", "layer": 3} -->
 
-Corners and edges: **casing**; center: the **Atlas Core**.
+Corners and edges: **casing** (the crown ring); center: the **Atlas Core**.
 
 The core crystal rises above the bronze-inlaid crown ring.
 
@@ -1055,7 +868,7 @@ A base array provides **five independent 64-channel lines**, totaling **320 chan
 
 #### More channels
 
-A base array gives 5 lines of 64 channels (320 total). When you outgrow that, swap **Channel Expanders** into the eight side wall slots across the two middle layers in place of Atlas Casings.
+A base array gives 5 lines of 64 channels (320 total). When you outgrow that, swap **Channel Expanders** into the eight side slots across the two middle layers in place of Atlas Conduits.
 
 Each expander boosts **every** one of the five bushing lines:
 
@@ -1134,11 +947,11 @@ See **Step 4: Expanding Channels** for mixed expander setups.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:atlas_casing"} -->
 
-The iron walls of the monument, used in the middle side slots and across the entire crown. Brass inlay trims the top edge of every casing.
+The iron crown of the monument, forming all eight outer blocks of Layer 4 around the Core. Brass inlay trims the top edge of every casing.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:atlas_conduit"} -->
 
-Copper-and-rune internal bus forming the base edges and the central column up to the Core.
+Copper-and-rune internal bus forming the base edges, the central column up to the Core, and the four vertical side pillars across layers 2 and 3.
 
 #### Conduit quirk
 
@@ -1336,7 +1149,7 @@ Hover “Ch 12/64” at the bottom of any storage window for a full breakdown.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:channel_counter"} -->
 
-A brass-and-walnut scoreboard booth where a miniature copper golem hangs up to four numbered plaques (`0000`–`9999`) to display how many channels flow **through the mounted block**, with Golem Logix banners on the flanks. Handy for watching trunk traffic or dressing up a control gallery.
+A brass-and-walnut scoreboard booth where a miniature copper golem on a step-stool hangs four numbered plaques (`0000`–`9999`) from brass hooks to show how many channels flow **through the mounted block**, with Golem Logix banners on the flanks. Handy for watching trunk traffic or dressing up a control gallery.
 
 #### Where to mount it
 
@@ -1349,13 +1162,13 @@ Takes no channels, and pipes never connect through it.
 
 #### Reading it
 
-Plaques hang up front while a matching **four-digit rear dial** mirrors the count on the back, readable from either side.
+The golem manually swaps plaques up front whenever the count or mode changes, while a compact **four-digit rear tally strip** mirrors the readout on the back.
 
-- &3cyan&r means spare room, &6amber&r means filling up, &4red&r means nearly full;
+- &3cyan&r means spare room, &6amber&r means filling up, &4red&r means nearly full (brass when zero);
 
-- leading zeros stay unlit, and without a Core or Source every plaque goes dark.
+- without a Core or Source, the hooks stay empty while the golem rests.
 
-**Right-click** toggles the **capacity** view in amber: 16 for basic pipes and devices, 64 for dense pipes, 20 and 80 with an Antigravity Reactor, and up to 2 000 on an expanded Atlas Array.
+**Right-click** switches to golden **capacity** plaques: 16 for basic pipes and devices, 64 for dense pipes, 20 and 80 with an Antigravity Reactor, and up to 2 000 on an expanded Atlas Array.
 
 ### Pipe Plugs
 <!-- {"id": "net_plugs", "icon": "golem_logix:pipe_plug", "x": 2, "y": -1, "parents": ["net_pipes"]} -->
@@ -1643,7 +1456,7 @@ Once finished, an **“Order ready”** toast chimes in the corner of your view;
 #### Who is let in
 <!-- {"type": "crafting", "recipe": "golem_logix:security_terminal"} -->
 
-On shared servers, you can lock your network down. Inside this heavy iron booth sits the **Gatekeeper**, keeping track of who gets in and what they can touch.
+On shared servers, you can lock your network down. Inside this arched brass vault booth stands the **Gatekeeper**, a monocled copper golem guard with a brass key, combination wheel, and iron semaphore flags, keeping track of who gets in and what they can touch.
 
 Whoever places the booth becomes its **owner** with full access. Everyone else needs a registered **identity punch card** inside the booth; without one they cannot open terminals, inspect cabinets, or break network blocks.
 
@@ -1931,7 +1744,7 @@ The Periscope takes two upgrades: a Redstone Module and a Fuzzy Card.
 
 > 1 000 Source per ritual.
 
-The Mana Saturator's smith flattens a Cryo-Accelerator into a dense pack of cooling fins for buses and arithmometers.
+The Mana Saturator's smith compresses a Cryo-Accelerator into high-pressure twin cryo-bellows clamped in brass bands for buses and arithmometers.
 
 #### Bus speed
 <!-- {"type": "table", "widths": [60, 34, 54]} -->
@@ -2215,11 +2028,11 @@ The slot on the right accepts a **Redstone Module**.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:cryo_calculator"} -->
 
-A frost-chilled arithmometer crowned with crystal facets. Runs **one crafting order** at a time on 1 channel.
+A brass-and-copper clockwork arithmometer with spinning counting drums and interlocking side cogwheels. Runs **one crafting order** at a time on 1 channel.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:cooling_coprocessor"} -->
 
-The **Cryo-Accelerator** is a finned cryo radiator that uses no channels and boosts any **adjacent** arithmometer. While active, its cooling fins pump like a flywheel, gaining and losing momentum smoothly.
+The **Cryo-Accelerator** is a walnut, brass, and leather cryo-forge bellows pumped via a walking-beam by a goggled copper golem. Uses no channels; boosts any **adjacent** arithmometer.
 
 #### Speed
 
@@ -2249,7 +2062,7 @@ While a job is active:
 
 - a **crew of small snowmen** gathers on the roof to pick up frost parts and toss them into the spinning build;
 
-- turquoise rune columns stream down the side brass gauges.
+- brass counting drums and copper side cogwheels turn smoothly behind the glazed bays.
 
 Once the craft ends, the model thaws, the snowmen stop working, and the crew wanders around hopping, waving, and nodding off.
 
@@ -2315,7 +2128,7 @@ Once started, raw ingredients are **reserved** straight into the arithmometer so
 
 <!-- {"type": "crafting", "recipe": "golem_logix:cryo_mainframe"} -->
 
-A cabinet housing **12 Cryo-Arithmometers**, built for bases that outgrow long walls of loose arithmometers and radiators. The entire multiblock takes **1 channel**.
+A cabinet housing **12 Cryo-Arithmometers**, built for bases that outgrow long walls of loose arithmometers and cryo-bellows. The entire multiblock takes **1 channel**.
 
 #### Materials
 <!-- {"type": "checklist", "variant": "mainframe"} -->
@@ -2356,9 +2169,9 @@ The **Crafting Roster** lists every core inside the cabinet individually (`#1`, 
 
 Opening the cabinet swings out its **hinged glass doors**; closing the GUI shuts them cleanly.
 
-Inside, a turquoise runic lattice lights up behind your slotted arithmometers while **two snowman crews** build items on shelves out front. Whenever cryo-accelerators speed work up, the black-masked atlant foreman appears below to spur them on.
+Inside, a clockwork brass gear and glowing rune wall turns behind your slotted arithmometers while **two snowman crews** build items on shelves out front. Whenever cryo-accelerators speed work up, the black-masked atlant foreman appears below to spur them on.
 
-Meanwhile, a **copper golem** on the roof cranks the red valve wheel under a row of glowing turquoise lamps as miniature archivists carry crates across the shelves.
+Meanwhile, a **copper golem** on the roof cranks the red valve wheel beside a rotating frieze rune drum, brass gears, and twin analog gauges as miniature archivists carry crates across the shelves.
 
 ### Punch Card Catalog
 <!-- {"id": "ac_catalog", "icon": "golem_logix:punch_card_catalog", "x": 2, "y": -1, "parents": ["ac_provider", "ac_cards"], "gold": true} -->
@@ -2770,8 +2583,256 @@ Outposts in the Nether or End join your home network seamlessly over a linked pa
 
 Only one prism is needed on either end, though both telegraphs must stay chunk-loaded whenever the remote link is active.
 
+## Community
+<!-- {"id": "community", "icon": "minecraft:writable_book", "color": "38d9d6"} -->
+> feedback & ideas
+
+### Feedback & Balance
+<!-- {"id": "community_feedback", "icon": "minecraft:writable_book", "x": 0, "y": 0, "gold": true} -->
+
+#### Feedback & Balance
+
+Golem Logix grows out of player feedback. If anything feels awkward, overturned, or confusing, speak up; blunt feedback helps most.
+
+One player suggestion turned into full **Thaumaturge** integration (Vis Condenser, Cryo-Cauldron, and altar stability) in roughly **48 hours**.
+
+Running into lag? Run **/golemlogix_buses** (OP) and share the timings.
+
+#### Discord & GitHub
+<!-- {"type": "links", "links": [{"label": "Open Discord", "url": "https://discord.gg/qJ8fvNzFkA"}, {"label": "Open GitHub Issues", "url": "https://github.com/NiceClown/golem-logix/issues"}]} -->
+
+- **Discord:** ideas, balance talks, screenshots, and quick help.
+
+- **GitHub Issues:** bug reports, crash logs, and profiler numbers.
+
+*We read every message; your idea might be next.*
+
+## Botania
+<!-- {"id": "botania", "icon": "golem_logix:logical_mana_receiver", "color": "58c964", "side": "right"} -->
+> living flora, sparks and frost
+
+### Overgrown Atlas Core
+<!-- {"id": "bot_overgrown_core", "icon": "golem_logix:overgrown_atlas_core", "x": 0, "y": 0, "requires": "botania_source", "gold": true} -->
+
+#### Pure Daisy transmutation
+<!-- {"type": "ritual", "station": "botania:pure_daisy", "inputs": ["golem_logix:atlas_core"], "outputs": ["golem_logix:overgrown_atlas_core"]} -->
+
+> Beside a Pure Daisy, ~60 s (0 Source).
+
+Set an **Atlas Central Core** next to a **Pure Daisy**. Living vines and moss slowly creep over its brass lantern cage and crystal spire until it becomes an **Overgrown Atlas Core**.
+
+#### Inert intermediate
+
+An Overgrown Atlas Core carries **no network channels** and needs no Source. It acts purely as the botanical heart for crafting a [Logical Mana Receiver](bot_mana_receiver) on a Runic Altar.
+
+*You can also place it as a decorative relic: its full crystal spire stays intact beneath the vines.*
+
+### Logical Mana Receiver
+<!-- {"id": "bot_mana_receiver", "icon": "golem_logix:logical_mana_receiver", "x": 1, "y": 0, "parents": ["bot_overgrown_core"], "requires": "botania_source", "gold": true} -->
+
+#### Runic Altar ritual
+<!-- {"type": "ritual", "station": "botania:runic_altar", "inputs": ["golem_logix:overgrown_atlas_core", "botania:hopperhock", "botania:rune_of_winter", "botania:rune_of_mana"], "outputs": ["golem_logix:logical_mana_receiver"]} -->
+
+> 12 000 Mana, finalize with Livingrock.
+
+Infuse an [Overgrown Atlas Core](bot_overgrown_core) with any **Hopperhock** (standard, floating, or petite), a **Rune of Winter**, and a **Rune of Mana**. Both runes are returned intact when the altar finishes.
+
+#### Spreaders, Sparks & rings
+
+Aim any **Mana Spreader** at the lower Livingrock basin, or attach a **Mana Spark** directly onto the lower block to stream Mana from nearby pools (such as pools with Recessive Sparks).
+
+When a **Mana Spark** is attached, miniature **orbital gimbal rings** spin around the hovering Winter Rune snowflake inside the trellis arch.
+
+- **Buffer (10 000 Mana):** Spreaders and Sparks halt automatically when the basin is full or paused, wasting zero Mana.
+
+- **Controls:** check buffer fill with a **Wand of the Forest** or **Jade**, and slot a **Redstone Module** in the GUI to pause on signal.
+
+#### Cryo-Source output
+
+Two leaf-caped copper golems condense **25 Mana into 1 Source** twice per second with lossless remainder.
+
+Set a [Cryo-Source Jar](src_jars) beside the lower basin (an overhead pipe links automatically). For networks or remote [Giga Jars & Reactors](src_multiblocks), attach a **Frost Pipe strictly to its bottom face** (sides and top do not link).
+
+#### Upgrade scaling
+<!-- {"type": "table", "widths": [38, 52, 58]} -->
+
+| Accel | Mana/s | Source/s |
+|---|---|---|
+| 0 | 750 | 30 |
+| 1 | 1 500 | 60 |
+| 2 | 2 250 | 90 |
+| 3 | 3 000 | 120 |
+| 4 | 3 750 | 150 |
+
+Slot up to **4 Compressed Cryo-Accelerators** (+30 Source/s each, hard cap **150 Source/s**). Conversion ratio and caps can be tuned under `[botania]` in config.
+
+## Thaumaturge
+<!-- {"id": "thaumaturge", "icon": "golem_logix:vis_condenser", "color": "a06be8", "side": "right"} -->
+> aura, essentia & altars
+
+### Vis Condenser
+<!-- {"id": "vis_condenser", "icon": "golem_logix:vis_condenser", "x": 0, "y": 0, "requires": "thaumaturge_source", "gold": true} -->
+
+#### Source from the aura
+
+The **Vis Condenser** is the early Thaumaturge bridge into Golem Logix. Two blocks tall, its goggled copper golem sweeps a brass Vis antenna beneath spinning armillary rings, combing raw Vis from the chunk aura into **Cryo-Source**.
+
+Every second it converts **6 Vis** into **15 Source**. Place a [Cryo-Source Jar](src_jars) (or Ars Nouveau jar) directly against either block, or reach [Giga Jars & Reactors](src_multiblocks) over network pipes (it waits if no jar has room).
+
+*Keep an eye on the brass manometer on its plinth: the needle tracks current chunk Vis against its natural baseline.*
+
+#### Safety floor and Flux
+
+Right-click the condenser to open its control dial. Because chunk aura recovers slowly, you can set a **stop floor** so the condenser rests before bleeding the sky dry:
+
+- **Percentage (`%`):** stops between 0% and 95% of base Vis (default **25%**) and waits until aura rises **+5%** above that mark before resuming.
+
+- **Exact (`Vis`):** stops between 0 and 500 Vis and restarts once aura climbs **+5 Vis** above the floor (lowering the threshold below current Vis resumes right away).
+
+The red arc marks **10% Vis**: pulling aura below that line strains the chunk and spills **Flux**. A redstone signal pauses the condenser cleanly.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:vis_condenser"} -->
+
+Two blocks tall: an Arcane Stone plinth with copper lattice, frosted glass condenser, Salis Mundus focus, and gold rings.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_source_jar"} -->
+
+Holds **10 000 Source** beside the condenser or cauldron. Merges into a [Giga Jar or Antigravity Reactor](src_multiblocks).
+
+### Essentia Cryo-Cauldron
+<!-- {"id": "essentia_cauldron", "icon": "golem_logix:essentia_cryo_cauldron", "x": 1, "y": 0, "parents": ["vis_condenser"], "requires": "thaumaturge_source", "gold": true} -->
+
+#### Hollow Golem Head
+<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["golem_logix:flattened_iron_core"], "outputs": ["golem_logix:hollow_golem_head"]} -->
+
+> 20 Vacuos, 20 Gelum, 15 Auram (no research gate).
+
+To scale past thin chunk Vis, steep a Flattened Iron Core in a boiling **Crucible** (20 Vacuos, 20 Gelum, 15 Auram) to form a **Hollow Golem Head**. That scoured iron skull becomes the upper half of the Essentia Cryo-Cauldron.
+
+#### Salis Mundus assembly
+<!-- {"type": "ritual", "station": "thaumaturge:salis_mundus", "inputs": ["thaumaturge:jar_normal", "golem_logix:hollow_golem_head"], "outputs": ["golem_logix:essentia_cryo_cauldron"]} -->
+
+> Stack the Hollow Golem Head on a Warded Jar, then dust with Salis Mundus.
+
+The cauldron has no crafting-table recipe. Place a **Warded Jar** on the floor, stack the **Hollow Golem Head** on top, and right-click with **Salis Mundus** to awaken the two-block machine.
+
+#### Sided Essentia and brewing
+
+Hook Thaumaturge essentia tubes to the lower block's side nozzles (facing the front of the cauldron):
+
+- **Left nozzle:** draws Auram only (holds up to 64).
+
+- **Right nozzle:** draws Gelum only (holds up to 64). Other aspects are ignored; right-clicking with filled **Essentia Phials** tops up either side too.
+
+Over ice, the Archmage brews **1 Auram + 2 Gelum** every 4 s into **160 Source** (**40 Source/s**) with zero Flux. Set a [Cryo-Source Jar](src_jars) right beside it, or connect [Giga Jars & Reactors](src_multiblocks) via network pipes.
+
+Up to **28 Compressed Cryo-Accelerators** fit in its upgrade slot (+20 Source/s each, reaching **600 Source/s**).
+
+#### Ice cooling and automation
+
+Brewing heats the block directly **underneath** the cauldron, thawing it tier by tier as Source flows:
+
+- **Blue Ice** (9 000 Source) melts to Packed Ice;
+
+- **Packed Ice** (3 000 Source) melts to Ice;
+
+- **Ice** (1 000 Source) melts to Water.
+
+Aim a **Mason's Formation Bus** under the cauldron with Replace fluids on and Ice filtered: the instant Ice turns to water, the bus slides a fresh block underneath.
+
+**Flux boil-off:** if Ice or Gelum runs out while Auram remains inside, the Archmage waits 2 seconds and then boils 1 Auram into **Flux** every 2 seconds. A redstone signal pauses the cauldron cleanly with zero Flux.
+
+### Infusion Stabilization
+<!-- {"id": "thaum_stabilization", "icon": "golem_logix:eternal_frost_resonator", "x": 2, "y": 0, "parents": ["essentia_cauldron"], "requires": "thaumaturge"} -->
+
+#### Eternal Frost Resonators
+
+Two Golem Logix blocks calm the Thaumaturge **Infusion Altar**, steadying delicate infusions straight from your cryo-network.
+
+Place **Eternal Frost Source Resonators** in matching pairs across the **Runic Matrix**. Each pair adds **+0.25** stability, tapering with extra pairs just like standard altar stabilizers.
+
+#### Antigravity Reactor
+<!-- {"type": "image", "texture": "reactor_stabilization"} -->
+
+3x3 Antigravity Reactor centered beneath an Infusion Altar (4 to 7 blocks from reactor base to Matrix), flanked by symmetric Resonators.
+
+Build a 3x3 [Antigravity Reactor](src_multiblocks) centered straight under a valid Infusion Altar so the Runic Matrix sits **4 to 7 blocks** above the reactor's base layer, and keep Source stored inside it.
+
+- While charged, the reactor grants roughly **+1.0** stability without throwing off symmetry; two inverted copper golems brace the levitating core beneath the altar.
+
+- If the reactor runs empty (0 Source) or sits off-center, it adds no stability and incurs no penalty.
+
+- Single Cryo-Source Jars and 2x2 Giga Jars never count as stabilizers, so Source storage next to your altar will not unbalance infusions.
+
+### Crucible: Ethical Plates
+<!-- {"id": "thaum_ethical_plates", "icon": "thaumaturge:crucible", "x": 0, "y": 1, "parents": ["vis_condenser"], "requires": "thaumaturge"} -->
+
+#### Plates without harm
+
+With Thaumaturge's **Basic Alchemy** research, you do not need to crush a living golem for your first plates. Steep the raw block straight in a boiling **Crucible** with aspects of mind, spirit, and order.
+
+Each bath yields **1 plate** cleanly without harming anything. Once you build the [Mana Saturator](saturator), its forge still doubles output to **2 plates** per block for Source alone.
+
+#### Flattened Iron Core
+<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:iron_block"], "outputs": ["golem_logix:flattened_iron_core"]} -->
+
+> 25 Cognitio, 20 Spiritus, 20 Machina, 10 Ordo (Basic Alchemy).
+
+Drop an Iron Block into the boiling Crucible to extract a Flattened Iron Core.
+
+#### Flattened Copper Matrix
+<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:copper_block"], "outputs": ["golem_logix:flattened_copper_matrix"]} -->
+
+> 20 Cognitio, 15 Spiritus, 15 Permutatio, 10 Machina (Basic Alchemy).
+
+Drop a Copper Block into the boiling Crucible to extract a Flattened Copper Matrix.
+
+#### Flattened Cryo-Substrate
+<!-- {"type": "ritual", "station": "thaumaturge:crucible", "inputs": ["minecraft:blue_ice"], "outputs": ["golem_logix:flattened_cryo_substrate"]} -->
+
+> 20 Gelum, 15 Cognitio, 10 Spiritus, 10 Ordo (Basic Alchemy).
+
+Drop Blue Ice into the boiling Crucible to extract a Flattened Cryo-Substrate.
+
+### Thaumaturge in the Saturator
+<!-- {"id": "thaum_saturator", "icon": "thaumaturge:ingot_brass", "x": 1, "y": 1, "parents": ["thaum_ethical_plates"], "requires": "thaumaturge"} -->
+
+#### Source-forged alchemy
+
+With Thaumaturge installed, the **assembled** [Mana Saturator](saturator) presses core alchemical materials for pure **Source** alone, skipping the Crucible and keeping Flux out of your workshop.
+
+These recipes require the full 3x3x2 multiblock and cannot be hammered by hand. Roof coolers, buses, and Stamping Gateways automate them just like plates.
+
+#### Alchemical Brass Ingot
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:copper_ingot"], "outputs": ["thaumaturge:ingot_brass"]} -->
+
+> 1 000 Source, 5 s (assembled Saturator only).
+
+Turns a Copper Ingot straight into an Alchemical Brass Ingot.
+
+#### Thaumium Ingot
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:iron_ingot"], "outputs": ["thaumaturge:ingot_thaumium"]} -->
+
+> 2 500 Source, 6 s (assembled Saturator only).
+
+Turns an Iron Ingot into a Thaumium Ingot.
+
+#### Alumentum
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:coal"], "outputs": ["thaumaturge:alumentum"]} -->
+
+> 3 500 Source, 7 s (coal or charcoal; assembled Saturator only).
+
+Presses Coal or Charcoal into Alumentum.
+
+#### Yellow Nitor
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:glowstone_dust"], "outputs": ["thaumaturge:nitor_yellow"]} -->
+
+> 4 000 Source, 7 s (assembled Saturator only).
+
+Condenses Glowstone Dust into Yellow Nitor.
+
 ## Occultism
-<!-- {"id": "occultism", "icon": "golem_logix:prometheus_cage", "color": "9e80f8"} -->
+<!-- {"id": "occultism", "icon": "golem_logix:prometheus_cage", "color": "9e80f8", "side": "right"} -->
 > spirits, wormholes and fire
 
 ### Storage Actuator & Periscope
@@ -2792,7 +2853,7 @@ Point multiple Periscopes at the same vault (through the Actuator or through Wor
 *Pull the Dimensional Matrix out of the Actuator and the vault closes until a matrix is slotted back in.*
 
 ### Prometheus Cage
-<!-- {"id": "occ_prometheus", "icon": "golem_logix:prometheus_cage", "x": 1, "y": 0, "parents": ["occ_storage"], "requires": "occultism", "gold": true} -->
+<!-- {"id": "occ_prometheus", "icon": "golem_logix:prometheus_cage", "x": 1, "y": 0, "parents": ["occ_storage"], "requires": "occultism_source", "gold": true} -->
 
 #### Binding the first cage
 <!-- {"type": "ritual", "station": "occultism:golden_sacrificial_bowl", "inputs": ["golem_logix:flattened_iron_core", "golem_logix:flattened_copper_matrix", "golem_logix:flattened_cryo_substrate", "occultism:otherstone_frame", "occultism:spirit_attuned_gem"], "outputs": ["golem_logix:prometheus_cage"]} -->
@@ -2803,14 +2864,14 @@ The **Prometheus Cage** holds a bound spirit while copper guards ground its spar
 
 #### Active gem, jar, and pace
 
-Place a **Cryo-Source Jar** (or Ars Nouveau jar) directly against the cage, or connect jars, Giga Jars, or Reactors with **cryogenic pipes**: the cage holds no internal buffer and pauses without a jar.
+Place a [Cryo-Source Jar](src_jars) (or Ars Nouveau jar) directly against the cage, or connect [Giga Jars or Reactors](src_multiblocks) with **cryogenic pipes**: the cage holds no internal buffer and pauses without a jar.
 
 - **Active & queue slots:** the active gem generates Source while a spare in the queue swaps in the instant the first shatters, keeping power unbroken (pipes cannot pull the active gem prematurely).
 
 - **Cryo-Accelerators:** hurry the guards along, scaling both Source output and gem wear rate together (+100% each per upgrade by default).
 
 ### Spirit Gems
-<!-- {"id": "occ_gems", "icon": "golem_logix:marid_spirit_gem", "x": 2, "y": 0, "parents": ["occ_prometheus"], "requires": "occultism"} -->
+<!-- {"id": "occ_gems", "icon": "golem_logix:marid_spirit_gem", "x": 2, "y": 0, "parents": ["occ_prometheus"], "requires": "occultism_source"} -->
 
 #### Four tiers of bound spirits
 <!-- {"type": "table", "widths": [34, 35, 33, 46]} -->
@@ -2828,7 +2889,7 @@ Every 100 Source generated costs 1 gem durability (configurable). **Unbreaking**
 
 - **Foliot Spirit Gem:** bound in a Foliot Craft Pentacle with Spirit-Attuned Gem, Cryo-Substrate, Copper Ingot, and Quartz (0 Source).
 
-- **Djinni, Afrit, Marid:** temper a **Cryo-Shackle** over Spirit Fire on the Ouija Board first, then bind the higher spirit in its Craft Pentacle.
+- **Djinni, Afrit, Marid:** temper a **Cryo-Shackle** over Spirit Fire on the [Ouija Spirit Board](occ_ouija) first, then bind the higher spirit in its Craft Pentacle.
 
 *Even with Spirit Gem power disabled in config, the Ouija Board keeps running.*
 
@@ -2861,85 +2922,247 @@ Remains active even if Spirit Gem generation is disabled.
 - Aether Resonance Core -> **Afrit Cryo-Shackle**
 - Cryo-Accelerator -> **Marid Cryo-Shackle**
 
-## Botania
-<!-- {"id": "botania", "icon": "golem_logix:logical_mana_receiver", "color": "58c964"} -->
-> living flora, sparks and frost
+## Ars Nouveau
+<!-- {"id": "ars_nouveau", "icon": "ars_nouveau:source_gem", "color": "c462e8", "side": "right"} -->
+> jars, imbuement & dispel
 
-### Overgrown Atlas Core
-<!-- {"id": "bot_overgrown_core", "icon": "golem_logix:overgrown_atlas_core", "x": 0, "y": 0, "requires": "botania_source", "gold": true} -->
+### Ars Source Jars & Bridge
+<!-- {"id": "ars_source_bridge", "icon": "ars_nouveau:source_jar", "x": 0, "y": 0, "requires": "ars_nouveau", "gold": true} -->
 
-#### Pure Daisy transmutation
-<!-- {"type": "ritual", "station": "botania:pure_daisy", "inputs": ["golem_logix:atlas_core"], "outputs": ["golem_logix:overgrown_atlas_core"]} -->
+#### Direct network bridge
 
-> Beside a Pure Daisy, ~60 s (0 Source).
+Any **Ars Nouveau Source Jar** (or other `ISourceTile` block) powers a Golem Logix network directly the moment it touches a pipe, bushing, cabinet, or core.
 
-Set an **Atlas Central Core** next to a **Pure Daisy**. Living vines and moss slowly creep over its brass lantern cage and crystal spire until it becomes an **Overgrown Atlas Core**.
+Feed the jar with any **Sourcelink** or Source Relay. If another magic Source mod is also installed, Ars Source Jars and [Cryo-Source Jars](src_jars) feed the same network together.
 
-#### Inert intermediate
+#### Imbuement & Dispel
 
-An Overgrown Atlas Core carries **no network channels** and needs no Source. It acts purely as the botanical heart for crafting a **Logical Mana Receiver** on a Runic Altar.
+Beyond direct Source sharing, Ars Nouveau unlocks three extra logistics recipes:
 
-*You can also place it as a decorative relic: its full crystal spire stays intact beneath the vines.*
+- faster Source Gems in the assembled [Mana Saturator](saturator_gems),
 
-### Logical Mana Receiver
-<!-- {"id": "bot_mana_receiver", "icon": "golem_logix:logical_mana_receiver", "x": 1, "y": 0, "parents": ["bot_overgrown_core"], "requires": "botania_source", "gold": true} -->
+- Blue Ice into cryo-substrates via [Imbuement: Blue Ice](ars_substrate),
 
-#### Runic Altar ritual
-<!-- {"type": "ritual", "station": "botania:runic_altar", "inputs": ["golem_logix:overgrown_atlas_core", "botania:hopperhock", "botania:rune_of_winter", "botania:rune_of_mana"], "outputs": ["golem_logix:logical_mana_receiver"]} -->
+- unbinding battered golem minds with **Dispel** (revealed after your first anvil plate).
 
-> 12 000 Mana, finalize with Livingrock.
+### Source Gems in the Saturator
+<!-- {"id": "saturator_gems", "icon": "ars_nouveau:source_gem", "x": 1, "y": 0, "parents": ["ars_source_bridge"], "requires": "ars_nouveau"} -->
 
-Infuse an Overgrown Atlas Core with any **Hopperhock** (standard, floating, or petite), a **Rune of Winter**, and a **Rune of Mana**. Both runes are returned intact when the altar finishes.
+#### Faster than the chamber
 
-#### Spreaders, Sparks & rings
+With Ars Nouveau installed, the assembled [Mana Saturator](saturator) also runs **Imbuement Chamber** recipes for Source Gems using amethyst shards, amethyst blocks, or lapis.
 
-Aim any **Mana Spreader** at the lower Livingrock basin, or attach a **Mana Spark** directly onto the lower block to stream Mana from nearby pools (such as pools with Recessive Sparks).
+It finishes **twice as fast** as the chamber, though each craft uses **a third more Source**. Roof fans speed it up as usual, and buses or Stamping Gateways automate it just like plates.
 
-When a **Mana Spark** is attached, miniature **orbital gimbal rings** spin around the hovering Winter Rune snowflake inside the trellis arch.
+#### Source Gem
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:amethyst_shard"], "outputs": ["ars_nouveau:source_gem"]} -->
 
-- **Buffer (10 000 Mana):** Spreaders and Sparks halt automatically when the basin is full or paused, wasting zero Mana.
+> 665 Source, 2.5 s (chamber: 500 Source, 5 s).
 
-- **Controls:** check buffer fill with a **Wand of the Forest** or **Jade**, and slot a **Redstone Module** in the GUI to pause on signal.
+Lapis Lazuli works the same way.
 
-#### Cryo-Source output
+#### Source Gem Block
+<!-- {"type": "ritual", "station": "golem_logix:mana_saturator", "inputs": ["minecraft:amethyst_block"], "outputs": ["ars_nouveau:source_gem_block"]} -->
 
-Two leaf-caped copper golems stir incoming Mana with frost, condensing **25 Mana into 1 Source** twice per second with lossless remainder.
+> 2 660 Source, 5 s (chamber: 2 000 Source, 10 s).
 
-Place a **Cryo-Source Jar** (or Ars Nouveau jar) directly beside the lower basin: an overhead frost-brass pipe links them automatically. Networked **Giga Jars** and **Antigravity Reactors** also receive output through connected pipes.
+The Saturator's buffer holds 5 000 Source and refills automatically.
 
-#### Upgrade scaling
+### Imbuement: Blue Ice
+<!-- {"id": "ars_substrate", "icon": "minecraft:blue_ice", "x": 2, "y": 0, "parents": ["saturator_gems"], "requires": "ars_nouveau"} -->
+
+#### Cryo-Substrate
+<!-- {"type": "ritual", "station": "ars_nouveau:imbuement_chamber", "inputs": ["minecraft:blue_ice", "minecraft:amethyst_shard*3"], "outputs": ["golem_logix:flattened_cryo_substrate*2"]} -->
+
+> 1 000 Source; three amethyst shards or quartz on pedestals.
+
+The Imbuement Chamber infuses one Blue Ice block into two cryo-substrates.
+
+#### Before the Saturator
+
+No golem and no multiblock needed, just an early Ars Nouveau Imbuement Chamber.
+
+The catch is ice cost: one Blue Ice costs nine packed ice, whereas the [Mana Saturator](saturator) turns a single packed ice into two cryo-substrates for the exact same Source.
+
+### Dispel: the Mind of Metal
+<!-- {"id": "dispel", "icon": "golem_logix:raw_copper_mind", "x": 1, "y": 1, "parents": ["ars_source_bridge"], "secret": "mind", "requires": "ars_nouveau"} -->
+
+#### Unbinding a mind
+
+Your first anvil-forged plate hinted at what binds a golem together. Cast Ars Nouveau's **Dispel** at a **battered** golem to unbind its mind: the golem vanishes and drops a **raw mind** of its kind.
+
+"Battered" follows the same rule as the anvil: 4 HP or less for iron or copper golems, or anything below full 4 HP for a snow golem. A healthy golem's mind refuses to let go.
+
+#### Iron Golem
+<!-- {"type": "ritual", "station": "ars_nouveau:glyph_dispel", "inputs": ["minecraft:iron_block"], "outputs": ["golem_logix:raw_iron_mind"]} -->
+
+> A golem with 1-4 HP (out of 100).
+
+Lower its health first with a harming potion or a long fall.
+
+#### Copper Golem
+<!-- {"type": "ritual", "station": "ars_nouveau:glyph_dispel", "inputs": ["minecraft:copper_block"], "outputs": ["golem_logix:raw_copper_mind"]} -->
+
+> A golem with 1-4 HP (out of 12).
+
+Build a copper golem by placing a carved pumpkin on a copper block.
+
+#### Snow Golem
+<!-- {"type": "ritual", "station": "ars_nouveau:glyph_dispel", "inputs": ["minecraft:snow_block"], "outputs": ["golem_logix:raw_snow_mind"]} -->
+
+> A golem with 1-3 HP (out of 4).
+
+One bare-handed tap puts it in range.
+
+#### Pressing an iron mind
+<!-- {"type": "ritual", "station": "ars_nouveau:enchanting_apparatus", "inputs": ["golem_logix:raw_iron_mind", "minecraft:iron_ingot*6"], "outputs": ["golem_logix:flattened_iron_core*2"]} -->
+
+> Six ingots on the pedestals, 1 000 Source.
+
+Place the raw mind in the Enchanting Apparatus with six iron ingots on surrounding Arcane Pedestals.
+
+#### Pressing a copper mind
+<!-- {"type": "ritual", "station": "ars_nouveau:enchanting_apparatus", "inputs": ["golem_logix:raw_copper_mind", "minecraft:copper_ingot*6"], "outputs": ["golem_logix:flattened_copper_matrix*2"]} -->
+
+> Six ingots on the pedestals, 1 000 Source.
+
+Place six copper ingots on the pedestals around the Apparatus.
+
+#### Pressing a snow mind
+<!-- {"type": "ritual", "station": "ars_nouveau:enchanting_apparatus", "inputs": ["golem_logix:raw_snow_mind", "minecraft:snow_block*6"], "outputs": ["golem_logix:flattened_cryo_substrate*2"]} -->
+
+> Six snow blocks on the pedestals, 1 000 Source.
+
+Use snow blocks on the pedestals here instead of ingots.
+
+#### Anvil, Dispel, Saturator
+
+Dispel doubles your output over the anvil: **two** plates from one battered golem instead of one.
+
+Even so, every pair still costs a golem, a manual spell cast, and six ingots, whereas the assembled [Mana Saturator](saturator) forges two plates straight from a single block around the clock.
+
+## Neo Vitae
+<!-- {"id": "neovitae", "icon": "golem_logix:cryo_distillation_tower", "color": "c93b4b", "side": "right"} -->
+> blood & cryo-distillation
+
+### Cryo-Distillation
+<!-- {"id": "distillation", "icon": "golem_logix:cryo_distillation_tower", "x": 0, "y": 0, "requires": "distillation_source", "gold": true} -->
+
+#### Source from blood
+
+Blood collected by the **Ara Vitae** altar (Neo Vitae), **Essentia Vitae**, carries plenty of Source, though warm and volatile.
+
+The **Cryo-Distillation Tower** freezes living heat and turbulence out of it until clean, icy **Cryo-Source** settles for the network to burn.
+
+*If Ars Nouveau is installed alongside it, Source Jars and Cryo-Source Jars feed the same network together.*
+
+#### How it works
+
+Feed **Essentia Vitae** into any of the tower's three blocks through pipes from an Ara Vitae, network buses, or buckets. The tower holds **8 000 mB**.
+
+Every second it distills **20 mB** of blood into **30 Source** and sends it to [Cryo-Source Jars](src_jars) (or Source Jars) placed **directly against it**; a lone jar even one block away gets nothing. [Giga Jars & Reactors](src_multiblocks) receive flow from anywhere on the connected network. If all jars are full, the tower waits.
+
+Set jars against the plinth on ground level so a transfer pipe reaches from the tower head into each jar's vent. Any face works; the tower's copper golem shifts to a clear side on its own.
+
+Each jar stores **10 000 Source**. Place it against any block of the network, and a pipe docks onto it with a brass socket.
+
+#### Speeding the tower up
+
+Slide up to **28 Compressed Cryo-Accelerators** into the upgrade slot. Each adds **20 mB/s** blood throughput: four process 100 mB (150 Source/s); all 28 distill 580 mB (870 Source/s).
+
+Past four accelerators, every four extra add **2 000 mB** tank capacity, up to 20 000 mB.
+
+See [Essentia Vitae Supply](vitae_blood_pipeline) for piping and bulk storage layouts.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_distillation_tower"} -->
+
+Three blocks tall: a runed plinth, a glass column around the cooling coil, and a snowy brass cap. A Tabula Rasa from the Ara Vitae seals the plinth.
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_source_jar"} -->
+
+Two blocks tall. Right-click to inspect stored Source; a comparator reads its fill level.
+
+### Essentia Vitae Supply
+<!-- {"id": "vitae_blood_pipeline", "icon": "golem_logix:copper_tank", "x": 1, "y": 0, "parents": ["distillation"], "requires": "distillation_source"} -->
+
+#### Piping blood cleanly
+
+Pull **Essentia Vitae** from an Ara Vitae altar into a **Copper Tank** or directly into a Cryo Fluid Disk with a Vacuum Import Bus, then feed your [Cryo-Distillation Tower](distillation) via an Export Bus.
+
+Any fluid tagged `golem_logix:cryo_distillable` works in the tower, so modpacks can add custom blood or vitality fluids seamlessly.
+
+#### Throughput benchmarks
 <!-- {"type": "table", "widths": [38, 52, 58]} -->
 
-| Accel | Mana/s | Source/s |
+| Accel | Blood/s | Source/s |
 |---|---|---|
-| 0 | 750 | 30 |
-| 1 | 1 500 | 60 |
-| 2 | 2 250 | 90 |
-| 3 | 3 000 | 120 |
-| 4 | 3 750 | 150 |
+| 0 | 20 mB | 30 |
+| 4 | 100 mB | 150 |
+| 12 | 260 mB | 390 |
+| 28 | 580 mB | 870 |
 
-Slot up to **4 Compressed Cryo-Accelerators** (+30 Source/s each, hard cap **150 Source/s**). Conversion ratio and caps can be tuned under `[botania]` in config.
+Pair an upgraded tower with a [Giga Jar](src_multiblocks) (-7% network Source cost) and an **Antigravity Reactor** (+25% channels).
 
-## Community
-<!-- {"id": "community", "icon": "minecraft:writable_book", "color": "38d9d6"} -->
-> feedback & ideas
+## Create
+<!-- {"id": "create", "icon": "golem_logix:torn_copper_mind", "color": "d9a04e", "side": "right"} -->
+> mixers, presses & belts
 
-### Feedback & Balance
-<!-- {"id": "community_feedback", "icon": "minecraft:writable_book", "x": 0, "y": 0, "gold": true} -->
+### Create: Torn Minds
+<!-- {"id": "create_minds", "icon": "golem_logix:torn_copper_mind", "x": 0, "y": 0, "requires": "create", "gold": true} -->
 
-#### Feedback & Balance
+#### Mixer and press
 
-Golem Logix grows out of player feedback. If anything feels awkward, overturned, or confusing, speak up; blunt feedback helps most.
+With Create installed, a **Mechanical Mixer** rips the mind straight out of a block: combine the block with **250 mB of Liquid Cryo-Source** in a Basin to form a **torn mind**.
 
-One player suggestion turned into full **Thaumaturge** integration (Vis Condenser, Cryo-Cauldron, and altar stability) in roughly **48 hours**.
+A **Mechanical Press** then flattens that torn mind into a plate. Both steps automate cleanly with Stamping Gateways.
 
-Running into lag? Run **/golemlogix_buses** (OP) and share the timings.
+#### Torn Iron Mind
+<!-- {"type": "ritual", "station": "create:mechanical_mixer", "inputs": ["minecraft:iron_block", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:torn_iron_mind"]} -->
 
-#### Discord & GitHub
-<!-- {"type": "links", "links": [{"label": "Open Discord", "url": "https://discord.gg/qJ8fvNzFkA"}, {"label": "Open GitHub Issues", "url": "https://github.com/NiceClown/golem-logix/issues"}]} -->
+> Then press into one Flattened Iron Core.
 
-- **Discord:** ideas, balance talks, screenshots, and quick help.
+Mix in a Basin under the Mechanical Mixer.
 
-- **GitHub Issues:** bug reports, crash logs, and profiler numbers.
+#### Torn Copper Mind
+<!-- {"type": "ritual", "station": "create:mechanical_mixer", "inputs": ["minecraft:copper_block", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:torn_copper_mind"]} -->
 
-*We read every message; your idea might be next.*
+> Then press into one Flattened Copper Matrix.
+
+Mix in a Basin under the Mechanical Mixer.
+
+#### Torn Snow Mind
+<!-- {"type": "ritual", "station": "create:mechanical_mixer", "inputs": ["minecraft:packed_ice", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:torn_snow_mind"]} -->
+
+> Then press into one Flattened Cryo-Substrate.
+
+Mix in a Basin under the Mechanical Mixer.
+
+#### As an autocraft chain
+
+Encode two machine cards: block + 250 mB cryo-source -> torn mind, and torn mind -> plate.
+
+Return outputs with an Import Bus. The network synthesizes Liquid Cryo-Source on demand (see [Liquid Cryo-Source](ac_cryo)).
+
+### Create: Cryo-Accelerator Line
+<!-- {"id": "create_assembly", "icon": "golem_logix:incomplete_compressed_coprocessor", "x": 1, "y": 0, "parents": ["create_minds"], "requires": "create", "gold": true} -->
+
+#### An assembly line
+
+With Create, a **Cryo-Accelerator** can be compressed on a belt instead of inside the [Mana Saturator](saturator): a **Spout** pours Liquid Cryo-Source, two **Deployers** apply an iron sheet and a popped chorus fruit, and a **Mechanical Press** flattens the stack.
+
+Three loops round (nine steps total) give a 90% chance at a **Compressed Cryo-Accelerator** and 10% scrap.
+
+#### One pass
+<!-- {"type": "ritual", "station": "create:spout", "inputs": ["golem_logix:incomplete_compressed_coprocessor", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:incomplete_compressed_coprocessor"]} -->
+
+> Then Deployers with an iron sheet and popped chorus fruit, then a Press.
+
+Place an Export Bus beside the Spout to supply Liquid Cryo-Source from the network.
+
+#### Line or Saturator?
+
+The Saturator needs **1 000 Source** per accelerator and no extra items.
+
+The belt line spends 750 mB cryo-source (**750 Source**), three iron sheets, and three popped chorus fruits per try (10% fail chance). It frees your Saturator for plates and scales across parallel belts.
+
+*Plates remain Saturator-exclusive.*

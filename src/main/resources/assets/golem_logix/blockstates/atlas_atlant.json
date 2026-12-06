@@ -1,12 +1,20 @@
 {
   "variants": {
-    "facing=north,half=lower": {"model": "golem_logix:block/atlas_atlant_lower"},
-    "facing=east,half=lower": {"model": "golem_logix:block/atlas_atlant_lower", "y": 90},
-    "facing=south,half=lower": {"model": "golem_logix:block/atlas_atlant_lower", "y": 180},
-    "facing=west,half=lower": {"model": "golem_logix:block/atlas_atlant_lower", "y": 270},
-    "facing=north,half=upper": {"model": "golem_logix:block/atlas_atlant_upper"},
-    "facing=east,half=upper": {"model": "golem_logix:block/atlas_atlant_upper", "y": 90},
-    "facing=south,half=upper": {"model": "golem_logix:block/atlas_atlant_upper", "y": 180},
-    "facing=west,half=upper": {"model": "golem_logix:block/atlas_atlant_upper", "y": 270}
+    "facing=north,formed=false,half=lower": {"model": "golem_logix:block/atlas_atlant_lower"},
+    "facing=east,formed=false,half=lower": {"model": "golem_logix:block/atlas_atlant_lower", "y": 90},
+    "facing=south,formed=false,half=lower": {"model": "golem_logix:block/atlas_atlant_lower", "y": 180},
+    "facing=west,formed=false,half=lower": {"model": "golem_logix:block/atlas_atlant_lower", "y": 270},
+    "facing=north,formed=false,half=upper": {"model": "golem_logix:block/atlas_atlant_upper"},
+    "facing=east,formed=false,half=upper": {"model": "golem_logix:block/atlas_atlant_upper", "y": 90},
+    "facing=south,formed=false,half=upper": {"model": "golem_logix:block/atlas_atlant_upper", "y": 180},
+    "facing=west,formed=false,half=upper": {"model": "golem_logix:block/atlas_atlant_upper", "y": 270},
+    "facing=north,formed=true,half=lower": {"model": "golem_logix:block/atlas_atlant_lower_formed"},
+    "facing=east,formed=true,half=lower": {"model": "golem_logix:block/atlas_atlant_lower_formed", "y": 90},
+    "facing=south,formed=true,half=lower": {"model": "golem_logix:block/atlas_atlant_lower_formed", "y": 180},
+    "facing=west,formed=true,half=lower": {"model": "golem_logix:block/atlas_atlant_lower_formed", "y": 270},
+    "facing=north,formed=true,half=upper": {"model": "golem_logix:block/atlas_atlant_upper_formed"},
+    "facing=east,formed=true,half=upper": {"model": "golem_logix:block/atlas_atlant_upper_formed", "y": 90},
+    "facing=south,formed=true,half=upper": {"model": "golem_logix:block/atlas_atlant_upper_formed", "y": 180},
+    "facing=west,formed=true,half=upper": {"model": "golem_logix:block/atlas_atlant_upper_formed", "y": 270}
   }
 }

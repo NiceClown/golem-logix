@@ -59,6 +59,7 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
 public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBlockEntity> {
     private static final Identifier CRYO_POOL_TEX = modBlock("mana_receiver_cryo_pool");
     private static final Identifier WINTER_RUNE_TEX = modBlock("mana_receiver_winter_rune");
+    private static final Identifier CORE_JEWEL_TEX = modBlock("mana_receiver_core_jewel");
     private static final Identifier DRUID_CAPE_TEX = modBlock("mana_receiver_druid_cape");
     private static final Identifier LIVINGWOOD_TEX = modBlock("mana_receiver_livingwood");
     private static final Identifier GLOW_TEX = mcBlock("white_concrete");
@@ -67,13 +68,13 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
     public static final float SNOWFLAKE_CENTER_Y = 23.0f;
 
     private static final float DIAL_CENTER_X = 8.0f;
-    private static final float DIAL_CENTER_Y = 9.4f;
-    private static final float DIAL_Z = 0.32f;
+    private static final float DIAL_CENTER_Y = 8.8f;
+    private static final float DIAL_Z = 0.34f;
 
     private static final float GOLEM_SCALE = 0.25f;
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
-    private static final Vector3f GOLEM_POS_A = new Vector3f(2.2f * PIXEL, 16.0f * PIXEL, 2.2f * PIXEL);
-    private static final Vector3f GOLEM_POS_B = new Vector3f(13.8f * PIXEL, 16.0f * PIXEL, 13.8f * PIXEL);
+    private static final Vector3f GOLEM_POS_A = new Vector3f(1.55f * PIXEL, 16.0f * PIXEL, 1.55f * PIXEL);
+    private static final Vector3f GOLEM_POS_B = new Vector3f(14.45f * PIXEL, 16.0f * PIXEL, 14.45f * PIXEL);
     private static final Vector3f SCRATCH_FWD = new Vector3f();
 
     private static final double CREW_SIGHT_SQ = 36.0 * 36.0;
@@ -96,14 +97,15 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
     private static Meshes meshes() {
         int epoch = Sprites.atlasEpoch();
         if (meshes == null || meshes.atlasEpoch() != epoch) {
+            // Outer gimbal radius 3.95 + width/2 0.20 = 4.15 px <= 4.3 px around Y=23.0 -> well clear above liquid surface!
             meshes = new Meshes(epoch,
-                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 4.35f, 0.44f, 0.40f, 24, FRAME, WHITE)),
-                    BerBuffers.bake((vc, pose) -> bakeRuneRing(vc, pose, 4.35f, 0.46f, 24)),
+                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 3.95f, 0.40f, 0.36f, 24, FRAME, WHITE)),
+                    BerBuffers.bake((vc, pose) -> bakeRuneRing(vc, pose, 3.95f, 0.42f, 24)),
                     BerBuffers.bake((vc, pose) -> {
-                        bakeRing(vc, pose, 3.55f, 0.38f, 0.36f, 20, BRASS, LIGHT_BRASS);
-                        bakeTeeth(vc, pose, 12, 3.10f, 3.40f, 0.18f, 0.20f, BRASS, LIGHT_BRASS);
+                        bakeRing(vc, pose, 3.30f, 0.34f, 0.32f, 20, BRASS, LIGHT_BRASS);
+                        bakeTeeth(vc, pose, 12, 2.90f, 3.16f, 0.16f, 0.18f, BRASS, LIGHT_BRASS);
                     }),
-                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 2.75f, 0.30f, 0.28f, 16, COPPER, WHITE)));
+                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 2.65f, 0.28f, 0.26f, 16, COPPER, WHITE)));
         }
         return meshes;
     }
@@ -204,26 +206,17 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
     private static void renderPoolVortex(MultiBufferSource buffers, PoseStack pose, float manaFill, float time,
                                          boolean working, int light) {
         TextureAtlasSprite pool = sprite(CRYO_POOL_TEX);
-        float y = 13.95f + 1.10f * Mth.clamp(manaFill, 0f, 1f);
+        // Single stationary wall-to-wall square quad ([2.0..14.0] x [2.0..14.0]) animated by 20-frame .mcmeta sprite strip
+        // — vertices are NEVER rotated in 3D, so there are zero rotating square corners or edges!
+        float y = 14.6f + 0.50f * Mth.clamp(manaFill, 0f, 1f);
         int poolLight = (working || manaFill > 0.01f) ? LightCoordsUtil.FULL_BRIGHT : light;
-        float pulse = working ? (0.86f + 0.14f * Mth.sin(time * 0.16f)) : (0.65f + 0.25f * manaFill);
-        int tint = scaledRgb(0x64EEFF, pulse);
+        float pulse = working ? (0.90f + 0.10f * Mth.sin(time * 0.14f)) : (0.82f + 0.16f * manaFill);
+        int tint = scaledRgb(0xFFFFFF, pulse);
 
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
-        // Base cryo-pool square filling the inner brass basin [3.12..12.88] with zero rim clipping
         PoseStack.Pose bp = pose.last();
-        quad(vc, bp, 3.12f, y - 0.05f, 12.88f, 12.88f, y - 0.05f, 12.88f, 12.88f, y - 0.05f, 3.12f, 3.12f, y - 0.05f, 3.12f,
-                pool.getU0(), pool.getV0(), pool.getU1(), pool.getV1(), scaledRgb(0x2EA8D8, pulse), poolLight, 0f, 1f, 0f);
-
-        // Rotating inner vortex disc (r=3.35 -> diagonal 4.74 < 4.88 inner basin half-width: zero rim clipping!)
-        pose.pushPose();
-        pose.translate(8.0f * PIXEL, y * PIXEL, 8.0f * PIXEL);
-        pose.mulPose(Axis.YP.rotationDegrees(time * (working ? 2.4f : 0.65f)));
-        PoseStack.Pose vp = pose.last();
-        float r = 3.35f;
-        quad(vc, vp, -r, 0f, r, r, 0f, r, r, 0f, -r, -r, 0f, -r,
+        quad(vc, bp, 2.0f, y, 14.0f, 14.0f, y, 14.0f, 14.0f, y, 2.0f, 2.0f, y, 2.0f,
                 pool.getU0(), pool.getV0(), pool.getU1(), pool.getV1(), tint, poolLight, 0f, 1f, 0f);
-        pose.popPose();
     }
 
     private static void renderDialNeedle(VertexConsumer vc, PoseStack pose, float manaFill, int light) {
@@ -233,9 +226,9 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
         pose.translate(DIAL_CENTER_X * PIXEL, DIAL_CENTER_Y * PIXEL, DIAL_Z * PIXEL);
         pose.mulPose(Axis.ZP.rotationDegrees(angleDeg));
         PoseStack.Pose np = pose.last();
-        // Crimson indicator hand + brass center cap
-        box(vc, np, -0.22f, -0.35f, -0.18f, 0.22f, 2.10f, 0.06f, GLOW_TEX, 0xFFC82E24, light);
-        box(vc, np, -0.45f, -0.45f, -0.24f, 0.45f, 0.45f, 0.08f, BRASS, LIGHT_BRASS, light);
+        // Crimson indicator hand + brass center cap sized for the crisp 12x12 pixel-art manometer dial
+        box(vc, np, -0.18f, -0.30f, -0.14f, 0.18f, 1.85f, 0.04f, GLOW_TEX, 0xFFC82E24, light);
+        box(vc, np, -0.36f, -0.36f, -0.20f, 0.36f, 0.36f, 0.06f, BRASS, LIGHT_BRASS, light);
         pose.popPose();
     }
 
@@ -264,16 +257,17 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
         TextureAtlasSprite rune = sprite(WINTER_RUNE_TEX);
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
         // Lock dead-center at Y=23.0 px when a Spark is attached so Spark sits inside snowflake with 0.0 px offset
-        float bob = hasSpark ? 0f : 0.30f * Mth.sin(time * 0.09f);
+        float bob = hasSpark ? 0f : 0.28f * Mth.sin(time * 0.09f);
         float spin = time * (energized ? 2.4f : 1.0f);
-        float half = 2.65f;
-        int col = energized ? 0xFFE8FCFF : 0xFFC0ECFF;
+        float half = 2.50f;
+        int col = energized ? 0xFFE8FCFF : 0xFFC8F0FF;
 
         pose.pushPose();
         pose.translate(8.0f * PIXEL, (SNOWFLAKE_CENTER_Y + bob) * PIXEL, 8.0f * PIXEL);
-        pose.mulPose(Axis.YP.rotationDegrees(spin));
 
-        // Three intersecting vertical snowflake planes (0, 60, 120 deg) for a crisp 3D crystalline silhouette from all angles
+        // Three intersecting vertical hollow-centered snowflake planes (0, 60, 120 deg)
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(spin));
         for (int i = 0; i < 3; i++) {
             pose.pushPose();
             if (i > 0) {
@@ -286,6 +280,39 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
                     rune.getU0(), rune.getV0(), rune.getU1(), rune.getV1(), col, LightCoordsUtil.FULL_BRIGHT, 0f, 0f, -1f);
             pose.popPose();
         }
+        pose.popPose();
+
+        // When NO Spark is attached: render a textured pixel-art faceted Cryo-Mana Core Jewel inside the hollow snowflake core.
+        // When a Mana Spark IS attached: skip the inner jewel completely so ONLY the Botania Mana Spark sits inside!
+        if (!hasSpark) {
+            renderCoreJewel(vc, pose, time, energized);
+        }
+        pose.popPose();
+    }
+
+    /** Fullbright textured faceted Cryo-Mana Core Jewel rendered inside the hollow snowflake aperture when no Spark is attached. */
+    private static void renderCoreJewel(VertexConsumer vc, PoseStack pose, float time, boolean energized) {
+        TextureAtlasSprite jewel = sprite(CORE_JEWEL_TEX);
+        float u0 = jewel.getU0(), v0 = jewel.getV0(), u1 = jewel.getU1(), v1 = jewel.getV1();
+        float h = 0.86f;
+        float pulse = energized ? (0.94f + 0.06f * Mth.sin(time * 0.16f)) : 0.90f;
+        int colTop = scaledRgb(0xFFFFFF, pulse);
+        int colSide = scaledRgb(0xE8FAFF, pulse);
+        int colBot = scaledRgb(0xC8EEFF, pulse);
+
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(-time * 1.45f));
+        pose.mulPose(Axis.XP.rotationDegrees(35.264f));
+        pose.mulPose(Axis.ZP.rotationDegrees(45f));
+        PoseStack.Pose jp = pose.last();
+
+        // 6 fully UV-mapped faceted crystal faces using uniform upward normal so facets stay luminous without grey shading
+        quad(vc, jp, -h, -h, h, h, -h, h, h, h, h, -h, h, h, u0, v0, u1, v1, colSide, LightCoordsUtil.FULL_BRIGHT, 0f, 1f, 0f);
+        quad(vc, jp, h, -h, -h, -h, -h, -h, -h, h, -h, h, h, -h, u0, v0, u1, v1, colSide, LightCoordsUtil.FULL_BRIGHT, 0f, 1f, 0f);
+        quad(vc, jp, h, -h, h, h, -h, -h, h, h, -h, h, h, h, u0, v0, u1, v1, colTop, LightCoordsUtil.FULL_BRIGHT, 0f, 1f, 0f);
+        quad(vc, jp, -h, -h, -h, -h, -h, h, -h, h, h, -h, h, -h, u0, v0, u1, v1, colBot, LightCoordsUtil.FULL_BRIGHT, 0f, 1f, 0f);
+        quad(vc, jp, -h, h, h, h, h, h, h, h, -h, -h, h, -h, u0, v0, u1, v1, colTop, LightCoordsUtil.FULL_BRIGHT, 0f, 1f, 0f);
+        quad(vc, jp, -h, -h, -h, h, -h, -h, h, -h, h, -h, -h, h, u0, v0, u1, v1, colBot, LightCoordsUtil.FULL_BRIGHT, 0f, 1f, 0f);
         pose.popPose();
     }
 

@@ -416,7 +416,7 @@ final class BookPageRenderer {
             bpAtlant = new ItemStack(ModBlocks.ATLAS_ATLANT.get());
             bpCore = new ItemStack(ModBlocks.ATLAS_CORE.get());
             bpCasing = new ItemStack(ModBlocks.ATLAS_CASING.get());
-            bpExpanders = new ItemStack[]{bpCasing, new ItemStack(ModBlocks.CHANNEL_EXPANDER.get()),
+            bpExpanders = new ItemStack[]{bpConduit, new ItemStack(ModBlocks.CHANNEL_EXPANDER.get()),
                     new ItemStack(ModBlocks.QUANTUM_CHANNEL_EXPANDER.get())};
         }
     }

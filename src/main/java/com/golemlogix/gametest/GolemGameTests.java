@@ -103,7 +103,7 @@ public class GolemGameTests {
                             } else if (center) {
                                 put(helper, p, ModBlocks.ATLAS_CONDUIT.get());
                             } else {
-                                Block b = ModBlocks.ATLAS_CASING.get();
+                                Block b = ModBlocks.ATLAS_CONDUIT.get();
                                 if (slot < expanders) {
                                     b = ModBlocks.CHANNEL_EXPANDER.get();
                                 } else if (slot < expanders + quantum) {
@@ -164,20 +164,33 @@ public class GolemGameTests {
         buildArray(helper, 1, 0);
         var part = com.golemlogix.blocks.AtlasCasingBlock.PART;
         var facing = com.golemlogix.blocks.AtlasCasingBlock.FACING;
+        var conduitUp = com.golemlogix.blocks.AtlasConduitBlock.UP;
+        var conduitDown = com.golemlogix.blocks.AtlasConduitBlock.DOWN;
         java.util.function.BiFunction<BlockPos, com.golemlogix.blocks.AtlasCasingBlock.Part, Boolean> is = (p, want) ->
                 helper.getBlockState(ORIGIN.offset(p)).getValue(part) == want;
         Runnable dressed = () -> {
-            helper.assertTrue(is.apply(new BlockPos(0, 1, -1), com.golemlogix.blocks.AtlasCasingBlock.Part.COLUMN_LOW)
-                    && is.apply(new BlockPos(0, 2, -1), com.golemlogix.blocks.AtlasCasingBlock.Part.COLUMN_HIGH)
-                    && helper.getBlockState(ORIGIN.offset(0, 1, -1)).getValue(facing) == Direction.NORTH, "the north column stands");
-            helper.assertTrue(is.apply(new BlockPos(1, 1, 0), com.golemlogix.blocks.AtlasCasingBlock.Part.COLUMN_LOW)
-                    && helper.getBlockState(ORIGIN.offset(1, 1, 0)).getValue(facing) == Direction.EAST, "the east column faces east");
-            helper.assertTrue(is.apply(new BlockPos(-1, 2, 0), com.golemlogix.blocks.AtlasCasingBlock.Part.NONE),
-                    "no column over an expander");
+            BlockState n0 = helper.getBlockState(ORIGIN.offset(0, 0, -1));
+            BlockState n1 = helper.getBlockState(ORIGIN.offset(0, 1, -1));
+            BlockState n2 = helper.getBlockState(ORIGIN.offset(0, 2, -1));
+            helper.assertTrue(n0.getValue(conduitUp) && !n0.getValue(conduitDown)
+                    && n1.getValue(conduitUp) && n1.getValue(conduitDown)
+                    && !n2.getValue(conduitUp) && n2.getValue(conduitDown), "north side forms seamless 3-block conduit pillar");
+            BlockState e1 = helper.getBlockState(ORIGIN.offset(1, 1, 0));
+            BlockState e2 = helper.getBlockState(ORIGIN.offset(1, 2, 0));
+            helper.assertTrue(e1.getValue(conduitUp) && e1.getValue(conduitDown)
+                    && !e2.getValue(conduitUp) && e2.getValue(conduitDown), "east side forms seamless 3-block conduit pillar");
+            BlockState wExp = helper.getBlockState(ORIGIN.offset(-1, 1, 0));
+            BlockState wTop = helper.getBlockState(ORIGIN.offset(-1, 2, 0));
+            helper.assertTrue(wExp.getValue(com.golemlogix.blocks.ChannelExpanderBlock.FORMED)
+                    && wExp.getValue(com.golemlogix.blocks.ChannelExpanderBlock.UP)
+                    && wExp.getValue(com.golemlogix.blocks.ChannelExpanderBlock.DOWN)
+                    && !wTop.getValue(conduitUp) && wTop.getValue(conduitDown), "conduit merges seamlessly above formed expander");
             helper.assertTrue(is.apply(new BlockPos(0, 3, -1), com.golemlogix.blocks.AtlasCasingBlock.Part.TOP_EDGE)
                     && is.apply(new BlockPos(-1, 3, -1), com.golemlogix.blocks.AtlasCasingBlock.Part.TOP_CORNER)
                     && helper.getBlockState(ORIGIN.offset(-1, 3, -1)).getValue(facing) == Direction.NORTH
                     && helper.getBlockState(ORIGIN.offset(1, 3, 1)).getValue(facing) == Direction.SOUTH, "the crown has its rail and corners");
+            helper.assertTrue(helper.getBlockState(ORIGIN.offset(-1, 1, -1)).getValue(AtlantBlock.FORMED)
+                    && helper.getBlockState(ORIGIN.offset(1, 2, 1)).getValue(AtlantBlock.FORMED), "corner atlants dress as formed");
         };
         var core = helper.getBlockEntity(CORE, com.golemlogix.blockentity.AtlasCoreBlockEntity.class);
         core.refresh(helper.getLevel(), helper.absolutePos(CORE));
@@ -193,7 +206,9 @@ public class GolemGameTests {
             helper.setBlock(ORIGIN.offset(1, 3, 0), Blocks.AIR);
             helper.runAfterDelay(25, () -> {
                 helper.assertTrue(is.apply(new BlockPos(0, 3, -1), com.golemlogix.blocks.AtlasCasingBlock.Part.NONE)
-                        && is.apply(new BlockPos(0, 1, -1), com.golemlogix.blocks.AtlasCasingBlock.Part.NONE), "a broken array undresses");
+                        && !helper.getBlockState(ORIGIN.offset(-1, 1, -1)).getValue(AtlantBlock.FORMED)
+                        && !helper.getBlockState(ORIGIN.offset(-1, 1, 0)).getValue(com.golemlogix.blocks.ChannelExpanderBlock.FORMED),
+                        "a broken array undresses");
                 helper.succeed();
             });
         });
@@ -2918,6 +2933,27 @@ public class GolemGameTests {
         helper.assertTrue(rl != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl), "unknown item '" + id + "' in " + where);
     }
 
+    private static boolean matchesBookCondition(String token) {
+        return switch (token) {
+            case "no_source_mod", "cryo_pump" -> com.golemlogix.system.SourceHelper.cryoPumpEnabled();
+            case "cryo_jar" -> com.golemlogix.system.SourceHelper.cryoSourceJarEnabled();
+            case "botania_source" -> com.golemlogix.system.SourceHelper.botaniaSourceEnabled();
+            case "thaumaturge_source" -> com.golemlogix.system.SourceHelper.thaumaturgeSourceEnabled();
+            case "occultism_source" -> com.golemlogix.system.SourceHelper.occultismSourceEnabled();
+            case "distillation_source" -> com.golemlogix.system.SourceHelper.distillationEnabled();
+            case "ars_source" -> com.golemlogix.system.SourceHelper.arsNouveauEnabled();
+            default -> !token.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(token);
+        };
+    }
+
+    private static boolean isBookSourceCondition(String token) {
+        return switch (token) {
+            case "no_source_mod", "cryo_pump", "cryo_jar", "botania_source",
+                 "thaumaturge_source", "occultism_source", "distillation_source", "ars_source" -> true;
+            default -> false;
+        };
+    }
+
     public static void bookDataIsValid(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer();
         java.util.Map<String, String> signatures = new java.util.HashMap<>();
@@ -2934,7 +2970,14 @@ public class GolemGameTests {
                     }
                 }
                 for (var ce : root.getAsJsonArray("categories")) {
-                    checkItem(helper, ce.getAsJsonObject().get("icon").getAsString(), "category icon");
+                    String catIcon = ce.getAsJsonObject().get("icon").getAsString();
+                    String catIconItem = catIcon.contains("*") ? catIcon.substring(0, catIcon.indexOf('*')) : catIcon;
+                    Identifier catIconId = Identifier.tryParse(catIconItem);
+                    String catNs = catIconId != null ? catIconId.getNamespace() : "";
+                    if (catNs.equals("minecraft") || catNs.equals(GolemLogixMod.MOD_ID)
+                            || (!catNs.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(catNs))) {
+                        checkItem(helper, catIcon, "category icon");
+                    }
                     for (var ee : ce.getAsJsonObject().getAsJsonArray("entries")) {
                         var e = ee.getAsJsonObject();
                         String id = e.get("id").getAsString();
@@ -2943,17 +2986,7 @@ public class GolemGameTests {
                         boolean items = requires.isEmpty();
                         if (!items) {
                             for (String mod : requires.split("\\|")) {
-                                if ("no_source_mod".equals(mod)) {
-                                    if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
-                                        items = true;
-                                        break;
-                                    }
-                                } else if ("botania_source".equals(mod)) {
-                                    if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
-                                        items = true;
-                                        break;
-                                    }
-                                } else if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
+                                if (matchesBookCondition(mod.trim())) {
                                     items = true;
                                     break;
                                 }
@@ -2977,7 +3010,9 @@ public class GolemGameTests {
                             var page = pe.getAsJsonObject();
                             String type = page.get("type").getAsString();
                             String when = page.has("when") ? page.get("when").getAsString() : "";
-                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one", "no_source_mod", "botania_source").contains(when),
+                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one",
+                                            "no_source_mod", "cryo_pump", "cryo_jar", "botania_source",
+                                            "thaumaturge_source", "occultism_source", "distillation_source", "ars_source").contains(when),
                                     "entry " + id + ": bad page condition " + when);
                             sig.append(type).append(page.has("recipe") ? page.get("recipe").getAsString() : "")
                                     .append(page.has("texture") ? page.get("texture").getAsString() : "")
@@ -2995,8 +3030,7 @@ public class GolemGameTests {
                                 }
                             }
                             boolean pageItems = items
-                                    && (!"no_source_mod".equals(when) || com.golemlogix.system.SourceHelper.cryoPumpEnabled())
-                                    && (!"botania_source".equals(when) || com.golemlogix.system.SourceHelper.botaniaSourceEnabled());
+                                    && (!isBookSourceCondition(when) || matchesBookCondition(when));
                             if (page.has("recipe") && pageItems) {
                                 Identifier rid = Identifier.parse(page.get("recipe").getAsString());
                                 helper.assertTrue(server.getRecipeManager().byKey(com.golemlogix.system.Recipes.key(rid)).isPresent(), "entry " + id + ": unknown recipe " + rid);
@@ -4259,9 +4293,9 @@ public class GolemGameTests {
             var need = AtlasBlueprint.requirements(AtlasBlueprint.Variant.FULL);
             helper.assertTrue(need.get(ModBlocks.ATLAS_CORE.get().asItem()) == 1, "1 core");
             helper.assertTrue(need.get(ModBlocks.CABLE_BUSHING.get().asItem()) == 5, "5 bushings");
-            helper.assertTrue(need.get(ModBlocks.ATLAS_CONDUIT.get().asItem()) == 6, "6 conduits");
+            helper.assertTrue(need.get(ModBlocks.ATLAS_CONDUIT.get().asItem()) == 14, "14 conduits");
             helper.assertTrue(need.get(ModBlocks.ATLAS_ATLANT.get().asItem()) == 4, "4 atlants (one item per two blocks)");
-            helper.assertTrue(need.get(ModBlocks.ATLAS_CASING.get().asItem()) == 16, "16 casings");
+            helper.assertTrue(need.get(ModBlocks.ATLAS_CASING.get().asItem()) == 8, "8 casings");
             var tower = AtlasBlueprint.requirements(AtlasBlueprint.Variant.TOWER);
             helper.assertTrue(tower.size() == 3 && tower.get(ModBlocks.ATLAS_CONDUIT.get().asItem()) == 2, "tower: core, 2 conduits, bushing");
 

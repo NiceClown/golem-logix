@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 
 import java.util.List;
@@ -64,7 +65,11 @@ public class AtlantHeadRenderer extends LegacyBer<AtlantHeadBlockEntity> {
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
         pose.translate(-0.5, -6 / 16.0, -0.5);
-        headMesh().draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), light, 0);
+        int headLight = be.getBlockState().hasProperty(AtlantBlock.FORMED)
+                && be.getBlockState().getValue(AtlantBlock.FORMED)
+                ? LightCoordsUtil.FULL_BRIGHT
+                : light;
+        headMesh().draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), headLight, 0);
         pose.popPose();
     }
 }

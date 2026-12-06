@@ -49,7 +49,8 @@ public class BookScreen extends Screen {
     private final BookMapView mapView = new BookMapView(book);
     private final BookPageRenderer pageRenderer = new BookPageRenderer();
     private final Set<String> visited = new HashSet<>();
-    private final List<Integer> visibleTabs = new ArrayList<>();
+    private final List<Integer> leftTabs = new ArrayList<>();
+    private final List<Integer> rightTabs = new ArrayList<>();
     private final Deque<HistoryItem> history = new ArrayDeque<>();
 
     private int categoryIndex = 0;
@@ -186,8 +187,9 @@ public class BookScreen extends Screen {
 
     @Override
     protected void init() {
-        k = Math.max(0.1f, Math.min(1f, Math.min((width - 16f) / (W + 56f), (height - 8f) / H)));
-        ox = Math.round((width - W * k) / 2f + 14f * k);
+        // Reserve symmetric space for left (internal) and right (integration) bookmark tabs plus brass corners.
+        k = BookColumnLayout.bookScale(width, height, W, H);
+        ox = Math.round((width - W * k) / 2f);
         oy = Math.round((height - H * k) / 2f);
         String oldSearch = search != null ? search.getValue() : "";
         int searchX = Math.round(ox + (W - 126) * k);
@@ -332,12 +334,14 @@ public class BookScreen extends Screen {
         }
         ItemStack hoverStack = pageRenderer.hoverStack();
         Component hoverText = tabHoverText != null ? tabHoverText : pageRenderer.hoverText();
+        int tipX = Mth.clamp(mouseX, 4, Math.max(4, width - 4));
+        int tipY = Mth.clamp(mouseY, 4, Math.max(4, height - 4));
         if (!hoverStack.isEmpty()) {
-            g.setTooltipForNextFrame(font, hoverStack, mouseX, mouseY);
+            g.setTooltipForNextFrame(font, hoverStack, tipX, tipY);
         } else if (hoverText != null) {
-            g.setTooltipForNextFrame(font, hoverText, mouseX, mouseY);
+            g.setTooltipForNextFrame(font, hoverText, tipX, tipY);
         } else if (openEntry == null && mapView.hoverTip() != null) {
-            g.setComponentTooltipForNextFrame(font, mapView.hoverTip(), mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, mapView.hoverTip(), tipX, tipY);
         }
     }
 
@@ -359,15 +363,20 @@ public class BookScreen extends Screen {
         }
     }
 
-    /** Refreshes the reusable list of visible section indices without allocating each frame. */
-    private List<Integer> tabs() {
-        visibleTabs.clear();
+    /** Refreshes the reusable lists of visible left (internal) and right (integration) section indices without allocating. */
+    private void refreshTabs() {
+        leftTabs.clear();
+        rightTabs.clear();
         for (int i = 0; i < book.categories.size(); i++) {
-            if (book.categories.get(i).visible()) {
-                visibleTabs.add(i);
+            BookModel.Category c = book.categories.get(i);
+            if (c.visible()) {
+                if (c.rightSide) {
+                    rightTabs.add(i);
+                } else {
+                    leftTabs.add(i);
+                }
             }
         }
-        return visibleTabs;
     }
 
     /** Whether the section has visible but not yet read entries. */
@@ -385,31 +394,70 @@ public class BookScreen extends Screen {
         return Math.max(18, Math.min(TAB_STEP, (H - 2 * TAB_TOP) / Math.max(1, count)));
     }
 
-    /** Left edge of a tab: the bookmark sticks out from under the binding, the selected one sticks out further. */
-    private int tabX(int i) {
+    /** Outer tip X of a left bookmark tab: selected tabs stick out further from the binding. */
+    private int leftTabX(int i) {
         return i == categoryIndex ? -34 : -30;
     }
 
+    /** Outer tip X of a right bookmark tab: mirrored geometry sticking out of the right edge. */
+    private int rightTabOuterX(int i) {
+        return i == categoryIndex ? W + 34 : W + 30;
+    }
+
     private void drawTabs(GuiGraphicsExtractor g, int mx, int my) {
-        List<Integer> tabs = tabs();
+        refreshTabs();
         long time = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0;
-        int step = tabStep(tabs.size()), th = step - 1;
-        for (int j = 0; j < tabs.size(); j++) {
-            int i = tabs.get(j);
+
+        // Left column: internal Golem Logix mechanics
+        int leftStep = tabStep(leftTabs.size()), leftH = leftStep - 1;
+        for (int j = 0; j < leftTabs.size(); j++) {
+            int i = leftTabs.get(j);
             BookModel.Category c = book.categories.get(i);
-            int x = tabX(i);
-            int y = TAB_TOP + j * step;
-            boolean hover = mx >= x && mx < -6 && my >= y && my < y + th;
+            boolean active = i == categoryIndex;
+            int x = leftTabX(i);
+            int y = TAB_TOP + j * leftStep;
+            boolean hover = mx >= x && mx < -6 && my >= y && my < y + leftH;
+            int border = active ? GolemGui.BRASS_L : (hover ? GolemGui.BRASS_L : GolemGui.BRASS_DARK);
             // the bookmark goes under the binding (the cover is drawn over its right edge)
-            g.fill(x, y, 2, y + th, 0xFF1A0F08);
-            g.fill(x + 1, y + 1, 2, y + th - 1, hover ? GolemGui.BRASS_L : (i == categoryIndex ? GolemGui.BRASS : GolemGui.BRASS_DARK));
-            g.fill(x + 3, y + 3, 2, y + th - 3, 0xFF16222B);
-            g.fill(x + 3, y + 3, x + 5, y + th - 3, c.color);
-            g.item(c.icon, x + 7, y + (th - 16) / 2);
+            g.fill(x, y, 2, y + leftH, 0xFF1A0F08);
+            g.fill(x + 1, y + 1, 2, y + leftH - 1, border);
+            if (active) {
+                g.fill(x + 1, y + 2, x + 2, y + leftH - 2, GolemGui.CYAN);
+            }
+            g.fill(x + 3, y + 3, 2, y + leftH - 3, active ? 0xFF1E303D : 0xFF16222B);
+            g.fill(x + 3, y + 3, x + 5, y + leftH - 3, c.color);
+            g.item(c.icon, x + 7, y + (leftH - 16) / 2);
             if (hasUnread(c)) {
-                // unread entries in the section: a pulsing light in the tab corner
                 int a = (int) (140 + 115 * Math.sin(time * 0.2 + j));
-                g.fill(x + 21, y + 3, x + 25, y + 7, (Math.max(0, Math.min(255, a)) << 24) | 0x38D9D6);
+                g.fill(x + 20, y + 3, x + 24, y + 7, (Math.max(0, Math.min(255, a)) << 24) | 0x38D9D6);
+            }
+            if (hover) {
+                tabHoverText = Component.literal(c.title);
+            }
+        }
+
+        // Right column: installed mod integrations (mirrored brass-and-walnut bookmark geometry)
+        int rightStep = tabStep(rightTabs.size()), rightH = rightStep - 1;
+        for (int j = 0; j < rightTabs.size(); j++) {
+            int i = rightTabs.get(j);
+            BookModel.Category c = book.categories.get(i);
+            boolean active = i == categoryIndex;
+            int x2 = rightTabOuterX(i);
+            int y = TAB_TOP + j * rightStep;
+            boolean hover = mx >= W + 6 && mx < x2 && my >= y && my < y + rightH;
+            int border = active ? GolemGui.BRASS_L : (hover ? GolemGui.BRASS_L : GolemGui.BRASS_DARK);
+            // the bookmark tucks under the right edge of the leather binding
+            g.fill(W - 2, y, x2, y + rightH, 0xFF1A0F08);
+            g.fill(W - 2, y + 1, x2 - 1, y + rightH - 1, border);
+            if (active) {
+                g.fill(x2 - 2, y + 2, x2 - 1, y + rightH - 2, GolemGui.CYAN);
+            }
+            g.fill(W - 2, y + 3, x2 - 3, y + rightH - 3, active ? 0xFF1E303D : 0xFF16222B);
+            g.fill(x2 - 5, y + 3, x2 - 3, y + rightH - 3, c.color);
+            g.item(c.icon, x2 - 23, y + (rightH - 16) / 2);
+            if (hasUnread(c)) {
+                int a = (int) (140 + 115 * Math.sin(time * 0.2 + j + 3.0));
+                g.fill(x2 - 24, y + 3, x2 - 20, y + 7, (Math.max(0, Math.min(255, a)) << 24) | 0x38D9D6);
             }
             if (hover) {
                 tabHoverText = Component.literal(c.title);
@@ -425,14 +473,24 @@ public class BookScreen extends Screen {
         int button = event.button();
         double bx = (mouseX - ox) / k, by = (mouseY - oy) / k;
 
-        // section tabs
+        // section tabs (left = internal mechanics, right = mod integrations)
         if (button == 0) {
-            List<Integer> tabs = tabs();
-            int step = tabStep(tabs.size());
-            for (int j = 0; j < tabs.size(); j++) {
-                int i = tabs.get(j);
-                int x = tabX(i), y = TAB_TOP + j * step;
-                if (bx >= x && bx < -6 && by >= y && by < y + step - 1) {
+            refreshTabs();
+            int leftStep = tabStep(leftTabs.size());
+            for (int j = 0; j < leftTabs.size(); j++) {
+                int i = leftTabs.get(j);
+                int x = leftTabX(i), y = TAB_TOP + j * leftStep;
+                if (bx >= x && bx < -6 && by >= y && by < y + leftStep - 1) {
+                    categoryIndex = i;
+                    closeEntry();
+                    return true;
+                }
+            }
+            int rightStep = tabStep(rightTabs.size());
+            for (int j = 0; j < rightTabs.size(); j++) {
+                int i = rightTabs.get(j);
+                int x2 = rightTabOuterX(i), y = TAB_TOP + j * rightStep;
+                if (bx >= W + 6 && bx < x2 && by >= y && by < y + rightStep - 1) {
                     categoryIndex = i;
                     closeEntry();
                     return true;

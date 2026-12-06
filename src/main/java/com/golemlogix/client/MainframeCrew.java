@@ -85,32 +85,50 @@ final class MainframeCrew {
                                              int light, float pt, int k, float time, float spin) {
         boolean right = k == 1;
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
-        // torso adjoining the cabinet wall (X <= -16.06), strictly disjoint in Y/X from belt, collar & outer shoulder
-        float breathe = 0.25f * Mth.sin(time * 0.05f + k * 2f);
-        mbox(vc, pose, right, -26.0f, 13.52f, 2.5f, -16.06f, 25.48f + breathe, 13.5f, ATLANT_BODY, WHITE, light);
-        mbox(vc, pose, right, -26.5f, 11.5f, 2.0f, -16.06f, 13.48f, 14.0f, ATLANT_BELT, WHITE, light);
-        mbox(vc, pose, right, -29.0f, 21.8f + breathe, 1.6f, -26.35f, 27.2f + breathe, 14.4f, ATLANT_BELT, WHITE, light);
-        mbox(vc, pose, right, -26.32f, 25.52f + breathe, 2.25f, -16.06f, 27.5f + breathe, 13.75f, ATLANT_BELT, WHITE, light);
+        // torso adjoining the cabinet wall (X <= -16.06), strictly disjoint in Y/X from belt, collar, neck & outer shoulder
+        float breathe = MainframeAtlantGeometry.BREATHE_AMP * Mth.sin(time * 0.05f + k * 2f);
+        mbox(vc, pose, right, MainframeAtlantGeometry.TORSO_X0, MainframeAtlantGeometry.TORSO_Y0, MainframeAtlantGeometry.TORSO_Z0,
+                MainframeAtlantGeometry.TORSO_X1, MainframeAtlantGeometry.TORSO_Y1 + breathe, MainframeAtlantGeometry.TORSO_Z1, ATLANT_BODY, WHITE, light);
+        mbox(vc, pose, right, MainframeAtlantGeometry.BELT_X0, MainframeAtlantGeometry.BELT_Y0, MainframeAtlantGeometry.BELT_Z0,
+                MainframeAtlantGeometry.BELT_X1, MainframeAtlantGeometry.BELT_Y1, MainframeAtlantGeometry.BELT_Z1, ATLANT_BELT, WHITE, light);
+        mbox(vc, pose, right, MainframeAtlantGeometry.SHOULDER_X0, MainframeAtlantGeometry.SHOULDER_Y0 + breathe, MainframeAtlantGeometry.SHOULDER_Z0,
+                MainframeAtlantGeometry.SHOULDER_X1, MainframeAtlantGeometry.SHOULDER_Y1 + breathe, MainframeAtlantGeometry.SHOULDER_Z1, ATLANT_BELT, WHITE, light);
+        mbox(vc, pose, right, MainframeAtlantGeometry.COLLAR_X0, MainframeAtlantGeometry.COLLAR_Y0 + breathe, MainframeAtlantGeometry.COLLAR_Z0,
+                MainframeAtlantGeometry.COLLAR_X1, MainframeAtlantGeometry.COLLAR_Y1 + breathe, MainframeAtlantGeometry.COLLAR_Z1, ATLANT_BELT, WHITE, light);
+        // wide stone neck boss seated flush on the collar and anchored inside the head bottom face (zero daylight gap)
+        mbox(vc, pose, right, MainframeAtlantGeometry.NECK_X0, MainframeAtlantGeometry.NECK_Y0 + breathe, MainframeAtlantGeometry.NECK_Z0,
+                MainframeAtlantGeometry.NECK_X1, MainframeAtlantGeometry.NECK_Y1 + breathe, MainframeAtlantGeometry.NECK_Z1, ATLANT_BODY, WHITE, light);
         // outer arm: shoulder -> elbow at front corner -> palm gripping the front post
         float grip = spin > 0.01f ? 0.4f * Mth.sin(time * 0.3f + k) : 0f;
-        float sx1 = mirrorX(right, -27.5f), ex1 = mirrorX(right, -28.5f), hx1 = mirrorX(right, -17.5f);
-        limb(vc, pose, sx1, 24.5f + breathe, 6f, ex1, 16f, -1.5f, 4.2f, ATLANT_LIMB, light);
-        limb(vc, pose, ex1, 16f, -1.5f, hx1, 17.5f + grip, -1.8f, 3.6f, ATLANT_LIMB, light);
+        float sx1 = mirrorX(right, MainframeAtlantGeometry.OUTER_SX), ex1 = mirrorX(right, MainframeAtlantGeometry.OUTER_EX), hx1 = mirrorX(right, MainframeAtlantGeometry.OUTER_HX);
+        limb(vc, pose, sx1, MainframeAtlantGeometry.OUTER_SY + breathe, MainframeAtlantGeometry.OUTER_SZ,
+                ex1, MainframeAtlantGeometry.OUTER_EY, MainframeAtlantGeometry.OUTER_EZ, MainframeAtlantGeometry.OUTER_UPPER_T, ATLANT_LIMB, light);
+        limb(vc, pose, ex1, MainframeAtlantGeometry.OUTER_EY, MainframeAtlantGeometry.OUTER_EZ,
+                hx1, MainframeAtlantGeometry.OUTER_HY + grip, MainframeAtlantGeometry.OUTER_HZ, MainframeAtlantGeometry.OUTER_LOWER_T, ATLANT_LIMB, light);
         mbox(vc, pose, right, -18.5f, 15.5f + grip, -3.0f, -16.06f, 20 + grip, -0.6f, ATLANT_BELT, WHITE, light);
-        // inner arm: raised with palm supporting the roof cornice
-        float sx2 = mirrorX(right, -22f), ex2 = mirrorX(right, -23.5f), hx2 = mirrorX(right, -16.8f);
-        limb(vc, pose, sx2, 26f + breathe, 12f, ex2, 33.5f, 11f, 3.8f, ATLANT_LIMB, light);
-        limb(vc, pose, ex2, 33.5f, 11f, hx2, 37.2f, 8f, 3.4f, ATLANT_LIMB, light);
-        mbox(vc, pose, right, -18.0f, 36.8f, 5.6f, -16.06f, 38.2f, 10.4f, ATLANT_BELT, WHITE, light);
-        // enlarged atlant head at the upper corner turning toward the nearest player
+        // inner arm: routed cleanly behind the head sweep cylinder to support the roof cornice
+        float sx2 = mirrorX(right, MainframeAtlantGeometry.INNER_SX), ex2 = mirrorX(right, MainframeAtlantGeometry.INNER_EX), hx2 = mirrorX(right, MainframeAtlantGeometry.INNER_HX);
+        limb(vc, pose, sx2, MainframeAtlantGeometry.INNER_SY + breathe, MainframeAtlantGeometry.INNER_SZ,
+                ex2, MainframeAtlantGeometry.INNER_EY, MainframeAtlantGeometry.INNER_EZ, MainframeAtlantGeometry.INNER_UPPER_T, ATLANT_LIMB, light);
+        limb(vc, pose, ex2, MainframeAtlantGeometry.INNER_EY, MainframeAtlantGeometry.INNER_EZ,
+                hx2, MainframeAtlantGeometry.INNER_HY, MainframeAtlantGeometry.INNER_HZ, MainframeAtlantGeometry.INNER_LOWER_T, ATLANT_LIMB, light);
+        mbox(vc, pose, right, MainframeAtlantGeometry.PALM_X0, MainframeAtlantGeometry.PALM_Y0, MainframeAtlantGeometry.PALM_Z0,
+                MainframeAtlantGeometry.PALM_X1, MainframeAtlantGeometry.PALM_Y1, MainframeAtlantGeometry.PALM_Z1, ATLANT_BELT, WHITE, light);
+        // enlarged atlant head elevated on neck column, pivoting around true geometric center (8, 6, 6)
         float yaw = be.headsPrev[k][0] + Mth.wrapDegrees(be.heads[k][0] - be.headsPrev[k][0]) * pt;
         float pitch = Mth.lerp(pt, be.headsPrev[k][1], be.heads[k][1]);
+        float effYaw = MainframeAtlantGeometry.clampYaw(right, yaw);
+        float effPitch = MainframeAtlantGeometry.clampPitch(pitch);
         pose.pushPose();
-        pose.translate(mirrorX(right, -21.5f) * PIXEL, (27.5f + breathe) * PIXEL, 8f * PIXEL);
-        pose.mulPose(Axis.YP.rotationDegrees(-yaw + (right ? -12f : 12f)));
-        pose.mulPose(Axis.XP.rotationDegrees(pitch));
-        pose.scale(1.15f, 1.15f, 1.15f);
-        pose.translate(-0.5f, -6f * PIXEL, -0.5f);
+        pose.translate(mirrorX(right, MainframeAtlantGeometry.HEAD_PIVOT_X) * PIXEL,
+                (MainframeAtlantGeometry.HEAD_PIVOT_Y + breathe) * PIXEL,
+                MainframeAtlantGeometry.HEAD_PIVOT_Z * PIXEL);
+        pose.mulPose(Axis.YP.rotationDegrees(effYaw));
+        pose.mulPose(Axis.XP.rotationDegrees(effPitch));
+        pose.scale(MainframeAtlantGeometry.HEAD_SCALE, MainframeAtlantGeometry.HEAD_SCALE, MainframeAtlantGeometry.HEAD_SCALE);
+        pose.translate(-MainframeAtlantGeometry.HEAD_CENTER_X * PIXEL,
+                -MainframeAtlantGeometry.HEAD_CENTER_Y * PIXEL,
+                -MainframeAtlantGeometry.HEAD_CENTER_Z * PIXEL);
         StandaloneModels.render(pose.last(), buffers.getBuffer(Sheets.cutoutBlockSheet()), AtlantHeadRenderer.HEAD, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }

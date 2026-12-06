@@ -572,6 +572,45 @@ public class SourceHelper {
         if (nets.isEmpty()) {
             return put;
         }
+        return put + fillNetworkTargets(level, region, nets, amount - put, simulate);
+    }
+
+    /**
+     * Pours up to amount Source into jars directly touching region AND networked jars reached strictly through
+     * an open {@link GolemNode} directly below {@code lowerPos} (linking {@link Direction#UP} into {@code lowerPos}).
+     * Side and top pipes are ignored; each jar owner is filled at most once.
+     */
+    public static int fillAroundAndBottomNetwork(Level level, Collection<BlockPos> region, BlockPos lowerPos, int amount, boolean simulate) {
+        if (amount <= 0) {
+            return 0;
+        }
+        int put = fillAround(level, region, amount, simulate);
+        if (put >= amount) {
+            return put;
+        }
+        BlockPos below = lowerPos.below();
+        if (!level.isLoaded(below)) {
+            return put;
+        }
+        BlockState belowState = level.getBlockState(below);
+        if (!(belowState.getBlock() instanceof GolemNode n)) {
+            return put;
+        }
+        if (belowState.getBlock() instanceof SnowPipeBlock) {
+            if (PipeBlockEntity.plugged(level, below, Direction.UP)) {
+                return put;
+            }
+        } else if (!n.canLink(belowState, level.getBlockState(lowerPos), Direction.UP)) {
+            return put;
+        }
+        GolemNetwork net = GolemNetwork.get(level, below);
+        return put + fillNetworkTargets(level, region, Collections.singleton(net), amount - put, simulate);
+    }
+
+    private static int fillNetworkTargets(Level level, Collection<BlockPos> region, Set<GolemNetwork> nets, int left, boolean simulate) {
+        if (left <= 0 || nets.isEmpty()) {
+            return 0;
+        }
         Set<BlockPos> inside = region.size() <= 1 ? null : new HashSet<>(region);
         Set<Object> nearOwners = collectAdjacentOwners(level, region, inside);
         List<Supplier> joinedTargets = null;
@@ -597,8 +636,8 @@ public class SourceHelper {
                 }
             }
         }
-        put += fillTargets(joinedTargets, amount - put, simulate);
-        put += fillTargets(otherTargets, amount - put, simulate);
+        int put = fillTargets(joinedTargets, left, simulate);
+        put += fillTargets(otherTargets, left - put, simulate);
         return put;
     }
 

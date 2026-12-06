@@ -14,8 +14,10 @@ import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -49,6 +51,9 @@ final class BookMapView {
     private final double[] panX;
     private final double[] panY;
     private final double[] zoom;
+    private final long[] layoutSignature;
+    @SuppressWarnings("unchecked")
+    private final Map<Integer, Integer>[] compactedCols;
     private boolean dragging = false;
     private double dragMoved;
 
@@ -64,34 +69,89 @@ final class BookMapView {
     private int lastBannerW = 0;
     private int lastZoomX = 0, lastZoomY = 0, lastZoomW = 0;
 
+    @SuppressWarnings("unchecked")
     BookMapView(BookModel book) {
         int n = Math.max(1, book.categories.size());
         this.panX = new double[n];
         this.panY = new double[n];
         this.zoom = new double[n];
+        this.layoutSignature = new long[n];
+        this.compactedCols = new Map[n];
         Arrays.fill(this.zoom, 1.0);
+        Arrays.fill(this.layoutSignature, Long.MIN_VALUE);
         for (int i = 0; i < book.categories.size(); i++) {
-            centerMap(book, i);
+            ensureLayout(book.categories.get(i), i, true);
         }
     }
 
-    private void centerMap(BookModel book, int cat) {
-        if (book.categories.isEmpty()) {
+    static Map<Integer, Integer> compactColumns(Collection<Integer> visibleXs) {
+        return BookColumnLayout.compactColumns(visibleXs);
+    }
+
+    /** Computes a lightweight signature of which entries in a category are currently visible. */
+    private static long visibilitySignature(BookModel.Category cat) {
+        long h = 1125899906842597L;
+        for (int i = 0; i < cat.entries.size(); i++) {
+            BookModel.Entry e = cat.entries.get(i);
+            if (e.visible()) {
+                h = 31L * h + (i + 1) * 131L + e.x * 17L + e.y;
+            }
+        }
+        return h;
+    }
+
+    /** Refreshes compacted columns and recenters the category map when its visible entry set changes. */
+    private void ensureLayout(BookModel.Category cat, int catIndex, boolean forceRecenter) {
+        if (cat == null || catIndex < 0 || catIndex >= compactedCols.length) {
             return;
         }
-        var entries = book.categories.get(cat).entries;
-        if (entries.isEmpty()) {
+        long sig = visibilitySignature(cat);
+        if (!forceRecenter && sig == layoutSignature[catIndex] && compactedCols[catIndex] != null) {
+            return;
+        }
+        layoutSignature[catIndex] = sig;
+        List<Integer> xs = new ArrayList<>();
+        for (BookModel.Entry e : cat.entries) {
+            if (e.visible()) {
+                xs.add(e.x);
+            }
+        }
+        Map<Integer, Integer> map = compactColumns(xs);
+        compactedCols[catIndex] = map;
+        centerMap(cat, catIndex, map);
+    }
+
+    private void centerMap(BookModel book, int catIndex) {
+        if (book.categories.isEmpty() || catIndex < 0 || catIndex >= book.categories.size()) {
+            return;
+        }
+        ensureLayout(book.categories.get(catIndex), catIndex, true);
+    }
+
+    private void centerMap(BookModel.Category cat, int catIndex, Map<Integer, Integer> colMap) {
+        if (cat == null || cat.entries.isEmpty()) {
             return;
         }
         double minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-        for (var e : entries) {
-            minX = Math.min(minX, e.x);
-            maxX = Math.max(maxX, e.x);
+        boolean any = false;
+        for (var e : cat.entries) {
+            if (!e.visible()) {
+                continue;
+            }
+            any = true;
+            int cx = colMap != null ? colMap.getOrDefault(e.x, e.x) : e.x;
+            minX = Math.min(minX, cx);
+            maxX = Math.max(maxX, cx);
             minY = Math.min(minY, e.y);
             maxY = Math.max(maxY, e.y);
         }
-        panX[cat] = -(minX + maxX) / 2 * SPACING;
-        panY[cat] = -(minY + maxY) / 2 * SPACING;
+        if (!any) {
+            panX[catIndex] = 0;
+            panY[catIndex] = 0;
+            return;
+        }
+        panX[catIndex] = -(minX + maxX) / 2.0 * SPACING;
+        panY[catIndex] = -(minY + maxY) / 2.0 * SPACING;
     }
 
     void invalidateSearch() {
@@ -102,8 +162,15 @@ final class BookMapView {
         return hoverTip;
     }
 
+    private int compactedX(BookModel.Entry e, int categoryIndex) {
+        if (categoryIndex >= 0 && categoryIndex < compactedCols.length && compactedCols[categoryIndex] != null) {
+            return compactedCols[categoryIndex].getOrDefault(e.x, e.x);
+        }
+        return e.x;
+    }
+
     private int nodeX(BookModel.Entry e, int categoryIndex, int cx) {
-        return cx + (int) Math.round((e.x * SPACING + panX[categoryIndex]) * zoom[categoryIndex]);
+        return cx + (int) Math.round((compactedX(e, categoryIndex) * SPACING + panX[categoryIndex]) * zoom[categoryIndex]);
     }
 
     private int nodeY(BookModel.Entry e, int categoryIndex, int cy) {
@@ -120,6 +187,7 @@ final class BookMapView {
             hoverTip = null;
             return;
         }
+        ensureLayout(cat, categoryIndex, false);
         // header
         g.text(font, cat.title, 12, 10, GolemGui.BRASS_L, false);
         int blurbX = 12 + font.width(cat.title) + 8;
@@ -400,6 +468,7 @@ final class BookMapView {
         }
         dragging = false;
         if (dragMoved < 4 && cat != null && inMapArea(bx, by)) {
+            ensureLayout(cat, categoryIndex, false);
             int cx = AX + AW / 2, cy = AY + AH / 2;
             double half = NODE * zoom[categoryIndex] / 2.0;
             for (BookModel.Entry e : cat.entries) {

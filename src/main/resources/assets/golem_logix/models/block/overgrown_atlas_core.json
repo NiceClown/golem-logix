@@ -95,67 +95,67 @@
       "faces": {
         "north": {
           "uv": [
-            0.0,
-            0.0,
-            16.0,
-            16.0
+            2.0,
+            4.5,
+            14.0,
+            11.5
           ],
           "texture": "#rune",
           "neoforge_data": {
-            "block_light": 8,
-            "sky_light": 8
+            "block_light": 12,
+            "sky_light": 12
           }
         },
         "south": {
           "uv": [
-            0.0,
-            0.0,
-            16.0,
-            16.0
+            2.0,
+            4.5,
+            14.0,
+            11.5
           ],
           "texture": "#rune",
           "neoforge_data": {
-            "block_light": 8,
-            "sky_light": 8
+            "block_light": 12,
+            "sky_light": 12
           }
         },
         "east": {
           "uv": [
-            0.0,
-            0.0,
-            16.0,
-            16.0
+            2.0,
+            4.5,
+            14.0,
+            11.5
           ],
           "texture": "#rune",
           "neoforge_data": {
-            "block_light": 8,
-            "sky_light": 8
+            "block_light": 12,
+            "sky_light": 12
           }
         },
         "west": {
           "uv": [
-            0.0,
-            0.0,
-            16.0,
-            16.0
+            2.0,
+            4.5,
+            14.0,
+            11.5
           ],
           "texture": "#rune",
           "neoforge_data": {
-            "block_light": 8,
-            "sky_light": 8
+            "block_light": 12,
+            "sky_light": 12
           }
         },
         "up": {
           "uv": [
-            0.0,
-            0.0,
-            16.0,
-            16.0
+            2.0,
+            2.0,
+            14.0,
+            14.0
           ],
           "texture": "#rune",
           "neoforge_data": {
-            "block_light": 8,
-            "sky_light": 8
+            "block_light": 12,
+            "sky_light": 12
           }
         }
       }
@@ -906,53 +906,53 @@
         "north": {
           "uv": [
             5.25,
-            0.0,
+            6.75,
             10.75,
-            2.5
+            9.25
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "south": {
           "uv": [
             5.25,
-            0.0,
+            6.75,
             10.75,
-            2.5
+            9.25
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "east": {
           "uv": [
             5.25,
-            0.0,
+            6.75,
             10.75,
-            2.5
+            9.25
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "west": {
           "uv": [
             5.25,
-            0.0,
+            6.75,
             10.75,
-            2.5
+            9.25
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "up": {
@@ -964,8 +964,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         }
       }
@@ -986,8 +986,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            16.0
+            0.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -995,8 +995,8 @@
           "uv": [
             2.0,
             0.0,
-            4.0,
-            16.0
+            2.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1004,8 +1004,8 @@
           "uv": [
             4.0,
             0.0,
-            6.0,
-            16.0
+            4.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1013,8 +1013,8 @@
           "uv": [
             6.0,
             0.0,
-            8.0,
-            16.0
+            6.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1022,8 +1022,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1031,8 +1031,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         }
@@ -1054,8 +1054,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            16.0
+            0.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1063,8 +1063,8 @@
           "uv": [
             2.0,
             0.0,
-            4.0,
-            16.0
+            2.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1072,8 +1072,8 @@
           "uv": [
             4.0,
             0.0,
-            6.0,
-            16.0
+            4.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1081,8 +1081,8 @@
           "uv": [
             6.0,
             0.0,
-            8.0,
-            16.0
+            6.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1090,8 +1090,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1099,8 +1099,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         }
@@ -1122,8 +1122,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            16.0
+            0.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1131,8 +1131,8 @@
           "uv": [
             2.0,
             0.0,
-            4.0,
-            16.0
+            2.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1140,8 +1140,8 @@
           "uv": [
             4.0,
             0.0,
-            6.0,
-            16.0
+            4.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1149,8 +1149,8 @@
           "uv": [
             6.0,
             0.0,
-            8.0,
-            16.0
+            6.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1158,8 +1158,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1167,8 +1167,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         }
@@ -1190,8 +1190,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            16.0
+            0.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1199,8 +1199,8 @@
           "uv": [
             2.0,
             0.0,
-            4.0,
-            16.0
+            2.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1208,8 +1208,8 @@
           "uv": [
             4.0,
             0.0,
-            6.0,
-            16.0
+            4.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1217,8 +1217,8 @@
           "uv": [
             6.0,
             0.0,
-            8.0,
-            16.0
+            6.9,
+            10.0
           ],
           "texture": "#brass"
         },
@@ -1226,8 +1226,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1235,8 +1235,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            0.9,
+            0.9
           ],
           "texture": "#brass"
         }
@@ -1258,8 +1258,8 @@
           "uv": [
             0.0,
             0.0,
-            16.0,
-            2.0
+            10.0,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1267,8 +1267,8 @@
           "uv": [
             0.0,
             2.0,
-            16.0,
-            4.0
+            10.0,
+            2.9
           ],
           "texture": "#brass"
         },
@@ -1276,8 +1276,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            1.25,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1285,8 +1285,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            1.25,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1294,8 +1294,8 @@
           "uv": [
             0.0,
             0.0,
-            16.0,
-            2.0
+            10.0,
+            1.25
           ],
           "texture": "#brass"
         },
@@ -1303,8 +1303,8 @@
           "uv": [
             0.0,
             2.0,
-            16.0,
-            4.0
+            10.0,
+            3.25
           ],
           "texture": "#brass"
         }
@@ -1326,8 +1326,8 @@
           "uv": [
             0.0,
             0.0,
-            16.0,
-            2.0
+            10.0,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1335,8 +1335,8 @@
           "uv": [
             0.0,
             2.0,
-            16.0,
-            4.0
+            10.0,
+            2.9
           ],
           "texture": "#brass"
         },
@@ -1344,8 +1344,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            1.25,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1353,8 +1353,8 @@
           "uv": [
             0.0,
             0.0,
-            2.0,
-            2.0
+            1.25,
+            0.9
           ],
           "texture": "#brass"
         },
@@ -1362,8 +1362,8 @@
           "uv": [
             0.0,
             0.0,
-            16.0,
-            2.0
+            10.0,
+            1.25
           ],
           "texture": "#brass"
         },
@@ -1371,8 +1371,8 @@
           "uv": [
             0.0,
             2.0,
-            16.0,
-            4.0
+            10.0,
+            3.25
           ],
           "texture": "#brass"
         }
@@ -1394,8 +1394,8 @@
           "uv": [
             0.0,
             4.0,
-            12.0,
-            6.0
+            7.5,
+            4.9
           ],
           "texture": "#brass"
         },
@@ -1403,8 +1403,8 @@
           "uv": [
             0.0,
             6.0,
-            12.0,
-            8.0
+            7.5,
+            6.9
           ],
           "texture": "#brass"
         },
@@ -1412,8 +1412,8 @@
           "uv": [
             0.0,
             4.0,
-            2.0,
-            16.0
+            1.25,
+            11.5
           ],
           "texture": "#brass"
         },
@@ -1421,8 +1421,8 @@
           "uv": [
             2.0,
             4.0,
-            4.0,
-            16.0
+            3.25,
+            11.5
           ],
           "texture": "#brass"
         }
@@ -1444,8 +1444,8 @@
           "uv": [
             0.0,
             4.0,
-            12.0,
-            6.0
+            7.5,
+            4.9
           ],
           "texture": "#brass"
         },
@@ -1453,8 +1453,8 @@
           "uv": [
             0.0,
             6.0,
-            12.0,
-            8.0
+            7.5,
+            6.9
           ],
           "texture": "#brass"
         },
@@ -1462,8 +1462,8 @@
           "uv": [
             0.0,
             4.0,
-            2.0,
-            16.0
+            1.25,
+            11.5
           ],
           "texture": "#brass"
         },
@@ -1471,8 +1471,8 @@
           "uv": [
             2.0,
             4.0,
-            4.0,
-            16.0
+            3.25,
+            11.5
           ],
           "texture": "#brass"
         }
@@ -1494,8 +1494,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1503,8 +1503,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1512,8 +1512,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1521,8 +1521,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1530,8 +1530,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         },
@@ -1539,8 +1539,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         }
@@ -1562,8 +1562,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1571,8 +1571,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1580,8 +1580,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1589,8 +1589,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1598,8 +1598,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         },
@@ -1607,8 +1607,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         }
@@ -1630,8 +1630,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1639,8 +1639,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1648,8 +1648,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1657,8 +1657,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1666,8 +1666,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         },
@@ -1675,8 +1675,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         }
@@ -1698,8 +1698,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1707,8 +1707,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1716,8 +1716,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1725,8 +1725,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.1
           ],
           "texture": "#iron"
         },
@@ -1734,8 +1734,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         },
@@ -1743,8 +1743,8 @@
           "uv": [
             0.0,
             0.0,
-            4.0,
-            4.0
+            1.0,
+            1.0
           ],
           "texture": "#iron"
         }
@@ -1771,8 +1771,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "south": {
@@ -1784,8 +1784,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "east": {
@@ -1797,8 +1797,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "west": {
@@ -1810,8 +1810,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "up": {
@@ -1823,8 +1823,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "down": {
@@ -1836,8 +1836,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         }
       }
@@ -1863,8 +1863,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "south": {
@@ -1876,8 +1876,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "east": {
@@ -1889,8 +1889,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "west": {
@@ -1902,8 +1902,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "up": {
@@ -1915,8 +1915,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "down": {
@@ -1928,8 +1928,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         }
       }
@@ -1955,8 +1955,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "south": {
@@ -1968,8 +1968,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "east": {
@@ -1981,8 +1981,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "west": {
@@ -1994,8 +1994,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "up": {
@@ -2007,8 +2007,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "down": {
@@ -2020,8 +2020,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         }
       }
@@ -2047,8 +2047,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "south": {
@@ -2060,8 +2060,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "east": {
@@ -2073,8 +2073,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "west": {
@@ -2086,8 +2086,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "up": {
@@ -2099,8 +2099,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         },
         "down": {
@@ -2112,8 +2112,8 @@
           ],
           "texture": "#crystal",
           "neoforge_data": {
-            "block_light": 12,
-            "sky_light": 12
+            "block_light": 15,
+            "sky_light": 15
           }
         }
       }
@@ -2132,10 +2132,10 @@
       "faces": {
         "north": {
           "uv": [
+            2.0,
             0.0,
-            0.0,
-            16.0,
-            14.0
+            14.0,
+            7.0
           ],
           "texture": "#vines"
         }
@@ -2155,10 +2155,10 @@
       "faces": {
         "south": {
           "uv": [
+            2.0,
             0.0,
-            0.0,
-            16.0,
-            14.0
+            14.0,
+            7.0
           ],
           "texture": "#vines"
         }
@@ -2178,10 +2178,10 @@
       "faces": {
         "west": {
           "uv": [
+            2.0,
             0.0,
-            0.0,
-            16.0,
-            14.0
+            14.0,
+            7.0
           ],
           "texture": "#vines"
         }
@@ -2201,10 +2201,10 @@
       "faces": {
         "east": {
           "uv": [
+            2.0,
             0.0,
-            0.0,
-            16.0,
-            14.0
+            14.0,
+            7.0
           ],
           "texture": "#vines"
         }
@@ -2224,10 +2224,10 @@
       "faces": {
         "north": {
           "uv": [
+            3.0,
             0.0,
-            0.0,
-            16.0,
-            16.0
+            13.0,
+            10.9
           ],
           "texture": "#vines"
         }
@@ -2247,10 +2247,10 @@
       "faces": {
         "south": {
           "uv": [
+            3.0,
             0.0,
-            0.0,
-            16.0,
-            16.0
+            13.0,
+            10.9
           ],
           "texture": "#vines"
         }
@@ -2270,10 +2270,10 @@
       "faces": {
         "west": {
           "uv": [
+            3.0,
             0.0,
-            0.0,
-            16.0,
-            16.0
+            13.0,
+            10.9
           ],
           "texture": "#vines"
         }
@@ -2293,10 +2293,10 @@
       "faces": {
         "east": {
           "uv": [
+            3.0,
             0.0,
-            0.0,
-            16.0,
-            16.0
+            13.0,
+            10.9
           ],
           "texture": "#vines"
         }
