@@ -312,7 +312,7 @@ Three blocks tall: a runed plinth, a glass column around the cooling coil, and a
 Two blocks tall. Right-click to inspect stored Source; a comparator reads its fill level.
 
 ### Cryo-Source Jars
-<!-- {"id": "src_jars", "icon": "golem_logix:cryo_source_jar", "x": 2, "y": 1, "parents": ["source"], "requires": "neovitae|thaumaturge|occultism|no_source_mod", "gold": true} -->
+<!-- {"id": "src_jars", "icon": "golem_logix:cryo_source_jar", "x": 2, "y": 1, "parents": ["source"], "requires": "neovitae|thaumaturge|occultism|botania_source|no_source_mod", "gold": true} -->
 
 #### Three sizes
 
@@ -2877,6 +2877,65 @@ Remains active even if Spirit Gem generation is disabled.
 - Cryo-Substrate -> **Djinni Cryo-Shackle**
 - Aether Resonance Core -> **Afrit Cryo-Shackle**
 - Cryo-Accelerator -> **Marid Cryo-Shackle**
+
+## Botania
+<!-- {"id": "botania", "icon": "golem_logix:logical_mana_receiver", "color": "58c964"} -->
+> living flora, sparks and frost
+
+### Overgrown Atlas Core
+<!-- {"id": "bot_overgrown_core", "icon": "golem_logix:overgrown_atlas_core", "x": 0, "y": 0, "requires": "botania_source", "gold": true} -->
+
+#### Pure Daisy transmutation
+<!-- {"type": "ritual", "station": "botania:pure_daisy", "inputs": ["golem_logix:atlas_core"], "outputs": ["golem_logix:overgrown_atlas_core"]} -->
+
+> Beside a Pure Daisy, ~60 s (0 Source).
+
+Set an **Atlas Central Core** next to a **Pure Daisy**. Living vines and moss slowly creep over its brass lantern cage and crystal spire until it becomes an **Overgrown Atlas Core**.
+
+#### Inert intermediate
+
+An Overgrown Atlas Core carries **no network channels** and needs no Source. It acts purely as the botanical heart for crafting a **Logical Mana Receiver** on a Runic Altar.
+
+*You can also place it as a decorative relic: its full crystal spire stays intact beneath the vines.*
+
+### Logical Mana Receiver
+<!-- {"id": "bot_mana_receiver", "icon": "golem_logix:logical_mana_receiver", "x": 1, "y": 0, "parents": ["bot_overgrown_core"], "requires": "botania_source", "gold": true} -->
+
+#### Runic Altar ritual
+<!-- {"type": "ritual", "station": "botania:runic_altar", "inputs": ["golem_logix:overgrown_atlas_core", "botania:hopperhock", "botania:rune_of_winter", "botania:rune_of_mana"], "outputs": ["golem_logix:logical_mana_receiver"]} -->
+
+> 12 000 Mana, finalize with Livingrock.
+
+Infuse an Overgrown Atlas Core with any **Hopperhock** (standard, floating, or petite), a **Rune of Winter**, and a **Rune of Mana**. Both runes are returned intact when the altar finishes.
+
+#### Spreaders, Sparks & rings
+
+Aim any **Mana Spreader** at the lower Livingrock basin, or attach a **Mana Spark** directly onto the lower block to stream Mana from nearby pools (such as pools with Recessive Sparks).
+
+When a **Mana Spark** is attached, miniature **orbital gimbal rings** spin around the hovering Winter Rune snowflake inside the trellis arch.
+
+- **Buffer (10 000 Mana):** Spreaders and Sparks halt automatically when the basin is full or paused, wasting zero Mana.
+
+- **Controls:** check buffer fill with a **Wand of the Forest** or **Jade**, and slot a **Redstone Module** in the GUI to pause on signal.
+
+#### Cryo-Source output
+
+Two leaf-caped copper golems stir incoming Mana with frost, condensing **25 Mana into 1 Source** twice per second with lossless remainder.
+
+Place a **Cryo-Source Jar** (or Ars Nouveau jar) directly beside the lower basin: an overhead frost-brass pipe links them automatically. Networked **Giga Jars** and **Antigravity Reactors** also receive output through connected pipes.
+
+#### Upgrade scaling
+<!-- {"type": "table", "widths": [38, 52, 58]} -->
+
+| Accel | Mana/s | Source/s |
+|---|---|---|
+| 0 | 750 | 30 |
+| 1 | 1 500 | 60 |
+| 2 | 2 250 | 90 |
+| 3 | 3 000 | 120 |
+| 4 | 3 750 | 150 |
+
+Slot up to **4 Compressed Cryo-Accelerators** (+30 Source/s each, hard cap **150 Source/s**). Conversion ratio and caps can be tuned under `[botania]` in config.
 
 ## Community
 <!-- {"id": "community", "icon": "minecraft:writable_book", "color": "38d9d6"} -->

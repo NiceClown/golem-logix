@@ -51,6 +51,7 @@ public class GolemLogixClientEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.OUIJA_BOARD.get(), OuijaBoardRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.SECURITY_TERMINAL.get(), SecurityTerminalRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PATTERN_ENCODER.get(), PatternEncoderRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.LOGICAL_MANA_RECEIVER.get(), LogicalManaReceiverRenderer::new);
     }
 
     @SubscribeEvent
@@ -111,6 +112,12 @@ public class GolemLogixClientEvents {
         event.register(ModMenus.ESSENTIA_CAULDRON.get(), EssentiaCauldronScreen::new);
         event.register(ModMenus.PROMETHEUS_CAGE.get(), PrometheusCageScreen::new);
         event.register(ModMenus.OUIJA_BOARD.get(), OuijaBoardScreen::new);
+        event.register(ModMenus.LOGICAL_MANA_RECEIVER.get(), LogicalManaReceiverScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void registerClientCapabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
+        com.golemlogix.integration.botania.BotaniaCompat.registerClientCapabilities(event);
     }
 
     /** Liquid Cryo-Source textures (tanks, basins, JEI, the planner). */
@@ -179,6 +186,7 @@ public class GolemLogixClientEvents {
             SecurityTerminalRenderer.clearBaked();
             CryoCalculatorRenderer.clearBaked();
             PatternEncoderRenderer.clearBaked();
+            LogicalManaReceiverRenderer.clearBaked();
             com.golemlogix.client.book.BookModel.invalidate();
         });
     }

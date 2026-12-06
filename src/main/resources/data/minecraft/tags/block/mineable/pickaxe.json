@@ -48,6 +48,8 @@
     "golem_logix:cryo_pump",
     "golem_logix:chilled_copper_golem",
     "golem_logix:prometheus_cage",
-    "golem_logix:ouija_board"
+    "golem_logix:ouija_board",
+    "golem_logix:overgrown_atlas_core",
+    "golem_logix:logical_mana_receiver"
   ]
 }
