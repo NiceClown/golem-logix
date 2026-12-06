@@ -18,34 +18,72 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
  * An encoded recipe on a copper punch card.
  *
- * @param crafting true = a 3x3 crafting table recipe (inputs always has 9 positions), false = processing in a machine
- * @param fuzzy    empty = every input exactly as encoded; otherwise one entry per input (see {@link Fuzzy}): "" exactly, "~" the
- *                 same item with any components, "#ns:path" any item of the tag, "@" whatever the crafting recipe accepts there
+ * @param mode  execution mode ({@link Mode#CRAFTING}, {@link Mode#PROCESSING}, {@link Mode#STONECUTTING}, {@link Mode#SMITHING})
+ * @param fuzzy empty = every input exactly as encoded; otherwise one entry per input (see {@link Fuzzy}): "" exactly, "~" the
+ *              same item with any components, "#ns:path" any item of the tag, "@" whatever the recipe accepts there
  */
-public record PatternData(boolean crafting, List<ItemStack> inputs, List<ItemStack> outputs, List<String> fuzzy) {
+public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> outputs, List<String> fuzzy) {
+    public enum Mode {
+        CRAFTING("crafting"),
+        PROCESSING("processing"),
+        STONECUTTING("stonecutting"),
+        SMITHING("smithing");
+
+        private static final Mode[] VALUES = values();
+        private final String serializedName;
+
+        Mode(String serializedName) {
+            this.serializedName = serializedName;
+        }
+
+        public String serializedName() {
+            return serializedName;
+        }
+
+        public static Mode byOrdinal(int id) {
+            return id >= 0 && id < VALUES.length ? VALUES[id] : CRAFTING;
+        }
+
+        public static Mode byName(String name) {
+            for (Mode m : VALUES) {
+                if (m.serializedName.equals(name)) {
+                    return m;
+                }
+            }
+            return CRAFTING;
+        }
+    }
+
     public static final int GRID = 9;
 
     public static final Codec<PatternData> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.BOOL.fieldOf("crafting").forGetter(PatternData::crafting),
+            Codec.STRING.optionalFieldOf("mode").forGetter(p -> Optional.of(p.mode().serializedName())),
+            Codec.BOOL.optionalFieldOf("crafting").forGetter(p -> Optional.of(p.crafting())),
             ItemStack.OPTIONAL_CODEC.listOf().fieldOf("inputs").forGetter(PatternData::inputs),
             ItemStack.OPTIONAL_CODEC.listOf().fieldOf("outputs").forGetter(PatternData::outputs),
             // patterns written before fuzzy mode have no such field: exact
             Codec.STRING.listOf().optionalFieldOf("fuzzy", List.of()).forGetter(PatternData::fuzzy)
-    ).apply(i, PatternData::new));
+    ).apply(i, (modeName, craftingFlag, inputs, outputs, fuzzy) -> {
+        Mode resolved = modeName.map(Mode::byName)
+                .orElseGet(() -> craftingFlag.orElse(false) ? Mode.CRAFTING : Mode.PROCESSING);
+        return new PatternData(resolved, inputs, outputs, fuzzy);
+    }));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternData> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, PatternData::crafting,
+            ByteBufCodecs.VAR_INT.map(Mode::byOrdinal, Mode::ordinal), PatternData::mode,
             ItemStack.OPTIONAL_LIST_STREAM_CODEC, PatternData::inputs,
             ItemStack.OPTIONAL_LIST_STREAM_CODEC, PatternData::outputs,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), PatternData::fuzzy,
             PatternData::new);
 
     public PatternData {
+        mode = mode == null ? Mode.CRAFTING : mode;
         inputs = copyList(inputs);
         outputs = copyList(outputs);
         if (!hasAnyFuzzy(fuzzy)) {
@@ -63,9 +101,33 @@ public record PatternData(boolean crafting, List<ItemStack> inputs, List<ItemSta
         }
     }
 
-    /** An exact pattern. */
+    /** An exact pattern with an explicit mode. */
+    public PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> outputs) {
+        this(mode, inputs, outputs, List.of());
+    }
+
+    /** Legacy constructor: crafting = true -> CRAFTING, false -> PROCESSING. */
+    public PatternData(boolean crafting, List<ItemStack> inputs, List<ItemStack> outputs, List<String> fuzzy) {
+        this(crafting ? Mode.CRAFTING : Mode.PROCESSING, inputs, outputs, fuzzy);
+    }
+
+    /** Legacy constructor for an exact crafting/processing pattern. */
     public PatternData(boolean crafting, List<ItemStack> inputs, List<ItemStack> outputs) {
-        this(crafting, inputs, outputs, List.of());
+        this(crafting ? Mode.CRAFTING : Mode.PROCESSING, inputs, outputs, List.of());
+    }
+
+    public boolean crafting() {
+        return mode == Mode.CRAFTING;
+    }
+
+    /** True for modes executed directly inside a Cryo-Calculator / Cryo-Mainframe without an external machine. */
+    public boolean isInternalCpu() {
+        return mode != Mode.PROCESSING;
+    }
+
+    /** True for positional modes whose empty input cells must stay aligned (3x3 crafting grid, 3-slot smithing). */
+    public boolean keepsEmptySlots() {
+        return mode == Mode.CRAFTING || mode == Mode.SMITHING;
     }
 
     private static boolean hasAnyFuzzy(List<String> fuzzy) {
@@ -176,11 +238,11 @@ public record PatternData(boolean crafting, List<ItemStack> inputs, List<ItemSta
         }
         Ingredient recipeChoice = null;
         if (spec.equals(Fuzzy.RECIPE)) {
-            if (level == null || !crafting || i >= GRID) {
+            if (level == null || !isInternalCpu()) {
                 return null;
             }
-            List<Ingredient> subs = cachedSubstitutes != null ? cachedSubstitutes : Fuzzy.craftingSubstitutes(level, inputs);
-            recipeChoice = subs.get(i);
+            List<Ingredient> subs = cachedSubstitutes != null ? cachedSubstitutes : Fuzzy.recipeSubstitutes(level, this);
+            recipeChoice = i < subs.size() ? subs.get(i) : null;
         }
         return Fuzzy.matcher(spec, encoded, recipeChoice);
     }
@@ -205,8 +267,8 @@ public record PatternData(boolean crafting, List<ItemStack> inputs, List<ItemSta
             int amount = Ingredients.amount(s);
             String spec = spec(i);
             boolean isRecipe = spec.equals(Fuzzy.RECIPE);
-            if (isRecipe && substitutes == null && level != null && crafting && i < GRID) {
-                substitutes = Fuzzy.craftingSubstitutes(level, inputs);
+            if (isRecipe && substitutes == null && level != null && isInternalCpu()) {
+                substitutes = Fuzzy.recipeSubstitutes(level, this);
             }
             Predicate<ItemStack> alt = resolveMatcher(i, s, spec, level, substitutes);
             // a recipe's choice differs per cell, so cells with it are not merged
@@ -219,18 +281,18 @@ public record PatternData(boolean crafting, List<ItemStack> inputs, List<ItemSta
 
     /** The same recipe whatever the inputs' fuzziness: the same kind, the same inputs and outputs as encoded. */
     public boolean sameRecipe(PatternData p) {
-        return crafting == p.crafting && ItemStack.listMatches(inputs, p.inputs) && ItemStack.listMatches(outputs, p.outputs);
+        return mode == p.mode && ItemStack.listMatches(inputs, p.inputs) && ItemStack.listMatches(outputs, p.outputs);
     }
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof PatternData p && crafting == p.crafting && fuzzy.equals(p.fuzzy)
+        return o instanceof PatternData p && mode == p.mode && fuzzy.equals(p.fuzzy)
                 && ItemStack.listMatches(inputs, p.inputs) && ItemStack.listMatches(outputs, p.outputs);
     }
 
     @Override
     public int hashCode() {
-        int h = crafting ? 1 : 0;
+        int h = mode.ordinal() + 1;
         for (ItemStack s : inputs) {
             h = h * 31 + ItemStack.hashItemAndComponents(s) + s.getCount();
         }
