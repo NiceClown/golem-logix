@@ -1,0 +1,84 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "golem_logix:block/atlant_body",
+    "body": "golem_logix:block/atlant_body",
+    "limb": "golem_logix:block/atlant_limb",
+    "belt": "golem_logix:block/atlant_belt"
+  },
+  "elements": [
+    {
+      "from": [2.5, 0, 5.5],
+      "to": [7.5, 1.5, 10.5],
+      "faces": {
+        "north": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "south": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "up": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "down": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+      }
+    },
+    {
+      "from": [8.5, 0, 5.5],
+      "to": [13.5, 1.5, 10.5],
+      "faces": {
+        "north": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "south": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "up": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "down": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+      }
+    },
+    {
+      "from": [3, 1.5, 6],
+      "to": [7, 10, 10],
+      "faces": {
+        "north": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "south": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "up": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "down": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+      }
+    },
+    {
+      "from": [9, 1.5, 6],
+      "to": [13, 10, 10],
+      "faces": {
+        "north": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "south": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "up": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "down": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+      }
+    },
+    {
+      "from": [4.5, 10, 6],
+      "to": [11.5, 13, 10],
+      "faces": {
+        "north": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "south": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "up": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "down": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+      }
+    },
+    {
+      "from": [1.5, 13, 4],
+      "to": [14.5, 16, 12],
+      "faces": {
+        "north": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "south": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "up": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "down": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+      }
+    }
+  ]
+}

@@ -144,9 +144,9 @@ public final class BotaniaDormantAndReceiverGameTests {
                 helper.assertTrue(jar.available() == 7 && recv.currentMana() == 0,
                         "25 Mana produces +1 Source (total 7) with 0 remainder, got src=" + jar.available() + " mana=" + recv.currentMana());
 
-                // 2. Networked Cryo-Source Jar connected via Snow Pipes (no adjacent jar)
-                BlockPos netRecvPos = new BlockPos(3, 1, 7);
-                BlockPos pipe1 = netRecvPos.east();
+                // 2. Networked Cryo-Source Jar connected via bottom-docked Snow Pipes (no adjacent jar)
+                BlockPos netRecvPos = new BlockPos(3, 2, 7);
+                BlockPos pipe1 = netRecvPos.below();
                 BlockPos pipe2 = pipe1.east();
                 BlockPos netJarPos = pipe2.east();
                 LogicalManaReceiverBlock.place(level, helper.absolutePos(netRecvPos), Direction.SOUTH, ModBlocks.LOGICAL_MANA_RECEIVER.get());

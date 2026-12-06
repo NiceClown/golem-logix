@@ -80,8 +80,8 @@ public final class AtlasBlueprint {
                             } else if (center) {
                                 out.add(cell(dx, dy, dz, conduit));
                             } else {
-                                out.add(new Cell(dx, dy, dz, casing.defaultBlockState(),
-                                        List.of(casing, ModBlocks.CHANNEL_EXPANDER.get(), ModBlocks.QUANTUM_CHANNEL_EXPANDER.get())));
+                                out.add(new Cell(dx, dy, dz, conduit.defaultBlockState(),
+                                        List.of(conduit, ModBlocks.CHANNEL_EXPANDER.get(), ModBlocks.QUANTUM_CHANNEL_EXPANDER.get())));
                             }
                         }
                         default -> out.add(cell(dx, dy, dz, center ? ModBlocks.ATLAS_CORE.get() : casing));

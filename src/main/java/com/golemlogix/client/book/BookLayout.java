@@ -499,8 +499,23 @@ final class BookLayout {
         List<String> out = new ArrayList<>();
         BookModel.showAll = true;
         try {
-            for (BookModel.Category c : BookModel.get().categories) {
+            BookModel model = BookModel.get();
+            for (BookModel.Category c : model.categories) {
                 for (BookModel.Entry e : c.entries) {
+                    for (String pid : e.parents) {
+                        if (!model.byId.containsKey(pid)) {
+                            out.add(e.id + ": unknown parent entry \"" + pid + "\"");
+                        }
+                    }
+                    for (int pIdx = 0; pIdx < e.pages.size(); pIdx++) {
+                        JsonObject page = e.pages.get(pIdx);
+                        for (String line : BookModel.strings(page, "text")) {
+                            auditInlineLinks(model, e.id, pIdx + 1, line, out);
+                        }
+                        if (page.has("condition")) {
+                            auditInlineLinks(model, e.id, pIdx + 1, page.get("condition").getAsString(), out);
+                        }
+                    }
                     List<View> views = buildViews(font, e);
                     for (int i = 0; i < views.size(); i++) {
                         View v = views.get(i);
@@ -526,6 +541,18 @@ final class BookLayout {
             BookModel.showAll = false;
         }
         return out;
+    }
+
+    private static void auditInlineLinks(BookModel model, String entryId, int pageNo, String text, List<String> out) {
+        for (BookInlineLinks.Span span : BookInlineLinks.split(text)) {
+            String target = span.linkTarget();
+            if (target == null || target.startsWith("https://") || target.startsWith("http://")) {
+                continue;
+            }
+            if (!model.byId.containsKey(target)) {
+                out.add(entryId + " page " + pageNo + ": broken inline link target \"" + target + "\"");
+            }
+        }
     }
 
     /**

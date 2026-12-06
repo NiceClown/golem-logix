@@ -389,6 +389,9 @@ public class AtlasCoreBlockEntity extends BlockEntity {
     }
 
     private void update(Level level, BlockPos pos, boolean force) {
+        if (!level.isClientSide() && AtlasStructure.migrateLegacyEdgeCasings(level, pos)) {
+            force = true;
+        }
         GolemNetwork net = resolveNetwork(level, pos, force);
         duplicate = !net.isPrimaryCore(pos);
         if (!duplicate && !net.hasGigaJar()) {

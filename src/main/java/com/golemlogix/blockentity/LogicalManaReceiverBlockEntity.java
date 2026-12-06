@@ -326,7 +326,7 @@ public class LogicalManaReceiverBlockEntity extends BlockEntity implements Clear
             setStatus(STATUS_WAITING_MANA, false);
             return;
         }
-        int put = SourceHelper.fillAroundAndNetworks(level, cells, want, false);
+        int put = SourceHelper.fillAroundAndBottomNetwork(level, cells, worldPosition, want, false);
         if (put <= 0) {
             setStatus(STATUS_NO_JAR, false);
             return;
