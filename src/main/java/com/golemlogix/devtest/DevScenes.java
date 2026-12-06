@@ -757,6 +757,74 @@ final class DevScenes {
                             + " biome " + level.getBiome(new BlockPos(x, y, z)).unwrapKey().map(k -> k.location().getPath()).orElse("?"));
                 }
             }
+            case "botania_showcase" -> {
+                BlockPos o = pos(a, 0);
+                // Clean dark deepslate-brick studio floor & backdrop matching Concept 4 mood
+                for (int dx = -4; dx <= 34; dx++) {
+                    for (int dz = -6; dz <= 6; dz++) {
+                        level.setBlock(o.offset(dx, -1, dz), Blocks.DEEPSLATE_TILES.defaultBlockState(), 3);
+                        for (int dy = 0; dy <= 7; dy++) {
+                            level.setBlock(o.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                    for (int dy = 0; dy <= 6; dy++) {
+                        level.setBlock(o.offset(dx, dy, -5), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                    }
+                    if (Math.floorMod(dx, 6) == 0) {
+                        level.setBlock(o.offset(dx, 3, -4), Blocks.LANTERN.defaultBlockState(), 3);
+                    }
+                }
+
+                // Station 1 (o + (0,0,0)): Overgrown Atlas Core beside Pure Daisy + original Atlas Core for comparison
+                for (int gx = -2; gx <= 2; gx++) {
+                    for (int gz = -2; gz <= 2; gz++) {
+                        level.setBlock(o.offset(gx, -1, gz), Blocks.MOSS_BLOCK.defaultBlockState(), 3);
+                    }
+                }
+                level.setBlock(o.offset(-1, 0, 0), ModBlocks.OVERGROWN_ATLAS_CORE.get().defaultBlockState(), 3);
+                level.setBlock(o.offset(1, 0, 0), ModBlocks.ATLAS_CORE.get().defaultBlockState(), 3);
+                level.setBlock(o.offset(0, 0, -1), ModBlocks.OVERGROWN_ATLAS_CORE.get().defaultBlockState(), 3);
+
+                // Station 2 (o + (14,0,0)): Logical Mana Receiver receiving live Mana Spreader beam into Cryo-Source Jar
+                BlockPos r2 = o.offset(14, 0, 0);
+                com.golemlogix.blocks.LogicalManaReceiverBlock.place(level, r2, net.minecraft.core.Direction.SOUTH, ModBlocks.LOGICAL_MANA_RECEIVER.get());
+                BlockPos j2 = r2.east();
+                level.setBlock(j2, ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 3);
+                level.setBlock(j2.above(), ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 3);
+                if (level.getBlockEntity(j2) instanceof com.golemlogix.blockentity.CryoJarBlockEntity jar2) {
+                    jar2.fill(4500, false);
+                }
+                if (level.getBlockEntity(r2) instanceof com.golemlogix.blockentity.LogicalManaReceiverBlockEntity be2) {
+                    be2.receiveMana(4800);
+                }
+
+                // Station 3 (o + (28,0,0)): Logical Mana Receiver WITH attached Mana Spark + orbital rings + upgrades + Cryo-Source Jar
+                BlockPos r3 = o.offset(28, 0, 0);
+                com.golemlogix.blocks.LogicalManaReceiverBlock.place(level, r3, net.minecraft.core.Direction.SOUTH, ModBlocks.LOGICAL_MANA_RECEIVER.get());
+                BlockPos j3 = r3.east();
+                level.setBlock(j3, ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 3);
+                level.setBlock(j3.above(), ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 3);
+                if (level.getBlockEntity(j3) instanceof com.golemlogix.blockentity.CryoJarBlockEntity jar3) {
+                    jar3.fill(6200, false);
+                }
+                if (level.getBlockEntity(r3) instanceof com.golemlogix.blockentity.LogicalManaReceiverBlockEntity be3) {
+                    for (int i = 0; i < 4; i++) {
+                        be3.getUpgrades().setItem(i, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get()));
+                    }
+                    be3.getUpgrades().setItem(4, new ItemStack(ModItems.REDSTONE_MODULE.get()));
+                    be3.setRedstoneMode(com.golemlogix.upgrade.RedstoneMode.LOW);
+                    be3.receiveMana(6500);
+                }
+
+                if (com.golemlogix.integration.botania.BotaniaCompat.isLoaded()) {
+                    BotaniaSceneHelper.populate(level, player, o, r2, r3);
+                }
+                log.accept("botania_showcase built at " + o);
+            }
             default -> throw new IllegalArgumentException("unknown hook " + name);
         }
     }
@@ -804,5 +872,49 @@ final class DevScenes {
     @SuppressWarnings("unused")
     private static BlockState state(Block b) {
         return b.defaultBlockState();
+    }
+
+    /** Isolated Botania scene population (only loaded when Botania is present). */
+    private static final class BotaniaSceneHelper {
+        private static void populate(ServerLevel level, ServerPlayer player, BlockPos o, BlockPos r2, BlockPos r3) {
+            Block pureDaisy = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("botania", "pure_daisy"));
+            Block manaPool = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("botania", "mana_pool"));
+            Block spreaderBlock = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("botania", "elven_spreader"));
+            if (spreaderBlock == Blocks.AIR) {
+                spreaderBlock = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("botania", "mana_spreader"));
+            }
+
+            // Station 1: Pure Daisy in center
+            level.setBlock(o, pureDaisy.defaultBlockState(), 3);
+
+            // Station 2: Mana Pool + Spreader aimed directly at Logical Mana Receiver
+            BlockPos spreaderPos = r2.west(3);
+            BlockPos pool2Pos = r2.west(4);
+            level.setBlock(pool2Pos, manaPool.defaultBlockState(), 3);
+            level.setBlock(spreaderPos, spreaderBlock.defaultBlockState(), 3);
+            if (level.getBlockEntity(pool2Pos) instanceof org.violetmoon.botania.common.block.entity.mana.ManaPoolBlockEntity p2) {
+                p2.receiveMana(500000);
+            }
+            if (level.getBlockEntity(spreaderPos) instanceof org.violetmoon.botania.common.block.entity.mana.ManaSpreaderBlockEntity sp) {
+                sp.bindTo(player, ItemStack.EMPTY, r2, net.minecraft.core.Direction.WEST);
+                sp.receiveMana(1000);
+                sp.checkForReceiver();
+            }
+
+            // Station 3: Mana Pool with Spark + Receiver with Spark attached dead-center inside Winter Rune & orbital rings
+            BlockPos pool3Pos = r3.west(3);
+            level.setBlock(pool3Pos, manaPool.defaultBlockState(), 3);
+            if (level.getBlockEntity(pool3Pos) instanceof org.violetmoon.botania.common.block.entity.mana.ManaPoolBlockEntity p3) {
+                p3.receiveMana(750000);
+            }
+            org.violetmoon.botania.common.item.ManaSparkItem.attachSpark(
+                    level, pool3Pos, new ItemStack(org.violetmoon.botania.common.item.BotaniaItems.MANA_SPARK), ItemStack.EMPTY);
+            org.violetmoon.botania.common.item.ManaSparkItem.attachSpark(
+                    level, r3, new ItemStack(org.violetmoon.botania.common.item.BotaniaItems.MANA_SPARK), ItemStack.EMPTY);
+        }
     }
 }

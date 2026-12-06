@@ -70,5 +70,6 @@ public final class ModCapabilities {
                 ModBlocks.PROMETHEUS_CAGE.get());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.OUIJA_BOARD.get(),
                 (be, side) -> be.itemHandler());
+        com.golemlogix.integration.botania.BotaniaCompat.registerCapabilities(event);
     }
 }
