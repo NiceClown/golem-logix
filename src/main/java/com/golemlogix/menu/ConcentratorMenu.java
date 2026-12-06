@@ -26,6 +26,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -174,16 +175,52 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
         return false;
     }
 
-    private static boolean allCraftingPatterns(List<PatternData> patterns) {
+    /** Internal-CPU mode of a homogeneous pattern list (CRAFTING if mixed internal modes, null if empty or any PROCESSING). */
+    @Nullable
+    private static PatternData.Mode internalModeOf(List<PatternData> patterns) {
         if (patterns.isEmpty()) {
-            return false;
+            return null;
         }
+        PatternData.Mode common = null;
         for (PatternData p : patterns) {
-            if (!p.crafting()) {
-                return false;
+            if (!p.isInternalCpu()) {
+                return null;
+            }
+            if (common == null) {
+                common = p.mode();
+            } else if (common != p.mode()) {
+                common = PatternData.Mode.CRAFTING;
             }
         }
-        return true;
+        return common;
+    }
+
+    /** Uniform internal-CPU mode of cards in a catalog row slice (defaults to CRAFTING if empty or mixed). */
+    private static PatternData.Mode catalogRowMode(Container c, int start, int count) {
+        PatternData.Mode common = null;
+        for (int k = 0; k < count; k++) {
+            PatternData d = c.getItem(start + k).get(ModDataComponents.PATTERN.get());
+            if (d == null || !d.isInternalCpu()) {
+                continue;
+            }
+            if (common == null) {
+                common = d.mode();
+            } else if (common != d.mode()) {
+                return PatternData.Mode.CRAFTING;
+            }
+        }
+        return common == null ? PatternData.Mode.CRAFTING : common;
+    }
+
+    private static Category internalCategory(Map<String, Category> cats, Component craftTitle, PatternData.Mode mode) {
+        return switch (mode) {
+            case STONECUTTING -> cats.computeIfAbsent("0:1", k -> new Category(
+                    new RowInfo(true, new ItemStack(Items.STONECUTTER), Blocks.STONECUTTER.getName(), 0), true));
+            case SMITHING -> cats.computeIfAbsent("0:2", k -> new Category(
+                    new RowInfo(true, new ItemStack(Items.SMITHING_TABLE), Blocks.SMITHING_TABLE.getName(), 0), true));
+            default -> cats.computeIfAbsent("0:0", k -> new Category(
+                    new RowInfo(true, new ItemStack(Items.CRAFTING_TABLE), craftTitle, 0), true));
+        };
     }
 
     private static String posText(BlockPos p) {
@@ -212,10 +249,10 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
                 continue;
             }
             List<PatternData> pats = p.getPatterns();
-            boolean allCrafting = allCraftingPatterns(pats);
+            PatternData.Mode internalMode = internalModeOf(pats);
             Level providerLevel = p.getLevel() != null ? p.getLevel() : level;
-            ItemStack machine = allCrafting ? ItemStack.EMPTY : machineOf(providerLevel, p);
-            Category cat = categoryFor(cats, craftTitle, allCrafting, pats.isEmpty(), machine);
+            ItemStack machine = internalMode != null ? ItemStack.EMPTY : machineOf(providerLevel, p);
+            Category cat = categoryFor(cats, craftTitle, internalMode, pats.isEmpty(), machine);
             if (!matchesAnyCard(p.getContainer(), 0, PatternProviderBlockEntity.SLOTS, query)) {
                 continue;
             }
@@ -228,10 +265,13 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
         }
     }
 
-    private static Category categoryFor(Map<String, Category> cats, Component craftTitle, boolean allCrafting, boolean emptyPatterns,
-                                        ItemStack machine) {
-        if (allCrafting || (machine.isEmpty() && emptyPatterns)) {
-            return cats.computeIfAbsent("0", k -> new Category(new RowInfo(true, new ItemStack(Items.CRAFTING_TABLE), craftTitle, 0), true));
+    private static Category categoryFor(Map<String, Category> cats, Component craftTitle, @Nullable PatternData.Mode internalMode,
+                                        boolean emptyPatterns, ItemStack machine) {
+        if (internalMode != null) {
+            return internalCategory(cats, craftTitle, internalMode);
+        }
+        if (machine.isEmpty() && emptyPatterns) {
+            return internalCategory(cats, craftTitle, PatternData.Mode.CRAFTING);
         }
         if (!machine.isEmpty()) {
             String name = machine.getHoverName().getString();
@@ -247,13 +287,13 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
             if (c.isRemoved() || !c.formed()) {
                 continue;
             }
-            Category cat = cats.computeIfAbsent("0", k -> new Category(new RowInfo(true, new ItemStack(Items.CRAFTING_TABLE), craftTitle, 0), true));
             int cap = c.capacity();
             for (int start = 0; start < cap; start += COLS) {
                 int count = Math.min(COLS, cap - start);
                 if (!matchesAnyCard(c.getCards(), start, count, query)) {
                     continue;
                 }
+                Category cat = internalCategory(cats, craftTitle, catalogRowMode(c.getCards(), start, count));
                 Component label = Component.translatable("gui.golem_logix.concentrator.catalog", posText(c.getBlockPos()), start + 1, start + count);
                 cat.rows.add(new Entry(new RowInfo(false, start == 0 ? new ItemStack(ModBlocks.CARD_CATALOG.get()) : ItemStack.EMPTY, label, count),
                         c.getCards(), c, start, true, "C" + c.getBlockPos().asLong() + ":" + start + ":" + count));

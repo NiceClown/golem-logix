@@ -109,7 +109,7 @@ public class CardCatalogBlockEntity extends BlockEntity implements Clearable {
 
     public static boolean isCraftingCard(ItemStack stack) {
         PatternData data = stack.get(ModDataComponents.PATTERN.get());
-        return data != null && data.isValid() && data.crafting();
+        return data != null && data.isValid() && data.isInternalCpu();
     }
 
     public static int slotsPerProvider() {
@@ -169,7 +169,7 @@ public class CardCatalogBlockEntity extends BlockEntity implements Clearable {
             int cap = capacity();
             for (int i = 0; i < cap; i++) {
                 PatternData data = cards.getItem(i).get(ModDataComponents.PATTERN.get());
-                if (data != null && data.isValid() && data.crafting()) {
+                if (data != null && data.isValid() && data.isInternalCpu()) {
                     list.add(data);
                 }
             }

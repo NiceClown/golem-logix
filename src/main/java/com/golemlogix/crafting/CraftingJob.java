@@ -26,11 +26,16 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,14 +64,19 @@ public class CraftingJob {
         private List<ItemStack> lastCells;
         private List<ItemStack> lastResult;
 
-        /** The crafting table's result for these cells, or null if there is no such recipe. */
+        /** The internal-CPU recipe result for these cells, or null if there is no such recipe. */
         @Nullable
         public List<ItemStack> craft(Level level, List<ItemStack> cells) {
             RecipeMap recipes = Recipes.map(level);
             if (lastRecipes == recipes && lastCells != null && ItemStack.listMatches(lastCells, cells)) {
                 return lastResult;
             }
-            List<ItemStack> result = craftResult(level, cells);
+            List<ItemStack> result = switch (pattern.mode()) {
+                case CRAFTING -> craftResult(level, cells);
+                case STONECUTTING -> stonecutResult(level, cells, pattern.primaryOutput());
+                case SMITHING -> smithResult(level, cells);
+                case PROCESSING -> null;
+            };
             lastRecipes = result == null ? null : recipes;
             lastCells = result == null ? null : cells;
             lastResult = result;
@@ -384,7 +394,7 @@ public class CraftingJob {
                     break;
                 }
                 Status failure;
-                if (s.pattern.crafting()) {
+                if (s.pattern.isInternalCpu()) {
                     failure = runCraftingStep(s, taken, net, level, stepSource);
                 } else {
                     if (candidates == null) {
@@ -577,7 +587,7 @@ public class CraftingJob {
         for (int i = 0; i < inputs.size(); i++) {
             ItemStack s = inputs.get(i);
             if (s.isEmpty()) {
-                if (pattern.crafting()) {
+                if (pattern.keepsEmptySlots()) {
                     stacks.add(ItemStack.EMPTY);
                 }
                 continue;
@@ -599,7 +609,7 @@ public class CraftingJob {
                 }
                 used.merge(key, amount, Long::sum);
                 stacks.add(key.toStack((int) amount));
-            } else if (!takeFuzzy(key, amount, alt, pattern.crafting(), used, stacks)) {
+            } else if (!takeFuzzy(key, amount, alt, pattern.isInternalCpu(), used, stacks)) {
                 return null;
             }
         }
@@ -693,6 +703,68 @@ public class CraftingJob {
             }
         }
         return out;
+    }
+
+    /** Deduplicated Stonecutter outputs for one input item, sorted deterministically by recipe id across client and server. */
+    public static List<ItemStack> stonecutOptions(@Nullable Level level, ItemStack input) {
+        if (level == null || input.isEmpty()) {
+            return List.of();
+        }
+        SingleRecipeInput in = new SingleRecipeInput(input.copyWithCount(1));
+        List<RecipeHolder<StonecutterRecipe>> holders = Recipes.map(level)
+                .getRecipesFor(RecipeType.STONECUTTING, in, level)
+                .sorted(Comparator.comparing(h -> h.id().identifier()))
+                .toList();
+        Map<ItemKey, ItemStack> unique = new LinkedHashMap<>();
+        for (RecipeHolder<StonecutterRecipe> holder : holders) {
+            ItemStack out = holder.value().assemble(in);
+            if (!out.isEmpty()) {
+                unique.putIfAbsent(ItemKey.of(out), out);
+            }
+        }
+        return List.copyOf(unique.values());
+    }
+
+    /** Stonecutter result matching {@code target} for the given input cell(s), or null if no recipe produces it. */
+    @Nullable
+    public static List<ItemStack> stonecutResult(Level level, List<ItemStack> cells, ItemStack target) {
+        if (target.isEmpty() || cells.isEmpty()) {
+            return null;
+        }
+        ItemStack inStack = ItemStack.EMPTY;
+        for (ItemStack s : cells) {
+            if (!s.isEmpty()) {
+                inStack = s;
+                break;
+            }
+        }
+        if (inStack.isEmpty()) {
+            return null;
+        }
+        SingleRecipeInput in = new SingleRecipeInput(inStack.copyWithCount(1));
+        ItemKey wanted = ItemKey.of(target);
+        for (RecipeHolder<StonecutterRecipe> holder : Recipes.map(level).getRecipesFor(RecipeType.STONECUTTING, in, level).toList()) {
+            ItemStack out = holder.value().assemble(in);
+            if (!out.isEmpty() && ItemKey.of(out).equals(wanted)) {
+                return List.of(out);
+            }
+        }
+        return null;
+    }
+
+    /** Smithing table result for {@code [template, base, addition]} (preserving components via vanilla assemble), or null. */
+    @Nullable
+    public static List<ItemStack> smithResult(Level level, List<ItemStack> cells) {
+        ItemStack template = !cells.isEmpty() ? cells.get(0) : ItemStack.EMPTY;
+        ItemStack base = cells.size() > 1 ? cells.get(1) : ItemStack.EMPTY;
+        ItemStack addition = cells.size() > 2 ? cells.get(2) : ItemStack.EMPTY;
+        SmithingRecipeInput in = new SmithingRecipeInput(template, base, addition);
+        Optional<RecipeHolder<SmithingRecipe>> recipe = Recipes.find(level, RecipeType.SMITHING, in);
+        if (recipe.isEmpty()) {
+            return null;
+        }
+        ItemStack result = recipe.get().value().assemble(in);
+        return result.isEmpty() ? null : List.of(result);
     }
 
     // ------------------------------------------------------------ persistence

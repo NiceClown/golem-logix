@@ -1011,13 +1011,16 @@ final class DevScenes {
                 player.getInventory().setItem(player.getInventory().getSelectedSlot(), c);
             }
             case "encoderfill" -> {
-                // encoderfill x y z mode(0 crafting, 1 machine) fuzzy(0|1) item[*n][#tag] ... : the encoder's grid (from cell 0), mode and fuzzy mode
+                // encoderfill x y z mode(0 crafting, 1 processing, 2 stonecutting, 3 smithing) fuzzy(0|1) item[*n][#tag] ...
                 BlockEntity be = level.getBlockEntity(pos(a, 0));
                 if (!(be instanceof com.golemlogix.blockentity.PatternEncoderBlockEntity enc)) {
                     throw new IllegalStateException("no encoder at " + pos(a, 0));
                 }
                 int mode = Integer.parseInt(a[3]);
                 int fuzzy = Integer.parseInt(a[4]);
+                for (int i = 0; i < 12; i++) {
+                    enc.getItems().setItem(i, ItemStack.EMPTY);
+                }
                 enc.data().set(0, mode);
                 enc.data().set(1, fuzzy);
                 java.util.List<ItemStack> ins = new java.util.ArrayList<>();
@@ -1032,7 +1035,9 @@ final class DevScenes {
                     }
                 }
                 enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.CARD_IN,
-                        card(new com.golemlogix.data.PatternData(mode == 0, ins, outs)));
+                        new ItemStack(ModItems.COPPER_PUNCH_CARD.get(), 16));
+                enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.CARD_OUT,
+                        card(new com.golemlogix.data.PatternData(com.golemlogix.data.PatternData.Mode.byOrdinal(mode), ins, outs)));
             }
             case "filterset" -> {
                 // filterset x y z slot item[*n][#tag] : a bus filter or an interface config slot
