@@ -1,5 +1,6 @@
 package com.golemlogix.system;
 
+import com.golemlogix.data.PatternData;
 import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.items.FluidGhostItem;
 import net.minecraft.ChatFormatting;
@@ -20,6 +21,12 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
+import net.minecraft.world.item.crafting.SmithingTransformRecipe;
+import net.minecraft.world.item.crafting.SmithingTrimRecipe;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -209,6 +216,59 @@ public final class Fuzzy {
     /** Clears cached recipe substitutes (needed on client /reload where RecipeManager is updated in place). */
     public static void clearCache() {
         SUBSTITUTES.clear();
+    }
+
+    /** Per-cell recipe ingredients for any internal-CPU pattern (crafting, stonecutting, smithing). */
+    public static List<Ingredient> recipeSubstitutes(Level level, PatternData pattern) {
+        return switch (pattern.mode()) {
+            case CRAFTING -> craftingSubstitutes(level, pattern.inputs());
+            case STONECUTTING -> stonecutSubstitutes(level, pattern.inputs(), pattern.primaryOutput());
+            case SMITHING -> smithingSubstitutes(level, pattern.inputs());
+            case PROCESSING -> List.of();
+        };
+    }
+
+    private static List<Ingredient> stonecutSubstitutes(Level level, List<ItemStack> inputs, ItemStack output) {
+        if (inputs.isEmpty() || inputs.get(0).isEmpty() || output.isEmpty()) {
+            return List.of(Ingredient.EMPTY);
+        }
+        SingleRecipeInput in = new SingleRecipeInput(inputs.get(0).copyWithCount(1));
+        ItemKey wanted = ItemKey.of(output);
+        for (RecipeHolder<StonecutterRecipe> holder : level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING, in, level)) {
+            ItemStack out = holder.value().assemble(in, level.registryAccess());
+            if (!out.isEmpty() && ItemKey.of(out).equals(wanted)) {
+                NonNullList<Ingredient> ings = holder.value().getIngredients();
+                return List.of(ings.isEmpty() ? Ingredient.EMPTY : ings.get(0));
+            }
+        }
+        return List.of(Ingredient.EMPTY);
+    }
+
+    private static List<Ingredient> smithingSubstitutes(Level level, List<ItemStack> inputs) {
+        ItemStack t = !inputs.isEmpty() ? inputs.get(0) : ItemStack.EMPTY;
+        ItemStack b = inputs.size() > 1 ? inputs.get(1) : ItemStack.EMPTY;
+        ItemStack a = inputs.size() > 2 ? inputs.get(2) : ItemStack.EMPTY;
+        SmithingRecipeInput in = new SmithingRecipeInput(t, b, a);
+        Optional<RecipeHolder<SmithingRecipe>> found = level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, in, level);
+        if (found.isEmpty()) {
+            return List.of(Ingredient.EMPTY, Ingredient.EMPTY, Ingredient.EMPTY);
+        }
+        SmithingRecipe r = found.get().value();
+        Ingredient ti = Ingredient.EMPTY, bi = Ingredient.EMPTY, ai = Ingredient.EMPTY;
+        if (r instanceof SmithingTransformRecipe tr) {
+            ti = tr.template;
+            bi = tr.base;
+            ai = tr.addition;
+        } else if (r instanceof SmithingTrimRecipe trim) {
+            ti = trim.template;
+            bi = trim.base;
+            ai = trim.addition;
+        }
+        return List.of(
+                t.isEmpty() ? Ingredient.EMPTY : ti,
+                b.isEmpty() ? Ingredient.EMPTY : bi,
+                a.isEmpty() ? Ingredient.EMPTY : ai
+        );
     }
 
     /**

@@ -673,15 +673,36 @@ final class DevScenes {
                 player.getInventory().setItem(player.getInventory().selected, c);
             }
             case "encoderfill" -> {
-                // encoderfill x y z mode(0 crafting, 1 machine) fuzzy(0|1) item[*n][#tag] ... : the encoder's grid (from cell 0), mode and fuzzy mode
+                // encoderfill x y z mode(0 crafting, 1 processing, 2 stonecutting, 3 smithing) fuzzy(0|1) item[*n][#tag] ...
                 BlockEntity be = level.getBlockEntity(pos(a, 0));
                 if (!(be instanceof com.golemlogix.blockentity.PatternEncoderBlockEntity enc)) {
                     throw new IllegalStateException("no encoder at " + pos(a, 0));
                 }
-                enc.data().set(0, Integer.parseInt(a[3]));
-                enc.data().set(1, Integer.parseInt(a[4]));
-                for (int i = 5; i < a.length && i - 5 < 9; i++) {
-                    enc.getItems().setItem(i - 5, ghostSpec(a[i]));
+                int mode = Integer.parseInt(a[3]);
+                int fuzzy = Integer.parseInt(a[4]);
+                for (int i = 0; i < 12; i++) {
+                    enc.getItems().setItem(i, ItemStack.EMPTY);
+                }
+                enc.data().set(0, mode);
+                enc.data().set(1, fuzzy);
+                java.util.List<ItemStack> ins = new java.util.ArrayList<>();
+                java.util.List<ItemStack> outs = new java.util.ArrayList<>();
+                for (int i = 5; i < a.length && i - 5 < 12; i++) {
+                    ItemStack s = ghostSpec(a[i]);
+                    enc.getItems().setItem(i - 5, s);
+                    if (i - 5 < 9) {
+                        ins.add(s);
+                    } else if (!s.isEmpty()) {
+                        outs.add(s);
+                    }
+                }
+                enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.CARD_IN,
+                        new ItemStack(ModItems.COPPER_PUNCH_CARD.get(), 16));
+                if (!outs.isEmpty()) {
+                    enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.CARD_OUT,
+                            card(new com.golemlogix.data.PatternData(com.golemlogix.data.PatternData.Mode.byOrdinal(mode), ins, outs)));
+                } else {
+                    enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.CARD_OUT, ItemStack.EMPTY);
                 }
             }
             case "filterset" -> {
@@ -936,6 +957,9 @@ final class DevScenes {
 
     /** "minecraft:glass*2#c:glass_blocks": an item ghost with a count and a fuzzy tag. */
     private static ItemStack ghostSpec(String spec) {
+        if ("-".equals(spec) || "empty".equals(spec)) {
+            return ItemStack.EMPTY;
+        }
         String tag = null;
         int hash = spec.indexOf('#');
         if (hash >= 0) {

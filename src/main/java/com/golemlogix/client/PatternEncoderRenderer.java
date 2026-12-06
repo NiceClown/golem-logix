@@ -257,7 +257,12 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
         boolean hasIn = be.clientHasInputCard();
         boolean hasOut = be.clientHasOutputCard();
         boolean active = hasIn || hasOut;
-        float targetNeedleDeg = be.clientMode() == 0 ? 48f : -48f;
+        float targetNeedleDeg = switch (be.clientMode()) {
+            case 0 -> 48f;
+            case 1 -> -48f;
+            case 2 -> 16f;
+            default -> -16f;
+        };
 
         if (be.clientAnimTick != now) {
             long delta = be.clientAnimTick == Long.MIN_VALUE ? 10L : Math.min(10L, Math.max(1L, now - be.clientAnimTick));

@@ -74,11 +74,15 @@ public class CopperPunchCardItem extends Item {
     }
 
     private static void appendPatternTooltip(PatternData data, List<Component> lines) {
-        lines.add(Component.translatable(data.crafting()
-                ? "tooltip.golem_logix.punch_card.mode_crafting"
-                : "tooltip.golem_logix.punch_card.mode_processing").withStyle(ChatFormatting.GREEN));
+        String modeKey = switch (data.mode()) {
+            case CRAFTING -> "tooltip.golem_logix.punch_card.mode_crafting";
+            case PROCESSING -> "tooltip.golem_logix.punch_card.mode_processing";
+            case STONECUTTING -> "tooltip.golem_logix.punch_card.mode_stonecutting";
+            case SMITHING -> "tooltip.golem_logix.punch_card.mode_smithing";
+        };
+        lines.add(Component.translatable(modeKey).withStyle(ChatFormatting.GREEN));
         if (data.isFuzzy()) {
-            lines.add(Component.translatable(data.crafting()
+            lines.add(Component.translatable(data.isInternalCpu()
                     ? "tooltip.golem_logix.punch_card.fuzzy_crafting"
                     : "tooltip.golem_logix.punch_card.fuzzy_processing").withStyle(ChatFormatting.AQUA));
         }

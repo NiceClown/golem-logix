@@ -1,13 +1,37 @@
 package com.golemlogix.client;
 
+import com.google.common.base.Suppliers;
+import com.golemlogix.data.PatternData;
 import com.golemlogix.menu.PatternEncoderMenu;
+import com.golemlogix.system.ItemKey;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.List;
+import java.util.function.Supplier;
 
 public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
     public static final int ARROW_X = 90, ARROW_Y = 38, ARROW_W = 22, ARROW_H = 12;
+
+    private static final int PICKER_X = 138, PICKER_Y = 17, PICKER_COLS = 2, PICKER_ROWS = 4;
+    private static final int PICKER_CELL = 16, PICKER_PAGE_SIZE = PICKER_COLS * PICKER_ROWS;
+    private static final int PICKER_NAV_Y = PICKER_Y + PICKER_ROWS * PICKER_CELL + 3;
+
+    private static final Supplier<ItemStack> ICON_CRAFTING = Suppliers.memoize(() -> new ItemStack(Items.CRAFTING_TABLE));
+    private static final Supplier<ItemStack> ICON_PROCESSING = Suppliers.memoize(() -> new ItemStack(Items.FURNACE));
+    private static final Supplier<ItemStack> ICON_STONECUTTING = Suppliers.memoize(() -> new ItemStack(Items.STONECUTTER));
+    private static final Supplier<ItemStack> ICON_SMITHING = Suppliers.memoize(() -> new ItemStack(Items.SMITHING_TABLE));
+    private static final Supplier<ItemStack> HINT_TEMPLATE = Suppliers.memoize(() -> new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
+    private static final Supplier<ItemStack> HINT_BASE = Suppliers.memoize(() -> new ItemStack(Items.DIAMOND_CHESTPLATE));
+    private static final Supplier<ItemStack> HINT_ADDITION = Suppliers.memoize(() -> new ItemStack(Items.NETHERITE_INGOT));
+
+    private int stonecutPage = 0;
 
     public PatternEncoderScreen(PatternEncoderMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, 176, PatternEncoderMenu.IMAGE_HEIGHT);
@@ -16,10 +40,18 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
     @Override
     protected void init() {
         super.init();
-        addRenderableWidget(new GolemButton(leftPos + 28, topPos + 70, 58, 13,
-                () -> Component.translatable(menu.isCraftingMode() ? "gui.golem_logix.encoder.mode_crafting" : "gui.golem_logix.encoder.mode_processing"),
-                () -> Component.translatable("gui.golem_logix.encoder.mode_tooltip"), () -> false,
-                b -> menuButton(PatternEncoderMenu.BUTTON_TOGGLE)));
+        addModeButton(28, PatternData.Mode.CRAFTING, ICON_CRAFTING,
+                "gui.golem_logix.encoder.mode_crafting", "gui.golem_logix.encoder.mode_crafting_tooltip",
+                PatternEncoderMenu.BUTTON_MODE_CRAFTING);
+        addModeButton(43, PatternData.Mode.PROCESSING, ICON_PROCESSING,
+                "gui.golem_logix.encoder.mode_processing", "gui.golem_logix.encoder.mode_processing_tooltip",
+                PatternEncoderMenu.BUTTON_MODE_PROCESSING);
+        addModeButton(58, PatternData.Mode.STONECUTTING, ICON_STONECUTTING,
+                "gui.golem_logix.encoder.mode_stonecutting", "gui.golem_logix.encoder.mode_stonecutting_tooltip",
+                PatternEncoderMenu.BUTTON_MODE_STONECUTTING);
+        addModeButton(73, PatternData.Mode.SMITHING, ICON_SMITHING,
+                "gui.golem_logix.encoder.mode_smithing", "gui.golem_logix.encoder.mode_smithing_tooltip",
+                PatternEncoderMenu.BUTTON_MODE_SMITHING);
         // fuzzy mode: lit while on
         addRenderableWidget(new GolemButton(leftPos + 88, topPos + 70, 26, 13,
                 () -> Component.literal("≈"),
@@ -39,30 +71,246 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
                 b -> menuButton(PatternEncoderMenu.BUTTON_LOAD)));
     }
 
+    private void addModeButton(int x, PatternData.Mode target, Supplier<ItemStack> icon,
+                               String nameKey, String tipKey, int buttonId) {
+        addRenderableWidget(new ModeButton(leftPos + x, topPos + 70, 14, 13, icon,
+                () -> Component.translatable(nameKey),
+                () -> Component.translatable(nameKey).withStyle(ChatFormatting.GOLD)
+                        .append("\n").append(Component.translatable(tipKey).withStyle(ChatFormatting.GRAY)),
+                () -> menu.mode() == target,
+                b -> menuButton(buttonId)));
+    }
+
+    private static final class ModeButton extends GolemButton {
+        private final Supplier<ItemStack> icon;
+        private final Supplier<Component> tip;
+        private final Supplier<Boolean> selected;
+        private Component lastTip;
+
+        ModeButton(int x, int y, int w, int h, Supplier<ItemStack> icon, Supplier<Component> label,
+                   Supplier<Component> tip, Supplier<Boolean> selected, OnPress onPress) {
+            super(x, y, w, h, label, tip, selected, onPress);
+            this.icon = icon;
+            this.tip = tip;
+            this.selected = selected;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
+            boolean hover = isHoveredOrFocused() && active;
+            if (hover && tip != null) {
+                Component t = tip.get();
+                if (t != null && !t.equals(lastTip)) {
+                    lastTip = t;
+                    setTooltip(Tooltip.create(t));
+                }
+            }
+            boolean lit = selected.get() && active;
+            int edge = !active ? GolemGui.BRASS_DARK : (hover || lit) ? GolemGui.CYAN : GolemGui.BRASS;
+            int fill = !active ? GolemGui.WOOD_DISABLED : lit ? 0xFF1B4A48 : hover ? GolemGui.WOOD_LIGHT : GolemGui.WOOD;
+            g.fill(getX(), getY(), getX() + width, getY() + height, GolemGui.WOOD_DARK);
+            g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, edge);
+            g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, fill);
+            if (lit) {
+                g.fill(getX() + 2, getY() + height - 3, getX() + width - 2, getY() + height - 2, GolemGui.CYAN);
+            }
+            g.pose().pushPose();
+            g.pose().translate(getX() + 2.5f, getY() + 2f, 0f);
+            g.pose().scale(0.5625f, 0.5625f, 1f);
+            g.renderItem(icon.get(), 0, 0);
+            g.pose().popPose();
+        }
+    }
+
+    private int clampPage(int total) {
+        int pages = Math.max(1, (total + PICKER_PAGE_SIZE - 1) / PICKER_PAGE_SIZE);
+        if (stonecutPage >= pages) {
+            stonecutPage = pages - 1;
+        }
+        if (stonecutPage < 0) {
+            stonecutPage = 0;
+        }
+        return pages;
+    }
+
+    private static void drawGrate(GuiGraphics g, int x, int y) {
+        g.fill(x - 1, y - 1, x + 17, y + 17, 0xE0120B07);
+        for (int k = 2; k < 16; k += 5) {
+            g.fill(x + k, y + 1, x + k + 1, y + 15, GolemGui.WOOD_LIGHT);
+        }
+        g.fill(x + 1, y + 7, x + 15, y + 8, GolemGui.SLOT_EDGE_LIGHT);
+    }
+
     @Override
     protected void renderOverlay(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         GolemGui.craftingArrow(g, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_W, ARROW_H, 1.0);
-        if (menu.isCraftingMode()) {
-            // in crafting table mode only the first output is available: draw a walnut grate over slots 2 and 3
-            for (int i = 1; i < 3; i++) {
-                int x = leftPos + 118, y = topPos + 18 + i * 18;
-                g.fill(x - 1, y - 1, x + 17, y + 17, 0xE0120B07);
-                for (int k = 2; k < 16; k += 5) {
-                    g.fill(x + k, y + 1, x + k + 1, y + 15, GolemGui.WOOD_LIGHT);
-                }
-                g.fill(x + 1, y + 7, x + 15, y + 8, GolemGui.SLOT_EDGE_LIGHT);
+        for (int i = 0; i < PatternEncoderMenu.OUT_START + 3; i++) {
+            if (!menu.isSlotActiveInMode(i)) {
+                Slot s = menu.slots.get(i);
+                drawGrate(g, leftPos + s.x, topPos + s.y);
             }
         }
+        if (menu.mode() == PatternData.Mode.SMITHING) {
+            drawSlotHint(g, PatternEncoderMenu.SMITH_TEMPLATE, HINT_TEMPLATE.get());
+            drawSlotHint(g, PatternEncoderMenu.SMITH_BASE, HINT_BASE.get());
+            drawSlotHint(g, PatternEncoderMenu.SMITH_ADDITION, HINT_ADDITION.get());
+        }
+        if (menu.mode() == PatternData.Mode.STONECUTTING) {
+            renderStonecutPicker(g, mouseX, mouseY);
+        }
+    }
+
+    private void drawSlotHint(GuiGraphics g, int slotId, ItemStack hint) {
+        Slot s = menu.slots.get(slotId);
+        if (!s.hasItem()) {
+            int x = leftPos + s.x, y = topPos + s.y;
+            g.renderItem(hint, x, y);
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 300);
+            g.fill(x, y, x + 16, y + 16, 0xB8241A12);
+            g.pose().popPose();
+        }
+    }
+
+    private void renderStonecutPicker(GuiGraphics g, int mouseX, int mouseY) {
+        List<ItemStack> opts = menu.stonecutOptions();
+        if (opts.isEmpty()) {
+            stonecutPage = 0;
+            return;
+        }
+        int pages = clampPage(opts.size());
+        int px = leftPos + PICKER_X, py = topPos + PICKER_Y;
+        int pw = PICKER_COLS * PICKER_CELL + 2, ph = PICKER_ROWS * PICKER_CELL + 2;
+        g.fill(px, py, px + pw, py + ph, GolemGui.WOOD_DARK);
+        g.fill(px + 1, py + 1, px + pw - 1, py + ph - 1, GolemGui.SLOT_BG);
+
+        ItemStack selected = menu.getContainer().getItem(PatternEncoderMenu.OUT_START);
+        ItemKey selectedKey = selected.isEmpty() ? null : ItemKey.of(selected);
+        int start = stonecutPage * PICKER_PAGE_SIZE;
+        for (int i = 0; i < PICKER_PAGE_SIZE && start + i < opts.size(); i++) {
+            int cx = px + 1 + (i % PICKER_COLS) * PICKER_CELL;
+            int cy = py + 1 + (i / PICKER_COLS) * PICKER_CELL;
+            ItemStack opt = opts.get(start + i);
+            boolean isSel = selectedKey != null && selectedKey.equals(ItemKey.of(opt));
+            boolean hover = mouseX >= cx && mouseX < cx + PICKER_CELL && mouseY >= cy && mouseY < cy + PICKER_CELL;
+            if (isSel) {
+                g.fill(cx, cy, cx + PICKER_CELL, cy + PICKER_CELL, GolemGui.CYAN);
+                g.fill(cx + 1, cy + 1, cx + PICKER_CELL - 1, cy + PICKER_CELL - 1, 0xFF1B4A48);
+            } else if (hover) {
+                g.fill(cx, cy, cx + PICKER_CELL, cy + PICKER_CELL, 0x60FFFFFF);
+            }
+            g.renderItem(opt, cx, cy);
+            if (opt.getCount() > 1) {
+                g.renderItemDecorations(font, opt, cx, cy);
+            }
+        }
+        if (pages > 1) {
+            int ny = topPos + PICKER_NAV_Y;
+            drawMiniNav(g, px, ny, 16, 11, "<", stonecutPage > 0, mouseX, mouseY);
+            drawMiniNav(g, px + 18, ny, 16, 11, ">", stonecutPage + 1 < pages, mouseX, mouseY);
+        }
+    }
+
+    private void drawMiniNav(GuiGraphics g, int x, int y, int w, int h, String label, boolean enabled,
+                             int mouseX, int mouseY) {
+        boolean hover = enabled && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        int edge = !enabled ? GolemGui.BRASS_DARK : hover ? GolemGui.CYAN : GolemGui.BRASS;
+        int fill = !enabled ? GolemGui.WOOD_DISABLED : hover ? GolemGui.WOOD_LIGHT : GolemGui.WOOD;
+        g.fill(x, y, x + w, y + h, GolemGui.WOOD_DARK);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, edge);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, fill);
+        g.drawCenteredString(font, label, x + w / 2, y + 2, !enabled ? 0xFF6B5C4A : hover ? GolemGui.CYAN : GolemGui.PARCHMENT);
+    }
+
+    private int pickerIndexAt(double mouseX, double mouseY, List<ItemStack> opts) {
+        int px = leftPos + PICKER_X + 1, py = topPos + PICKER_Y + 1;
+        int rx = (int) mouseX - px, ry = (int) mouseY - py;
+        if (rx < 0 || ry < 0 || rx >= PICKER_COLS * PICKER_CELL || ry >= PICKER_ROWS * PICKER_CELL) {
+            return -1;
+        }
+        int idx = stonecutPage * PICKER_PAGE_SIZE + (ry / PICKER_CELL) * PICKER_COLS + (rx / PICKER_CELL);
+        return idx < opts.size() ? idx : -1;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && menu.mode() == PatternData.Mode.STONECUTTING) {
+            List<ItemStack> opts = menu.stonecutOptions();
+            if (!opts.isEmpty()) {
+                int pages = clampPage(opts.size());
+                int idx = pickerIndexAt(mouseX, mouseY, opts);
+                if (idx >= 0) {
+                    menuButton(PatternEncoderMenu.BUTTON_SELECT_STONECUT_BASE + idx);
+                    return true;
+                }
+                if (pages > 1) {
+                    int px = leftPos + PICKER_X, ny = topPos + PICKER_NAV_Y;
+                    if (mouseY >= ny && mouseY < ny + 11) {
+                        if (mouseX >= px && mouseX < px + 16 && stonecutPage > 0) {
+                            stonecutPage--;
+                            return true;
+                        }
+                        if (mouseX >= px + 18 && mouseX < px + 34 && stonecutPage + 1 < pages) {
+                            stonecutPage++;
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (menu.mode() == PatternData.Mode.STONECUTTING) {
+            List<ItemStack> opts = menu.stonecutOptions();
+            if (opts.size() > PICKER_PAGE_SIZE) {
+                int px = leftPos + PICKER_X, py = topPos + PICKER_Y;
+                if (mouseX >= px && mouseX < px + PICKER_COLS * PICKER_CELL + 2
+                        && mouseY >= py && mouseY < py + PICKER_ROWS * PICKER_CELL + 16) {
+                    int pages = clampPage(opts.size());
+                    stonecutPage = Math.clamp(stonecutPage + (scrollY < 0 ? 1 : -1), 0, pages - 1);
+                    return true;
+                }
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
     protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
-        if (menu.isCraftingMode() && menu.getCarried().isEmpty()
-                && mouseX >= leftPos + 117 && mouseX < leftPos + 135
-                && mouseY >= topPos + 35 && mouseY < topPos + 71) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.encoder.crafting_out_disabled")
-                    .withStyle(ChatFormatting.GRAY), mouseX, mouseY);
-            return;
+        if (menu.getCarried().isEmpty()) {
+            if (menu.mode() == PatternData.Mode.STONECUTTING) {
+                List<ItemStack> opts = menu.stonecutOptions();
+                if (!opts.isEmpty()) {
+                    clampPage(opts.size());
+                    int idx = pickerIndexAt(mouseX, mouseY, opts);
+                    if (idx >= 0) {
+                        g.renderTooltip(font, opts.get(idx), mouseX, mouseY);
+                        return;
+                    }
+                }
+            }
+            if (!menu.isProcessingMode()
+                    && mouseX >= leftPos + 117 && mouseX < leftPos + 135
+                    && mouseY >= topPos + 35 && mouseY < topPos + 71) {
+                g.renderTooltip(font, Component.translatable("gui.golem_logix.encoder.crafting_out_disabled")
+                        .withStyle(ChatFormatting.GRAY), mouseX, mouseY);
+                return;
+            }
+            if (menu.mode() == PatternData.Mode.SMITHING && hoveredSlot != null && !hoveredSlot.hasItem()) {
+                String key = switch (hoveredSlot.index) {
+                    case PatternEncoderMenu.SMITH_TEMPLATE -> "gui.golem_logix.encoder.smithing_template";
+                    case PatternEncoderMenu.SMITH_BASE -> "gui.golem_logix.encoder.smithing_base";
+                    case PatternEncoderMenu.SMITH_ADDITION -> "gui.golem_logix.encoder.smithing_addition";
+                    default -> null;
+                };
+                if (key != null) {
+                    g.renderTooltip(font, Component.translatable(key).withStyle(ChatFormatting.GRAY), mouseX, mouseY);
+                    return;
+                }
+            }
         }
         super.renderTooltip(g, mouseX, mouseY);
     }
@@ -70,7 +318,7 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
     /** A middle-click on a processing pattern cell (nine inputs, three outputs) opens its window: count or mB, and tag. */
     @Override
     protected int filterSlots() {
-        return menu.isCraftingMode() ? -1 : PatternEncoderMenu.OUT_START + 3;
+        return menu.isProcessingMode() ? PatternEncoderMenu.OUT_START + 3 : -1;
     }
 
     @Override

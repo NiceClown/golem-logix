@@ -1,6 +1,7 @@
 package com.golemlogix.network;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.data.PatternData;
 import com.golemlogix.menu.PatternEncoderMenu;
 import com.golemlogix.menu.TerminalMenu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -17,12 +18,12 @@ import java.util.List;
 /**
  * Client -> server: a recipe from JEI (the "+" button).
  * In the crafting terminal it is laid out on the grid: inputs[i] = the options for cell i (the first one found in the network or inventory is taken).
- * In the encoder it is written into the ghost slots: inputs[i] = one item (the first option), outputs = processing outputs.
+ * In the encoder it is written into the ghost slots: inputs[i] = one item (the first option), outputs = processing / stonecutter outputs.
  *
- * @param crafting a 3x3 crafting table recipe (otherwise processing in a machine, encoder only)
- * @param max      Shift + "+": in the crafting terminal put full stacks
+ * @param mode pattern mode ordinal (0=crafting, 1=processing, 2=stonecutting, 3=smithing; encoder only)
+ * @param max  Shift + "+": in the crafting terminal put full stacks
  */
-public record RecipeFillPayload(int containerId, boolean crafting, boolean max, List<List<ItemStack>> inputs,
+public record RecipeFillPayload(int containerId, int mode, boolean max, List<List<ItemStack>> inputs,
                                 List<ItemStack> outputs) implements CustomPacketPayload {
     public static final Type<RecipeFillPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "recipe_fill"));
@@ -30,10 +31,21 @@ public record RecipeFillPayload(int containerId, boolean crafting, boolean max, 
     /** Limits against bloated packets. */
     public static final int MAX_SLOTS = 9, MAX_OPTIONS = 16, MAX_OUTPUTS = 3;
 
+    public RecipeFillPayload(int containerId, PatternData.Mode mode, boolean max, List<List<ItemStack>> inputs,
+                             List<ItemStack> outputs) {
+        this(containerId, mode.ordinal(), max, inputs, outputs);
+    }
+
+    public RecipeFillPayload(int containerId, boolean crafting, boolean max, List<List<ItemStack>> inputs,
+                             List<ItemStack> outputs) {
+        this(containerId, crafting ? PatternData.Mode.CRAFTING.ordinal() : PatternData.Mode.PROCESSING.ordinal(),
+                max, inputs, outputs);
+    }
+
     public static final StreamCodec<RegistryFriendlyByteBuf, RecipeFillPayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {
                 buf.writeVarInt(p.containerId);
-                buf.writeBoolean(p.crafting);
+                buf.writeVarInt(p.mode);
                 buf.writeBoolean(p.max);
                 buf.writeVarInt(Math.min(MAX_SLOTS, p.inputs.size()));
                 for (int i = 0; i < Math.min(MAX_SLOTS, p.inputs.size()); i++) {
@@ -50,7 +62,7 @@ public record RecipeFillPayload(int containerId, boolean crafting, boolean max, 
             },
             buf -> {
                 int id = buf.readVarInt();
-                boolean crafting = buf.readBoolean();
+                int mode = buf.readVarInt();
                 boolean max = buf.readBoolean();
                 int n = PayloadCodecs.readCount(buf, MAX_SLOTS);
                 List<List<ItemStack>> inputs = new ArrayList<>(n);
@@ -67,7 +79,7 @@ public record RecipeFillPayload(int containerId, boolean crafting, boolean max, 
                 for (int i = 0; i < o; i++) {
                     outputs.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
                 }
-                return new RecipeFillPayload(id, crafting, max, inputs, outputs);
+                return new RecipeFillPayload(id, mode, max, inputs, outputs);
             });
 
     @Override
@@ -85,7 +97,7 @@ public record RecipeFillPayload(int containerId, boolean crafting, boolean max, 
             if (player.containerMenu instanceof TerminalMenu menu) {
                 menu.fillGrid(player, payload.inputs, payload.max);
             } else if (player.containerMenu instanceof PatternEncoderMenu menu) {
-                menu.fillFromRecipe(payload.crafting, payload.inputs, payload.outputs);
+                menu.fillFromRecipe(PatternData.Mode.byOrdinal(payload.mode), payload.inputs, payload.outputs);
             }
         });
     }
