@@ -825,6 +825,86 @@ final class DevScenes {
                 }
                 log.accept("botania_showcase built at " + o);
             }
+            case "polish2_extras" -> {
+                // Builds 4 extra polish stations starting at o:
+                // 1) o + (0,0,0): Logical Mana Receiver elevated 1 block with bottom Dense Frost Pipe docked + rejected side pipe
+                // 2) o + (12,0,0): Active Cryo-Arithmometer + Concept 2 Cryo-Accelerator (Walking-Beam Forge Bellows)
+                // 3) o + (24,0,0): 2x2 Giga Cryo-Source Jar (filled 70%) for Station Inspector catwalk close-up
+                // 4) o + (36,0,0): Channel Counter booth on a live Frost Pipe + puts Channel Counter in hotbar slot 0
+                BlockPos o = pos(a, 0);
+                for (int dx = -4; dx <= 42; dx++) {
+                    for (int dz = -6; dz <= 6; dz++) {
+                        level.setBlock(o.offset(dx, -1, dz), Blocks.DEEPSLATE_TILES.defaultBlockState(), 3);
+                        for (int dy = 0; dy <= 8; dy++) {
+                            level.setBlock(o.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                    for (int dy = 0; dy <= 6; dy++) {
+                        level.setBlock(o.offset(dx, dy, -5), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                    }
+                }
+
+                // Station A: Bottom-face Frost Pipe docking vs rejected side pipe
+                BlockPos recvBase = o.offset(0, 1, 0);
+                com.golemlogix.blocks.LogicalManaReceiverBlock.place(level, recvBase, net.minecraft.core.Direction.SOUTH, ModBlocks.LOGICAL_MANA_RECEIVER.get());
+                BlockPos pipeUnder = recvBase.below();
+                BlockPos pipeEast = pipeUnder.east();
+                BlockPos pipeEast2 = pipeEast.east();
+                BlockPos remoteJar = pipeEast2.east();
+                BlockPos sidePipe = recvBase.west();
+                level.setBlock(remoteJar, ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 3);
+                level.setBlock(remoteJar.above(), ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 3);
+                for (BlockPos pp : new BlockPos[]{pipeUnder, pipeEast, pipeEast2}) {
+                    level.setBlock(pp, ModBlocks.DENSE_FROST_PIPE.get().relink(ModBlocks.DENSE_FROST_PIPE.get().defaultBlockState(), level, pp), 3);
+                }
+                level.setBlock(sidePipe, ModBlocks.BASIC_SNOW_PIPE.get().relink(ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), level, sidePipe), 3);
+                if (level.getBlockEntity(recvBase) instanceof com.golemlogix.blockentity.LogicalManaReceiverBlockEntity rbe) {
+                    rbe.receiveMana(5500);
+                }
+
+                // Station B: Active Cryo-Arithmometer + Concept 2 Cryo-Accelerator
+                BlockPos calcPos = o.offset(13, 0, 0);
+                BlockPos accelPos = o.offset(12, 0, 0);
+                level.setBlock(calcPos, ModBlocks.CRYO_CALCULATOR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.GolemProperties.ACTIVE, true), 3);
+                level.setBlock(accelPos, ModBlocks.COOLING_COPROCESSOR.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CoolingCoprocessorBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+                if (level.getBlockEntity(calcPos) instanceof com.golemlogix.blockentity.CryoCalculatorBlockEntity cbe) {
+                    cbe.visualWorkTimer = 400;
+                }
+
+                // Station C: 2x2 Giga Cryo-Source Jar (facing SOUTH so right-side ladder/catwalk is on +X or -X!)
+                BlockPos gigaOrigin = o.offset(24, 0, 0);
+                for (int dx = 0; dx <= 1; dx++) {
+                    for (int dz = 0; dz <= 1; dz++) {
+                        BlockPos gp = gigaOrigin.offset(dx, 0, dz);
+                        level.setBlock(gp, ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                                .setValue(com.golemlogix.blocks.CryoJarBlock.FACING, net.minecraft.core.Direction.NORTH)
+                                .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 3);
+                        level.setBlock(gp.above(), ModBlocks.CRYO_SOURCE_JAR.get().defaultBlockState()
+                                .setValue(com.golemlogix.blocks.CryoJarBlock.FACING, net.minecraft.core.Direction.NORTH)
+                                .setValue(com.golemlogix.blocks.CryoJarBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 3);
+                    }
+                }
+                com.golemlogix.system.JarMerge.scan(level, gigaOrigin);
+                if (level.getBlockEntity(gigaOrigin) instanceof com.golemlogix.blockentity.CryoJarBlockEntity jbe) {
+                    jbe.owner().fill(35000, false);
+                }
+
+                // Station D: Channel Counter on live pipe + hotbar item
+                BlockPos ccPipe = o.offset(36, 0, 0);
+                level.setBlock(ccPipe, ModBlocks.DENSE_FROST_PIPE.get().defaultBlockState(), 3);
+                level.setBlock(ccPipe.above(), ModBlocks.CHANNEL_COUNTER.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.ChannelCounterBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+                if (player != null) {
+                    player.getInventory().setItem(0, new ItemStack(ModBlocks.CHANNEL_COUNTER.get()));
+                    player.getInventory().setItem(1, new ItemStack(ModBlocks.COOLING_COPROCESSOR.get()));
+                    player.getInventory().setItem(2, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get()));
+                }
+                log.accept("polish2_extras built at " + o + " gameTime=" + level.getGameTime());
+            }
             default -> throw new IllegalArgumentException("unknown hook " + name);
         }
     }

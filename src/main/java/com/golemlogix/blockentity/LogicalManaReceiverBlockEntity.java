@@ -52,6 +52,11 @@ public class LogicalManaReceiverBlockEntity extends BlockEntity implements Clear
     private boolean working;
     private boolean sparkAttached;
     private boolean sparkAttachedForTest;
+    private boolean allowConversionWhenDormantForTest;
+
+    public void setAllowConversionWhenDormantForTest(boolean allow) {
+        this.allowConversionWhenDormantForTest = allow;
+    }
     private long lastReceiveTick = -100;
     private boolean dirty;
     private long lastSync = -100;
@@ -177,7 +182,7 @@ public class LogicalManaReceiverBlockEntity extends BlockEntity implements Clear
         if (mana == 0) {
             return;
         }
-        if (mana > 0 && !SourceHelper.botaniaSourceEnabled()) {
+        if (mana > 0 && !SourceHelper.botaniaSourceEnabled() && !allowConversionWhenDormantForTest) {
             return;
         }
         int next = LogicalManaReceiverMath.acceptMana(storedMana, maxMana(), mana);
@@ -217,12 +222,12 @@ public class LogicalManaReceiverBlockEntity extends BlockEntity implements Clear
             dirty = true;
         }
 
-        if (!BotaniaCompat.isLoaded()) {
+        if (!BotaniaCompat.isLoaded() && !allowConversionWhenDormantForTest) {
             setStatus(STATUS_NO_BOTANIA, false);
             syncIfNeeded(now);
             return;
         }
-        if (!SourceHelper.botaniaConfigEnabled()) {
+        if (!SourceHelper.botaniaConfigEnabled() && !allowConversionWhenDormantForTest) {
             setStatus(STATUS_DISABLED_BY_CONFIG, false);
             syncIfNeeded(now);
             return;
@@ -256,7 +261,7 @@ public class LogicalManaReceiverBlockEntity extends BlockEntity implements Clear
             return;
         }
         int batchMax = LogicalManaReceiverMath.batchSourceLimit(ratePerSecond(), PERIOD);
-        int room = SourceHelper.fillAroundAndNetworks(level, cells, batchMax, true);
+        int room = SourceHelper.fillAroundAndBottomNetwork(level, cells, worldPosition, batchMax, true);
         if (room <= 0) {
             setStatus(STATUS_NO_JAR, false);
             return;
@@ -266,7 +271,7 @@ public class LogicalManaReceiverBlockEntity extends BlockEntity implements Clear
             setStatus(STATUS_WAITING_MANA, false);
             return;
         }
-        int delivered = SourceHelper.fillAroundAndNetworks(level, cells, step.sourceProduced(), false);
+        int delivered = SourceHelper.fillAroundAndBottomNetwork(level, cells, worldPosition, step.sourceProduced(), false);
         if (delivered > 0) {
             storedMana = Math.max(0, storedMana - delivered * ratio);
             setStatus(STATUS_WORKING, true);

@@ -31,14 +31,16 @@ public final class BookModel {
         public final String blurb;
         public final ItemStack icon;
         public final int color;
+        public final boolean rightSide;
         public final List<Entry> entries = new ArrayList<>();
 
-        Category(String id, String title, String blurb, ItemStack icon, int color) {
+        Category(String id, String title, String blurb, ItemStack icon, int color, boolean rightSide) {
             this.id = id;
             this.title = title;
             this.blurb = blurb;
             this.icon = icon;
             this.color = color;
+            this.rightSide = rightSide;
         }
 
         /** A section is visible if at least one of its entries is visible (the "Secret Knowledge" section appears after the first trial). */
@@ -103,22 +105,7 @@ public final class BookModel {
             if (!requires.isEmpty()) {
                 boolean met = false;
                 for (String mod : requires.split("\\|")) {
-                    if ("no_source_mod".equals(mod)) {
-                        if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
-                            met = true;
-                            break;
-                        }
-                    } else if ("no_copper_golem".equals(mod)) {
-                        if (!com.golemlogix.system.SourceHelper.hasCopperGolemMod()) {
-                            met = true;
-                            break;
-                        }
-                    } else if ("botania_source".equals(mod) || "botania".equals(mod)) {
-                        if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
-                            met = true;
-                            break;
-                        }
-                    } else if (!mod.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(mod)) {
+                    if (matchesRequirement(mod.trim())) {
                         met = true;
                         break;
                     }
@@ -216,8 +203,9 @@ public final class BookModel {
         for (JsonElement ce : root.getAsJsonArray("categories")) {
             JsonObject c = ce.getAsJsonObject();
             int color = (int) Long.parseLong(c.has("color") ? c.get("color").getAsString().replace("#", "") : "38d9d6", 16) | 0xFF000000;
+            boolean rightSide = isRightSide(c);
             Category cat = new Category(c.get("id").getAsString(), c.get("title").getAsString(),
-                    c.has("blurb") ? c.get("blurb").getAsString() : "", stack(c.get("icon").getAsString()), color);
+                    c.has("blurb") ? c.get("blurb").getAsString() : "", stack(c.get("icon").getAsString()), color, rightSide);
             for (JsonElement ee : c.getAsJsonArray("entries")) {
                 JsonObject e = ee.getAsJsonObject();
                 List<String> parents = new ArrayList<>();
@@ -242,24 +230,38 @@ public final class BookModel {
         return book;
     }
 
+    static boolean isRightSide(JsonObject categoryJson) {
+        return categoryJson != null && categoryJson.has("side")
+                && BookColumnLayout.isRightSide(categoryJson.get("side").getAsString());
+    }
+
+    /** Evaluates a single {@code requires} / {@code when} integration or Source-provider token. */
+    static boolean matchesRequirement(String token) {
+        if (token == null || token.isEmpty()) {
+            return false;
+        }
+        return switch (token) {
+            case "no_source_mod", "cryo_pump" -> com.golemlogix.system.SourceHelper.cryoPumpEnabled();
+            case "no_copper_golem" -> !com.golemlogix.system.SourceHelper.hasCopperGolemMod();
+            case "cryo_jar" -> com.golemlogix.system.SourceHelper.cryoSourceJarEnabled();
+            case "botania_source", "botania" -> com.golemlogix.system.SourceHelper.botaniaSourceEnabled();
+            case "thaumaturge_source" -> com.golemlogix.system.SourceHelper.thaumaturgeSourceEnabled();
+            case "occultism_source" -> com.golemlogix.system.SourceHelper.occultismSourceEnabled();
+            case "distillation_source" -> com.golemlogix.system.SourceHelper.distillationEnabled();
+            case "ars_source" -> com.golemlogix.system.SourceHelper.arsNouveauEnabled();
+            default -> net.neoforged.fml.ModList.get().isLoaded(token);
+        };
+    }
+
     /**
      * Whether to show a page: the "when" field is "wither" / "dimension" (that trial is passed), "!wither" / "!dimension"
-     * (not yet), "both" (both), "one" (exactly one).
+     * (not yet), "both" (both), "one" (exactly one), or a |-separated integration/source condition.
      */
     public static boolean pageVisible(JsonObject page) {
         if (!page.has("when") || showAll) {
             return true;
         }
-        String cond = page.get("when").getAsString();
-        if ("no_source_mod".equals(cond)) {
-            return com.golemlogix.system.SourceHelper.cryoPumpEnabled();
-        }
-        if ("no_copper_golem".equals(cond)) {
-            return !com.golemlogix.system.SourceHelper.hasCopperGolemMod();
-        }
-        if ("botania_source".equals(cond) || "botania".equals(cond)) {
-            return com.golemlogix.system.SourceHelper.botaniaSourceEnabled();
-        }
+        String cond = page.get("when").getAsString().trim();
         boolean w = com.golemlogix.client.ClientSecrets.wither(), d = com.golemlogix.client.ClientSecrets.dimension();
         return switch (cond) {
             case "wither" -> w;
@@ -268,7 +270,14 @@ public final class BookModel {
             case "!dimension" -> !d;
             case "both" -> w && d;
             case "one" -> w != d;
-            default -> true;
+            default -> {
+                for (String token : cond.split("\\|")) {
+                    if (matchesRequirement(token.trim())) {
+                        yield true;
+                    }
+                }
+                yield false;
+            }
         };
     }
 

@@ -102,7 +102,7 @@ public class GolemGameTests {
                             } else if (center) {
                                 put(helper, p, ModBlocks.ATLAS_CONDUIT.get());
                             } else {
-                                Block b = ModBlocks.ATLAS_CASING.get();
+                                Block b = ModBlocks.ATLAS_CONDUIT.get();
                                 if (slot < expanders) {
                                     b = ModBlocks.CHANNEL_EXPANDER.get();
                                 } else if (slot < expanders + quantum) {
@@ -2286,8 +2286,38 @@ public class GolemGameTests {
                                 if (mod.isEmpty()) {
                                     continue;
                                 }
-                                if ("no_source_mod".equals(mod)) {
+                                if ("no_source_mod".equals(mod) || "cryo_pump".equals(mod)) {
                                     if (com.golemlogix.system.SourceHelper.cryoPumpEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("cryo_jar".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.cryoSourceJarEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("botania_source".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("thaumaturge_source".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.thaumaturgeSourceEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("occultism_source".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.occultismSourceEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("distillation_source".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.distillationEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("ars_source".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.arsNouveauEnabled()) {
                                         items = true;
                                         break;
                                     }
@@ -2320,10 +2350,18 @@ public class GolemGameTests {
                             var page = pe.getAsJsonObject();
                             String type = page.get("type").getAsString();
                             String when = page.has("when") ? page.get("when").getAsString() : "";
-                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one", "no_source_mod", "no_copper_golem").contains(when),
+                            helper.assertTrue(java.util.List.of("", "wither", "dimension", "!wither", "!dimension", "both", "one",
+                                            "no_source_mod", "no_copper_golem", "cryo_pump", "cryo_jar",
+                                            "botania_source", "thaumaturge_source", "occultism_source", "distillation_source", "ars_source").contains(when),
                                     "entry " + id + ": bad page condition " + when);
                             boolean pageItems = items
-                                    && (!"no_source_mod".equals(when) || com.golemlogix.system.SourceHelper.cryoPumpEnabled())
+                                    && (!"no_source_mod".equals(when) && !"cryo_pump".equals(when) || com.golemlogix.system.SourceHelper.cryoPumpEnabled())
+                                    && (!"cryo_jar".equals(when) || com.golemlogix.system.SourceHelper.cryoSourceJarEnabled())
+                                    && (!"botania_source".equals(when) || com.golemlogix.system.SourceHelper.botaniaSourceEnabled())
+                                    && (!"thaumaturge_source".equals(when) || com.golemlogix.system.SourceHelper.thaumaturgeSourceEnabled())
+                                    && (!"occultism_source".equals(when) || com.golemlogix.system.SourceHelper.occultismSourceEnabled())
+                                    && (!"distillation_source".equals(when) || com.golemlogix.system.SourceHelper.distillationEnabled())
+                                    && (!"ars_source".equals(when) || com.golemlogix.system.SourceHelper.arsNouveauEnabled())
                                     && (!"no_copper_golem".equals(when) || !com.golemlogix.system.SourceHelper.hasCopperGolemMod());
                             sig.append(type).append(page.has("recipe") ? page.get("recipe").getAsString() : "")
                                     .append(page.has("texture") ? page.get("texture").getAsString() : "")
@@ -3575,9 +3613,9 @@ public class GolemGameTests {
             var need = AtlasBlueprint.requirements(AtlasBlueprint.Variant.FULL);
             helper.assertTrue(need.get(ModBlocks.ATLAS_CORE.get().asItem()) == 1, "1 core");
             helper.assertTrue(need.get(ModBlocks.CABLE_BUSHING.get().asItem()) == 5, "5 bushings");
-            helper.assertTrue(need.get(ModBlocks.ATLAS_CONDUIT.get().asItem()) == 6, "6 conduits");
+            helper.assertTrue(need.get(ModBlocks.ATLAS_CONDUIT.get().asItem()) == 14, "14 conduits");
             helper.assertTrue(need.get(ModBlocks.ATLAS_ATLANT.get().asItem()) == 4, "4 atlants (one item per two blocks)");
-            helper.assertTrue(need.get(ModBlocks.ATLAS_CASING.get().asItem()) == 16, "16 casings");
+            helper.assertTrue(need.get(ModBlocks.ATLAS_CASING.get().asItem()) == 8, "8 casings");
             var tower = AtlasBlueprint.requirements(AtlasBlueprint.Variant.TOWER);
             helper.assertTrue(tower.size() == 3 && tower.get(ModBlocks.ATLAS_CONDUIT.get().asItem()) == 2, "tower: core, 2 conduits, bushing");
 
