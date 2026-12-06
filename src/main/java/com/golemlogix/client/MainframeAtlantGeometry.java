@@ -8,21 +8,22 @@ package com.golemlogix.client;
 final class MainframeAtlantGeometry {
     static final float BREATHE_AMP = 0.25f;
 
-    // Static/breathing torso, belt, outer shoulder, collar, and neck column (left side, mirrored across x=8 for right)
+    // Static/breathing torso, belt, outer shoulder, collar, and seated stone neck boss (left side, mirrored across x=8 for right)
     static final float TORSO_X0 = -26.0f, TORSO_Y0 = 13.52f, TORSO_Z0 = 2.5f;
-    static final float TORSO_X1 = -16.06f, TORSO_Y1 = 23.8f, TORSO_Z1 = 13.5f;
+    static final float TORSO_X1 = -16.06f, TORSO_Y1 = 25.2f, TORSO_Z1 = 13.5f;
 
     static final float BELT_X0 = -26.5f, BELT_Y0 = 11.5f, BELT_Z0 = 2.0f;
     static final float BELT_X1 = -16.06f, BELT_Y1 = 13.48f, BELT_Z1 = 14.0f;
 
-    static final float SHOULDER_X0 = -29.0f, SHOULDER_Y0 = 20.5f, SHOULDER_Z0 = 1.6f;
-    static final float SHOULDER_X1 = -26.35f, SHOULDER_Y1 = 25.4f, SHOULDER_Z1 = 14.4f;
+    static final float SHOULDER_X0 = -29.0f, SHOULDER_Y0 = 21.5f, SHOULDER_Z0 = 1.6f;
+    static final float SHOULDER_X1 = -26.35f, SHOULDER_Y1 = 26.45f, SHOULDER_Z1 = 14.4f;
 
-    static final float COLLAR_X0 = -26.32f, COLLAR_Y0 = 23.84f, COLLAR_Z0 = 2.25f;
-    static final float COLLAR_X1 = -16.06f, COLLAR_Y1 = 25.4f, COLLAR_Z1 = 13.75f;
+    static final float COLLAR_X0 = -26.32f, COLLAR_Y0 = 25.24f, COLLAR_Z0 = 2.25f;
+    static final float COLLAR_X1 = -16.06f, COLLAR_Y1 = 26.75f, COLLAR_Z1 = 13.75f;
 
-    static final float NECK_X0 = -24.7f, NECK_Y0 = 25.42f, NECK_Z0 = 3.1f;
-    static final float NECK_X1 = -21.9f, NECK_Y1 = 27.45f, NECK_Z1 = 5.9f;
+    // Wide stone neck boss seated flush on the collar and tucked 0.42 px up inside the center of the head bottom face
+    static final float NECK_X0 = -25.1f, NECK_Y0 = 26.76f, NECK_Z0 = 2.8f;
+    static final float NECK_X1 = -21.1f, NECK_Y1 = 27.60f, NECK_Z1 = 6.8f;
 
     // Outer arm gripping the front cabinet post
     static final float OUTER_SX = -28.0f, OUTER_SY = 22.8f, OUTER_SZ = 6.0f;
@@ -40,19 +41,19 @@ final class MainframeAtlantGeometry {
     static final float PALM_X0 = -18.6f, PALM_Y0 = 36.8f, PALM_Z0 = 10.6f;
     static final float PALM_X1 = -16.52f, PALM_Y1 = 38.2f, PALM_Z1 = 15.2f;
 
-    // Head pivot above neck column and true geometric center (8, 6, 6) of atlas_atlant_head.json
-    static final float HEAD_PIVOT_X = -23.3f;
-    static final float HEAD_PIVOT_Y = 27.65f;
-    static final float HEAD_PIVOT_Z = 4.5f;
+    // Head pivot seated low over collar (0.43 px above COLLAR_Y1) around true geometric center (8, 6, 6) of atlas_atlant_head.json
+    static final float HEAD_PIVOT_X = -23.1f;
+    static final float HEAD_PIVOT_Y = 27.18f;
+    static final float HEAD_PIVOT_Z = 4.8f;
     static final float HEAD_SCALE = 1.05f;
     static final float HEAD_CENTER_X = 8.0f;
     static final float HEAD_CENTER_Y = 6.0f;
     static final float HEAD_CENTER_Z = 6.0f;
 
-    static final float YAW_INWARD_LIMIT = 32f;
+    static final float YAW_INWARD_LIMIT = 30f;
     static final float YAW_OUTWARD_LIMIT = 42f;
-    static final float PITCH_MIN = -18f;
-    static final float PITCH_MAX = 18f;
+    static final float PITCH_MIN = -7.0f;
+    static final float PITCH_MAX = 7.0f;
 
     private MainframeAtlantGeometry() {
     }

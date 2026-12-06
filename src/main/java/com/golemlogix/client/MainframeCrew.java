@@ -94,9 +94,9 @@ final class MainframeCrew {
                 MainframeAtlantGeometry.SHOULDER_X1, MainframeAtlantGeometry.SHOULDER_Y1 + breathe, MainframeAtlantGeometry.SHOULDER_Z1, ATLANT_BELT, WHITE, light);
         mbox(vc, pose, right, MainframeAtlantGeometry.COLLAR_X0, MainframeAtlantGeometry.COLLAR_Y0 + breathe, MainframeAtlantGeometry.COLLAR_Z0,
                 MainframeAtlantGeometry.COLLAR_X1, MainframeAtlantGeometry.COLLAR_Y1 + breathe, MainframeAtlantGeometry.COLLAR_Z1, ATLANT_BELT, WHITE, light);
-        // sculpted neck column elevating the head cleanly above collar & shoulders
+        // stone neck boss seating the head flush onto the collar with zero gap from any angle
         mbox(vc, pose, right, MainframeAtlantGeometry.NECK_X0, MainframeAtlantGeometry.NECK_Y0 + breathe, MainframeAtlantGeometry.NECK_Z0,
-                MainframeAtlantGeometry.NECK_X1, MainframeAtlantGeometry.NECK_Y1 + breathe, MainframeAtlantGeometry.NECK_Z1, ATLANT_BELT, WHITE, light);
+                MainframeAtlantGeometry.NECK_X1, MainframeAtlantGeometry.NECK_Y1 + breathe, MainframeAtlantGeometry.NECK_Z1, ATLANT_BODY, WHITE, light);
         // outer arm: shoulder -> elbow at front corner -> palm gripping the front post
         float grip = spin > 0.01f ? 0.4f * Mth.sin(time * 0.3f + k) : 0f;
         float sx1 = mirrorX(right, MainframeAtlantGeometry.OUTER_SX), ex1 = mirrorX(right, MainframeAtlantGeometry.OUTER_EX), hx1 = mirrorX(right, MainframeAtlantGeometry.OUTER_HX);
