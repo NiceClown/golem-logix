@@ -70,5 +70,7 @@ public final class ModCapabilities {
                 ModBlocks.PROMETHEUS_CAGE.get());
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.OUIJA_BOARD.get(),
                 (be, side) -> be.itemResources());
+        // Botania ManaReceiver & ManaSparkAttachable reflective capabilities (only when Botania is loaded)
+        com.golemlogix.integration.botania.BotaniaCompat.registerCapabilities(event);
     }
 }

@@ -41,6 +41,8 @@ public record UpgradeSpec(int slots, int maxSpeed, boolean crafting, boolean red
     public static final UpgradeSpec PROMETHEUS_CAGE = new UpgradeSpec(1, BUS_MAX_SPEED, false, false, false, false, true);
     /** Ouija Board: up to 4 Compressed Co-Processors (speed-up) and a Redstone Module. */
     public static final UpgradeSpec OUIJA_BOARD = new UpgradeSpec(5, 4, false, true, false);
+    /** Logical Mana Receiver (Botania): up to 4 Compressed Co-Processors (+30 Source/s each -> 150 Source/s) and a Redstone Module. */
+    public static final UpgradeSpec LOGICAL_MANA_RECEIVER = new UpgradeSpec(5, 4, false, true, false);
     /** Cryo-Mixer: up to 4 Compressed Co-Processors (each one adds the base speed) and redstone. */
     public static final UpgradeSpec MIXER = new UpgradeSpec(5, 4, false, true, false);
     /** Periscope: redstone and a Fuzzy Card (for its filter). */
