@@ -5,6 +5,11 @@
       "modid": "thaumaturge"
     },
     {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "thaumaturge:dust_trigger_multiblock"
+    },
+    {
       "type": "golem_logix:source_provider",
       "provider": "thaumaturge"
     }

@@ -7,6 +7,11 @@
     {
       "type": "golem_logix:source_provider",
       "provider": "botania"
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "botania:pure_daisy"
     }
   ],
   "type": "botania:pure_daisy",

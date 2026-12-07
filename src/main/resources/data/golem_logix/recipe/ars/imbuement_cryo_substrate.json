@@ -3,6 +3,11 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "ars_nouveau"
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "ars_nouveau:imbuement"
     }
   ],
   "type": "ars_nouveau:imbuement",

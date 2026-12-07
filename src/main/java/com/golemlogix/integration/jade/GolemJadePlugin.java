@@ -16,6 +16,7 @@ import com.golemlogix.blocks.OuijaBoardBlock;
 import com.golemlogix.blocks.PrometheusCageBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.blocks.VisCondenserBlock;
+import com.golemlogix.integration.ModCompatGuard;
 import net.minecraft.world.level.block.Block;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
@@ -27,40 +28,46 @@ import snownee.jade.api.WailaPlugin;
  */
 @WailaPlugin
 public class GolemJadePlugin implements IWailaPlugin {
+    private static final ModCompatGuard GUARD = new ModCompatGuard("jade", "snownee.jade.api.IWailaPlugin");
+
     @Override
     public void register(IWailaCommonRegistration registration) {
-        // channel numbers come from the server's network, as AE2 sends its grid state (also for blocks without a block entity)
-        registration.registerBlockDataProvider(ChannelProvider.Server.INSTANCE, Block.class);
-        registration.registerBlockDataProvider(CryoJarProvider.Server.INSTANCE, CryoJarBlock.class);
-        registration.registerBlockDataProvider(DistillationTowerProvider.Server.INSTANCE, DistillationTowerBlock.class);
-        registration.registerBlockDataProvider(VisCondenserProvider.Server.INSTANCE, VisCondenserBlock.class);
-        registration.registerBlockDataProvider(EssentiaCauldronProvider.Server.INSTANCE, EssentiaCauldronBlock.class);
-        registration.registerBlockDataProvider(CryoPumpProvider.Server.INSTANCE, CryoPumpBlock.class);
-        registration.registerBlockDataProvider(PrometheusCageProvider.Server.INSTANCE, PrometheusCageBlock.class);
-        registration.registerBlockDataProvider(OuijaBoardProvider.Server.INSTANCE, OuijaBoardBlock.class);
-        registration.registerBlockDataProvider(LogicalManaReceiverProvider.Server.INSTANCE, LogicalManaReceiverBlock.class);
-        registration.registerBlockDataProvider(ChannelCounterProvider.Server.INSTANCE, ChannelCounterBlock.class);
+        GUARD.run("register", () -> {
+            // channel numbers come from the server's network, as AE2 sends its grid state (also for blocks without a block entity)
+            registration.registerBlockDataProvider(ChannelProvider.Server.INSTANCE, Block.class);
+            registration.registerBlockDataProvider(CryoJarProvider.Server.INSTANCE, CryoJarBlock.class);
+            registration.registerBlockDataProvider(DistillationTowerProvider.Server.INSTANCE, DistillationTowerBlock.class);
+            registration.registerBlockDataProvider(VisCondenserProvider.Server.INSTANCE, VisCondenserBlock.class);
+            registration.registerBlockDataProvider(EssentiaCauldronProvider.Server.INSTANCE, EssentiaCauldronBlock.class);
+            registration.registerBlockDataProvider(CryoPumpProvider.Server.INSTANCE, CryoPumpBlock.class);
+            registration.registerBlockDataProvider(PrometheusCageProvider.Server.INSTANCE, PrometheusCageBlock.class);
+            registration.registerBlockDataProvider(OuijaBoardProvider.Server.INSTANCE, OuijaBoardBlock.class);
+            registration.registerBlockDataProvider(LogicalManaReceiverProvider.Server.INSTANCE, LogicalManaReceiverBlock.class);
+            registration.registerBlockDataProvider(ChannelCounterProvider.Server.INSTANCE, ChannelCounterBlock.class);
+        });
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(CoreProvider.INSTANCE, AtlasCoreBlock.class);
-        registration.registerBlockComponent(CryoJarProvider.INSTANCE, CryoJarBlock.class);
-        registration.registerBlockComponent(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
-        registration.registerBlockComponent(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
-        registration.registerBlockComponent(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
-        registration.registerBlockComponent(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
-        registration.registerBlockComponent(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
-        registration.registerBlockComponent(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
-        registration.registerBlockComponent(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
-        registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
-        registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
-        registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);
-        registration.registerBlockComponent(MainframeProvider.INSTANCE, CryoMainframeBlock.class);
-        registration.registerBlockComponent(MainframeProvider.INSTANCE, MainframePartBlock.class);
-        registration.registerBlockComponent(CatalogProvider.INSTANCE, CardCatalogBlock.class);
-        registration.registerBlockComponent(CatalogProvider.INSTANCE, CatalogPartBlock.class);
-        // channels on all network nodes (devices, pipes, bushings, expanders): the provider picks the mod's blocks itself
-        registration.registerBlockComponent(ChannelProvider.INSTANCE, Block.class);
+        GUARD.run("registerClient", () -> {
+            registration.registerBlockComponent(CoreProvider.INSTANCE, AtlasCoreBlock.class);
+            registration.registerBlockComponent(CryoJarProvider.INSTANCE, CryoJarBlock.class);
+            registration.registerBlockComponent(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
+            registration.registerBlockComponent(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
+            registration.registerBlockComponent(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
+            registration.registerBlockComponent(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
+            registration.registerBlockComponent(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
+            registration.registerBlockComponent(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
+            registration.registerBlockComponent(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
+            registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
+            registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
+            registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);
+            registration.registerBlockComponent(MainframeProvider.INSTANCE, CryoMainframeBlock.class);
+            registration.registerBlockComponent(MainframeProvider.INSTANCE, MainframePartBlock.class);
+            registration.registerBlockComponent(CatalogProvider.INSTANCE, CardCatalogBlock.class);
+            registration.registerBlockComponent(CatalogProvider.INSTANCE, CatalogPartBlock.class);
+            // channels on all network nodes (devices, pipes, bushings, expanders): the provider picks the mod's blocks itself
+            registration.registerBlockComponent(ChannelProvider.INSTANCE, Block.class);
+        });
     }
 }

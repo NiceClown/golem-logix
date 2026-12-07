@@ -15,7 +15,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public class IncompleteAssemblyItem extends Item {
     private static final Identifier COMPONENT = Identifier.fromNamespaceAndPath("create", "sequenced_assembly");
-    private static final boolean CREATE_LOADED = net.neoforged.fml.ModList.get().isLoaded("create");
     @Nullable
     private static volatile DataComponentType<?> cachedType;
     private static volatile boolean typeLookedUp;
@@ -29,7 +28,7 @@ public class IncompleteAssemblyItem extends Item {
 
     @Nullable
     private static DataComponentType<?> componentType() {
-        if (!CREATE_LOADED) {
+        if (!com.golemlogix.integration.create.CreateCompat.isLoaded()) {
             return null;
         }
         if (!typeLookedUp) {
@@ -53,7 +52,7 @@ public class IncompleteAssemblyItem extends Item {
                 progressMethod = m;
             }
             return ((Number) m.invoke(value)).floatValue();
-        } catch (ReflectiveOperationException | ClassCastException e) {
+        } catch (ReflectiveOperationException | ClassCastException | LinkageError e) {
             methodFailed = true;
             return -1f;
         }

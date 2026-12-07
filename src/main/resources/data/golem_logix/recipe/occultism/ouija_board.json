@@ -3,6 +3,23 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "occultism"
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "occultism:ritual"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:book_of_binding_bound_djinni"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:otherstone_pedestal"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:spirit_attuned_gem"
     }
   ],
   "type": "occultism:ritual",

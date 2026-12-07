@@ -1,6 +1,7 @@
 package com.golemlogix.client.render;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.integration.ModCompatGuard;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
@@ -14,7 +15,6 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
-import net.neoforged.fml.ModList;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -49,7 +49,8 @@ public final class GlowTypes {
      * geometry goes through the game's emissive translucent type, on a copy of the texture whose brightness is its alpha
      * ("<name>_alpha.png").
      */
-    private static final boolean IRIS = ModList.get().isLoaded("iris");
+    private static final ModCompatGuard IRIS_GUARD = new ModCompatGuard("iris", "net.irisshaders.iris.api.v0.IrisApi");
+    private static final boolean IRIS = IRIS_GUARD.isAvailable();
     private static final Function<Identifier, RenderType> SHADER_SAFE = Util.memoize(texture ->
             RenderTypes.entityTranslucentEmissive(Identifier.fromNamespaceAndPath(
                     texture.getNamespace(), texture.getPath().replace(".png", "_alpha.png"))));

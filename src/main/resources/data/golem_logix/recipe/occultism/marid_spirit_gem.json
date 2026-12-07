@@ -7,6 +7,27 @@
     {
       "type": "golem_logix:source_provider",
       "provider": "occultism"
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "occultism:ritual"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:book_of_binding_bound_marid"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:spirit_attuned_crystal"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:marid_essence"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:iesnium_ingot"
     }
   ],
   "type": "occultism:ritual",

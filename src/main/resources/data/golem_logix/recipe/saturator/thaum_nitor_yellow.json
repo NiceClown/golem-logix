@@ -3,6 +3,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "thaumaturge"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "thaumaturge:nitor_yellow"
     }
   ],
   "type": "golem_logix:saturator",

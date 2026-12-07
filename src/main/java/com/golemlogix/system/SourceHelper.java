@@ -7,13 +7,18 @@ import com.golemlogix.blockentity.PipeBlockEntity;
 import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.ModTags;
+import com.golemlogix.integration.ModCompatGuard;
+import com.golemlogix.integration.ars.ArsCompat;
+import com.golemlogix.integration.botania.BotaniaCompat;
+import com.golemlogix.integration.occultism.OccultismCompat;
+import com.golemlogix.integration.thaumaturge.ThaumaturgeCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.conditions.ICondition;
 
 import javax.annotation.Nullable;
@@ -63,16 +68,23 @@ public class SourceHelper {
         }
     }
 
-    private static void initArsNouveau() {
+    private static final Identifier NEO_VITAE_FLUID = Identifier.fromNamespaceAndPath("neovitae", "essentia_vitae_source");
+    private static final Identifier NEO_VITAE_TABULA = Identifier.fromNamespaceAndPath("neovitae", "tabula_rasa");
+    private static final ModCompatGuard NEO_VITAE_GUARD = new ModCompatGuard("neovitae");
+
+    private static boolean initArsNouveau() {
+        if (!ArsCompat.isLoaded()) {
+            return false;
+        }
         if (checkedArsNouveau) {
-            return;
+            return sourceTileClass != null;
         }
         synchronized (SourceHelper.class) {
             if (checkedArsNouveau) {
-                return;
+                return sourceTileClass != null;
             }
             try {
-                Class<?> cls = Class.forName("com.hollingsworth.arsnouveau.api.source.ISourceTile");
+                Class<?> cls = Class.forName(ArsCompat.SOURCE_TILE_CLASS);
                 getSourceMethod = cls.getMethod("getSource");
                 getMaxSourceMethod = cls.getMethod("getMaxSource");
                 removeSourceMethod = cls.getMethod("removeSource", int.class, boolean.class);
@@ -80,30 +92,44 @@ public class SourceHelper {
                 canProvideMethod = cls.getMethod("canProvideSource");
                 canAcceptMethod = cls.getMethod("canAcceptSource");
                 sourceTileClass = cls;
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
                 sourceTileClass = null;
+                ArsCompat.failSourceApi("incompatible ISourceTile API (" + t + ")", t);
             }
             checkedArsNouveau = true;
+            return sourceTileClass != null;
         }
     }
 
     public static boolean arsNouveauLoaded() {
-        return ModList.get().isLoaded("ars_nouveau");
+        return ArsCompat.isLoaded() && initArsNouveau();
     }
 
     /** Whether Thaumaturge is loaded (enables Vis Condenser and Essentia Cryo-Cauldron as Source producers). */
     public static boolean thaumaturgeLoaded() {
-        return ModList.get().isLoaded("thaumaturge");
+        return ThaumaturgeCompat.isLoaded();
     }
 
     /** Whether Occultism is loaded (enables Prometheus Engine as a Source producer). */
     public static boolean occultismLoaded() {
-        return ModList.get().isLoaded("occultism");
+        return OccultismCompat.isLoaded();
     }
 
     /** Whether Botania is loaded (enables Logical Mana Receiver as a Source producer). */
     public static boolean botaniaLoaded() {
-        return ModList.get().isLoaded("botania");
+        return BotaniaCompat.isLoaded();
+    }
+
+    /** Whether compatible Neo Vitae (providing Essentia Vitae and Tabula Rasa) is loaded. */
+    public static boolean neoVitaeLoaded() {
+        if (!NEO_VITAE_GUARD.isAvailable()) {
+            return false;
+        }
+        if (!BuiltInRegistries.FLUID.containsKey(NEO_VITAE_FLUID) || !BuiltInRegistries.ITEM.containsKey(NEO_VITAE_TABULA)) {
+            NEO_VITAE_GUARD.fail("missing expected Neo Vitae registry entries (" + NEO_VITAE_FLUID + ", " + NEO_VITAE_TABULA + ")", null);
+            return false;
+        }
+        return true;
     }
 
     /** Whether a blood mod for the Cryo-Distillation Tower is there: Neo Vitae, or any fluid a modpack put into the tag. */
@@ -113,7 +139,7 @@ public class SourceHelper {
 
     /** Condition-aware check for blood distillation availability (reads {@link ICondition.IContext#getTag} during recipe loading). */
     public static boolean distillationAvailable(@Nullable ICondition.IContext context) {
-        if (ModList.get().isLoaded("neovitae")) {
+        if (neoVitaeLoaded()) {
             return true;
         }
         if (context != null && !context.getTag(ModTags.CRYO_DISTILLABLE).isEmpty()) {
@@ -393,11 +419,8 @@ public class SourceHelper {
         if (be instanceof EternalFrostResonatorBlockEntity) {
             return null;
         }
-        if (arsNouveauConfigEnabled()) {
-            initArsNouveau();
-            if (sourceTileClass != null && sourceTileClass.isInstance(be)) {
-                return new ArsSupplier(be);
-            }
+        if (arsNouveauEnabled() && sourceTileClass != null && sourceTileClass.isInstance(be)) {
+            return new ArsSupplier(be);
         }
         return null;
     }
@@ -457,11 +480,7 @@ public class SourceHelper {
         if (be instanceof CryoJarBlockEntity jar) {
             return jar.fill(amount, simulate);
         }
-        if (!arsNouveauConfigEnabled()) {
-            return 0;
-        }
-        initArsNouveau();
-        if (be == null || be.isRemoved() || sourceTileClass == null || !sourceTileClass.isInstance(be)) {
+        if (!arsNouveauEnabled() || be == null || be.isRemoved() || sourceTileClass == null || !sourceTileClass.isInstance(be)) {
             return 0;
         }
         try {

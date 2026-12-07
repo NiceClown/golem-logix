@@ -7,6 +7,39 @@
     {
       "type": "golem_logix:source_provider",
       "provider": "botania"
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "botania:runic_altar"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "botania:rune_of_winter"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "botania:rune_of_mana"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "botania:livingrock"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "botania:hopperhock"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "botania:floating_hopperhock"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "botania:hopperhock_petite"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "botania:floating_hopperhock_petite"
     }
   ],
   "type": "botania:runic_altar",
