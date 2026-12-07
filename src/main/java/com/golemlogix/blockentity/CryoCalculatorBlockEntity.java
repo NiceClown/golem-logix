@@ -47,14 +47,14 @@ import java.util.Map;
 
 /**
  * Cryo-Calculator: single-job autocrafting CPU. Adjacent Cooling Co-Processors and installed Compressed Co-Processors
- * execute multiple steps per cycle; idle calculators lend spare steps to busy jobs in the same network.
+ * increase its crafts-per-second rate; idle calculators lend spare steps to busy jobs in the same network.
  */
 public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCpu, Clearable {
-    public static final int CYCLE_TICKS = 4;
-    public static final int BASE_WORKERS = 1;
-    public static final int WORKERS_PER_COPROCESSOR = 2;
-    public static final int WORKERS_PER_COMPRESSED = 4;
-    /** Minimum ticks the foreman stays visible on clients after a boosted cycle. */
+    public static final int MAX_COPROCESSORS = 4;
+    public static final int BASE_WORKERS = 2;
+    public static final int WORKERS_PER_COPROCESSOR = 1;
+    public static final int WORKERS_PER_COMPRESSED = 2;
+    /** Minimum ticks the foreman stays visible on clients after a boosted step. */
     public static final int FOREMAN_MIN_TICKS = 60;
 
     private static final int HELP_HOLD = 20;
@@ -69,6 +69,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
     private ItemStack sentCurrent = ItemStack.EMPTY;
     private long lastCurrentSync = -100;
     private final VisualHold hold = new VisualHold();
+    private final CraftingCpus.StepBudget budget = new CraftingCpus.StepBudget();
     @Nullable
     private CraftingJob helped;
     private long helpUntil;
@@ -165,6 +166,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
     @Override
     public void startJob(CraftingJob newJob) {
         this.job = newJob;
+        this.budget.reset();
         if (level != null) {
             hold.show(newJob.current().stack(), level.getGameTime());
         }
@@ -205,6 +207,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
         }
         CraftingCpus.refundAndDrop(level, worldPosition, job, GolemNetwork.get(level, worldPosition), 1.0);
         job = null;
+        budget.reset();
         setChanged();
         syncToClient();
     }
@@ -219,6 +222,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
                 Containers.dropItemStack(level, x, y, z, upgrades.removeItemNoUpdate(i));
             }
         }
+        budget.reset();
         if (job == null) {
             return;
         }
@@ -230,6 +234,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
     public void clearContent() {
         BlockEntities.clearContainers(upgrades);
         job = null;
+        budget.reset();
     }
 
     private void syncToClient() {
@@ -254,11 +259,13 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
         boolean wasActive = be.active;
         boolean needSync = false;
         if (be.job == null) {
-            if ((time + pos.asLong()) % CYCLE_TICKS == 0 && !hasRedstone) {
+            if (hasRedstone) {
+                be.budget.reset();
+            } else {
                 needSync = be.lendSteps(level, pos, time);
             }
             be.active = time < be.helpUntil;
-        } else if ((time + pos.asLong()) % CYCLE_TICKS == 0) {
+        } else {
             needSync = be.tickOwnJob(level, pos, hasRedstone, powered, time);
         }
 
@@ -292,32 +299,44 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
                 ensureCoprocessorEntity(level, p, ns);
             }
         }
-        coprocessors = n;
+        coprocessors = Math.min(MAX_COPROCESSORS, n);
     }
 
     private boolean tickOwnJob(Level level, BlockPos pos, boolean hasRedstone, boolean powered, long time) {
         GolemNetwork net = GolemNetwork.get(level, pos);
         boolean ok = net.isOnline() && net.isDeviceActive(pos);
-        boolean allowed = redstone.allows(hasRedstone, powered, ok);
-        active = ok && allowed;
         if (!ok) {
+            budget.reset();
+            active = false;
             return false;
         }
+        boolean pulseMode = hasRedstone && redstone.mode() == RedstoneMode.PULSE;
+        boolean allowed = redstone.allows(hasRedstone, powered, ok);
         if (!allowed) {
+            budget.reset();
+            active = false;
             if (job.status() != CraftingJob.Status.PAUSED) {
                 job.setStatus(CraftingJob.Status.PAUSED);
                 return true;
             }
             return false;
         }
+        active = true;
+        int workers = getWorkers();
+        int steps = pulseMode ? Math.max(1, workers / 5) : budget.poll(workers);
+        if (steps <= 0 && !job.isDone()) {
+            return currentChanged(time);
+        }
         CraftingJob.Status before = job.status();
         long doneBefore = job.doneExecutions();
-        job.tick(net, getWorkers());
+        if (steps > 0) {
+            job.tick(net, steps);
+        }
         long done = job.doneExecutions() - doneBefore;
         if (done != 0) {
             level.playSound(null, pos, ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.3f, 1.2f);
         }
-        if (done > BASE_WORKERS) {
+        if (done > 0 && workers > BASE_WORKERS) {
             boostUntil = time + BOOST_HOLD;
         }
         boolean needSync = hold.show(job.current().stack(), time);
@@ -327,6 +346,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
             }
             notifyFinished(level, job);
             job = null;
+            budget.reset();
             active = false;
         }
         boolean statusChanged = job == null || job.status() != before;
@@ -348,14 +368,21 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
     private boolean lendSteps(Level level, BlockPos pos, long time) {
         GolemNetwork net = GolemNetwork.get(level, pos);
         if (!net.isOnline() || !net.isDeviceActive(pos) || !net.hasActiveJobs()) {
+            budget.reset();
             return false;
         }
         CraftingJob target = net.jobWantingHelp();
         if (target == null) {
+            budget.reset();
+            return false;
+        }
+        int workers = getWorkers();
+        int steps = budget.poll(workers);
+        if (steps <= 0) {
             return false;
         }
         long before = target.doneExecutions();
-        target.tick(net, getWorkers());
+        target.tick(net, steps);
         long done = target.doneExecutions() - before;
         if (done <= 0) {
             return false;
@@ -363,7 +390,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
         helped = target;
         helpUntil = time + HELP_HOLD;
         level.playSound(null, pos, ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.3f, 1.2f);
-        if (done > BASE_WORKERS) {
+        if (workers > BASE_WORKERS) {
             boostUntil = time + BOOST_HOLD;
         }
         return hold.show(target.current().stack(), time);

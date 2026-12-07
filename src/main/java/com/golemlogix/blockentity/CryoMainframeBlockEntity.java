@@ -138,8 +138,9 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     }
 
     public int workersPerCore() {
-        return CryoCalculatorBlockEntity.BASE_WORKERS
-                + CryoCalculatorBlockEntity.WORKERS_PER_COMPRESSED * upgrades.count(UpgradeType.SPEED) * coprocessorMultiplier();
+        return (CryoCalculatorBlockEntity.BASE_WORKERS
+                + CryoCalculatorBlockEntity.WORKERS_PER_COMPRESSED * upgrades.count(UpgradeType.SPEED))
+                * coprocessorMultiplier();
     }
 
     public boolean isBoosted() {
@@ -179,6 +180,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     /** Independent autocraft processor inside the cabinet; all cores share one block and channel. */
     public final class Core implements CraftingCpu {
         private final int index;
+        final CraftingCpus.StepBudget budget = new CraftingCpus.StepBudget();
         @Nullable
         private CraftingJob job;
 
@@ -195,6 +197,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         @Override
         public void startJob(CraftingJob newJob) {
             job = newJob;
+            budget.reset();
             setChanged();
             syncNow();
         }
@@ -210,6 +213,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         }
 
         private void refund() {
+            budget.reset();
             if (job == null || level == null || level.isClientSide()) {
                 job = null;
                 return;
@@ -289,7 +293,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
 
     // ------------------------------------------------------------------------------------------------ window
 
-    /** Window data: 0 = redstone mode, 1 = cores, 2 = busy, 3 = steps per core, 4 = calculators, 5 = multiplier. */
+    /** Window data: 0 = redstone mode, 1 = cores, 2 = busy, 3 = crafts/s per core, 4 = calculators, 5 = multiplier. */
     public ContainerData menuData() {
         return new ContainerData() {
             @Override
@@ -348,6 +352,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         }
         GolemNetwork refundTo = GolemNetwork.aroundRemoved(level, worldPosition);
         for (Core c : cores) {
+            c.budget.reset();
             if (c.job != null) {
                 CraftingCpus.refundAndDrop(level, worldPosition, c.job, refundTo, 0.5);
                 c.job = null;
@@ -362,6 +367,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     @Override
     public void clearContent() {
         for (Core c : cores) {
+            c.budget.reset();
             c.job = null;
         }
         cores.clear();
@@ -386,10 +392,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         boolean hasRedstone = be.upgrades.has(UpgradeType.REDSTONE);
         boolean powered = BlockEntities.pollRedstone(level, pos, hasRedstone, be.redstone);
         boolean wasActive = be.active;
-        boolean needSync = false;
-        if ((time + pos.asLong()) % CryoCalculatorBlockEntity.CYCLE_TICKS == 0) {
-            needSync = be.tickCycle(level, pos, hasRedstone, powered, time);
-        }
+        boolean needSync = be.tickCycle(level, pos, hasRedstone, powered, time);
         boolean boostedNow = time < be.boostUntil && (be.active || be.busyCores() == 0);
         if (boostedNow != be.boosted || wasActive != be.active) {
             be.boosted = boostedNow;
@@ -415,20 +418,28 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         }
     }
 
-    /** Reusable per-cycle tracking fields (avoids allocating a scratch array every 4-tick cycle). */
+    /** Reusable per-tick tracking fields (avoids allocating a scratch array every tick). */
     private int cycleShelf;
     private boolean cycleClicked;
     private boolean cycleNeedSync;
     private boolean cycleJobMutated;
 
+    private void resetAllBudgets() {
+        for (Core c : cores) {
+            c.budget.reset();
+        }
+    }
+
     private boolean tickCycle(Level level, BlockPos pos, boolean hasRedstone, boolean powered, long time) {
         boolean hasOwnJob = busyCores() > 0;
         if (!formed() || (!hasOwnJob && (cores.isEmpty() || hasRedstone))) {
+            resetAllBudgets();
             active = false;
             return summaryChanged(time);
         }
         GolemNetwork net = GolemNetwork.get(level, pos);
         boolean ok = net.isOnline() && net.isDeviceActive(pos);
+        boolean pulseMode = hasRedstone && redstone.mode() == RedstoneMode.PULSE;
         // only consume a redstone pulse when an owned job is ready to step
         boolean allowed = redstone.allows(hasRedstone, powered, ok && hasOwnJob);
         int workers = workersPerCore();
@@ -437,9 +448,15 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         cycleClicked = false;
         cycleNeedSync = false;
         cycleJobMutated = false;
-        tickOwnCores(level, net, ok, allowed, workers, time);
+        tickOwnCores(level, net, ok, allowed, pulseMode, workers, time);
         if (ok && !hasRedstone && net.hasActiveJobs()) {
             lendIdleCores(net, workers, time);
+        } else {
+            for (Core c : cores) {
+                if (c.job == null) {
+                    c.budget.reset();
+                }
+            }
         }
         if (cycleClicked) {
             level.playSound(null, pos, ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.3f, 1.0f);
@@ -451,7 +468,8 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         return cycleNeedSync || summaryChanged(time);
     }
 
-    private void tickOwnCores(Level level, GolemNetwork net, boolean ok, boolean allowed, int workers, long time) {
+    private void tickOwnCores(Level level, GolemNetwork net, boolean ok, boolean allowed, boolean pulseMode, int workers, long time) {
+        boolean boostedUp = upgrades.count(UpgradeType.SPEED) > 0;
         for (Core core : cores) {
             CraftingJob job = core.job;
             if (job == null) {
@@ -462,9 +480,11 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                 cycleNeedSync = true;
             }
             if (!ok) {
+                core.budget.reset();
                 continue;
             }
             if (!allowed) {
+                core.budget.reset();
                 if (job.status() != CraftingJob.Status.PAUSED) {
                     job.setStatus(CraftingJob.Status.PAUSED);
                     cycleNeedSync = true;
@@ -472,9 +492,15 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                 }
                 continue;
             }
+            int steps = pulseMode ? Math.max(1, workers / 5) : core.budget.poll(workers);
+            if (steps <= 0 && !job.isDone()) {
+                continue;
+            }
             CraftingJob.Status before = job.status();
             long doneBefore = job.doneExecutions();
-            job.tick(net, workers);
+            if (steps > 0) {
+                job.tick(net, steps);
+            }
             if (myShelf >= 0) {
                 holds[myShelf].show(job.current().stack(), time);
             }
@@ -482,13 +508,14 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             if (done > 0) {
                 cycleClicked = true;
                 cycleJobMutated = true;
-            }
-            if (done > CryoCalculatorBlockEntity.BASE_WORKERS) {
-                boostUntil = time + BOOST_HOLD;
+                if (boostedUp) {
+                    boostUntil = time + BOOST_HOLD;
+                }
             }
             if (job.isDone()) {
                 CryoCalculatorBlockEntity.notifyFinished(level, job);
                 core.job = null;
+                core.budget.reset();
                 cycleNeedSync = true;
                 cycleJobMutated = true;
             } else if (job.status() != before) {
@@ -499,20 +526,29 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     }
 
     private void lendIdleCores(GolemNetwork net, int workers, long time) {
-        for (int idle = cores.size() - busyCores(); idle > 0; idle--) {
+        boolean boostedUp = upgrades.count(UpgradeType.SPEED) > 0;
+        for (Core core : cores) {
+            if (core.job != null) {
+                continue;
+            }
             CraftingJob target = net.jobWantingHelp();
             if (target == null) {
-                break;
+                core.budget.reset();
+                continue;
+            }
+            int steps = core.budget.poll(workers);
+            if (steps <= 0) {
+                continue;
             }
             long before = target.doneExecutions();
-            target.tick(net, workers);
+            target.tick(net, steps);
             long done = target.doneExecutions() - before;
             if (done <= 0) {
-                break;
+                continue;
             }
             cycleClicked = true;
             helpUntil = time + 20;
-            if (done > CryoCalculatorBlockEntity.BASE_WORKERS) {
+            if (boostedUp) {
                 boostUntil = time + BOOST_HOLD;
             }
             if (cycleShelf < holds.length && holds[cycleShelf++].show(target.current().stack(), time)) {

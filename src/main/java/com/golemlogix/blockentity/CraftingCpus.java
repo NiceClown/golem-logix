@@ -12,10 +12,37 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Shared helpers for autocrafting CPUs ({@link CryoCalculatorBlockEntity} and {@link CryoMainframeBlockEntity}):
- * job refunding, dev-visual item lookup, and client spin-up / foreman animation state.
+ * job refunding, per-tick step pacing, dev-visual item lookup, and client spin-up / foreman animation state.
  */
-final class CraftingCpus {
+public final class CraftingCpus {
+    public static final int TICKS_PER_SECOND = 20;
+
     private CraftingCpus() {
+    }
+
+    /**
+     * Bresenham-style per-tick accumulator that converts a rate in crafts per second into an exact integer
+     * number of pattern steps each tick, firing immediately on the first active tick after {@link #reset()}.
+     */
+    public static final class StepBudget {
+        private int acc = -1;
+
+        public void reset() {
+            acc = -1;
+        }
+
+        public int poll(int craftsPerSec) {
+            if (craftsPerSec <= 0) {
+                return 0;
+            }
+            if (acc < 0) {
+                acc = Math.max(0, TICKS_PER_SECOND - craftsPerSec);
+            }
+            acc += craftsPerSec;
+            int steps = acc / TICKS_PER_SECOND;
+            acc %= TICKS_PER_SECOND;
+            return steps;
+        }
     }
 
     /** Returns a cancelled or broken job's reserved items to {@code net}, dropping only what does not fit. */
