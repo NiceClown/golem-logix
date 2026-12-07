@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.5.2 (1.21.1) - 4-Mode Card Perforator, Botania Integration, Autocraft Rebalance & Polish
+
+- **4-Mode Copper Card Perforator (`PatternEncoder`):**
+  - Supports **Crafting**, **Processing**, **Stonecutting** (with a paginated `2x4` output variant picker), and **Smithing** (`[Template] [Base] [Addition]`, preserving enchantments, durability, and armor trims).
+  - Carries over slots when switching to Processing, supports JEI `+` recipe transfer and recipe click areas, and executes directly inside `Cryo-Arithmometer` and `Cryo-Counting Hall` with full `Punch Card Catalog` and `Cryo Schematic Concentrator` support.
+- **Botania Integration (`Overgrown Atlas Core` & `Logical Mana Receiver`):**
+  - Optional Botania Source provider (`[source_providers].botania`) converting Botania Mana into Cryo-Source up to `150 Source/s` with 4 `Compressed Cryo-Accelerators`, featuring 32px livingwood and gold detailing, a bottom pipe socket, and a full-basin animated Mana vortex (live on MC 1.21.1; dormant-ready bridge on MC 26.1.2).
+- **Autocrafting Speed Rebalance & Per-Tick Pacing:**
+  - `Cryo-Arithmometer` rebalanced to `2 crafts/s` bare (`10` ticks/craft), `+1 craft/s` per adjacent `Cryo-Accelerator` (up to 4 blocks -> `6 crafts/s`), and `+2 crafts/s` per slotted `Compressed Cryo-Accelerator` (4 slots -> `10 crafts/s`, `14 crafts/s` combined).
+  - `Cryo-Counting Hall` applies a `x2` multiplier per core (`4 crafts/s` bare, `+4 crafts/s` per `Compressed Cryo-Accelerator` across up to 24 cores -> `20 crafts/s` at 4, `28 crafts/s` at 6) with exact `StepBudget` per-tick pacing and `crafts/s` GUI and Jade telemetry.
+- **UI, Amount Controls & Guidebook (`Occult Logistics Grimoire`):**
+  - Replaced `+-100` with `+-64` in the Autocraft Order window and unified the step-from-`1` rule (`1 + 10 -> 10`, `1 + 64 -> 64`) across Autocraft Orders, Pattern Encoder / Bus / Stock Requester slot settings, and Golem Interface.
+  - Added middle-click slot opening on Golem Interface, fixed Shift-held Punch Card BEWLR 3D block and fluid tint icons, introduced a dual-column Grimoire layout with compact integration lanes, and updated furnace sidedness, pipe plug removal, punch card yield (`24`), middle-click slot configuration, and autocraft speed guides in EN and RU (`bookaudit 0/0`).
+- **Visual & World Polish:**
+  - Redesigned walking-beam `Cryo-Accelerator` forge bellows, added the `Giga Jar` rooftop inspector golem, flush-seated `Cryo-Counting Hall` Atlant heads, added legacy `Atlas Array` auto-migration, and verified full 45-block visual parity across MC 1.21.1 and MC 26.1.2.
+
 ## 2.5.1 (1.21.1) - Server TPS Hardening, Client FPS, GUI & Visual Polish
 
 - **Server TPS & Network Hardening:**
