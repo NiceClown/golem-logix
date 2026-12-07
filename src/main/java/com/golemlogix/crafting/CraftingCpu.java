@@ -65,7 +65,7 @@ public interface CraftingCpu {
         return 0;
     }
 
-    /** How many pattern steps per cycle. */
+    /** How many pattern steps (crafts) per second. */
     int getWorkers();
 
     /** Number of speed-ups shown in the monitor (placed coprocessors; for the mainframe, compressed ones with the multiplier). */

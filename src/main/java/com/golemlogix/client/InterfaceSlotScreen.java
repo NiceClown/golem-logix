@@ -132,11 +132,7 @@ public class InterfaceSlotScreen extends Screen {
     }
 
     private void change(int delta) {
-        int step = Math.abs(delta);
-        int v = value();
-        // the "+64" step from 1 gives 64, not 65: round numbers are handier
-        int next = delta > 0 ? (v == 1 && step > 1 ? step : v + delta) : v + delta;
-        set(next);
+        set(SlotAmountHelper.stepAmount(value(), delta, fluid, 1, Math.max(1, menu.maxAmount(slot))));
     }
 
     private void apply() {

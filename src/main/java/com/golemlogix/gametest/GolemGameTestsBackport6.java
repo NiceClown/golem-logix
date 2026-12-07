@@ -234,7 +234,7 @@ public class GolemGameTestsBackport6 {
     // 2. STOCK REQUESTER / COPPER ORDER LEDGER
     // -------------------------------------------------------------------------
 
-    @GameTest(template = T, timeoutTicks = 100)
+    @GameTest(template = T, timeoutTicks = 150)
     public static void stockRequesterKeepsTargetAmount(GameTestHelper helper) {
         BlockPos bay = baseNetwork(helper);
         helper.setBlock(CPU, ModBlocks.CRYO_CALCULATOR.get().defaultBlockState());
@@ -252,12 +252,11 @@ public class GolemGameTestsBackport6 {
 
         net(helper, bay).insertItem(new ItemStack(Items.OAK_LOG, 10), false);
 
-        helper.runAfterDelay(35, () -> {
+        helper.succeedWhen(() -> {
             GolemNetwork n = net(helper, bay);
             long planks = n.itemCountOf(ItemKey.of(new ItemStack(Items.OAK_PLANKS)));
             helper.assertTrue(planks >= 16, "stock reaches target 16 (got " + planks + ")");
             helper.assertTrue(req.getSlotStatus(0) == StockRequesterBlockEntity.STATUS_OK, "status becomes STATUS_OK once reached");
-            helper.succeed();
         });
     }
 

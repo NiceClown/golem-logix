@@ -1099,9 +1099,9 @@ public class GolemGameTests {
     }
 
     /**
-     * Cryo-Mainframe: assembled from glass, casings and two atlants; two calculators inside give four cores, a Compressed
-     * Co-Processor counts as two (9 steps per cycle per core); the whole cabinet takes one channel; an order goes to a cabinet core;
-     * the window opens the doors; a broken part disassembles the cabinet and returns the other blocks.
+     * Cryo-Mainframe: assembled from glass, casings and two atlants; two calculators inside give four cores, the cabinet
+     * multiplies each core's craft speed (8 crafts/s per core with one Compressed Co-Processor); the whole cabinet takes one channel;
+     * an order goes to a cabinet core; the window opens the doors; a broken part disassembles the cabinet and returns the other blocks.
      */
     @GameTest(template = T, timeoutTicks = 400)
     public static void mainframeAssemblesAndCrafts(GameTestHelper helper) {
@@ -1127,8 +1127,9 @@ public class GolemGameTests {
             mf.getCalculators().setItem(5, new ItemStack(ModBlocks.CRYO_CALCULATOR.get()));
             mf.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get()));
             helper.assertTrue(mf.cores().size() == 4, "two calculators give four cores, got " + mf.cores().size());
-            int expected = CryoCalculatorBlockEntity.BASE_WORKERS + CryoCalculatorBlockEntity.WORKERS_PER_COMPRESSED * 2;
-            helper.assertTrue(mf.workersPerCore() == expected, "a co-processor counts twice: " + mf.workersPerCore() + " != " + expected);
+            int expected = (CryoCalculatorBlockEntity.BASE_WORKERS + CryoCalculatorBlockEntity.WORKERS_PER_COMPRESSED)
+                    * com.golemlogix.blockentity.CryoMainframeBlockEntity.coprocessorMultiplier();
+            helper.assertTrue(mf.workersPerCore() == expected, "mainframe multiplies core craft rate: " + mf.workersPerCore() + " != " + expected);
             GolemNetwork n = net(helper, bay);
             helper.assertTrue(n.channelsUsed() == channelsBefore[0] + 1, "the whole cabinet takes one channel: "
                     + channelsBefore[0] + " -> " + n.channelsUsed());
@@ -3799,8 +3800,8 @@ public class GolemGameTests {
         helper.succeed();
     }
 
-    /** Cryo-Calculator: up to four Compressed Co-Processors in the slots, each +4 steps per cycle; they add up with the placed ones. */
-    @GameTest(template = T, timeoutTicks = 100)
+    /** Cryo-Calculator: up to four Compressed Co-Processors (+2 crafts/s each) and up to four adjacent external Cryo-Accelerators (+1 craft/s each). */
+    @GameTest(template = T, timeoutTicks = 120)
     public static void calculatorCompressedCoprocessors(GameTestHelper helper) {
         BlockPos at = new BlockPos(4, 1, 4);
         helper.setBlock(at, ModBlocks.CRYO_CALCULATOR.get().defaultBlockState());
@@ -3821,7 +3822,20 @@ public class GolemGameTests {
             int expected = CryoCalculatorBlockEntity.BASE_WORKERS + CryoCalculatorBlockEntity.WORKERS_PER_COPROCESSOR
                     + 4 * CryoCalculatorBlockEntity.WORKERS_PER_COMPRESSED;
             helper.assertTrue(cpu.getCoprocessors() == 1, "the adjacent co-processor is counted");
-            helper.assertTrue(cpu.getWorkers() == expected, "steps per cycle " + cpu.getWorkers() + " == " + expected);
+            helper.assertTrue(cpu.getWorkers() == expected, "crafts/s " + cpu.getWorkers() + " == " + expected);
+            // Place 4 more external Cryo-Accelerators (5 total): external count must cap at MAX_COPROCESSORS (4)
+            helper.setBlock(at.west(), ModBlocks.COOLING_COPROCESSOR.get().defaultBlockState());
+            helper.setBlock(at.north(), ModBlocks.COOLING_COPROCESSOR.get().defaultBlockState());
+            helper.setBlock(at.south(), ModBlocks.COOLING_COPROCESSOR.get().defaultBlockState());
+            helper.setBlock(at.above(), ModBlocks.COOLING_COPROCESSOR.get().defaultBlockState());
+        });
+        helper.runAfterDelay(55, () -> {
+            int maxExpected = CryoCalculatorBlockEntity.BASE_WORKERS
+                    + CryoCalculatorBlockEntity.MAX_COPROCESSORS * CryoCalculatorBlockEntity.WORKERS_PER_COPROCESSOR
+                    + 4 * CryoCalculatorBlockEntity.WORKERS_PER_COMPRESSED;
+            helper.assertTrue(cpu.getCoprocessors() == CryoCalculatorBlockEntity.MAX_COPROCESSORS,
+                    "adjacent co-processors cap at " + CryoCalculatorBlockEntity.MAX_COPROCESSORS + ", got " + cpu.getCoprocessors());
+            helper.assertTrue(cpu.getWorkers() == maxExpected, "max crafts/s " + cpu.getWorkers() + " == " + maxExpected);
             helper.succeed();
         });
     }

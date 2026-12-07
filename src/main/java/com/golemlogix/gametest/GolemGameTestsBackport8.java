@@ -423,7 +423,7 @@ public class GolemGameTestsBackport8 {
      * An idle calculator lends a running job its steps, so one order goes as fast as the two together. It stays free: a new order
      * takes it at once, and both finish with the right results.
      */
-    @GameTest(template = T, timeoutTicks = 600)
+    @GameTest(template = T, timeoutTicks = 800)
     public static void idleCalculatorLendsItsSteps(GameTestHelper helper) {
         BlockPos bay = hugeRig(helper);
         helper.setBlock(BUS_OUT, ModBlocks.CRYO_CALCULATOR.get().defaultBlockState());
@@ -440,11 +440,11 @@ public class GolemGameTestsBackport8 {
             helper.assertTrue(start.type() == GolemNetwork.StartType.STARTED, "the first order started: " + start.type());
             owner[0] = cpus[0].isIdle() ? 1 : 0;
         });
-        // 40 ticks are 10 cycles of one step each: alone it could do 11 at most
+        // 40 ticks (2 s) at 2 crafts/s each: alone it could do 4 steps, together 8
         helper.runAfterDelay(45, () -> {
             CraftingJob job = cpus[owner[0]].getJob();
             CryoCalculatorBlockEntity other = cpus[1 - owner[0]];
-            helper.assertTrue(job.doneExecutions() >= 16, "two calculators work on it (done " + job.doneExecutions() + ")");
+            helper.assertTrue(job.doneExecutions() >= 7, "two calculators work on it (done " + job.doneExecutions() + ")");
             helper.assertTrue(other.isIdle(), "the helper has no job of its own");
             helper.assertTrue(other.helpedJob() == job, "and knows whom it helps");
 
@@ -485,7 +485,7 @@ public class GolemGameTestsBackport8 {
             CryoCalculatorBlockEntity owner = one.isIdle() ? two : one;
             CryoCalculatorBlockEntity other = one.isIdle() ? one : two;
             long done = owner.getJob().doneExecutions();
-            helper.assertTrue(done >= 7 && done <= 12, "it works alone at one step a cycle (done " + done + ")");
+            helper.assertTrue(done >= 3 && done <= 5, "it works alone at 2 crafts/s (done " + done + ")");
             helper.assertTrue(other.helpedJob() == null, "the other one does not help");
 
             // The module on the job alone: it gets no help
