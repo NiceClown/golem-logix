@@ -63,7 +63,6 @@ import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import javax.annotation.Nullable;
@@ -136,7 +135,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
                 List.of(new ItemStack(ModItems.FLUID_GHOST.get())));
         // the Co-Processor half way through Create's assembly line exists only with Create
-        if (!ModList.get().isLoaded("create")) {
+        if (!SourceHelper.createLoaded()) {
             jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
                     List.of(new ItemStack(ModItems.INCOMPLETE_COMPRESSED_COPROCESSOR.get())));
         }

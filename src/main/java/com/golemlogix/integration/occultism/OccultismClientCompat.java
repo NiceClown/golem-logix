@@ -1,5 +1,6 @@
 package com.golemlogix.integration.occultism;
 
+import com.golemlogix.integration.ModCompatGuard;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.level.Level;
@@ -9,6 +10,10 @@ import net.minecraft.world.level.Level;
  * Contains ZERO references to Occultism classes so {@code -PnoOccultism} runs cleanly.
  */
 public final class OccultismClientCompat {
+    private static final ModCompatGuard CLIENT_GUARD = ModCompatGuard.dependent(OccultismCompat.MOD_ID,
+            OccultismCompat::isLoaded,
+            "com.klikli_dev.occultism.registry.OccultismEntities");
+
     private OccultismClientCompat() {
     }
 
@@ -18,9 +23,11 @@ public final class OccultismClientCompat {
      */
     public static boolean renderSpirit(int tierId, Level level, boolean working, float time, float partialTick,
                                        int light, PoseStack poseStack, MultiBufferSource buffers) {
-        if (!OccultismCompat.isLoaded() || level == null || buffers == null) {
+        if (level == null || buffers == null) {
             return false;
         }
-        return OccultismClientBridge.renderSpirit(tierId, level, working, time, partialTick, light, poseStack, buffers);
+        return CLIENT_GUARD.callBoolean(
+                () -> OccultismClientBridge.renderSpirit(tierId, level, working, time, partialTick, light, poseStack, buffers),
+                false);
     }
 }

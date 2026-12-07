@@ -5,6 +5,10 @@
       "modid": "neovitae"
     },
     {
+      "type": "neoforge:item_exists",
+      "item": "neovitae:tabula_rasa"
+    },
+    {
       "type": "golem_logix:source_provider",
       "provider": "distillation"
     }
