@@ -1,5 +1,6 @@
 package com.golemlogix.integration.occultism;
 
+import com.golemlogix.integration.ModCompatGuard;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -8,9 +9,13 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Safe client-side soft-dependency entry point for Occultism spirit rendering.
- * Contains ZERO references to Occultism classes so {@code -PnoOccultism} runs cleanly.
+ * Contains ZERO references to Occultism classes so missing/forked Occultism fails safely.
  */
 public final class OccultismClientCompat {
+    private static final ModCompatGuard CLIENT_GUARD = new ModCompatGuard(
+            OccultismCompat.MOD_ID,
+            "com.klikli_dev.occultism.registry.OccultismEntities");
+
     private OccultismClientCompat() {
     }
 
@@ -24,6 +29,8 @@ public final class OccultismClientCompat {
         if (!OccultismCompat.isLoaded() || level == null || collector == null || camera == null) {
             return false;
         }
-        return OccultismClientBridge.submitSpirit(tierId, level, working, time, partialTick, light, poseStack, collector, camera);
+        return CLIENT_GUARD.call("submitSpirit",
+                () -> OccultismClientBridge.submitSpirit(tierId, level, working, time, partialTick, light, poseStack, collector, camera),
+                false);
     }
 }

@@ -5,6 +5,14 @@
       "modid": "thaumaturge"
     },
     {
+      "type": "neoforge:registered",
+      "value": "thaumaturge:salis_mundus"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "thaumaturge:stone_arcane"
+    },
+    {
       "type": "golem_logix:source_provider",
       "provider": "thaumaturge"
     }

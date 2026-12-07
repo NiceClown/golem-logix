@@ -19,6 +19,7 @@ import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.init.ModRecipes;
 import com.golemlogix.integration.ars.ArsImbuement;
+import com.golemlogix.integration.create.CreateCompat;
 import com.golemlogix.integration.occultism.OccultismCompat;
 import com.golemlogix.recipe.AnvilCrushingRecipe;
 import com.golemlogix.recipe.SaturatorRecipe;
@@ -65,7 +66,6 @@ import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import javax.annotation.Nullable;
@@ -136,7 +136,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
                 List.of(new ItemStack(ModItems.FLUID_GHOST.get())));
         // the Co-Processor half way through Create's assembly line exists only with Create
-        if (!ModList.get().isLoaded("create")) {
+        if (!CreateCompat.isLoaded()) {
             jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
                     List.of(new ItemStack(ModItems.INCOMPLETE_COMPRESSED_COPROCESSOR.get())));
         }

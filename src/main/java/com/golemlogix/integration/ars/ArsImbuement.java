@@ -89,6 +89,9 @@ public final class ArsImbuement {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static List<Entry> read(Level level, RecipeMap manager) {
+        if (!ArsCompat.isLoaded()) {
+            return List.of();
+        }
         RecipeType<?> type = BuiltInRegistries.RECIPE_TYPE.getValue(TYPE);
         if (type == null) {
             return List.of();
@@ -128,7 +131,7 @@ public final class ArsImbuement {
             }
             int chamber = chamberTicks(source);
             return new Entry(input, result, source, chamber, Math.round(source * SOURCE_FACTOR), Math.max(1, chamber / 2));
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             // a recipe this reader does not understand is skipped; the others still work
             return null;
         }

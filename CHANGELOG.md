@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.5.3 (26.1.2) - Fork-Safe Integration Guards & Compatibility Hardening
+
+- **Fork-Safe Integration Guards (`ModCompatGuard`):**
+  - Added a centralized, class-probing `ModCompatGuard` across optional mod integrations (**Botania**, **Ars Nouveau**, **Thaumaturge**, **Occultism**, **Neo Vitae**, **Create**, **Curios**, **JEI**, **Jade**, and **Iris**).
+  - Probes expected common/server-safe API classes once without initializing them (`initialize = false`) and latches any integration cleanly disabled on the first `LinkageError` or API mismatch with a single warning instead of crashing startup or gameplay when an incompatible mod fork shares a `modid` (such as `Botania Revived` using `botania`).
+  - Split `CuriosBridge` out of `CuriosCompat`, added `CreateCompat` and `JeiCompat`, and routed `SourceHelper`, `BookModel`, `Chronometers`, `IncompleteAssemblyItem`, `GlowTypes`, and GameTest checks through the fork-safe compatibility guards so `Cryo-Pump` AUTO fallback and Guide Book visibility respond cleanly.
+- **Datapack Recipe Compatibility Hardening:**
+  - Hardened optional integration recipes across Botania, Ars Nouveau, Create, Thaumaturge, Occultism, and Neo Vitae with `neoforge:registered` recipe serializer and item conditions so missing serializers or items in forks or alternate mod versions skip cleanly without datapack load errors.
+- **Testing:**
+  - Added `ModCompatGuardTest` JUnit regression tests covering absent mods, missing API classes, non-initializing class probes, and `LinkageError` latch-off behavior.
+
 ## 2.5.2 (26.1.2) - 4-Mode Card Perforator, Botania Integration, Autocraft Rebalance & Polish
 
 - **4-Mode Copper Card Perforator (`PatternEncoder`):**
@@ -172,11 +183,11 @@
   - Fixed `CopperGolemPuppet` eye quad Z-fighting (`+0.012f` outward normal bias).
   - Added JUnit 5 math suites (`25/25` passing) and NeoForge GameTests (`304/304` passing both with `Thaumaturge` + `Neo Vitae` loaded and with `-PnoThaumaturge`).
 
-## 2.2.2 (26.1.2) — Multiblock Visual Polish, Pillar Gradients & Client FPS Optimization
+## 2.2.2 (26.1.2) - Multiblock Visual Polish, Pillar Gradients & Client FPS Optimization
 
 - **Seamless Atlas Array Pillars & Smooth Multi-Tone Gradients:**
   - **Continuous Light Columns:** `Atlas Conduit` blocks in vertical runs and assembled `Atlas Array` pillars now merge into a single uninterrupted glowing ice-crystal light column without horizontal copper dividers, anchored by bronze end sockets (`AtlasConduitBlock`, `atlas_conduit_*` models).
-  - **Formed Expander Pillars:** `Channel Expander` and `Quantum Channel Expander` keep their standalone block appearance when placed individually, and automatically transform into glowing `Atlas Array` columns when assembled — deep Blue Ice (`conduit_blue`) for `Channel Expander` and animated shimmering Violet (`conduit_quantum`) for `Quantum Channel Expander` (`ChannelExpanderBlock`, `AtlasStructure`, `AtlasCoreBlock`).
+  - **Formed Expander Pillars:** `Channel Expander` and `Quantum Channel Expander` keep their standalone block appearance when placed individually, and automatically transform into glowing `Atlas Array` columns when assembled - deep Blue Ice (`conduit_blue`) for `Channel Expander` and animated shimmering Violet (`conduit_quantum`) for `Quantum Channel Expander` (`ChannelExpanderBlock`, `AtlasStructure`, `AtlasCoreBlock`).
   - **Smooth Pillar Color Gradients:** adjacent `Atlas Conduit`, `Channel Expander`, and `Quantum Channel Expander` blocks in the same `Atlas Array` pillar blend seamlessly across block boundaries via C1 Hermite (`smoothstep`) translucent per-vertex alpha gradients (`GlowModels`).
 - **Multiblock Exterior Architecture & Z-Fighting Fixes:**
   - **Cryo-Mainframe:** eliminated casing/frame Z-fighting and replaced the flat rear wall with a sculpted 3-bay Cryo-Radiator & Arcane Backplane featuring recessed slate vents, bronze cooling fins, vertical frost manifolds, a glowing central rune-matrix inspection window, and recessed side cryo sight-glasses (`MainframeCabinetMesh`, `CryoMainframeRenderer`).
@@ -188,7 +199,7 @@
   - **Direct-Matrix Golem Puppets:** replaced per-frame `ModelPart.render` and `PoseStack.pushPose()` calls in `CopperGolemPuppet` with one-time `PartMesh` vertex capture, direct JOML matrix transforms (bypassing modpack `PoseStack` mixins and `CallbackInfo` allocations), a single-quad `EYES` pass (`4` vertices instead of `216`), and pre-baked carried barrels.
   - **Interior Culling, Pre-Baked Meshes & Distance LODs:** added closed-door front-hemisphere interior occlusion culling and `22`-block interior detail LOD to `DriveBayRenderer`; pre-baked all 6 orientations of pipe plugs, miniature warehouse docks/interiors, courier boxes, heat-lamp housings, distillation coils, jar/tower side brackets & wheels, and saturator roof cooler fans into `Baked` meshes with smooth distance LODs (`SnowPipeRenderer`, `PipeWarehouseRenderer`, `PipeRunnerRenderer`, `CryoJarRenderer`, `DistillationTowerRenderer`, `ManaSaturatorRenderer`, `PixelMesh`, `Quads`).
 
-## 2.2.1 (26.1.2) — Security, Bugfixes, Major Optimization & Codebase Refactoring
+## 2.2.1 (26.1.2) - Security, Bugfixes, Major Optimization & Codebase Refactoring
 
 - **Standalone Free Mode & Guide Book Notice:**
   - Confirmed zero hard mod dependencies (`Ars Nouveau` and `Neo Vitae` remain strictly optional, with automatic Free Mode when neither is installed).
@@ -204,13 +215,13 @@
   - **UI, Rendering & Assets:** fixed reactive client sync and bounds on `FilterSlot` and `InterfaceSlot`, keyboard focus/input in `StockManometerScreen`, `Order Ledger` status tooltips, dynamic `GolemButton` and lazy `IconButton` tooltips, `Cryo-Diode` negative tick-rewind animation, `Stock Manometer` two-pass redstone bridge rendering, `Recipe Monitor` upward render AABB, and deterministic blended render-type ordering in `BerBuffers.flush()` (fixing cyan pipe heat-lamp digits); removed orphaned legacy pipe models and unused lang keys (`0` issues in `bookaudit` for `en_us` and `ru_ru`).
 - **Major Performance Optimizations:**
   - **Storage Index & Network Scanner:** added `NetworkStorage.DiskIndex` with O(1) item-location lookup, early-exit transfer simulations, small-list fluid merging, and atomic `DiskStore.ServerCache` (`extractItem` simulation **35.5× faster**, `insertItem` simulation **26.7× faster**, `listFluids` **-59%**), paired with primitive BFS scratch buffers in `NetworkScanner` (`GolemNetwork.scan` **2.5× faster**) and lazy per-key stock queries in `CraftingPlanner` (**-35% to -59%**).
-  - **Idle-Device Backoff & Server Tick Scaling:** added satisfied/unsatisfied sleep scheduling and per-slot fluid bitmasks to `Golem Interface`, extended `BusBlockEntity` idle backoff (`200t`) with storage-wait sleeping and cached filter/upgrade snapshots, gated `Atlas Core` visual sync and cargo sampling, and tracked `Copper Drive Bay` disk-change epochs — cutting 226-device server tick p95 spikes by **-66.5%** when idle and **-49.8%** under load.
+  - **Idle-Device Backoff & Server Tick Scaling:** added satisfied/unsatisfied sleep scheduling and per-slot fluid bitmasks to `Golem Interface`, extended `BusBlockEntity` idle backoff (`200t`) with storage-wait sleeping and cached filter/upgrade snapshots, gated `Atlas Core` visual sync and cargo sampling, and tracked `Copper Drive Bay` disk-change epochs - cutting 226-device server tick p95 spikes by **-66.5%** when idle and **-49.8%** under load.
   - **Menus, UI & Block Entity Renderers:** cached `TerminalMenu` network resolution via `GolemNetwork.get()` (eliminating two full scans per click), implemented zero-allocation single-pass `TerminalSync` diffs (**-60%** idle broadcast cost), `Object2IntOpenHashMap` client catalog indexing, and O(1) JEI recipe-transfer hover lookups; added zero-allocation `BerBuffers` fast paths, baked static multiblock meshes (`Cryo-Mainframe`, `Punch Card Catalog`, `Cryo-Source Jar`, `Cryo-Mixer`, `Cryo-Distillation Tower`, `Cryo-Source Telegraph`), cached puppet `ModelPart`s, and `mayVisit()` idle culling for `PipeRunners` and `SnowPipeRenderer`.
 - **Codebase Architecture, Readability & Automated Tests:**
   - Decomposed large classes into focused modules while preserving behavior and visual parity: split `GolemNetwork` (`NetworkCache`, `NetworkScanner`, `NetworkStorage`, `NetworkCrafting`), `TerminalMenu` (`TerminalSync`, `TerminalOrders`, `TerminalFluids`), `BookScreen` (`BookLayout`, `BookPageRenderer`, `BookMapView`), `TerminalScreen` (`TerminalCatalog`, `TerminalHud`), shared block/entity helpers (`BlockSecurity`, `AbstractTerminalBlock`, `VerticalMultiblock`, `SourceChargeHelper`, `BlockEntities`, `ViewerTracker`, `CraftingCpus`, `AnnihilationTools`, `SaturatorRecipes`), and renderer meshes (`PixelMesh`, `MachineParts`, `MainframeCabinetMesh`, `MainframeCrew`, `GigaJarRenderer`, `AntigravityReactorRenderer`, `PipeWarehouseRenderer`, `PipeRunnerRenderer`, `SaturatorCarrierRenderer`, `CatalogCabinetMesh`).
   - Hardened existing GameTests against timing fragility and added **36 new regression tests** (**287 GameTests** passing in total).
 
-## 2.2.0 (26.1.2) — Visual Overhaul & Palette Harmonization
+## 2.2.0 (26.1.2) - Visual Overhaul & Palette Harmonization
 
 - **Standalone Block Redesigns (Waves 1–3):**
   - Rebuilt standalone block models, textures, and renderers for deeper 3D silhouettes, recessed screens, stepped frames, and cohesive Minecraft pixel density:
@@ -220,7 +231,7 @@
 - **Unified Industrial Palette ("Warm Bronze & Aged Brass"):**
   - Harmonized textures and renderer tint hierarchies across both newly redesigned blocks and existing multiblocks (`Punch Card Catalog`, `Cryo-Mainframe`, `Mana Saturator`, `Cryo-Source Jar` / `Giga Jar` / `Antigravity Reactor`, `Cryo-Mixer`, `Cryo-Distillation Tower`, `Cryo-Source Telegraph`, and `Atlas Array`), replacing harsh blacks with slate-matched darks and warming bright legacy metals.
 
-## 2.1.5 (26.1.2) — Optimization, Transfer API & Reliability
+## 2.1.5 (26.1.2) - Optimization, Transfer API & Reliability
 
 - **Autocrafting planner fixes:** returned catalysts now reserve a single upfront seed instead of one per iteration, and transitive sub-steps never consume a parent step's future byproduct.
 - **Cross-dimension network synchronization:** shared `networkEpoch` across dimensions via the Atlas Core's global position so cross-dimension Telegraph outposts see storage changes and order-backoff resets immediately.
@@ -239,7 +250,7 @@
   - Tightened guide book pagination across English and Russian entries to eliminate widow-line layout warnings (`0` issues in `bookaudit`).
   - Expanded automated server GameTests to 251 (covering catalyst reuse, transitive byproducts, cross-dimension epochs, Distillation Tower carry delivery, old-disk recount on cabinet load, busy-calculator rejection, Channel Counter sync, and Plasma Temper Looting drops).
 
-## 2.1.4 (26.1.2) — Anywhere on the network
+## 2.1.4 (26.1.2) - Anywhere on the network
 
 - Giga Jars and Antigravity Reactors work through the network: a tower touching it pours into them wherever they stand.
 - A Giga Jar on the network, or beside a tower, gives towers 7% more Source (config gigaSourceBonus). One is enough.
@@ -257,7 +268,7 @@
   golems' hands no longer pass through their bodies.
 - The Cryo-Mixer's window shows its own limit of four co-processors.
 
-## 2.1.3 (26.1.2) — No waiting at the door
+## 2.1.3 (26.1.2) - No waiting at the door
 
 - The Golem Interface and the Pattern Provider hand what they are given to the network at once, however much it is, as AE2 does: a
   machine no longer backs up behind them. The interface used to pass 16 items every 8 ticks and the provider emptied its return
@@ -294,7 +305,7 @@
 - The game tests were reviewed: two duplicates went, tests that could not fail now can (each checked by breaking the mod on purpose),
   and new ones cover cyclic patterns, a network cut in two, two calculators at once, power loss during a job, a job reloaded with a portion inside a machine, rights taken away with a window open, rights and the Stock Manometer after a reload, wrongly built arrays, redstone modes and Fuzzy Cards on more buses, a provider feeding several sides, a disk moved between cabinets, a Ledger keeping a fluid, real bus throughput, huge orders and processors helping each other (227 in all).
 
-## 2.1.2 (26.1.2) — Sharp at a distance
+## 2.1.2 (26.1.2) - Sharp at a distance
 
 - Fixed: textures that do not divide by 16 limited the mipmaps of the whole block atlas, so distant blocks of every mod in a pack
   shimmered. All of the mod's block textures now divide by 16; they look the same.
@@ -303,7 +314,7 @@
 - The very small golems on the Manometer's bridges are not drawn from more than 24 blocks away; the bridges stay.
 - Fixed: a doubled quad on the Copper Tank's needle.
 
-## 2.1.1 (26.1.2) — The Warden's bridges
+## 2.1.1 (26.1.2) - The Warden's bridges
 
 Still a **beta**: the promised rework of the new devices' look, and the design code carried over to the older blocks.
 
@@ -345,7 +356,7 @@ Still a **beta**: the promised rework of the new devices' look, and the design c
   to cover them were in fact open; the model builder now closes every open side it can see through.
 - One more game test (198 in all).
 
-## 2.1.0 (26.1.2) — The Warden, the Storekeeper and the Gatekeeper
+## 2.1.0 (26.1.2) - The Warden, the Storekeeper and the Gatekeeper
 
 A new minor version: five new devices and security for shared networks. It is a **beta**: joining a world, every player
 is told so in the chat (with a link to the issues page) - the look of the newest devices will still be reworked.
@@ -371,7 +382,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
   emissive way when Iris is installed: under shader packs they had vanished or shone through walls.
 - The guide book has an article for each new device; 26 more game tests (197 in all).
 
-## 2.0.12 (26.1.2) — The Hewer refills its tool
+## 2.0.12 (26.1.2) - The Hewer refills its tool
 
 - **Hewer's Annihilation Bus takes an Autocraft Module**, which refills its tool slot from the network with what the player last
   put there: bone meal (or anything that stacks) is topped up with whatever the network has, even a few; a tool is used till
@@ -399,7 +410,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
   first network, what next. Brackets no longer spell out recipes or how a block is placed: recipes are in JEI and on the
   recipe pages, placing is the player's to find out.
 
-## 2.0.11 (26.1.2) — The Copper Tank and the golem buses
+## 2.0.11 (26.1.2) - The Copper Tank and the golem buses
 
 - **New block: the Copper Tank.** Making a copper golem leaves a vanilla copper chest where the copper block was; four glass blocks
   round it in a crafting table (any glass, any copper chest) make a tank for **one fluid, 16 000 mB**. Buckets and any
@@ -472,7 +483,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
   struck down into the network, and both buses'
   windows: opened by a click, their setting buttons, shift-clicks into the tool slot, the filter and the upgrades, the layout).
 
-## 2.0.10 (26.1.2) — Autocrafting finds the gateway at the machine
+## 2.0.10 (26.1.2) - Autocrafting finds the gateway at the machine
 
 - **Fixed: an autocraft step could wait forever** when the same recipe sat on two Stamping Gateways with different fuzziness and
   the order picked the gateway with no machine beside it (the plates then went to storage without the job seeing them). A step
@@ -506,7 +517,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
   Saturator, a gateway at the wing with a fuzzy pattern beside a second gateway with no machine, two Channel Counters reading
   their own nodes).
 
-## 2.0.9 (26.1.2) — The array assembles; heat lamps on the pipes
+## 2.0.9 (26.1.2) - The array assembles; heat lamps on the pipes
 
 - **The Atlas Array assembles into one structure.** While the array is whole, its casings take their part of it: the ice columns
   between the Atlants, the balcony rail round the crown and the icicles over the Atlants now belong to the casings' own models
@@ -529,7 +540,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
 - The guide's pictures of the Atlas Array are redrawn.
 - 113 game tests.
 
-## 2.0.8 (26.1.2) — Pipe fittings with volume
+## 2.0.8 (26.1.2) - Pipe fittings with volume
 
 - **The gauge on a pipe is a real round gauge** on a brass fitting and nut, with its dials facing the sides of the pipe, so it
   reads from where one walks along it; the needle trembles high on the scale.
@@ -538,7 +549,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
 - **The snow inside the pipes** is packed snow with blue shade and blown ridges, with a few drifts that change from block to
   block; it lies only in horizontal pipes. The hoarfrost on the glass by the clamps is lighter.
 
-## 2.0.7 (26.1.2) — New pipes, and faster
+## 2.0.7 (26.1.2) - New pipes, and faster
 
 - **The pipes are redrawn.** The brass bands with painted gauges are gone: every block joint is now held by a copper clamp
   with a bolted ear, a thin layer of snow lies inside the tube, hoarfrost grows on the glass by the clamps, and pulses of cold
@@ -549,14 +560,14 @@ is told so in the chat (with a link to the issues page) - the look of the newest
 - **Faster**: everything but the glass is now part of the baked block model, so no renderer draws the pipes' fittings every
   frame. On a field of 6 100 pipes: 204 FPS instead of 101 up close, 806 instead of 764 from afar.
 
-## 2.0.6 (26.1.2) — The mainframe is lived in
+## 2.0.6 (26.1.2) - The mainframe is lived in
 
 - **The Cryo-Mainframe's shelves are furnished** at their free end and on the walls, out of the crews' way. Downstairs is the
   store: barrels, a crate of snowballs, a wall shelf with books and a potted orchid, a notice board. Upstairs is the bedroom:
   a cot with a pillow and a blanket, a picture of blue ice, hooks with the golems' wrenches. Both floors have two lanterns,
   a garland of little flags and a drift of snow in the front corner.
 
-## 2.0.5 (26.1.2) — Warm metal, cold light
+## 2.0.5 (26.1.2) - Warm metal, cold light
 
 - **The Atlas Array in copper and brass**: copper rune plates in brass frames, hoarfrost creeping in from the corners and rare
   flecks of patina; the Cable Bushing matches it (a brass ring round a cyan core on copper).
@@ -565,7 +576,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
   bands at the joints, the belt, the hands and feet, the brow).
 - The array's dress (columns, icicles, rail) is modelled inside its cells, so no face samples outside its texture.
 
-## 2.0.4 (26.1.2) — Copper Atlants and a dressed Atlas Array
+## 2.0.4 (26.1.2) - Copper Atlants and a dressed Atlas Array
 
 - **The Atlants are redrawn in the game's own style**: iron golem statues clad in copper gone green, with vines like the vanilla
   iron golem's, a glowing rune on the chest and cyan eyes; they hold the array up with raised arms. The same figures carry the
@@ -579,7 +590,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
 - **All block textures share one pixel density** (32 px a block), so neighbouring blocks no longer mix fine and coarse pixels.
 - 112 game tests.
 
-## 2.0.3 (26.1.2) — Machines hand out their work; the buses come alive
+## 2.0.3 (26.1.2) - Machines hand out their work; the buses come alive
 
 - **Auto-output, on by default.** The Mana Saturator and the Cryo-Mixer hand out what they make by themselves, twice a second: into
   a neighbouring Pattern Provider first, otherwise into any neighbouring inventory (a chest, a hopper, an Interface). The mixer
@@ -595,7 +606,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
   Redstone Module).
 - 112 game tests.
 
-## 2.0.2 (26.1.2) — The Cryo-Mixer
+## 2.0.2 (26.1.2) - The Cryo-Mixer
 
 - **New block: the Cryo-Mixer.** Two blocks high, with a water flask and a Liquid Cryo-Source flask on top, a copper module with a
   turning gear, louvred brass sides and a copper golem at the valve. It freezes water with Cryo-Source in two modes switched in its
@@ -617,7 +628,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
 - The Cryo-Mixer window squeezes a line that is too long for its panel (the ice pace, longer translations).
 - 109 game tests.
 
-## 2.0.1 (26.1.2) — The core grows step by step; the tower pipes its jars
+## 2.0.1 (26.1.2) - The core grows step by step; the tower pipes its jars
 
 - **Three steps of the Atlas Core.** The core alone runs a small network of **8 channels** and connects only through its bottom
   face (a pipe, a bushing or a device right under it). On a **starter tower** (two conduits and a Cable Bushing under it) it gives
@@ -634,7 +645,7 @@ is told so in the chat (with a link to the issues page) - the look of the newest
   rings).
 - 108 game tests.
 
-## 2.0.0 (26.1.2) — Golem Logix on Minecraft 26.1.2
+## 2.0.0 (26.1.2) - Golem Logix on Minecraft 26.1.2
 
 The main line of Golem Logix now runs on Minecraft 26.1.2 and NeoForge 26.1.2 (Java 25). The 1.21.1 version stays in the branch
 `mc-1.21.1` for critical fixes; jars are named after the game version (`golem_logix-26.1.2-2.0.0.jar`).
@@ -653,7 +664,7 @@ The main line of Golem Logix now runs on Minecraft 26.1.2 and NeoForge 26.1.2 (J
 - The empty Curios Chronometer slot shows the outline of our Chronometer instead of a pocket watch.
 - 107 game tests, all passing with and without JEI, Jade, Curios and Neo Vitae.
 
-## 2.0.0 (1.21.1) — The tower window; the last big release for 1.21.1
+## 2.0.0 (1.21.1) - The tower window; the last big release for 1.21.1
 
 From 2.0.0 the main line of Golem Logix is Minecraft 26.1.2 (see its own changelog in the main branch). This 1.21.1 build stays
 for critical fixes only; jars are now named after the game version (`golem_logix-1.21.1-2.0.0.jar`).
@@ -665,7 +676,7 @@ for critical fixes only; jars are now named after the game version (`golem_logix
 - **The golems' platforms are mounted**: on the tower and the Cryo-Source Jar the little platform reaches the frame, is bolted to it
   with a brass bracket and rests on two brass struts down to the plinth.
 
-## 1.1.9 — Cryo-Distillation: Source from blood
+## 1.1.9 - Cryo-Distillation: Source from blood
 
 Source without Ars Nouveau (for packs and versions where it is not there), with Neo Vitae. Ars Nouveau jars keep working: both feed
 the same network.
@@ -681,7 +692,7 @@ the same network.
   mod's blood); the rate, Source per mB and the jar size are in the config.
 - A new guide entry (Cryo-Distillation), JEI info pages; 2 new game tests (108 in all), `-Pvitae` runs them with Neo Vitae.
 
-## 1.1.8 — The foreman comes back
+## 1.1.8 - The foreman comes back
 
 - **The atlant-headed foreman shows up again on a big speed-up.** In the Cryo-Calculator and the Cryo-Mainframe he was called only
   while the order was still running, and the cycle that finished it ended the speed-up in the same tick: with enough co-processors an
@@ -690,14 +701,14 @@ the same network.
   out on short orders.
 - 1 new game test (106 in all); the mainframe test checks him too.
 
-## 1.1.7 — The anvil ritual in JEI, animated
+## 1.1.7 - The anvil ritual in JEI, animated
 
 - **The anvil ritual page in JEI is now a little scene** (like Flux Networks' in-world crafting): the anvil hangs above the golem's
   model, an arrow points down at it, the anvil falls, the golem flinches red and flattens with a burst of sparks, and its plate
   lights up under an "=" below. An arrow to the left of the golem points at how battered it must be, in hearts with the HP below
   (½ – 2 hearts, "1-4 HP" for the iron and the copper golem). The Wither's ritual keeps its condition as text.
 
-## 1.1.6 — Fuzzy mode and the Fuzzy Card
+## 1.1.6 - Fuzzy mode and the Fuzzy Card
 
 Like RS's fuzzy mode and AE2's substitutions and Fuzzy Card, with one rule for the whole mod: a fuzzy slot takes the same item with
 any components (damage, enchantments, a name), or any item of a tag chosen on it; the exact item is still taken first.
@@ -714,7 +725,7 @@ any components (damage, enchantments, a name), or any item of a tag chosen on it
 - 4 new game tests (105 in all): birch planks for a crafting table encoded with oak, red glass into a machine for "glass", the card
   on both buses (and nothing without it), the Interface keeping blue glass for "glass".
 
-## 1.1.5 — Progression fixes
+## 1.1.5 - Progression fixes
 
 A review of the mod's progression (what opens when, and from which paths) found three things:
 
@@ -728,7 +739,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
   the matrix, every player who joins is told what to install; the book says it too.
 - 1 new game test (101 in all).
 
-## 1.1.4 — Curios and a hotkey for the Chronometer, data-driven rituals, a Create assembly line
+## 1.1.4 - Curios and a hotkey for the Chronometer, data-driven rituals, a Create assembly line
 
 ### Portable Chronometer
 
@@ -748,10 +759,10 @@ A review of the mod's progression (what opens when, and from which paths) found 
 
 ### Recipes
 
-- **Create: a Co-Processor assembly line** — a Cooling Co-Processor on a belt passes a Spout (250 mB of Liquid Cryo-Source), a
+- **Create: a Co-Processor assembly line** - a Cooling Co-Processor on a belt passes a Spout (250 mB of Liquid Cryo-Source), a
   Deployer (an iron sheet) and a Press, three times round; nine of ten come out as Compressed Co-Processors, the rest as scraps.
   About as dear as the Saturator (Source plus iron) but it keeps the Saturator free; plates stay the Saturator's job.
-- **Ars Nouveau: Blue Ice imbuement** — the Imbuement Chamber charges a Blue Ice block (three amethyst shards or quartz on the
+- **Ars Nouveau: Blue Ice imbuement** - the Imbuement Chamber charges a Blue Ice block (three amethyst shards or quartz on the
   pedestals, 1000 Source) into two Cryo-Substrates: dearer than the Saturator, but it needs no golem and no machine.
 - **Forge Hammer**: the stick in the middle is now an iron plate (a Flattened Iron Core or any iron sheet, tag
   `golem_logix:iron_plates`).
@@ -767,7 +778,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
 - **A copied disk** (same id, e.g. a creative middle-click) is no longer counted twice: the network mounts the first one only.
 - 5 new game tests (100 in all), also run without Copper Age Backport (`-PnoBackport`).
 
-## 1.1.3 — Telegraph fixes
+## 1.1.3 - Telegraph fixes
 
 - **The Write slot takes a whole stack** of Aetherial Linkages (up to 16) and writes them all at once, so a growing base needs no
   card shuffling. Blank cards clicked onto written ones join them instead of swapping places with them; the window counts the
@@ -779,7 +790,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
   the knob. When the telegraph is idle the hand hangs beside the key.
 - 1 new game test (95 in all): a stack is written, blank cards join written ones, shift-click never rewrites a written card.
 
-## 1.1.2 — Cryo-Source Telegraph, a lighter server
+## 1.1.2 - Cryo-Source Telegraph, a lighter server
 
 ### Cryo-Source Telegraph
 
@@ -818,7 +829,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
 
 - **New entry "Pipe Plugs"**: how to keep two lines apart, when to plug a pipe, and that a plug takes no channel.
 
-## 1.1.1 — AE2-style channels, Source Gems in the Saturator
+## 1.1.1 - AE2-style channels, Source Gems in the Saturator
 
 ### Channels rewritten after Applied Energistics 2
 
@@ -857,7 +868,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
 - The copper golems no longer walk into the calculators: the second shelf's golem polished the back wall and sorted cards right
   inside the row of calculators, and two work spots were too close to them.
 
-## 1.0.1 — Golem Interface and a cosmetic pass
+## 1.0.1 - Golem Interface and a cosmetic pass
 
 ### Liquid Cryo-Source, fluid autocrafting, Ars Nouveau and Create (later in 1.0.1)
 
@@ -880,10 +891,10 @@ A review of the mod's progression (what opens when, and from which paths) found 
 
 - **Mana Saturator before assembly is a magic anvil** (mid-game step; the 3x3x2 machine is its upgrade): a slate plinth with a rune
   line, a narrow bronze waist with a glowing rune belt, a wide steel body with a long horn and a heel. Right-click puts an iron
-  block, a copper block or packed ice on it — only these three plates can be forged by hand — and the new **Forge Hammer**
+  block, a copper block or packed ice on it - only these three plates can be forged by hand - and the new **Forge Hammer**
   (left-click the anvil) forges it: 4 strikes give one plate (the machine gives two); right-click with an empty hand takes it.
 - **Forge Hammer** (copper ingots, iron block, packed ice, sticks): a frost-iron hammer in copper bands with a golem mask. It runs on
-  its own Source charge (4000, 100 per strike) and is charged like the Portable Chronometer — right-click a Source jar; it never
+  its own Source charge (4000, 100 per strike) and is charged like the Portable Chronometer - right-click a Source jar; it never
   drains jars by itself. It does not break the anvil. Guide book article.
 - **Craft planner in the order window** (like AE2 / RS): while you type the amount the server plans the order and the window lists
   what is taken from the network, what will be crafted and what is missing (red, first). An order with missing resources cannot be
@@ -894,7 +905,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
   over), time is computed without float rounding in old worlds, the cargo handed over is the one carried. Lonely pipes walk from
   outlet to outlet through the middle. Cargo in basic pipes stays inside the glass.
 - **Warehouse docks** at pipe dead ends have their own roller-shutter gate with a hazard stripe and a lamp; ordinary dead ends get a
-  redrawn plug — a clean brass flange with eight bolts, a dark stepped boss with a cryo sight glass, a small gauge and icicles.
+  redrawn plug - a clean brass flange with eight bolts, a dark stepped boss with a cryo sight glass, a small gauge and icicles.
   A lonely pipe between two devices no longer gets a plug over a device connection.
 - **Minimum animation time** for the Cryo Calculator and Cryo-Mainframe now really works: instant orders keep the "working" state
   and the item for at least 2 seconds on all clients (the server holds it for display only; crafting speed is unchanged).
@@ -903,8 +914,8 @@ A review of the mod's progression (what opens when, and from which paths) found 
   gauge and polishes the valve wheel. They walk smoothly between jobs instead of popping into place.
 ### Punch Card Catalog, Schematic Concentrator and a design pass (later in 1.0.1)
 
-- **New multiblock: Punch Card Catalog.** A 3 x 2 x 2 filing cabinet — the Catalog at the bottom middle of the front, five
-  bookshelves around it, six copper blocks behind (any oxidation, waxed too) — with a copper block and a **copper golem statue** at
+- **New multiblock: Punch Card Catalog.** A 3 x 2 x 2 filing cabinet - the Catalog at the bottom middle of the front, five
+  bookshelves around it, six copper blocks behind (any oxidation, waxed too) - with a copper block and a **copper golem statue** at
   each side. On assembly the statues come alive: two big copper golems (with the statues' oxidation) grow into the cabinet's sides,
   hold the roof corners and carry punch cards. It stores punch cards with **crafting-table recipes** (the calculators carry them out
   themselves), so they no longer need rows of Pattern Providers. Capacity comes from ordinary **Pattern Providers** put into its
@@ -914,11 +925,11 @@ A review of the mod's progression (what opens when, and from which paths) found 
   flip and steam pours from the chimney. Breaking any part returns every block as it was. One channel, recipe, Jade tooltip,
   guide book article with a materials checklist and a ghost blueprint. Config: catalogSlotsPerProvider.
 - **New block: Cryo Schematic Concentrator** (like the RS autocrafting manager / AE2 pattern access terminal): every Pattern
-  Provider of the network and every Catalog's places in one scrolling window, grouped — crafting-table cards together, the rest by
+  Provider of the network and every Catalog's places in one scrolling window, grouped - crafting-table cards together, the rest by
   the machine each provider feeds (block icon and name), and "No machine" for providers with machine cards but nothing to feed.
   Cards can be taken out and put in right there; Shift+click sends a card to the first free slot of the right kind; search by
   result. A rusty cube with a round holographic screen: rings turn on it, and while the window is open holographic cards fan out.
-- **Pattern Provider: output side.** A button picks where it feeds: all sides (default, as before) or a single side — handy when
+- **Pattern Provider: output side.** A button picks where it feeds: all sides (default, as before) or a single side - handy when
   machines stand side by side. The arrow on the faces now points at that side; a sun with rays means all sides.
 - **Eternal Frost Resonator redesign** to match the rest of the network: a rusty copper body in a brass frame with a big turquoise
   dial, a glass chamber with a swirling snow vortex that rises into a chimney, frosted white pipes and icicles. It faces you.
@@ -926,15 +937,15 @@ A review of the mod's progression (what opens when, and from which paths) found 
   the front corner, the inner one rests on the roof crest, frosted pipes curl out of copper housings at their feet. **More golems:**
   a copper golem on the roof turns the valve wheel, copper archivists walk the shelves bringing parts to the snowmen.
 - **Pattern Encoder animation:** its digits change now and then, and the paper moves like in a typewriter.
-- **Portable Chronometer stays put while its window is open:** its inventory slot is locked (turquoise frame) — clicks,
+- **Portable Chronometer stays put while its window is open:** its inventory slot is locked (turquoise frame) - clicks,
   Shift+click, Q and swapping it out with a hotbar key or F are ignored, so the window no longer closes unexpectedly.
 - **Mana Saturator is faster:** 5 s per ritual (+40% per cooler, under 2 s with five). Blanks queue on the left deck (up to four of
-  one kind) and the two carrier golems work independently — one takes the plates away while the other already brings the next
+  one kind) and the two carrier golems work independently - one takes the plates away while the other already brings the next
   blank, so the smith hardly waits.
 ### Cryo-Mainframe, channel fixes and snowmen (later in 1.0.1)
 
-- **New multiblock: Cryo-Mainframe** (late mid-game). A 3 x 2 x 2 cabinet — the Mainframe at the bottom middle of the front, five
-  glass blocks around it, six Atlas Casings behind — held at both sides by two atlants. Up to 12 Cryo Calculators go inside: each
+- **New multiblock: Cryo-Mainframe** (late mid-game). A 3 x 2 x 2 cabinet - the Mainframe at the bottom middle of the front, five
+  glass blocks around it, six Atlas Casings behind - held at both sides by two atlants. Up to 12 Cryo Calculators go inside: each
   one gives **2 independent cores** (24 parallel orders), each Compressed Co-processor (up to six) **counts twice** and speeds up
   every core (1 + 8×N steps per cycle). The whole cabinet uses **one channel**; a pipe can attach to any part. The glass doors swing
   open while anyone has its window open; inside a turquoise matrix glows, the calculators stand on two shelves and snowman crews
@@ -946,7 +957,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
   whole). The guide book page has a materials checklist and a ghost blueprint, like the Saturator.
 - **Drive Bay glass doors open** while anyone has its window open: the showcase door swings out on its left hinges, the narrow
   gauge-panel door on its right ones. (The bay model is now drawn in the cutout layer; the glass is drawn by its renderer.)
-- **Channels:** devices beyond a line's capacity no longer look (or act) active — only the ones that got a channel light up. A basic
+- **Channels:** devices beyond a line's capacity no longer look (or act) active - only the ones that got a channel light up. A basic
   pipe from a bushing now really limits the line to 16. **Channel Expanders** also act as exits: 64 channels out of their outer face
   (128 for the quantum one).
 - **Pipe Plug** (copper ingot + snowball → 4): right-click a pipe side to close it, so neighbouring pipes do not join and channels do
@@ -958,7 +969,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
 - **Golem Interface:** a gear under every "keep in stock" slot (or a click on the slot with an empty hand) opens a settings window:
   amount in items or mB (type it, "16B" means 16 buckets), quick buttons -64…+64 or -10B…+10B, presets, fluid/item mode, Clear.
   The mouse wheel and empty-hand clicks no longer change or empty the slots. The "Accepted into the network" row takes items by hand
-  (and by Shift+click from the inventory) — they go straight into the network.
+  (and by Shift+click from the inventory) - they go straight into the network.
 - **Pattern Encoder** keeps its blank cards; put an encoded card into the output slot to edit the recipe and rewrite it in place;
   Shift+right-click with an encoded card in hand erases it. Encoded cards show their result while Shift is held (like AE2 patterns).
 - **Upgrade slots** show translucent projections of the upgrades they accept.
@@ -1025,7 +1036,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
 - **Item icons redrawn in 32x32:** cassettes in perspective with tape reels, fluid capsules with a meniscus and bubbles, the punch
   card, the three flattened plates in isometry, the Wither plasma, the occult matrix and the guide book.
 
-## 1.0.0 — first release
+## 1.0.0 - first release
 
 ### Second playtest round (October 2026)
 
@@ -1055,7 +1066,7 @@ A review of the mod's progression (what opens when, and from which paths) found 
   Modes as in AE2/RS: ignore, with signal, without signal, one action per pulse. A Compressed Co-Processor is made by squeezing a
   Cooling Co-Processor in the Mana Saturator.
 - **Pattern Provider waiting mode**: the next batch of ingredients is loaded only after the result of the previous one came back.
-- **Recipe Monitor** — a new brass cabinet with a swirling portal: punch cards orbit inside for every running job; its window lists every
+- **Recipe Monitor** - a new brass cabinet with a swirling portal: punch cards orbit inside for every running job; its window lists every
   calculator of the network with targets, progress, the current step, steps left, awaited machine outputs and an Abort button
   (JEI R/U work on its items).
 - **"Order ready" notification** with a chime for whoever ordered the craft (terminal, precraft).
@@ -1153,5 +1164,5 @@ A review of the mod's progression (what opens when, and from which paths) found 
 - JEI categories, Jade tooltips (both optional).
 
 ### Quality
-- 59 game tests on a real server (with and without the optional mods), plus end-to-end scenarios on a real client — including a
+- 59 game tests on a real server (with and without the optional mods), plus end-to-end scenarios on a real client - including a
   client connected to a dedicated server (terminal clicks, autocrafting request, bucket, cabinet and bus windows, ghost-key priority); a development screenshot harness (`gradle runDevShots`) that is excluded from the release jar.

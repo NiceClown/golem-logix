@@ -7,6 +7,19 @@
     {
       "type": "golem_logix:source_provider",
       "provider": "occultism"
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "occultism:ritual"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:book_of_binding_bound_foliot"
+    },
+    {
+      "type": "neoforge:registered",
+      "value": "occultism:spirit_attuned_gem"
     }
   ],
   "type": "occultism:ritual",

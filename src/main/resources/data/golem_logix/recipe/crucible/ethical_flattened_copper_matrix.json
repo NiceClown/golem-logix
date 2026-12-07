@@ -3,6 +3,11 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "thaumaturge"
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:recipe_serializer",
+      "value": "thaumaturge:crucible"
     }
   ],
   "type": "thaumaturge:crucible",

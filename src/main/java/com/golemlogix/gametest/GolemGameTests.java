@@ -2943,6 +2943,14 @@ public class GolemGameTests {
             case "occultism_source" -> com.golemlogix.system.SourceHelper.occultismSourceEnabled();
             case "distillation_source" -> com.golemlogix.system.SourceHelper.distillationEnabled();
             case "ars_source" -> com.golemlogix.system.SourceHelper.arsNouveauEnabled();
+            case "ars_nouveau" -> com.golemlogix.system.SourceHelper.arsNouveauLoaded();
+            case "thaumaturge" -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.isLoaded();
+            case "occultism" -> com.golemlogix.integration.occultism.OccultismCompat.isLoaded();
+            case "botania" -> com.golemlogix.integration.botania.BotaniaCompat.isLoaded();
+            case "neovitae" -> com.golemlogix.system.SourceHelper.neoVitaeLoaded();
+            case "create" -> com.golemlogix.integration.create.CreateCompat.isLoaded();
+            case "curios" -> com.golemlogix.integration.curios.CuriosCompat.isLoaded();
+            case "jei" -> com.golemlogix.integration.jei.JeiCompat.isLoaded();
             default -> !token.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(token);
         };
     }
@@ -2976,7 +2984,7 @@ public class GolemGameTests {
                     Identifier catIconId = Identifier.tryParse(catIconItem);
                     String catNs = catIconId != null ? catIconId.getNamespace() : "";
                     if (catNs.equals("minecraft") || catNs.equals(GolemLogixMod.MOD_ID)
-                            || (!catNs.isEmpty() && net.neoforged.fml.ModList.get().isLoaded(catNs))) {
+                            || (!catNs.isEmpty() && matchesBookCondition(catNs))) {
                         checkItem(helper, catIcon, "category icon");
                     }
                     for (var ee : ce.getAsJsonObject().getAsJsonArray("entries")) {
@@ -3596,7 +3604,7 @@ public class GolemGameTests {
         var level = helper.getLevel();
         ItemStack shard = new ItemStack(Items.AMETHYST_SHARD);
         var gems = com.golemlogix.integration.ars.ArsImbuement.all(level);
-        if (!net.neoforged.fml.ModList.get().isLoaded("ars_nouveau")) {
+        if (!com.golemlogix.integration.ars.ArsCompat.isLoaded()) {
             helper.assertTrue(gems.isEmpty() && !com.golemlogix.blockentity.ManaSaturatorBlockEntity.isInput(level, shard),
                     "no Source Gem rituals without Ars Nouveau");
             helper.succeed();
@@ -3779,11 +3787,11 @@ public class GolemGameTests {
         helper.assertTrue(hammer.isPresent() && hammer.get().value().assemble(grid).is(ModItems.FORGE_HAMMER.get()),
                 "the hammer's head sits on an iron plate");
         var manager = level.recipeAccess();
-        if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+        if (com.golemlogix.integration.create.CreateCompat.isLoaded()) {
             helper.assertTrue(manager.byKey(com.golemlogix.system.Recipes.key(Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "create/sequenced_compressed_coprocessor"))).isPresent(),
                     "Create's Co-Processor assembly line loads");
         }
-        if (net.neoforged.fml.ModList.get().isLoaded("ars_nouveau")) {
+        if (com.golemlogix.integration.ars.ArsCompat.isLoaded()) {
             helper.assertTrue(manager.byKey(com.golemlogix.system.Recipes.key(Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "ars/imbuement_cryo_substrate"))).isPresent(),
                     "the Blue Ice imbuement loads");
         }
@@ -3969,7 +3977,7 @@ public class GolemGameTests {
      * player does not know the method, so the golem stays and gets a hint).
      */
     public static void arsDispelEvent(GameTestHelper helper) throws Exception {
-        if (!net.neoforged.fml.ModList.get().isLoaded("ars_nouveau")) {
+        if (!com.golemlogix.integration.ars.ArsCompat.isLoaded()) {
             helper.succeed();
             return;
         }
@@ -5206,7 +5214,7 @@ public class GolemGameTests {
                 .get(com.golemlogix.init.ModTags.CRYO_DISTILLABLE)
                 .flatMap(t -> t.stream().map(net.minecraft.core.Holder::value).filter(f -> f.isSource(f.defaultFluidState())).findFirst())
                 .orElse(null);
-        boolean vitae = net.neoforged.fml.ModList.get().isLoaded("neovitae");
+        boolean vitae = com.golemlogix.system.SourceHelper.neoVitaeLoaded();
         helper.assertTrue(blood != null || !vitae, "with Neo Vitae Essentia Vitae is blood");
         if (vitae) {
             helper.assertTrue(com.golemlogix.system.SourceHelper.sourceRequired() == com.golemlogix.config.GolemConfig.REQUIRE_SOURCE.get(),
