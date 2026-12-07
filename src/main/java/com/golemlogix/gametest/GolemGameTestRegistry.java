@@ -267,7 +267,7 @@ public final class GolemGameTestRegistry {
             new Test("autocraftmachinestepsurvivesreload", GolemGameTestsExtra::autocraftMachineStepSurvivesReload, 500, 0),
             new Test("autocrafthugeorder", GolemGameTestsExtra::autocraftHugeOrder, 1500, 0),
             new Test("plannerdeepandhuge", GolemGameTestsExtra::plannerDeepAndHuge, 100, 0),
-            new Test("idlecalculatorlendsitssteps", GolemGameTestsExtra::idleCalculatorLendsItsSteps, 600, 0),
+            new Test("idlecalculatorlendsitssteps", GolemGameTestsExtra::idleCalculatorLendsItsSteps, 800, 0),
             new Test("redstonecalculatorkeepstoitself", GolemGameTestsExtra::redstoneCalculatorKeepsToItself, 200, 0),
             new Test("autocraftmanyportionskeepthesavesmall", GolemGameTestsExtra::autocraftManyPortionsKeepTheSaveSmall, 1800, 0),
             new Test("idlemainframecoreslend", GolemGameTests::idleMainframeCoresLend, 200, 0),

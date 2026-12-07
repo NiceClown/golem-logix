@@ -1183,7 +1183,7 @@ Pipes link automatically to every touching network block, so side-by-side runs *
 
 **Right-click a pipe** with a plug to cap the face nearest your cursor. A plugged face connects to nothing.
 
-Right-click a plugged face to pull the cap back off.
+Right-click a plugged face **with a plug in hand** to pull the cap back off.
 
 #### When to plug
 
@@ -1763,7 +1763,7 @@ Upgraded buses pulse every 0.25 s instead of 0.4 s. All up to 28 upgrades stack 
 
 Fluids scale too: 1 000 mB per cycle bare, 12 500 mB with four upgrades, and 83 750 mB with 28.
 
-Four upgrades already match a maxed AE2 bus; higher stacks serve megabases.
+Four upgrades already handle most workshops; higher stacks serve megabases.
 
 #### Smart throttling
 
@@ -1865,9 +1865,9 @@ These buttons only toggle visible bridges; actual redstone power still emits on 
 
 ##### Self-feeding furnace
 
-1. Point an export bus filtered to coal downward into the top of the furnace for fuel.
+1. Point an export bus filtered to ore downward into the top of the furnace.
 
-2. Point a second export bus filtered to ore into the side.
+2. Point a second export bus filtered to coal into the side for fuel.
 
 3. Attach an import bus under the furnace to pull finished ingots back into storage.
 
@@ -1950,7 +1950,7 @@ Each punched hole encodes one rune of a recipe. A golem reads the card with copp
 
 <!-- {"type": "crafting", "recipe": "golem_logix:copper_punch_card"} -->
 
-Blank cards: four crafted from paper and copper.
+Blank cards: 24 crafted from paper and a Flattened Copper Logic Plate.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:pattern_encoder"} -->
 
@@ -1962,7 +1962,7 @@ Four mode tabs sit below the grid: **Crafting**, **Processing**, **Stonecutting*
 
 ##### Crafting & Processing
 
-In **Crafting**, lay out a 3x3 recipe; output fills automatically. In **Processing**, set exact counts (left +1, right -1, Shift clears) and up to 3 outputs. Switching into **Processing** carries over current inputs and output for manual tweaking.
+In **Crafting**, lay out a 3x3 recipe; output fills automatically. In **Processing**, set counts (left +1, right -1, **middle-click** a filled cell to open its slot window for exact item counts or fluid mB, Shift clears) and up to 3 outputs. Switching into **Processing** carries over current inputs and output.
 
 ##### Buttons
 
@@ -1992,7 +1992,7 @@ Each crafting slot accepts anything valid in that vanilla or modded recipe slot,
 
 An input matches the item regardless of NBT/components when **≈** is active on that slot.
 
-**Middle-click (Ctrl+click)** cycles item tags (`#`), such as `#c:glass_blocks` to accept any glass. Each click steps through the item's tags and back to strict matching.
+**Middle-click** opens the slot window with a list of item tags (`#`) to pick from, such as `#c:glass_blocks` for any glass, while **Ctrl+click** cycles tags right on the slot.
 
 The card's tooltip shows every active tag override.
 
@@ -2042,7 +2042,7 @@ The **Cryo-Accelerator** is a walnut, brass, and leather cryo-forge bellows pump
 
 #### Speed
 
-Arithmometers tick in bursts five times per second, processing **1 + 2×N** steps per cycle, where N is the count of adjacent cryo-accelerators (up to 6). Each **Compressed Cryo-Accelerator** slotted in its window adds **4** more (up to four slots), peaking at 29 steps per cycle.
+A bare arithmometer runs at **2 crafts/s** (10 ticks per craft). Each adjacent external **Cryo-Accelerator** adds **+1 craft/s** (up to 4 blocks, 6 crafts/s), and each internal **Compressed Cryo-Accelerator** in its 4 slots adds **+2 crafts/s** (10 crafts/s, 2 ticks per craft; combined ceiling **14 crafts/s**).
 
 Each crafting step spends **2 Source**.
 
@@ -2074,7 +2074,7 @@ Once the craft ends, the model thaws, the snowmen stop working, and the crew wan
 
 ##### The foreman
 
-Whenever cryo-accelerators **actively boost** a job past 1 step per cycle, a snowman wearing a **black atlant mask** climbs up to hurry the crew along, waving its stick arm at the model. Once work slows to unboosted pace, the foreman vanishes.
+Whenever cryo-accelerators **actively boost** a job above the base 2 crafts/s pace, a snowman wearing a **black atlant mask** climbs up to hurry the crew along, waving its stick arm at the model. Once work slows to unboosted pace, the foreman vanishes.
 
 #### Job states
 <!-- {"type": "table", "widths": [70, 78]} -->
@@ -2107,7 +2107,7 @@ Whenever cryo-accelerators **actively boost** a job past 1 step per cycle, a sno
 
 2. **Ctrl+LMB** an item (or plain click an out-of-stock entry marked “C”) to open the order dialog.
 
-3. Type a count or click ±1, ±10, ±100.
+3. Type a count or click ±1, ±10, ±64.
 
 4. Click **Preview** to inspect required stock and shortages in chat, or **Start** to launch immediately.
 
@@ -2161,9 +2161,9 @@ Break any part and the monument disassembles with all blocks returning intact (A
 
 Open the cabinet to see two shelves of six Cryo-Arithmometer slots beside a column of upgrade slots on the right.
 
-- Each installed arithmometer grants **2 cores** (independent CPUs able to run separate orders), giving 24 parallel queues on a single channel at full capacity.
+- Each arithmometer adds **2 cores** (independent CPUs), up to 24 parallel orders on one channel.
 
-- Each **Compressed Cryo-Accelerator** slotted on the right (up to six) counts **double** across **every active core at once**, giving 1 + 8×N steps per cycle, up to **49 steps** with six upgrades.
+- The cabinet multiplies base and upgrade speed by **x2** on every core: **4 crafts/s** bare (5 ticks) and **+4 crafts/s** per **Compressed Cryo-Accelerator** across all cores (**20 crafts/s** with 4, **28 crafts/s** at 6).
 
 Idle cores pitch in automatically on active orders anywhere in the network, while any new craft claims an idle core at once.
 

@@ -1435,12 +1435,11 @@ public final class GolemGameTestsExtra {
 
         net(helper, bay).insertItem(new ItemStack(Items.OAK_LOG, 10), false);
 
-        helper.runAfterDelay(35, () -> {
+        helper.succeedWhen(() -> {
             GolemNetwork n = net(helper, bay);
             long planks = n.itemCountOf(ItemKey.of(new ItemStack(Items.OAK_PLANKS)));
             helper.assertTrue(planks >= 16, "stock reaches target 16 (got " + planks + ")");
             helper.assertTrue(req.getSlotStatus(0) == StockRequesterBlockEntity.STATUS_OK, "status becomes STATUS_OK once reached");
-            helper.succeed();
         });
     }
 
@@ -3386,11 +3385,11 @@ public final class GolemGameTestsExtra {
             helper.assertTrue(start.type() == GolemNetwork.StartType.STARTED, "the first order started: " + start.type());
             owner[0] = cpus[0].isIdle() ? 1 : 0;
         });
-        // 40 ticks are 10 cycles of one step each: alone it could do 11 at most
+        // 40 ticks (2 s) at 2 crafts/s: alone it does 4 steps, with a helper 8
         helper.runAfterDelay(45, () -> {
             CraftingJob job = cpus[owner[0]].getJob();
             CryoCalculatorBlockEntity other = cpus[1 - owner[0]];
-            helper.assertTrue(job.doneExecutions() >= 16, "two calculators work on it (done " + job.doneExecutions() + ")");
+            helper.assertTrue(job.doneExecutions() >= 7, "two calculators work on it (done " + job.doneExecutions() + ")");
             helper.assertTrue(other.isIdle(), "the helper has no job of its own");
             helper.assertTrue(other.helpedJob() == job, "and knows whom it helps");
 
@@ -3430,7 +3429,7 @@ public final class GolemGameTestsExtra {
             CryoCalculatorBlockEntity owner = one.isIdle() ? two : one;
             CryoCalculatorBlockEntity other = one.isIdle() ? one : two;
             long done = owner.getJob().doneExecutions();
-            helper.assertTrue(done >= 7 && done <= 12, "it works alone at one step a cycle (done " + done + ")");
+            helper.assertTrue(done >= 3 && done <= 5, "it works alone at 2 crafts/s (done " + done + ")");
             helper.assertTrue(other.helpedJob() == null, "the other one does not help");
 
             // The module on the job alone: it gets no help

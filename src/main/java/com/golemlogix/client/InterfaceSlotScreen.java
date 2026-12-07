@@ -71,7 +71,7 @@ public class InterfaceSlotScreen extends Screen {
         synced = menu.amount(slot);
         String initial = amount != null && !modeChanged ? amount.getValue() : Integer.toString(synced);
 
-        amount = SlotAmountHelper.createAmountBox(font, left + 62, top + 50, 58, 7, "\\d{1,6}[bBвВ]?", initial);
+        amount = SlotAmountHelper.Ui.createAmountBox(font, left + 62, top + 50, 58, 7, "\\d{1,6}[bBвВ]?", initial);
         addRenderableWidget(amount);
         setInitialFocus(amount);
 
@@ -96,11 +96,11 @@ public class InterfaceSlotScreen extends Screen {
                 () -> TOGGLE_MODE_TIP, () -> false, b -> toggleMode()));
         // only containers with fluid have a mode
         mode.visible = container;
-        addRenderableWidget(new GolemButton(left + 80, top + h - 24, 42, 16, SlotAmountHelper.CLEAR_LABEL, b -> {
+        addRenderableWidget(new GolemButton(left + 80, top + h - 24, 42, 16, SlotAmountHelper.Ui.CLEAR_LABEL, b -> {
             ClientPacketDistributor.sendToServer(new InterfaceAmountPayload(menu.containerId, slot, -1));
             onClose();
         }));
-        addRenderableWidget(new GolemButton(left + 124, top + h - 24, 44, 16, SlotAmountHelper.DONE_LABEL, b -> {
+        addRenderableWidget(new GolemButton(left + 124, top + h - 24, 44, 16, SlotAmountHelper.Ui.DONE_LABEL, b -> {
             apply();
             onClose();
         }));
@@ -132,11 +132,7 @@ public class InterfaceSlotScreen extends Screen {
     }
 
     private void change(int delta) {
-        int step = Math.abs(delta);
-        int v = value();
-        // the "+64" step from 1 gives 64, not 65: round numbers are handier
-        int next = delta > 0 ? (v == 1 && step > 1 ? step : v + delta) : v + delta;
-        set(next);
+        set(SlotAmountHelper.stepAmount(value(), delta, fluid, 1, Math.max(1, menu.maxAmount(slot))));
     }
 
     private void apply() {
@@ -230,7 +226,7 @@ public class InterfaceSlotScreen extends Screen {
         g.text(font, lang.getVisualOrder(font.substrByWidth(mode, W - 38)), left + 30, top + 30, 0xFFA89880, false);
 
         GolemGui.drawFitted(g, font, LABEL_AMOUNT, left + 8, top + 50, 48, GolemGui.PARCHMENT, false);
-        g.text(font, fluid ? SlotAmountHelper.UNIT_MB : SlotAmountHelper.UNIT_ITEMS, left + 128, top + 50, 0xFFA89880, false);
+        g.text(font, fluid ? SlotAmountHelper.Ui.UNIT_MB : SlotAmountHelper.Ui.UNIT_ITEMS, left + 128, top + 50, 0xFFA89880, false);
 
         int v = value();
         Component info = fluid

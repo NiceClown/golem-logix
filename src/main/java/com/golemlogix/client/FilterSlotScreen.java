@@ -114,11 +114,11 @@ public class FilterSlotScreen extends Screen {
                     () -> TOGGLE_MODE_TIP, () -> false,
                     b -> ClientPacketDistributor.sendToServer(new FilterSlotPayload(menu.containerId, slot, StockRequesterMenu.TOGGLE_FLUID))));
         }
-        addRenderableWidget(new GolemButton(left + 80, top + h - 22, 42, 16, SlotAmountHelper.CLEAR_LABEL, b -> {
+        addRenderableWidget(new GolemButton(left + 80, top + h - 22, 42, 16, SlotAmountHelper.Ui.CLEAR_LABEL, b -> {
             ClientPacketDistributor.sendToServer(new FilterSlotPayload(menu.containerId, slot, -1));
             onClose();
         }));
-        addRenderableWidget(new GolemButton(left + 124, top + h - 22, 44, 16, SlotAmountHelper.DONE_LABEL, b -> {
+        addRenderableWidget(new GolemButton(left + 124, top + h - 22, 44, 16, SlotAmountHelper.Ui.DONE_LABEL, b -> {
             apply();
             onClose();
         }));
@@ -128,7 +128,7 @@ public class FilterSlotScreen extends Screen {
         int serverAmount = currentAmount(f);
         String initial = amount != null && !modeChanged ? amount.getValue() : Integer.toString(serverAmount);
         syncedAmount = serverAmount;
-        amount = SlotAmountHelper.createAmountBox(font, left + 62, top + 50, 58, 8, "\\d{1,7}[bBвВ]?", initial);
+        amount = SlotAmountHelper.Ui.createAmountBox(font, left + 62, top + 50, 58, 8, "\\d{1,7}[bBвВ]?", initial);
         addRenderableWidget(amount);
         setInitialFocus(amount);
 
@@ -137,7 +137,7 @@ public class FilterSlotScreen extends Screen {
             int d = deltas[k];
             addRenderableWidget(new GolemButton(left + 8 + k * 27, top + 70, 25, 14,
                     Component.literal(SlotAmountHelper.deltaLabel(d)),
-                    b -> set((int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) value() + d)))));
+                    b -> set(SlotAmountHelper.stepAmount(value(), d, fluid, 0, Integer.MAX_VALUE))));
         }
         int stack = Math.max(1, f.getMaxStackSize());
         int[] presets = count ? (fluid ? new int[]{100, 250, 1000, 4000, 16_000} : new int[]{1, 2, 4, 8, 16, 64})
@@ -246,7 +246,7 @@ public class FilterSlotScreen extends Screen {
         g.text(font, lang.getVisualOrder(font.substrByWidth(what, W - 38)), left + 30, top + 30, 0xFFA89880, false);
         if (keep) {
             GolemGui.drawFitted(g, font, count ? LABEL_COUNT : LABEL_KEEP, left + 8, top + 50, 48, GolemGui.PARCHMENT, false);
-            g.text(font, fluid ? SlotAmountHelper.UNIT_MB : SlotAmountHelper.UNIT_ITEMS, left + 128, top + 50, 0xFFA89880, false);
+            g.text(font, fluid ? SlotAmountHelper.Ui.UNIT_MB : SlotAmountHelper.Ui.UNIT_ITEMS, left + 128, top + 50, 0xFFA89880, false);
             int v = value();
             Component info = count ? INFO_COUNT
                     : v == 0 ? INFO_KEEP_NONE
