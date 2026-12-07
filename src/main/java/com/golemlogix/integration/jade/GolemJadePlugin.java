@@ -1,5 +1,6 @@
 package com.golemlogix.integration.jade;
 
+import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blocks.AtlasCoreBlock;
 import com.golemlogix.blocks.CardCatalogBlock;
 import com.golemlogix.blocks.CatalogPartBlock;
@@ -29,38 +30,46 @@ import snownee.jade.api.WailaPlugin;
 public class GolemJadePlugin implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
-        // channel numbers come from the server's network, as AE2 sends its grid state (also for blocks without a block entity)
-        registration.registerBlockDataProvider(ChannelProvider.INSTANCE, Block.class);
-        registration.registerBlockDataProvider(CryoJarProvider.INSTANCE, CryoJarBlock.class);
-        registration.registerBlockDataProvider(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
-        registration.registerBlockDataProvider(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
-        registration.registerBlockDataProvider(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
-        registration.registerBlockDataProvider(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
-        registration.registerBlockDataProvider(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
-        registration.registerBlockDataProvider(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
-        registration.registerBlockDataProvider(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
-        registration.registerBlockDataProvider(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
+        try {
+            // channel numbers come from the server's network, as AE2 sends its grid state (also for blocks without a block entity)
+            registration.registerBlockDataProvider(ChannelProvider.INSTANCE, Block.class);
+            registration.registerBlockDataProvider(CryoJarProvider.INSTANCE, CryoJarBlock.class);
+            registration.registerBlockDataProvider(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
+            registration.registerBlockDataProvider(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
+            registration.registerBlockDataProvider(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
+            registration.registerBlockDataProvider(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
+            registration.registerBlockDataProvider(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
+            registration.registerBlockDataProvider(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
+            registration.registerBlockDataProvider(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
+            registration.registerBlockDataProvider(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
+        } catch (LinkageError e) {
+            GolemLogixMod.LOGGER.warn("Disabling Golem Logix Jade server providers after API mismatch: {}", e.toString());
+        }
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(CoreProvider.INSTANCE, AtlasCoreBlock.class);
-        registration.registerBlockComponent(CryoJarProvider.INSTANCE, CryoJarBlock.class);
-        registration.registerBlockComponent(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
-        registration.registerBlockComponent(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
-        registration.registerBlockComponent(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
-        registration.registerBlockComponent(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
-        registration.registerBlockComponent(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
-        registration.registerBlockComponent(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
-        registration.registerBlockComponent(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
-        registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
-        registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
-        registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);
-        registration.registerBlockComponent(MainframeProvider.INSTANCE, CryoMainframeBlock.class);
-        registration.registerBlockComponent(MainframeProvider.INSTANCE, MainframePartBlock.class);
-        registration.registerBlockComponent(CatalogProvider.INSTANCE, CardCatalogBlock.class);
-        registration.registerBlockComponent(CatalogProvider.INSTANCE, CatalogPartBlock.class);
-        // channels on all network nodes (devices, pipes, bushings, expanders): the provider picks the mod's blocks itself
-        registration.registerBlockComponent(ChannelProvider.INSTANCE, Block.class);
+        try {
+            registration.registerBlockComponent(CoreProvider.INSTANCE, AtlasCoreBlock.class);
+            registration.registerBlockComponent(CryoJarProvider.INSTANCE, CryoJarBlock.class);
+            registration.registerBlockComponent(DistillationTowerProvider.INSTANCE, DistillationTowerBlock.class);
+            registration.registerBlockComponent(VisCondenserProvider.INSTANCE, VisCondenserBlock.class);
+            registration.registerBlockComponent(EssentiaCauldronProvider.INSTANCE, EssentiaCauldronBlock.class);
+            registration.registerBlockComponent(CryoPumpProvider.INSTANCE, CryoPumpBlock.class);
+            registration.registerBlockComponent(PrometheusCageProvider.INSTANCE, PrometheusCageBlock.class);
+            registration.registerBlockComponent(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
+            registration.registerBlockComponent(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
+            registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
+            registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
+            registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);
+            registration.registerBlockComponent(MainframeProvider.INSTANCE, CryoMainframeBlock.class);
+            registration.registerBlockComponent(MainframeProvider.INSTANCE, MainframePartBlock.class);
+            registration.registerBlockComponent(CatalogProvider.INSTANCE, CardCatalogBlock.class);
+            registration.registerBlockComponent(CatalogProvider.INSTANCE, CatalogPartBlock.class);
+            // channels on all network nodes (devices, pipes, bushings, expanders): the provider picks the mod's blocks itself
+            registration.registerBlockComponent(ChannelProvider.INSTANCE, Block.class);
+        } catch (LinkageError e) {
+            GolemLogixMod.LOGGER.warn("Disabling Golem Logix Jade client providers after API mismatch: {}", e.toString());
+        }
     }
 }

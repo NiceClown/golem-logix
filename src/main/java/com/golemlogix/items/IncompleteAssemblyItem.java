@@ -1,5 +1,7 @@
 package com.golemlogix.items;
 
+import com.golemlogix.GolemLogixMod;
+import com.golemlogix.system.SourceHelper;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -15,7 +17,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public class IncompleteAssemblyItem extends Item {
     private static final ResourceLocation COMPONENT = ResourceLocation.fromNamespaceAndPath("create", "sequenced_assembly");
-    private static final boolean CREATE_LOADED = net.neoforged.fml.ModList.get().isLoaded("create");
     @Nullable
     private static volatile DataComponentType<?> cachedType;
     private static volatile boolean typeLookedUp;
@@ -29,7 +30,7 @@ public class IncompleteAssemblyItem extends Item {
 
     @Nullable
     private static DataComponentType<?> componentType() {
-        if (!CREATE_LOADED) {
+        if (!SourceHelper.createLoaded()) {
             return null;
         }
         if (!typeLookedUp) {
@@ -53,8 +54,11 @@ public class IncompleteAssemblyItem extends Item {
                 progressMethod = m;
             }
             return ((Number) m.invoke(value)).floatValue();
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            methodFailed = true;
+        } catch (ReflectiveOperationException | ClassCastException | LinkageError e) {
+            if (!methodFailed) {
+                methodFailed = true;
+                GolemLogixMod.LOGGER.warn("Incompatible Create 'create:sequenced_assembly' component; hiding assembly progress bar: {}", e.toString());
+            }
             return -1f;
         }
     }

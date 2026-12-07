@@ -250,7 +250,7 @@ public final class PerfStressGameTests {
      * missing base iron while unrelated cobble transfers every 5t. Verifies planner invocations decay exponentially,
      * RESERVE_FAILED triggers backoff, and cyclic/wide fuzzy recipe graphs finish quickly under auto caps.
      */
-    @GameTest(template = "empty", timeoutTicks = 280)
+    @GameTest(template = "empty", timeoutTicks = 280, batch = "perf_backoff_soak")
     public static void autocraftBackoffSoak(GameTestHelper helper) {
         OrderBackoff.forget();
         buildArray(helper, 0, 8);
@@ -370,7 +370,7 @@ public final class PerfStressGameTests {
      * sets transient isPlanningDeferred(...) == true & ContainerData bit == 1 on Export Bus and Stock Requester,
      * and clears both cleanly once a subsequent craft returns StartType.STARTED.
      */
-    @GameTest(template = "empty", timeoutTicks = 140)
+    @GameTest(template = "empty", timeoutTicks = 140, batch = "perf_deferred_cap")
     public static void planningDeferredStatusOnCap(GameTestHelper helper) {
         OrderBackoff.forget();
         CraftLoad.forget();
@@ -445,7 +445,9 @@ public final class PerfStressGameTests {
 
             long now = level.getGameTime();
             int busDelay = (int) Math.floorMod(net.busRank(expBus) - now, expBus.interval());
+            if (busDelay == 0) busDelay = expBus.interval();
             int reqDelay = (int) Math.floorMod(-(now + absReq.asLong()), 10);
+            if (reqDelay == 0) reqDelay = 10;
             int triggerEnd = Math.max(busDelay, reqDelay);
 
             // 3) Trigger DEFERRED on Export Bus on its exact phase tick

@@ -2275,7 +2275,7 @@ public class GolemGameTests {
                     }
                 }
                 for (var ce : root.getAsJsonArray("categories")) {
-                    checkItem(helper, ce.getAsJsonObject().get("icon").getAsString(), "category icon");
+                    boolean categoryVisible = false;
                     for (var ee : ce.getAsJsonObject().getAsJsonArray("entries")) {
                         var e = ee.getAsJsonObject();
                         String id = e.get("id").getAsString();
@@ -2297,7 +2297,7 @@ public class GolemGameTests {
                                         items = true;
                                         break;
                                     }
-                                } else if ("botania_source".equals(mod)) {
+                                } else if ("botania_source".equals(mod) || "botania".equals(mod)) {
                                     if (com.golemlogix.system.SourceHelper.botaniaSourceEnabled()) {
                                         items = true;
                                         break;
@@ -2307,8 +2307,18 @@ public class GolemGameTests {
                                         items = true;
                                         break;
                                     }
+                                } else if ("thaumaturge".equals(mod)) {
+                                    if (com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.isLoaded()) {
+                                        items = true;
+                                        break;
+                                    }
                                 } else if ("occultism_source".equals(mod)) {
                                     if (com.golemlogix.system.SourceHelper.occultismSourceEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("occultism".equals(mod)) {
+                                    if (com.golemlogix.integration.occultism.OccultismCompat.isLoaded()) {
                                         items = true;
                                         break;
                                     }
@@ -2317,8 +2327,33 @@ public class GolemGameTests {
                                         items = true;
                                         break;
                                     }
+                                } else if ("neovitae".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.neovitaeLoaded()) {
+                                        items = true;
+                                        break;
+                                    }
                                 } else if ("ars_source".equals(mod)) {
                                     if (com.golemlogix.system.SourceHelper.arsNouveauEnabled()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("ars_nouveau".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.arsNouveauLoaded()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("create".equals(mod)) {
+                                    if (com.golemlogix.system.SourceHelper.createLoaded()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("curios".equals(mod)) {
+                                    if (com.golemlogix.integration.curios.CuriosCompat.isLoaded()) {
+                                        items = true;
+                                        break;
+                                    }
+                                } else if ("jei".equals(mod)) {
+                                    if (com.golemlogix.integration.jei.JeiCompat.isLoaded()) {
                                         items = true;
                                         break;
                                     }
@@ -2334,6 +2369,7 @@ public class GolemGameTests {
                             }
                         }
                         if (items) {
+                            categoryVisible = true;
                             checkItem(helper, e.get("icon").getAsString(), id);
                         }
                         if (e.has("parents")) {
@@ -2414,6 +2450,9 @@ public class GolemGameTests {
                             helper.assertTrue(page.has("recipe") || page.has("grid") || !type.equals("crafting"), "crafting page needs a recipe or grid");
                         }
                         sig.append(";");
+                    }
+                    if (categoryVisible) {
+                        checkItem(helper, ce.getAsJsonObject().get("icon").getAsString(), "category icon");
                     }
                 }
                 signatures.put(lang, sig.toString());
@@ -2962,7 +3001,7 @@ public class GolemGameTests {
         var level = helper.getLevel();
         ItemStack shard = new ItemStack(Items.AMETHYST_SHARD);
         var gems = com.golemlogix.integration.ars.ArsImbuement.all(level);
-        if (!net.neoforged.fml.ModList.get().isLoaded("ars_nouveau")) {
+        if (!com.golemlogix.system.SourceHelper.arsNouveauLoaded()) {
             helper.assertTrue(gems.isEmpty() && !com.golemlogix.blockentity.ManaSaturatorBlockEntity.isInput(level, shard),
                     "no Source Gem rituals without Ars Nouveau");
             helper.succeed();
@@ -3135,11 +3174,11 @@ public class GolemGameTests {
         helper.assertTrue(hammer.isPresent() && hammer.get().value().getResultItem(level.registryAccess()).is(ModItems.FORGE_HAMMER.get()),
                 "the hammer's head sits on an iron plate");
         var manager = level.getRecipeManager();
-        if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+        if (com.golemlogix.system.SourceHelper.createLoaded()) {
             helper.assertTrue(manager.byKey(ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "create/sequenced_compressed_coprocessor")).isPresent(),
                     "Create's Co-Processor assembly line loads");
         }
-        if (net.neoforged.fml.ModList.get().isLoaded("ars_nouveau")) {
+        if (com.golemlogix.system.SourceHelper.arsNouveauLoaded()) {
             helper.assertTrue(manager.byKey(ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "ars/imbuement_cryo_substrate")).isPresent(),
                     "the Blue Ice imbuement loads");
         }
@@ -3347,7 +3386,7 @@ public class GolemGameTests {
      */
     @GameTest(template = T, timeoutTicks = 40)
     public static void arsDispelEvent(GameTestHelper helper) throws Exception {
-        if (!net.neoforged.fml.ModList.get().isLoaded("ars_nouveau")) {
+        if (!com.golemlogix.system.SourceHelper.arsNouveauLoaded()) {
             helper.succeed();
             return;
         }
@@ -4191,7 +4230,7 @@ public class GolemGameTests {
                 .getTag(com.golemlogix.init.ModTags.CRYO_DISTILLABLE)
                 .flatMap(t -> t.stream().map(net.minecraft.core.Holder::value).filter(f -> f.isSource(f.defaultFluidState())).findFirst())
                 .orElse(null);
-        boolean vitae = net.neoforged.fml.ModList.get().isLoaded("neovitae");
+        boolean vitae = com.golemlogix.system.SourceHelper.neovitaeLoaded();
         helper.assertTrue(blood != null || !vitae, "with Neo Vitae Essentia Vitae is blood");
         if (vitae) {
             helper.assertTrue(com.golemlogix.system.SourceHelper.sourceRequired() == com.golemlogix.config.GolemConfig.REQUIRE_SOURCE.get(),

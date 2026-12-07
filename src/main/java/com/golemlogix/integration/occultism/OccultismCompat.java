@@ -1,22 +1,29 @@
 package com.golemlogix.integration.occultism;
 
+import com.golemlogix.integration.ModCompatGuard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
-import net.neoforged.fml.ModList;
 
 import javax.annotation.Nullable;
 import java.util.List;
 
 /**
  * Safe soft-dependency entry point for Occultism. Contains ZERO references to Occultism classes so Golem Logix
- * boots and runs cleanly with {@code -PnoOccultism} without any {@link NoClassDefFoundError}.
+ * boots and runs cleanly with {@code -PnoOccultism} or an incompatible fork sharing {@code modId = "occultism"}.
  */
 public final class OccultismCompat {
     public static final String MOD_ID = "occultism";
+
+    private static final ModCompatGuard GUARD = ModCompatGuard.of(MOD_ID,
+            "com.klikli_dev.occultism.api.common.blockentity.IStorageController",
+            "com.klikli_dev.occultism.api.common.blockentity.IStorageControllerProxy",
+            "com.klikli_dev.occultism.api.common.data.GlobalBlockPos",
+            "com.klikli_dev.occultism.crafting.recipe.SpiritFireRecipe",
+            "com.klikli_dev.occultism.registry.OccultismRecipes");
 
     /** One Occultism Spirit Fire recipe: input ingredient and single-craft output template. */
     public record SpiritFireEntry(Ingredient input, ItemStack output) {
@@ -26,7 +33,7 @@ public final class OccultismCompat {
     }
 
     public static boolean isLoaded() {
-        return ModList.get().isLoaded(MOD_ID);
+        return GUARD.isAvailable();
     }
 
     /**
@@ -36,7 +43,7 @@ public final class OccultismCompat {
      */
     @Nullable
     public static GlobalPos canonicalStorageTarget(Level level, BlockPos pos) {
-        return isLoaded() ? OccultismBridge.canonicalStorageTarget(level, pos) : null;
+        return GUARD.call(() -> OccultismBridge.canonicalStorageTarget(level, pos), null);
     }
 
     /**
@@ -44,7 +51,7 @@ public final class OccultismCompat {
      * whose item capability depends on a remote Storage Controller that can be broken or unloaded independently.
      */
     public static boolean isStorageProxy(Level level, BlockPos pos) {
-        return isLoaded() && OccultismBridge.isStorageProxy(level, pos);
+        return GUARD.callBoolean(() -> OccultismBridge.isStorageProxy(level, pos), false);
     }
 
     /**
@@ -52,7 +59,7 @@ public final class OccultismCompat {
      * handler where {@code insertItem(0, stack, simulate)} inserts into the whole storage regardless of slot index.
      */
     public static boolean isStorageTarget(Level level, BlockPos pos) {
-        return isLoaded() && OccultismBridge.isStorageTarget(level, pos);
+        return GUARD.callBoolean(() -> OccultismBridge.isStorageTarget(level, pos), false);
     }
 
     /**
@@ -60,7 +67,7 @@ public final class OccultismCompat {
      * {@link ItemStack#EMPTY} if Occultism is absent or no Spirit Fire recipe matches).
      */
     public static ItemStack findSpiritFireResult(ServerLevel level, ItemStack stack) {
-        return isLoaded() ? OccultismBridge.findSpiritFireResult(level, stack) : ItemStack.EMPTY;
+        return GUARD.call(() -> OccultismBridge.findSpiritFireResult(level, stack), ItemStack.EMPTY);
     }
 
     /** Returns all registered Occultism Spirit Fire recipes, or an empty list if Occultism is absent. */
@@ -70,6 +77,6 @@ public final class OccultismCompat {
 
     /** Returns all registered Occultism Spirit Fire recipes for either client or server levels. */
     public static List<SpiritFireEntry> allSpiritFireRecipes(@Nullable Level level) {
-        return isLoaded() ? OccultismBridge.allSpiritFireRecipes(level) : List.of();
+        return GUARD.call(() -> OccultismBridge.allSpiritFireRecipes(level), List.of());
     }
 }

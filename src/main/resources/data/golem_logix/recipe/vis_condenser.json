@@ -7,6 +7,14 @@
     {
       "type": "golem_logix:source_provider",
       "provider": "thaumaturge"
+    },
+    {
+      "type": "neoforge:item_exists",
+      "item": "thaumaturge:salis_mundus"
+    },
+    {
+      "type": "neoforge:item_exists",
+      "item": "thaumaturge:stone_arcane"
     }
   ],
   "type": "minecraft:crafting_shaped",

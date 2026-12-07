@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.3 (1.21.1) - Fork-Safe Integration Guards & Startup Crash Fix
+
+- **Botania Fork Startup Crash Fix (`Botania Revived` and unofficial forks):**
+  - Fixed a startup `NoClassDefFoundError` crash when an unofficial Botania fork sharing `modId = "botania"` (such as `Botania Revived`) is installed instead of upstream Botania (`org.violetmoon.botania.*`).
+  - Added `ModCompatGuard` to verify both mod presence and expected API/implementation classes (`initialize = false`) or registry entries before touching optional integration bridges, catching `LinkageError` / `TypeNotPresentException` to log a single warning and cleanly disable only the mismatched integration while keeping Golem Logix and `Cryo-Pump` `AUTO` mode fully functional.
+- **Cross-Mod Compatibility Hardening:**
+  - Applied fork-safe guards across all optional integrations (`Botania`, `Ars Nouveau`, `Thaumaturge`, `Occultism`, `Curios`, `JEI`, `Jade`, `Neo Vitae`, and `Create`), guidebook requirement checks, and conditional recipe loading (`golem_logix:source_provider` and `neoforge:item_exists` checks on Botania, Ars Nouveau, Thaumaturge, Occultism, Neo Vitae, and Create recipes) so datapacks reload cleanly without broken recipe errors on mismatched forks or partial API jars.
+
 ## 2.5.2 (1.21.1) - 4-Mode Card Perforator, Botania Integration, Autocraft Rebalance & Polish
 
 - **4-Mode Copper Card Perforator (`PatternEncoder`):**

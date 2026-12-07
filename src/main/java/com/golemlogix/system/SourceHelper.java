@@ -7,6 +7,11 @@ import com.golemlogix.blockentity.PipeBlockEntity;
 import com.golemlogix.blocks.SnowPipeBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.ModTags;
+import com.golemlogix.integration.ModCompatGuard;
+import com.golemlogix.integration.ars.ArsCompat;
+import com.golemlogix.integration.botania.BotaniaCompat;
+import com.golemlogix.integration.occultism.OccultismCompat;
+import com.golemlogix.integration.thaumaturge.ThaumaturgeCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,7 +19,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.conditions.ICondition;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,16 +72,29 @@ public class SourceHelper {
         });
     }
 
+    private static final ModCompatGuard NEOVITAE_GUARD = ModCompatGuard.ofRegistry("neovitae",
+            "neovitae:essentia_vitae_source + neovitae:tabula_rasa",
+            () -> BuiltInRegistries.FLUID.containsKey(ResourceLocation.fromNamespaceAndPath("neovitae", "essentia_vitae_source"))
+                    && BuiltInRegistries.ITEM.containsKey(ResourceLocation.fromNamespaceAndPath("neovitae", "tabula_rasa")));
+    private static final ModCompatGuard CREATE_GUARD = ModCompatGuard.ofRegistry("create",
+            "create:pressing/mixing/sequenced_assembly/filling/deploying recipe serializers",
+            () -> BuiltInRegistries.RECIPE_SERIALIZER.containsKey(ResourceLocation.fromNamespaceAndPath("create", "pressing"))
+                    && BuiltInRegistries.RECIPE_SERIALIZER.containsKey(ResourceLocation.fromNamespaceAndPath("create", "mixing"))
+                    && BuiltInRegistries.RECIPE_SERIALIZER.containsKey(ResourceLocation.fromNamespaceAndPath("create", "sequenced_assembly"))
+                    && BuiltInRegistries.RECIPE_SERIALIZER.containsKey(ResourceLocation.fromNamespaceAndPath("create", "filling"))
+                    && BuiltInRegistries.RECIPE_SERIALIZER.containsKey(ResourceLocation.fromNamespaceAndPath("create", "deploying")));
+
     private static void initArsNouveau() {
-        if (checkedArsNouveau) {
+        if (checkedArsNouveau || !ArsCompat.isLoaded()) {
             return;
         }
         synchronized (SourceHelper.class) {
-            if (checkedArsNouveau) {
+            if (checkedArsNouveau || !ArsCompat.isLoaded()) {
                 return;
             }
             try {
-                Class<?> cls = Class.forName("com.hollingsworth.arsnouveau.api.source.ISourceTile");
+                Class<?> cls = Class.forName("com.hollingsworth.arsnouveau.api.source.ISourceTile",
+                        false, SourceHelper.class.getClassLoader());
                 getSourceMethod = cls.getMethod("getSource");
                 getMaxSourceMethod = cls.getMethod("getMaxSource");
                 removeSourceMethod = cls.getMethod("removeSource", int.class, boolean.class);
@@ -85,30 +102,45 @@ public class SourceHelper {
                 canProvideMethod = cls.getMethod("canProvideSource");
                 canAcceptMethod = cls.getMethod("canAcceptSource");
                 sourceTileClass = cls;
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
                 sourceTileClass = null;
+                ArsCompat.disable(t);
             }
             checkedArsNouveau = true;
         }
     }
 
     public static boolean arsNouveauLoaded() {
-        return ModList.get().isLoaded("ars_nouveau");
+        if (!ArsCompat.isLoaded()) {
+            return false;
+        }
+        initArsNouveau();
+        return sourceTileClass != null && ArsCompat.isLoaded();
     }
 
     /** Whether Thaumaturge is loaded (enables Vis Condenser and Essentia Cryo-Cauldron as Source producers). */
     public static boolean thaumaturgeLoaded() {
-        return ModList.get().isLoaded("thaumaturge");
+        return ThaumaturgeCompat.isLoaded();
     }
 
     /** Whether Occultism is loaded (enables Prometheus Engine as a Source producer). */
     public static boolean occultismLoaded() {
-        return ModList.get().isLoaded("occultism");
+        return OccultismCompat.isLoaded();
     }
 
     /** Whether Botania is loaded (enables Logical Mana Receiver as a Source producer). */
     public static boolean botaniaLoaded() {
-        return ModList.get().isLoaded("botania");
+        return BotaniaCompat.isLoaded();
+    }
+
+    /** Whether Neo Vitae is loaded with its expected blood fluid and Tabula Rasa item registered. */
+    public static boolean neovitaeLoaded() {
+        return NEOVITAE_GUARD.isAvailable();
+    }
+
+    /** Whether Create is loaded with its expected recipe serializers registered. */
+    public static boolean createLoaded() {
+        return CREATE_GUARD.isAvailable();
     }
 
     /** Whether a blood mod for the Cryo-Distillation Tower is there: Neo Vitae, or any fluid a modpack put into the tag. */
@@ -118,7 +150,7 @@ public class SourceHelper {
 
     /** Condition-aware check for blood distillation availability (reads {@link ICondition.IContext#getTag} during recipe loading). */
     public static boolean distillationAvailable(@Nullable ICondition.IContext context) {
-        if (ModList.get().isLoaded("neovitae")) {
+        if (neovitaeLoaded()) {
             return true;
         }
         if (context != null && !context.getTag(ModTags.CRYO_DISTILLABLE).isEmpty()) {
@@ -243,9 +275,6 @@ public class SourceHelper {
 
     /** Condition-aware check for copper golem mods (uses {@link ICondition.IContext#getTag} during recipe loading when provided). */
     public static boolean hasCopperGolemMod(@Nullable ICondition.IContext context) {
-        if (ModList.get().isLoaded("copperagebackport")) {
-            return true;
-        }
         for (ResourceLocation key : BuiltInRegistries.ENTITY_TYPE.keySet()) {
             if (key.getPath().contains("copper_golem")) {
                 return true;
@@ -399,7 +428,7 @@ public class SourceHelper {
         if (be instanceof EternalFrostResonatorBlockEntity) {
             return null;
         }
-        if (arsNouveauConfigEnabled()) {
+        if (arsNouveauEnabled()) {
             initArsNouveau();
             if (sourceTileClass != null && sourceTileClass.isInstance(be)) {
                 return new ArsSupplier(be);
@@ -463,7 +492,7 @@ public class SourceHelper {
         if (be instanceof CryoJarBlockEntity jar) {
             return jar.fill(amount, simulate);
         }
-        if (!arsNouveauConfigEnabled()) {
+        if (!arsNouveauEnabled()) {
             return 0;
         }
         initArsNouveau();

@@ -45,9 +45,11 @@ final class BotaniaClientCapabilities {
 
         @Override
         public void renderHUD(GuiGraphics gui, Window window, Font font, float partialTick) {
-            String title = be.getBlockState().getBlock().getName().getString();
-            BotaniaAPIClient.instance().drawSimpleManaHUD(
-                    gui, window, font, 0x00C8FF, be.currentMana(), be.maxMana(), title);
+            BotaniaCompat.runClient(() -> {
+                String title = be.getBlockState().getBlock().getName().getString();
+                BotaniaAPIClient.instance().drawSimpleManaHUD(
+                        gui, window, font, 0x00C8FF, be.currentMana(), be.maxMana(), title);
+            });
         }
     }
 }

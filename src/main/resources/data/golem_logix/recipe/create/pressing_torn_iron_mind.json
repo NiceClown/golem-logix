@@ -3,6 +3,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "create"
+    },
+    {
+      "type": "golem_logix:source_provider",
+      "provider": "create_compat"
     }
   ],
   "type": "create:pressing",

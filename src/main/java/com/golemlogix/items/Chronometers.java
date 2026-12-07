@@ -1,9 +1,9 @@
 package com.golemlogix.items;
 
+import com.golemlogix.integration.curios.CuriosCompat;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -14,7 +14,7 @@ import java.util.List;
  * in the inventory. The Curios API is touched only when the mod is loaded (CuriosCompat).
  */
 public final class Chronometers {
-    public static final boolean CURIOS = ModList.get().isLoaded("curios");
+    public static final boolean CURIOS = CuriosCompat.isLoaded();
     /** The "slot" of a Chronometer worn in a Curios slot: not an inventory slot, nothing to lock in the terminal window. */
     public static final int CURIO = -1;
 
@@ -68,7 +68,7 @@ public final class Chronometers {
 
     /** The Chronometer in the Curios slot (the live stack), or EMPTY without Curios. */
     public static ItemStack worn(Player player) {
-        return CURIOS ? com.golemlogix.integration.curios.CuriosCompat.chronometer(player) : ItemStack.EMPTY;
+        return CuriosCompat.chronometer(player);
     }
 
     public static boolean is(ItemStack stack) {

@@ -184,11 +184,11 @@ public final class NetworkChunkBoundaryAndIsolationGameTest {
 
         // (a) Place pipe run crossing an actual chunk border (borderX & 15 == 15 -> nextX & 15 == 0) high above test pad
         int cx = base.getX() >> 4;
-        int cz = base.getZ() >> 4;
+        int z = base.getZ() + 4;
+        int cz = z >> 4;
         int borderX = (cx << 4) + 15;
         int nextX = borderX + 1;
         int y = Math.min(level.getMaxBuildHeight() - 10, base.getY() + 80);
-        int z = base.getZ() + 4;
 
         level.setChunkForced(cx, cz, true);
         level.setChunkForced(cx + 1, cz, true);

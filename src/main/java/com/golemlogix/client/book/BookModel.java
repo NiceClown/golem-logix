@@ -246,9 +246,16 @@ public final class BookModel {
             case "cryo_jar" -> com.golemlogix.system.SourceHelper.cryoSourceJarEnabled();
             case "botania_source", "botania" -> com.golemlogix.system.SourceHelper.botaniaSourceEnabled();
             case "thaumaturge_source" -> com.golemlogix.system.SourceHelper.thaumaturgeSourceEnabled();
+            case "thaumaturge" -> com.golemlogix.integration.thaumaturge.ThaumaturgeCompat.isLoaded();
             case "occultism_source" -> com.golemlogix.system.SourceHelper.occultismSourceEnabled();
+            case "occultism" -> com.golemlogix.integration.occultism.OccultismCompat.isLoaded();
             case "distillation_source" -> com.golemlogix.system.SourceHelper.distillationEnabled();
+            case "neovitae" -> com.golemlogix.system.SourceHelper.neovitaeLoaded();
             case "ars_source" -> com.golemlogix.system.SourceHelper.arsNouveauEnabled();
+            case "ars_nouveau" -> com.golemlogix.system.SourceHelper.arsNouveauLoaded();
+            case "create" -> com.golemlogix.system.SourceHelper.createLoaded();
+            case "curios" -> com.golemlogix.integration.curios.CuriosCompat.isLoaded();
+            case "jei" -> com.golemlogix.integration.jei.JeiCompat.isLoaded();
             default -> net.neoforged.fml.ModList.get().isLoaded(token);
         };
     }

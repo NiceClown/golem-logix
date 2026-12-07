@@ -1,9 +1,9 @@
 package com.golemlogix.client;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.integration.jei.JeiCompat;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 
@@ -49,9 +49,7 @@ public final class ClientSecrets {
         mind = m;
         if (changed) {
             com.golemlogix.client.book.BookModel.invalidate();
-            if (ModList.get().isLoaded("jei")) {
-                com.golemlogix.integration.jei.GolemLogixJeiPlugin.applySecrets();
-            }
+            JeiCompat.applySecrets();
         }
     }
 

@@ -790,7 +790,7 @@ public final class DevShots {
             case "jeifilter": {
                 // jeifilter <text> : the JEI search line (for example @golem_logix); empty resets it
                 return mc -> {
-                    if (!net.neoforged.fml.ModList.get().isLoaded("jei") || !com.golemlogix.integration.jei.GolemLogixJeiPlugin.setFilter(rest)) {
+                    if (!com.golemlogix.integration.jei.JeiCompat.isLoaded() || !com.golemlogix.integration.jei.JeiCompat.setFilter(rest)) {
                         throw new IllegalStateException("JEI is not ready (start with -Mods)");
                     }
                     return true;
@@ -801,11 +801,11 @@ public final class DevShots {
                 var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(t[1]));
                 boolean uses = t.length > 2 && t[2].equals("uses");
                 return mc -> {
-                    if (!net.neoforged.fml.ModList.get().isLoaded("jei")) {
+                    if (!com.golemlogix.integration.jei.JeiCompat.isLoaded()) {
                         throw new IllegalStateException("JEI is not loaded (start with -Mods)");
                     }
                     keepScreen = true;
-                    if (!com.golemlogix.integration.jei.GolemLogixJeiPlugin.showRecipes(new ItemStack(item), uses)) {
+                    if (!com.golemlogix.integration.jei.JeiCompat.showRecipes(new ItemStack(item), uses)) {
                         throw new IllegalStateException("JEI runtime is not ready");
                     }
                     return true;
