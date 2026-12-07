@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 /**
  * Cryo-Mainframe window: two shelves of calculators (empty slots show a translucent calculator), with a summary below:
- * how many cores and how many are busy, steps per cycle per core and how many times the coprocessors count.
+ * how many cores and how many are busy, crafts/s per core and the core speed multiplier.
  */
 public class MainframeScreen extends GolemScreen<MainframeMenu> {
     private static final Supplier<ItemStack> CALC = Suppliers.memoize(() -> new ItemStack(ModBlocks.CRYO_CALCULATOR.get()));

@@ -147,7 +147,7 @@ public class CalculatorScreen extends GolemScreen<CalculatorMenu> {
                         x, y + 41, 148, GolemGui.PARCHMENT);
             }
         }
-        // speed-up: icons of placed and compressed coprocessors with counts, steps per cycle on the right
+        // speed-up: icons of placed and compressed coprocessors with counts, crafts/s on the right
         int compressed = Math.max(0, (s.workers() - com.golemlogix.blockentity.CryoCalculatorBlockEntity.BASE_WORKERS
                 - com.golemlogix.blockentity.CryoCalculatorBlockEntity.WORKERS_PER_COPROCESSOR * s.coprocessors())
                 / com.golemlogix.blockentity.CryoCalculatorBlockEntity.WORKERS_PER_COMPRESSED);

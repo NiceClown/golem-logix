@@ -138,7 +138,7 @@ public class FilterSlotScreen extends Screen {
             int d = deltas[k];
             addRenderableWidget(new GolemButton(left + 8 + k * 27, top + 70, 25, 14,
                     Component.literal(SlotAmountHelper.deltaLabel(d)),
-                    b -> set((int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) value() + d)))));
+                    b -> set(SlotAmountHelper.stepAmount(value(), d, fluid, 0, Integer.MAX_VALUE))));
         }
         int stack = Math.max(1, f.getMaxStackSize());
         int[] presets = count ? (fluid ? new int[]{100, 250, 1000, 4000, 16_000} : new int[]{1, 2, 4, 8, 16, 64})

@@ -153,7 +153,7 @@ public final class GolemConfig {
         QUANTUM_EXIT = b.comment("Channels a Quantum Channel Expander passes out of its outer face.")
                 .defineInRange("quantumExpanderExitChannels", 128, 0, 4096);
         DEVICE_CHANNELS = b.comment("Channels a device (terminal, cabinet, bus, calculator...) passes on to the devices behind it, its own",
-                        "channel included. 16 = like a basic pipe, as AE2 devices carry as much as a normal cable.")
+                        "channel included. 16 = like a basic pipe.")
                 .defineInRange("deviceChannels", 16, 1, 4096);
         b.pop();
 
@@ -162,7 +162,7 @@ public final class GolemConfig {
                 .defineInRange("craftStepSource", 2, 0, 100000);
         MAINFRAME_CORES_PER_CALCULATOR = b.comment("Independent crafting cores each Cryo Calculator gives inside a Cryo-Mainframe.")
                 .defineInRange("mainframeCoresPerCalculator", 2, 1, 16);
-        MAINFRAME_COPROCESSOR_MULTIPLIER = b.comment("A Compressed Co-processor inside a Cryo-Mainframe counts as this many (for every core).")
+        MAINFRAME_COPROCESSOR_MULTIPLIER = b.comment("Multiplier applied to each Cryo-Mainframe core's base and Compressed Co-Processor craft speed.")
                 .defineInRange("mainframeCoprocessorMultiplier", 2, 1, 16);
         CATALOG_SLOTS_PER_PROVIDER = b.comment("Punch card places each Pattern Provider stored in a Punch Card Catalog adds (up to 64 providers).")
                 .defineInRange("catalogSlotsPerProvider", 27, 1, 27);

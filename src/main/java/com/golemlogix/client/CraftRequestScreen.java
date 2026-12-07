@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Autocraft order window with a resource planner (like the AE2 / RS craft confirmation screen): on open and on every
+ * Autocraft order window with a resource planner: on open and on every
  * amount change the server sends a plan: what will be taken from the network, what will be crafted, what is missing (in red).
  * While something is missing the order cannot be started; if starting failed (no free calculator, the network is unpowered),
  * the reason shows right here, not in chat. A started order closes the window.
@@ -27,7 +27,6 @@ public class CraftRequestScreen extends Screen {
     private static final int H = 212;
     private static final int GRID_X = 8, GRID_Y = 84, CELL_W = 104, CELL_H = 24, COLS = 2, ROWS = 4;
     private static final int RED = 0xFFE05A4F, STORED = 0xFFB8C8A8;
-    private static final int[] ITEM_DELTAS = {-100, -10, -1, 1, 10, 100};
     private static final Component LABEL_CALCULATING = Component.translatable("gui.golem_logix.plan.calculating");
     private static final Component LABEL_START = Component.translatable("gui.golem_logix.craft_start");
     private static final Component LABEL_START_HINT = Component.translatable("gui.golem_logix.plan.start_hint");
@@ -77,11 +76,11 @@ public class CraftRequestScreen extends Screen {
         setInitialFocus(amount);
 
         // a fluid in mB, its steps a tenth of a bucket to ten buckets
-        int[] deltas = fluid ? SlotAmountHelper.FLUID_DELTAS : ITEM_DELTAS;
+        int[] deltas = fluid ? SlotAmountHelper.FLUID_DELTAS : SlotAmountHelper.ITEM_DELTAS;
         for (int i = 0; i < deltas.length; i++) {
             int d = deltas[i];
-            String label = fluid && Math.abs(d) >= 1000 ? SlotAmountHelper.deltaLabel(d) : (d > 0 ? "+" : "") + d;
-            addRenderableWidget(new GolemButton(left + 8 + i * 36, top + 52, 34, 14, Component.literal(label), b -> change(d)));
+            addRenderableWidget(new GolemButton(left + 8 + i * 36, top + 52, 34, 14,
+                    Component.literal(SlotAmountHelper.deltaLabel(d)), b -> change(d)));
         }
         startButton = new GolemButton(left + 8, top + 188, 104, 18, () -> LABEL_START,
                 () -> canStart() ? LABEL_START_HINT : LABEL_START_BLOCKED, this::canStart, b -> start());
@@ -106,7 +105,7 @@ public class CraftRequestScreen extends Screen {
     }
 
     private void change(int delta) {
-        amount.setValue(Integer.toString(Math.max(1, Math.min(9_999_999, value() + delta))));
+        amount.setValue(Integer.toString(SlotAmountHelper.stepAmount(value(), delta, fluid, 1, 9_999_999)));
     }
 
     private void requestPreview() {

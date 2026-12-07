@@ -30,6 +30,25 @@ final class SlotAmountHelper {
         return sign + (a >= 1000 && a % 1000 == 0 ? a / 1000 + "B" : Integer.toString(a));
     }
 
+    /**
+     * Applies a +/- step button delta with clamping. For items starting at {@code 1}, a positive step larger than 1
+     * snaps directly to {@code delta} (e.g. {@code 1 + 10 -> 10}, {@code 1 + 64 -> 64}) for cleaner round counts.
+     */
+    static int stepAmount(int current, int delta, boolean fluid, int min, int max) {
+        return AmountMath.stepAmount(current, delta, fluid, min, max);
+    }
+
+    /** Pure-JVM amount math so unit tests can run without Minecraft client classes on the test classpath. */
+    static final class AmountMath {
+        private AmountMath() {
+        }
+
+        static int stepAmount(int current, int delta, boolean fluid, int min, int max) {
+            long raw = !fluid && current == 1 && delta > 1 ? delta : (long) current + delta;
+            return (int) Math.max(min, Math.min(max, raw));
+        }
+    }
+
     /** Formats a fluid volume in mB as buckets ("1B", "1.5B"). */
     static String bucketText(int mb) {
         return mb % 1000 == 0 ? mb / 1000 + "B" : String.format(Locale.ROOT, "%.1fB", mb / 1000f);

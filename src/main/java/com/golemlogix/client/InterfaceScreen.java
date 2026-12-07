@@ -119,7 +119,7 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
         int c = hoveredConfig();
         if (c >= 0 && menu.getCarried().isEmpty() && !hasShiftDown()) {
             // an empty hand on a slot opens the settings window (the click does not go to the server: there is nothing to take from a ghost slot)
-            if (hasGear(c) && (button == 0 || button == 1)) {
+            if (hasGear(c) && (button == 0 || button == 1 || button == 2)) {
                 openSlot(c);
             }
             return true;
