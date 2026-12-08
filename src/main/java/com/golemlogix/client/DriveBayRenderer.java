@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,7 +31,7 @@ import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.smoothstep;
 
 /**
- * Dynamic interior and doors of the 2x2 Copper Drive Bay cabinet:
+ * Dynamic interior and doors of the 2x2 Copper Drive Bay cabinet (native 16x16):
  * ten cassettes (label colour = disk capacity, horizontal frosted Cryo-Source capillary sight-tube = fill level)
  * with spinning tape reels and glowing windings, copper archivist golems patrolling the shelves through swinging
  * brass saloon doors, pulsing front runes, and two hinged glass display doors that swing open while the GUI is open.
@@ -41,15 +40,15 @@ import static com.golemlogix.client.render.PixelMesh.smoothstep;
  * Drawn from the bottom-left cell facing north; {@link Quads#faceModel} rotates into the block's facing.
  */
 public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
-    private static final Identifier CASSETTE = entityTex("bay_cassette");
+    private static final Identifier CASSETTE = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/block/st16_cab_cassette.png");
     private static final Identifier REEL = entityTex("bay_reel");
     private static final Identifier TAPE = entityTex("bay_tape");
     private static final Identifier TAPE_GLOW = entityTex("bay_tape_glow");
     private static final Identifier WHITE = entityTex("bay_white");
     private static final Identifier RUNES = entityTex("bay_runes_glow");
-    private static final Identifier GLASS_DISPLAY = modBlock("cab_glass_d");
-    private static final Identifier GLASS_GAUGE = modBlock("cab_glass_g");
-    private static final Identifier SAT_BRASS = modBlock("sat_brass");
+    private static final Identifier GLASS_DISPLAY = modBlock("st16_cab_glass_d");
+    private static final Identifier GLASS_GAUGE = modBlock("st16_cab_glass_g");
+    private static final Identifier BRASS = modBlock("j16_brass");
 
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
     private static final Vector3f FWD_RIGHT = new Vector3f(-1f, 0f, 0f);
@@ -120,7 +119,7 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
     private static DoorMeshes closedDoorMeshes() {
         int atlasEpoch = Sprites.atlasEpoch();
         if (doorMeshes == null || doorMeshes.atlasEpoch() != atlasEpoch) {
-            TextureAtlasSprite brassSprite = Sprites.block(SAT_BRASS);
+            TextureAtlasSprite brassSprite = Sprites.block(BRASS);
             BerBuffers.Baked brass = BerBuffers.bake((vc, pose) -> {
                 PoseStack.Pose p = pose.last();
                 doorBrass(vc, p, 7.5f, 16f, 1f, brassSprite, 0f, 0);
@@ -224,8 +223,8 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
             closed.brass().draw(buffers, Sprites.blocksCutout(), p, light, 0);
             closed.glass().draw(buffers, Sprites.blocksTranslucent(), p, light, 0);
         } else {
-            renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, GLASS_DISPLAY, ease * 105f);
-            renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, GLASS_GAUGE, ease * 100f);
+            renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, BRASS, GLASS_DISPLAY, ease * 105f);
+            renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, BRASS, GLASS_GAUGE, ease * 100f);
         }
         pose.popPose();
     }
@@ -273,7 +272,6 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
                     sides(vc, p, x1 - 1.38f, y0 + 0.08f, x1 - 0.90f, y0 + 0.78f, Z_FRONT - 0.09f, Z_FRONT, TUBE_BRASS, 0);
                 }
                 front(vc, p, x0 + 0.5f, y1 - 0.82f, x1 - 0.5f, y1 - 0.24f, Z_FRONT - 0.03f, 0.5f, 0.5f, 0.5f, 0.5f, label, 0);
-                // Recessed frosted-glass Cryo-Source capillary sight-tube: dark glass trough + left/right brass end-caps
                 front(vc, p, x0 + 1.35f, y0 + 0.14f, x1 - 1.35f, y0 + 0.72f, Z_FRONT - 0.03f, 0.5f, 0.5f, 0.5f, 0.5f, TUBE_GLASS, 0);
                 front(vc, p, x0 + 0.90f, y0 + 0.08f, x0 + 1.38f, y0 + 0.78f, Z_FRONT - 0.09f, 0.5f, 0.5f, 0.5f, 0.5f, TUBE_BRASS, 0);
                 front(vc, p, x1 - 1.38f, y0 + 0.08f, x1 - 0.90f, y0 + 0.78f, Z_FRONT - 0.09f, 0.5f, 0.5f, 0.5f, 0.5f, TUBE_BRASS, 0);
@@ -419,10 +417,10 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
 
     /** Hinged cabinet door: brass frame and handle (cutout), followed by translucent display/gauge glass. */
     private static void renderGlassDoor(PoseStack.Pose p, MultiBufferSource buffers, int light, float hinge, float width, float dir,
-                                        Identifier glassTex, float angle) {
+                                        Identifier brassTex, Identifier glassTex, float angle) {
         var atlas = Sprites.blocks();
         doorBrass(buffers.getBuffer(Sprites.blocksCutout()), p,
-                hinge, width, dir, atlas.getSprite(SAT_BRASS), angle, light);
+                hinge, width, dir, atlas.getSprite(brassTex), angle, light);
         doorGlass(buffers.getBuffer(Sprites.blocksTranslucent()), p,
                 hinge, width, dir, atlas.getSprite(glassTex), angle, light);
     }
@@ -529,17 +527,14 @@ public class DriveBayRenderer extends LegacyBer<CopperDriveBayBlockEntity> {
 
     private static void sides(VertexConsumer vc, PoseStack.Pose pose, float x0, float y0, float x1, float y1, float z0, float z1,
                               int color, int light) {
-        // top
         vertex(vc, pose, x0, y1, z0, 0.5f, 0.5f, color, light, 0, 1, 0);
         vertex(vc, pose, x1, y1, z0, 0.5f, 0.5f, color, light, 0, 1, 0);
         vertex(vc, pose, x1, y1, z1, 0.5f, 0.5f, color, light, 0, 1, 0);
         vertex(vc, pose, x0, y1, z1, 0.5f, 0.5f, color, light, 0, 1, 0);
-        // bottom
         vertex(vc, pose, x0, y0, z1, 0.5f, 0.5f, color, light, 0, -1, 0);
         vertex(vc, pose, x1, y0, z1, 0.5f, 0.5f, color, light, 0, -1, 0);
         vertex(vc, pose, x1, y0, z0, 0.5f, 0.5f, color, light, 0, -1, 0);
         vertex(vc, pose, x0, y0, z0, 0.5f, 0.5f, color, light, 0, -1, 0);
-        // left and right
         vertex(vc, pose, x0, y1, z1, 0.5f, 0.5f, color, light, 1, 0, 0);
         vertex(vc, pose, x0, y1, z0, 0.5f, 0.5f, color, light, 1, 0, 0);
         vertex(vc, pose, x0, y0, z0, 0.5f, 0.5f, color, light, 1, 0, 0);

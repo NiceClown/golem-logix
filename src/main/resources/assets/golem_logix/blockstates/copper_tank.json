@@ -1,7 +1,5 @@
 {
   "variants": {
-    "": {
-      "model": "golem_logix:block/copper_tank"
-    }
+    "": {"model": "golem_logix:block/copper_tank"}
   }
 }

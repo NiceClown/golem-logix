@@ -1,6 +1,6 @@
 {
-    "textures":  {
-                     "layer0":  "golem_logix:item/copper_disk_1k"
-                 },
-    "parent":  "minecraft:item/generated"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "golem_logix:item/copper_disk_1k"
+  }
 }

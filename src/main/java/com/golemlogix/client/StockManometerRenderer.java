@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -29,13 +30,13 @@ import org.joml.Vector3f;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 
 /**
- * Stock Manometer renderer: draws the rotating brass dial needle on the front face (pointing by stock / threshold ratio),
- * copper signal bridges connecting to adjacent redstone receivers, and miniature copper golems carrying redstone dust across
- * active bridges.
+ * Native 16x16 Stock Manometer renderer: draws the rotating brass dial needle on the front face (pointing by stock /
+ * threshold ratio), copper signal bridges connecting to adjacent redstone receivers, and miniature copper golems carrying
+ * redstone dust across active bridges.
  */
 public class StockManometerRenderer extends LegacyBer<StockManometerBlockEntity> {
-    private static final Identifier NEEDLE = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/stock_manometer_needle.png");
-    private static final Identifier COPPER = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/dev_copper_plain.png");
+    private static final Identifier NEEDLE = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/block/st16_mano_needle.png");
+    private static final Identifier COPPER = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/block/j16_copper.png");
 
     /** Dial needle geometry (recessed inside the front bezel at z = 4.9 px). */
     private static final float DIAL_Z = 4.78f * PIXEL;
@@ -82,25 +83,15 @@ public class StockManometerRenderer extends LegacyBer<StockManometerBlockEntity>
     private static final float[] BRIDGE_ALONG_X = new float[6], BRIDGE_ALONG_Y = new float[6], BRIDGE_ALONG_Z = new float[6];
     private static final float[] BRIDGE_SPEED = new float[6];
     private static ItemStack redstoneStack;
-    private static net.minecraft.client.renderer.rendertype.RenderType needleType;
-    private static net.minecraft.client.renderer.rendertype.RenderType copperType;
+    private static RenderType needleType;
+    private static RenderType copperType;
 
-    private static net.minecraft.client.renderer.rendertype.RenderType needleType() {
-        var rt = needleType;
-        if (rt == null) {
-            rt = RenderTypes.entityCutout(NEEDLE);
-            needleType = rt;
-        }
-        return rt;
+    private static RenderType needleType() {
+        return needleType != null ? needleType : (needleType = RenderTypes.entityCutout(NEEDLE));
     }
 
-    private static net.minecraft.client.renderer.rendertype.RenderType copperType() {
-        var rt = copperType;
-        if (rt == null) {
-            rt = RenderTypes.entityCutout(COPPER);
-            copperType = rt;
-        }
-        return rt;
+    private static RenderType copperType() {
+        return copperType != null ? copperType : (copperType = RenderTypes.entityCutout(COPPER));
     }
 
     public StockManometerRenderer(BlockEntityRendererProvider.Context context) {

@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.0.0 (26.1.2) - Complete Native 16x16 Dark-Victorian Visual Overhaul
+
+- **Unified Native `16x16` Dark-Victorian Pixel-Grid Redesign:**
+  - Re-authored all 49 blocks, 7 multiblocks, cryo fluids, and all flat 2D items onto a crisp, cohesive `16x16` pixel grid in a unified Dark-Victorian clockwork and cryo-occult palette (aged brass, wrought iron, patinated bronze, oiled walnut, and luminous cryo-cyan).
+  - Preserves 100% of existing world saves, block/item registry IDs, data components, and living golem, snowman, Atlant, and spirit puppet models.
+- **Enclosed Diorama Booths (`Terminals`, `Encoders`, `Ledgers` & `Autocrafting`):**
+  - Added full enclosed roofs and corner pillars across all diorama terminal, encoder, ledger, and crafting booths (`Storage Terminal`, `Crafting Terminal`, `Copper Card Perforator`, `Ledger`, and `Recipe Monitor`) while preserving every miniature copper golem and snowman operator inside.
+  - Upgraded `Recipe Monitor` with a 24-frame animated `16x16` starry nebula porthole, and redesigned `Cryo Schematic Concentrator` with a 3D octagonal Fresnel bezel, luminous faceted cryo-crystal prism, 5-card holo fan-out, and a sliding physical copper punch-card animation emerging from the recessed brass slot.
+  - Redesigned `Cryo-Calculator`, `Cooling Co-Processor`, `Copper Reel Cabinet`, `Cryo-Void Relief Valve`, `Copper Reel Rewinder`, `Stamping Gateway`, and all 5 tiers of `Item` and `Fluid Cassettes` with high-contrast `16x16` tier readability.
+- **Transparent Frosted Cryo-Blue Pipes & Network Fixtures:**
+  - Rebuilt `Basic Snow Pipe` and `Dense Frost Pipe` on a transparent frosted cryo-blue `16x16` chassis that keeps internal snowmen and copper golem couriers clearly visible in transit.
+  - Upgraded all pipe-mounted network fixtures onto the `16x16` grid: mini-warehouses with volumetric **Iris Airlock Depot Gates**, stepped patinated-copper handwheel **Pipe Plugs**, snowy-gabled **Cuckoo Tally Houses**, and the Victorian Station Kiosk **Channel Counter**.
+- **`Atlas Array` & Giant Multiblock Overhaul:**
+  - Upgraded the `Atlas Array` core with a smooth 3-tier Hermite cross-block vertical color gradient across stacked rings and `16x16` runic stonework.
+  - Rebuilt the `Mana Saturator` forge in `16x16` wrought iron, aged brass, translucent cryo-mana glass columns, and violet hourglass/triple-cross runes, adding animated **Victorian burgundy velvet theater stage curtains and brass valance** behind the Iron Golem smith that smoothly part and billow whenever helper copper golem carriers deliver materials.
+  - Rebuilt the `Punch Card Catalog` (`5x2x2` oiled-walnut and bronze archive with 4 rotating parchment punch-card roof cylinders, brass-bezeled cyan porthole, and side-guarding copper golems) and the `Cryo-Counting Hall` (`5x2x2` bronze mainframe with clockwork gear/Nixie drum frieze, bunting pennants, 12 internal `Cryo-Calculator` units, Snow Crew, and `16x16`-textured Atlants).
+- **Source Storage & Magic-Compat `16x16` Renderers:**
+  - Migrated `Cryo-Source Jar`, `Giga Jar`, `Creative Source Jar`, `Cryo-Pump`, and `Cryo-Mixer` to native `16x16` stonework, bronze, aged brass, and frosted cryo glass while keeping all living golem crews and inspector animations intact.
+  - Rebuilt `Antigravity Reactor` with warm roasted umber-brown `16x16` brickwork and a crisp `1px` crosshair telemetry monitor, and `Cryo-Distillation Tower` with oxblood-burgundy boiler masonry and an arterial crimson blood and vapour condenser core.
+  - Migrated `Vis Condenser`, `Essentia Cryo-Cauldron`, `Ouija Board`, `Prometheus Cage`, and `Logical Mana Receiver` to native `16x16` textures and meshes while preserving Thaumometer goggles, Archmage robes, Otherworld goggles, chained spirits, lightning arcs, Winter Rune snowflakes, orbital gimbals, and druid-caped copper golems.
+
 ## 2.6.0 (26.1.2) - Cryo-Void Relief Valve, Copper Reel Rewinder, Brass Setting Caliper, Diamond-Dusted Punch Card & Aetherial Aspirator
 
 - **Diamond-Dusted Punch Card (`diamond_punch_card`):**

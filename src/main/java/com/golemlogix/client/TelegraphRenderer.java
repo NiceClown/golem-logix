@@ -12,8 +12,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,26 +36,34 @@ import static com.golemlogix.client.render.PixelMesh.smoothstep;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * The whole Cryo-Source Telegraph, drawn from its main cell: a rusty copper base with frosted edges, gauges, and rune panel;
- * a copper golem operator keying Morse ("GOLEM") on a brass desk key; a rear mast housing a spinning crystal in a brass truss
- * flanked by glowing Cryo-Source crystal coil columns; and an octagonal brass-and-verdigris crystal-lantern pavilion stage where
- * a top-hatted snowman pantomimes to a gimbaled swirling magic portal-mirror.
+ * The whole Cryo-Source Telegraph (native 16x16), drawn from its main cell: a dark-copper base with frosted edges, gauges,
+ * and rune panel; a copper golem operator keying Morse ("GOLEM") on a brass desk key; a rear mast housing a spinning crystal
+ * in a brass truss flanked by glowing Cryo-Source crystal coil columns; and an octagonal brass-and-verdigris crystal-lantern
+ * pavilion stage where a top-hatted snowman pantomimes to a gimbaled swirling magic portal-mirror.
  * <p>
  * Pixels in the main cell's north-facing frame: front is Z 0, viewer's right is -X; base spans X -16..16, Z 0..32,
  * mast and stage pavilion stand centered on X -8, Z 24.
  */
 public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
-    private static final Identifier RUST = mcBlock("exposed_copper"), VERDIGRIS = mcBlock("weathered_copper"),
-            CUT = mcBlock("exposed_cut_copper"), COPPER = mcBlock("copper_block"), BRASS = modBlock("sat_brass"), DARK = modBlock("sat_dark"),
-            ICE = modBlock("sat_ice"), GAUGE = modBlock("monitor_gauge"), DIAL = modBlock("resonator_dial"),
-            CRYSTAL = modBlock("core_crystal"), GEM = modBlock("sat_crystal"), WHITE = mcBlock("white_concrete"),
-            PANEL = modBlock("telegraph_panel"), BAND = modBlock("telegraph_band"), DARK_OAK = mcBlock("dark_oak_planks"),
-            WALNUT = modBlock("mainframe_walnut"), RED_WOOL = mcBlock("red_wool"),
-            CRYO_COIL = modBlock("telegraph_cryo_coil"), MIRROR_PORTAL = modBlock("telegraph_mirror_portal"),
-            GIMBAL_RUNES = modBlock("telegraph_gimbal_runes");
+    private static final Identifier RUST = modBlock("st16_tele_copper");
+    private static final Identifier VERDIGRIS = modBlock("st16_tele_verdigris");
+    private static final Identifier COPPER = modBlock("j16_copper");
+    private static final Identifier BRASS = modBlock("j16_brass");
+    private static final Identifier DARK = modBlock("j16_iron");
+    private static final Identifier ICE = modBlock("st16_tele_ice");
+    private static final Identifier GAUGE = modBlock("st16_tele_gauge");
+    private static final Identifier DIAL = modBlock("st16_tele_dial");
+    private static final Identifier CRYSTAL = modBlock("st16_tele_crystal");
+    private static final Identifier WHITE = mcBlock("white_concrete");
+    private static final Identifier PANEL = modBlock("st16_tele_panel");
+    private static final Identifier BAND = modBlock("st16_tele_band");
+    private static final Identifier WALNUT = modBlock("j16_walnut");
+    private static final Identifier RED_WOOL = mcBlock("red_wool");
+    private static final Identifier CRYO_COIL = modBlock("st16_tele_cryo_coil");
+    private static final Identifier MIRROR_PORTAL = modBlock("st16_tele_mirror_portal");
+    private static final Identifier GIMBAL_RUNES = modBlock("st16_tele_gimbal_runes");
+    private static final Identifier RUNES_WIDE = modBlock("st16_tele_runes");
 
-    /** Rusty tint over vanilla exposed copper (untinted it reads too pink). */
-    private static final int RUST_TINT = 0xFFB07A62;
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final float TAN_22_5 = 0.41421356f;
     /** Ticks a Morse light pulse takes to travel from the base to the stage underside. */
@@ -207,7 +213,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         renderCryoCoils(vc, p, light, wake, flash, time);
         renderCrystals(vc, pose, stageLight, wake, flash, time);
         renderDeskLampAndKey(vc, pose, p, whiteSprite, light, wake, down);
-        renderPavilionGlows(vc, pose, whiteSprite, stageLight, wake, flash, time);
+        renderPavilionGlows(vc, pose, whiteSprite, time);
         if (wake >= 0.95f) {
             renderMorsePulses(vc, p, whiteSprite, baseTick, partialTick);
         }
@@ -217,7 +223,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
     private static void renderRunePanel(VertexConsumer vc, PoseStack.Pose p, int light, float wake, float time) {
         float glow = 0.35f + 0.65f * wake * (0.75f + 0.25f * Mth.sin(time * 0.15f));
         int rune = 0xFF000000 | ((int) (0x40 * glow) << 16) | ((int) (0xF0 * glow) << 8) | (int) (0xE8 * glow);
-        fitWall(vc, p, -14f, 2.5f, -2f, 8.5f, -0.06f, MachineParts.RUNES_WIDE, rune, wake > 0.05f ? LightCoordsUtil.FULL_BRIGHT : light);
+        fitWall(vc, p, -14f, 2.5f, -2f, 8.5f, -0.06f, RUNES_WIDE, rune, wake > 0.05f ? LightCoordsUtil.FULL_BRIGHT : light);
     }
 
     private static void renderCryoCoils(VertexConsumer vc, PoseStack.Pose p, int light, float wake, float flash, float time) {
@@ -236,28 +242,26 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         // spinning main crystal inside the mast truss
         float b = Math.min(1f, 0.62f + 0.23f * wake + 0.4f * flash);
         int crystal = rgb(b, Math.min(1f, b * 0.9f + 0.25f * flash), b);
-        TextureAtlasSprite gemSprite = sprite(GEM);
+        TextureAtlasSprite crystalSprite = sprite(CRYSTAL);
         pose.pushPose();
         pose.translate(MAST_X * PIXEL, 24f * PIXEL, MAST_Z * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(45f + time * (0.4f + 2f * flash) * wake));
         PoseStack.Pose gp = pose.last();
-        box(vc, gp, -2.0f, -2.5f, -2.0f, 2.0f, 2.5f, 2.0f, gemSprite, crystal, LightCoordsUtil.FULL_BRIGHT);
-        box(vc, gp, -1.4f, -4.5f, -1.4f, 1.4f, 4.5f, 1.4f, gemSprite, crystal, LightCoordsUtil.FULL_BRIGHT);
-        box(vc, gp, -0.7f, -6.3f, -0.7f, 0.7f, 6.3f, 0.7f, gemSprite, crystal, LightCoordsUtil.FULL_BRIGHT);
+        box(vc, gp, -2.0f, -2.5f, -2.0f, 2.0f, 2.5f, 2.0f, crystalSprite, crystal, LightCoordsUtil.FULL_BRIGHT);
+        box(vc, gp, -1.4f, -4.5f, -1.4f, 1.4f, 4.5f, 1.4f, crystalSprite, crystal, LightCoordsUtil.FULL_BRIGHT);
+        box(vc, gp, -0.7f, -6.3f, -0.7f, 0.7f, 6.3f, 0.7f, crystalSprite, crystal, LightCoordsUtil.FULL_BRIGHT);
         pose.popPose();
 
         // pale-cyan cryo-crystal finial crown atop the pavilion canopy
         boolean active = wake > 0.05f;
         int finialTint = active ? rgb(0.55f + 0.45f * flash, 0.92f + 0.08f * flash, 1f) : 0xFF7BB8CC;
         int finialLight = active ? LightCoordsUtil.FULL_BRIGHT : stageLight;
-        TextureAtlasSprite crystalSprite = sprite(CRYSTAL);
         box(vc, pose.last(), MAST_X - 0.65f, 55.32f, MAST_Z - 0.65f, MAST_X + 0.65f, 58.5f, MAST_Z + 0.65f, crystalSprite, finialTint, finialLight);
         box(vc, pose.last(), MAST_X - 1.35f, 55.32f, MAST_Z - 0.35f, MAST_X - 0.68f, 57.1f, MAST_Z + 0.35f, crystalSprite, finialTint, finialLight);
         box(vc, pose.last(), MAST_X + 0.68f, 55.32f, MAST_Z - 0.35f, MAST_X + 1.35f, 57.1f, MAST_Z + 0.35f, crystalSprite, finialTint, finialLight);
     }
 
-    private static void renderPavilionGlows(VertexConsumer vc, PoseStack pose, TextureAtlasSprite whiteSprite,
-                                            int stageLight, float wake, float flash, float time) {
+    private static void renderPavilionGlows(VertexConsumer vc, PoseStack pose, TextureAtlasSprite whiteSprite, float time) {
         PoseStack.Pose p = pose.last();
         // warm glowing corner brass lanterns hanging from canopy eaves
         for (int i = 0; i < LANTERN_CORNERS.length; i++) {
@@ -309,7 +313,7 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
                 }
                 int aByte = (int) (Mth.clamp(alpha, 0f, 1f) * 255f);
                 int ringColor = (aByte << 24) | (0x55 << 16) | (0xF2 << 8) | 0xFF;
-                float halfSeg = radius * 0.268f; // tan(15 deg) for 12-sided ring
+                float halfSeg = radius * 0.268f;
                 for (int s = 0; s < 12; s++) {
                     pose.pushPose();
                     pose.mulPose(Axis.ZP.rotationDegrees(s * 30f));
@@ -394,7 +398,6 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
 
             switch (phase) {
                 case 0 -> {
-                    // wide-open theatrical charades arms
                     float open = smoothstep(Mth.sin(local * Mth.PI));
                     TARGET_L.set(12.5f, 22.0f + 2f * open, 6.5f);
                     TARGET_R.set(-12.5f, 22.0f + 2f * open, 6.5f);
@@ -402,7 +405,6 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
                     activePitch = -10f;
                 }
                 case 1 -> {
-                    // high enthusiastic wave toward the mirror
                     float wave = Mth.sin(time * 0.45f);
                     TARGET_L.set(9.5f, 14.0f, 3.5f);
                     TARGET_R.set(-8.5f + 3.0f * wave, 28.0f, 4.5f + 1.5f * wave);
@@ -410,7 +412,6 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
                     activePitch = -14f;
                 }
                 case 2 -> {
-                    // emphatic double-hand push toward the portal-mirror
                     float push = 0.5f + 0.5f * Mth.sin(local * Mth.TWO_PI * 2f) + 0.35f * flash;
                     TARGET_L.set(4.2f, 19.5f, 10.5f + 2.8f * push);
                     TARGET_R.set(-4.2f, 19.5f, 10.5f + 2.8f * push);
@@ -419,7 +420,6 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
                     activeSquash += 0.05f * push;
                 }
                 default -> {
-                    // curious head tilts & alternating charades gestures
                     float alt = Mth.sin(local * Mth.TWO_PI);
                     TARGET_L.set(8.5f, 21.0f + 5.0f * alt, 7.0f);
                     TARGET_R.set(-8.5f, 21.0f - 5.0f * alt, 7.0f);
@@ -444,11 +444,9 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
     private static void renderSnowmanHatAndScarf(PoseStack pose, MultiBufferSource buffers, int light) {
         VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
         PoseStack.Pose p = pose.last();
-        // Top hat (0.10 Snowman-px = 0.026 world-px clearance above head top y=-8.0; crown embeds inside wider brim)
         box(vc, p, -5.2f, -8.80f, -5.2f, 5.2f, -8.10f, 5.2f, DARK, 0xFF22252A, light);
         box(vc, p, -3.6f, -12.8f, -3.6f, 3.6f, -8.45f, 3.6f, DARK, 0xFF1A1C20, light);
         box(vc, p, -3.85f, -9.90f, -3.85f, 3.85f, -8.95f, 3.85f, BRASS, 0xFFE6C068, light);
-        // Red scarf neck collar & hanging front tail
         box(vc, p, -4.45f, -0.95f, -4.45f, 4.45f, 0.25f, 4.45f, RED_WOOL, OPAQUE_WHITE, light);
         box(vc, p, 1.5f, 0.35f, -5.35f, 3.1f, 3.4f, -4.55f, RED_WOOL, OPAQUE_WHITE, light);
     }
@@ -466,8 +464,8 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
 
     private static void bakeBase(VertexConsumer vc, PoseStack pose, PoseStack.Pose p, int light) {
         box(vc, p, -16.3f, 0, -0.3f, 16.3f, 1.6f, 32.3f, DARK, OPAQUE_WHITE, light);
-        box(vc, p, -16, 1.6f, 0, 16, 13, 32, RUST, RUST_TINT, light);
-        box(vc, p, -15.6f, 13, 0.4f, 15.6f, 15, 31.6f, CUT, 0xFFA87460, light);
+        box(vc, p, -16, 1.6f, 0, 16, 13, 32, RUST, OPAQUE_WHITE, light);
+        box(vc, p, -15.6f, 13, 0.4f, 15.6f, 15, 31.6f, COPPER, OPAQUE_WHITE, light);
         for (float[] c : BASE_CORNERS) {
             box(vc, p, c[0], 0, c[1], c[0] + 2f, 15.4f, c[1] + 2f, BRASS, OPAQUE_WHITE, light);
         }
@@ -552,12 +550,11 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
     }
 
     private static void bakeDeskAndKeyBase(VertexConsumer vc, PoseStack pose, PoseStack.Pose p, int light) {
-        // banker's lamp stand and green shade, ledger book, inkwell, and brass key base
         box(vc, p, -6.5f, 15f, 3f, -2.5f, 15.7f, 7f, BRASS, OPAQUE_WHITE, light);
         limb(vc, pose, -4.5f, 15.6f, 6f, -4.5f, 19.6f, 6f, 0.7f, BRASS, light);
         limb(vc, pose, -4.5f, 19.6f, 6f, -4.5f, 20.2f, 4.2f, 0.6f, BRASS, light);
         box(vc, p, -7.5f, 19.2f, 1.8f, -1.5f, 20.6f, 5.2f, VERDIGRIS, OPAQUE_WHITE, light);
-        box(vc, p, -14f, 15f, 2.5f, -9f, 16.2f, 8.5f, DARK_OAK, 0xFF8A5A3A, light);
+        box(vc, p, -14f, 15f, 2.5f, -9f, 16.2f, 8.5f, WALNUT, OPAQUE_WHITE, light);
         box(vc, p, -13.6f, 16.2f, 2.9f, -9.4f, 16.4f, 8.1f, WHITE, 0xFFE8DCC0, light);
         box(vc, p, -12.5f, 15f, 10f, -10.5f, 17f, 12f, DARK, OPAQUE_WHITE, light);
         box(vc, p, KEY_X - 1.7f, 15f, 2.8f, KEY_X + 1.7f, 15.6f, 8.4f, DARK, OPAQUE_WHITE, light);
@@ -569,19 +566,16 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         pose.pushPose();
         pose.translate(MAST_X * PIXEL, 0f, MAST_Z * PIXEL);
 
-        // Stage deck: oxidized-copper cornice, brass trim band, and raised dark-walnut floor (y = 33.05..35.50)
         bakeOctagonSlab(vc, pose, 33.05f, 35.10f, 8.40f, VERDIGRIS, OPAQUE_WHITE, light);
         bakeOctagonSlab(vc, pose, 33.55f, 34.35f, 8.55f, BRASS, 0xFFE0C078, light);
         bakeOctagonSlab(vc, pose, 35.12f, STAGE_FLOOR_Y, 7.65f, WALNUT, OPAQUE_WHITE, light);
 
-        // Octagonal brass-and-verdigris ribbed canopy roof & cupola crown (y = 48.97..56.45)
         bakeOctagonSlab(vc, pose, 48.97f, 49.85f, 8.55f, BRASS, 0xFFE0C27A, light);
         bakeOctagonSlab(vc, pose, 49.88f, 51.60f, 7.95f, VERDIGRIS, OPAQUE_WHITE, light);
         bakeOctagonSlab(vc, pose, 51.62f, 53.35f, 5.75f, VERDIGRIS, OPAQUE_WHITE, light);
         bakeOctagonSlab(vc, pose, 53.37f, 54.85f, 3.55f, VERDIGRIS, OPAQUE_WHITE, light);
         bakeOctagonSlab(vc, pose, 54.88f, 55.40f, 2.35f, BRASS, 0xFFE6C884, light);
 
-        // 8 octagonal radial assemblies: deck snow/icicles, columns, back/side snowflake balustrades, eave snow/icicles, dome ribs, cupola pinnacles
         float colAp = 7.45f, colS = colAp * TAN_22_5;
         float eaveS = 8.55f * TAN_22_5;
         for (int k = 0; k < 8; k++) {
@@ -589,31 +583,26 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
             pose.mulPose(Axis.YP.rotationDegrees(k * 45f));
             PoseStack.Pose rp = pose.last();
 
-            // Deck snow rim & hanging icicles
             box(vc, rp, -2.75f, 35.14f, 7.72f, 2.75f, 35.68f, 8.65f, ICE, OPAQUE_WHITE, light);
             float icicleLen = STAGE_ICICLES[k];
             box(vc, rp, -1.6f, 33.05f - icicleLen, 7.80f, -0.8f, 33.15f, 8.45f, ICE, OPAQUE_WHITE, light);
             box(vc, rp, 0.9f, 33.05f - icicleLen * 0.72f, 7.85f, 1.5f, 33.15f, 8.40f, ICE, OPAQUE_WHITE, light);
 
-            // Corner brass column (plinth + slender shaft + capital)
             box(vc, rp, colS - 0.58f, 35.12f, colAp - 0.58f, colS + 0.58f, 36.15f, colAp + 0.58f, BRASS, OPAQUE_WHITE, light);
             box(vc, rp, colS - 0.40f, 36.15f, colAp - 0.40f, colS + 0.40f, 48.05f, colAp + 0.40f, BRASS, OPAQUE_WHITE, light);
             box(vc, rp, colS - 0.58f, 48.05f, colAp - 0.58f, colS + 0.58f, 48.95f, colAp + 0.58f, BRASS, OPAQUE_WHITE, light);
 
-            // Ornate brass snowflake balustrade railings along back/sides (open front 3 spans k=3,4,5)
             if (k <= 2 || k >= 6) {
                 box(vc, rp, -2.52f, 35.55f, colAp - 0.24f, 2.52f, 36.00f, colAp + 0.24f, BRASS, OPAQUE_WHITE, light);
                 box(vc, rp, -2.52f, 38.15f, colAp - 0.28f, 2.52f, 38.65f, colAp + 0.28f, BRASS, 0xFFEAD08C, light);
                 box(vc, rp, -1.85f, 36.00f, colAp - 0.16f, -1.55f, 38.15f, colAp + 0.16f, BRASS, OPAQUE_WHITE, light);
                 box(vc, rp, 1.55f, 36.00f, colAp - 0.16f, 1.85f, 38.15f, colAp + 0.16f, BRASS, OPAQUE_WHITE, light);
-                // Central brass snowflake medallion
                 box(vc, rp, -0.16f, 36.10f, colAp - 0.16f, 0.16f, 38.05f, colAp + 0.16f, BRASS, 0xFFF2D694, light);
                 box(vc, rp, -0.95f, 36.92f, colAp - 0.19f, 0.95f, 37.24f, colAp + 0.19f, BRASS, 0xFFF2D694, light);
                 limb(vc, pose, -0.72f, 36.36f, colAp + 0.03f, 0.72f, 37.80f, colAp + 0.03f, 0.28f, BRASS, light);
                 limb(vc, pose, -0.72f, 37.80f, colAp - 0.03f, 0.72f, 36.36f, colAp - 0.03f, 0.28f, BRASS, light);
             }
 
-            // Canopy eave snow rim, corner icicles, stepped dome snow dusting, aged-brass ribs & cupola pinnacle
             box(vc, rp, -2.85f, 49.60f, 7.90f, 2.85f, 50.35f, 8.85f, ICE, OPAQUE_WHITE, light);
             box(vc, rp, colS - 0.35f, 47.05f, 8.20f, colS + 0.35f, 49.10f, 8.75f, ICE, OPAQUE_WHITE, light);
             box(vc, rp, -0.45f, 47.55f, 8.25f, 0.25f, 49.10f, 8.70f, ICE, OPAQUE_WHITE, light);
@@ -644,7 +633,6 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         pose.translate(MIRROR_DX * PIXEL, MIRROR_Y * PIXEL, MIRROR_DZ * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(MIRROR_YAW));
         PoseStack.Pose gp = pose.last();
-        // Pedestal bolted to walnut floor (relative to MIRROR_Y = 41.3, floor is y = -5.8)
         box(vc, gp, -2.2f, -5.80f, -1.0f, 2.2f, -5.30f, 1.0f, BRASS, OPAQUE_WHITE, light);
         limb(vc, pose, -1.8f, -5.4f, 0f, -5.6f, -0.5f, 0f, 0.65f, BRASS, light);
         limb(vc, pose, 1.8f, -5.4f, 0f, 5.6f, -0.5f, 0f, 0.65f, BRASS, light);
@@ -686,7 +674,6 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
     private static void octFace(VertexConsumer vc, PoseStack.Pose p, float y, float r, float s,
                                 TextureAtlasSprite spr, int color, int light, boolean top) {
         float ny = top ? 1f : -1f;
-        // 3 non-overlapping strips: center rectangle + front (-Z) trapezoid + back (+Z) trapezoid
         octQuad(vc, p, y, r, spr, color, light, ny, top, -r, s, r, s, r, -s, -r, -s, -r, r, -s, s);
         octQuad(vc, p, y, r, spr, color, light, ny, top, -r, -s, r, -s, s, -r, -s, -r, -r, r, -r, -s);
         octQuad(vc, p, y, r, spr, color, light, ny, top, -s, r, s, r, r, s, -r, s, -r, r, s, r);

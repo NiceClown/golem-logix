@@ -1,83 +1,84 @@
 {
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "golem_logix:block/atlant_body",
-    "body": "golem_logix:block/atlant_body",
-    "limb": "golem_logix:block/atlant_limb",
-    "belt": "golem_logix:block/atlant_belt"
+    "particle": "golem_logix:block/ap16_atlant_body",
+    "body": "golem_logix:block/ap16_atlant_body_formed",
+    "limb": "golem_logix:block/ap16_atlant_limb",
+    "belt": "golem_logix:block/ap16_atlant_belt"
   },
   "elements": [
     {
-      "from": [2.5, 0, 5.5],
-      "to": [7.5, 1.5, 10.5],
+      "from": [2, 0, 5],
+      "to": [7, 2, 11],
       "faces": {
-        "north": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "south": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "east": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "west": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "up": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "down": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+        "north": {"uv": [2, 14, 7, 16], "texture": "#belt"},
+        "south": {"uv": [2, 14, 7, 16], "texture": "#belt"},
+        "east": {"uv": [5, 14, 11, 16], "texture": "#belt"},
+        "west": {"uv": [5, 14, 11, 16], "texture": "#belt"},
+        "up": {"uv": [2, 5, 7, 11], "texture": "#belt"},
+        "down": {"uv": [2, 5, 7, 11], "texture": "#belt"}
       }
     },
     {
-      "from": [8.5, 0, 5.5],
-      "to": [13.5, 1.5, 10.5],
+      "from": [9, 0, 5],
+      "to": [14, 2, 11],
       "faces": {
-        "north": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "south": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "east": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "west": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "up": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "down": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+        "north": {"uv": [9, 14, 14, 16], "texture": "#belt"},
+        "south": {"uv": [9, 14, 14, 16], "texture": "#belt"},
+        "east": {"uv": [5, 14, 11, 16], "texture": "#belt"},
+        "west": {"uv": [5, 14, 11, 16], "texture": "#belt"},
+        "up": {"uv": [9, 5, 14, 11], "texture": "#belt"},
+        "down": {"uv": [9, 5, 14, 11], "texture": "#belt"}
       }
     },
     {
-      "from": [3, 1.5, 6],
+      "from": [3, 2, 6],
       "to": [7, 10, 10],
       "faces": {
-        "north": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "south": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "east": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "west": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "up": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "down": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+        "north": {"uv": [3, 6, 7, 14], "texture": "#limb"},
+        "south": {"uv": [3, 6, 7, 14], "texture": "#limb"},
+        "east": {"uv": [6, 6, 10, 14], "texture": "#limb"},
+        "west": {"uv": [6, 6, 10, 14], "texture": "#limb"},
+        "up": {"uv": [3, 6, 7, 10], "texture": "#limb"},
+        "down": {"uv": [3, 6, 7, 10], "texture": "#limb"}
       }
     },
     {
-      "from": [9, 1.5, 6],
+      "from": [9, 2, 6],
       "to": [13, 10, 10],
       "faces": {
-        "north": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "south": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "east": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "west": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "up": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "down": {"texture": "#limb", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+        "north": {"uv": [9, 6, 13, 14], "texture": "#limb"},
+        "south": {"uv": [9, 6, 13, 14], "texture": "#limb"},
+        "east": {"uv": [6, 6, 10, 14], "texture": "#limb"},
+        "west": {"uv": [6, 6, 10, 14], "texture": "#limb"},
+        "up": {"uv": [9, 6, 13, 10], "texture": "#limb"},
+        "down": {"uv": [9, 6, 13, 10], "texture": "#limb"}
       }
     },
     {
-      "from": [4.5, 10, 6],
-      "to": [11.5, 13, 10],
+      "from": [4, 10, 6],
+      "to": [12, 13, 10],
       "faces": {
-        "north": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "south": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "east": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "west": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "up": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "down": {"texture": "#belt", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+        "north": {"uv": [4, 3, 12, 6], "texture": "#belt"},
+        "south": {"uv": [4, 3, 12, 6], "texture": "#belt"},
+        "east": {"uv": [6, 3, 10, 6], "texture": "#belt"},
+        "west": {"uv": [6, 3, 10, 6], "texture": "#belt"},
+        "up": {"uv": [4, 6, 12, 10], "texture": "#belt"},
+        "down": {"uv": [4, 6, 12, 10], "texture": "#belt"}
       }
     },
     {
-      "from": [1.5, 13, 4],
-      "to": [14.5, 16, 12],
+      "from": [2, 13, 4],
+      "to": [14, 16, 12],
       "faces": {
-        "north": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "south": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "east": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "west": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "up": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "down": {"texture": "#body", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+        "north": {"uv": [2, 0, 14, 3], "texture": "#body", "neoforge_data": {"block_light": 10, "sky_light": 10}},
+        "south": {"uv": [2, 0, 14, 3], "texture": "#body", "neoforge_data": {"block_light": 10, "sky_light": 10}},
+        "east": {"uv": [4, 0, 12, 3], "texture": "#body", "neoforge_data": {"block_light": 10, "sky_light": 10}},
+        "west": {"uv": [4, 0, 12, 3], "texture": "#body", "neoforge_data": {"block_light": 10, "sky_light": 10}},
+        "up": {"uv": [2, 4, 14, 12], "texture": "#body", "neoforge_data": {"block_light": 10, "sky_light": 10}},
+        "down": {"uv": [2, 4, 14, 12], "texture": "#body", "neoforge_data": {"block_light": 10, "sky_light": 10}}
       }
     }
   ]

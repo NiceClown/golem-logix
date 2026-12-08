@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "golem_logix:block/bi16_cast_iron",
+    "iron": "golem_logix:block/bi16_cast_iron",
+    "brass": "golem_logix:block/bi16_aged_brass",
+    "socket": "golem_logix:block/bi16_pipe_socket",
+    "glass": "golem_logix:block/bi16_pipe_glass"
+  },
+  "elements": [
+    {
+      "from": [6, 4, 4],
+      "to": [10, 8, 5],
+      "faces": {
+        "north": {"uv": [6, 6, 10, 10], "texture": "#socket"},
+        "east": {"uv": [11, 8, 12, 12], "texture": "#iron"},
+        "west": {"uv": [4, 8, 5, 12], "texture": "#iron"},
+        "up": {"uv": [6, 4, 10, 5], "texture": "#iron"},
+        "down": {"uv": [6, 11, 10, 12], "texture": "#iron"}
+      }
+    }
+  ]
+}

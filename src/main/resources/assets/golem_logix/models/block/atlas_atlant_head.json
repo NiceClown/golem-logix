@@ -2,9 +2,9 @@
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
   "textures": {
-    "particle": "golem_logix:block/atlant_head",
-    "body": "golem_logix:block/atlant_body",
-    "head": "golem_logix:block/atlant_head"
+    "particle": "golem_logix:block/ap16_atlant_head",
+    "body": "golem_logix:block/ap16_atlant_stone",
+    "head": "golem_logix:block/ap16_atlant_head"
   },
   "elements": [
     {

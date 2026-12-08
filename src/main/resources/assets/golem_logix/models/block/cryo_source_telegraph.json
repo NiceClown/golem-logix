@@ -1,5 +1,5 @@
 {
   "textures": {
-    "particle": "minecraft:block/exposed_copper"
+    "particle": "golem_logix:block/st16_tele_copper"
   }
 }

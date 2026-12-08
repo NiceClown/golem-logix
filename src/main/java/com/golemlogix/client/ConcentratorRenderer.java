@@ -7,6 +7,7 @@ import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.GlowTypes;
 import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -29,20 +30,22 @@ import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Cryo Schematic Concentrator renderer:
+ * Pure 16x16 Cryo Schematic Concentrator renderer:
  * <ul>
- *   <li>Rotating concentric brass-and-frost runic lens rings ({@code concentrator_holo.png}) inside the front Fresnel lens well.</li>
- *   <li>Recessed, softly beveled octagonal frost-crystal cabochon ({@code concentrator_crystal_soft.png}) rotating gently inside the lens well.</li>
+ *   <li>Rotating concentric brass-and-frost runic lens rings ({@code concentrator_holo.png}) seated cleanly behind the prism.</li>
+ *   <li>Luminous 16x16 beveled octagonal frost-crystal cabochon ({@code cm16_conc_crystal}) rotating inside the Fresnel lens well.</li>
  *   <li>Five engraved glowing copper punch cards ({@code concentrator_card.png}) fanning out from the lens beam when open.</li>
+ *   <li>Lower physical copper punch card ({@code enc16_card}) smoothly gliding out of the recessed brass slot when open.</li>
  *   <li>Two 3D mechanical brass toggle levers flanking the bottom punch-card slot that smoothly pivot with {@code holo}.</li>
  * </ul>
  */
 public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEntity> {
     private static final Identifier HOLO = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/concentrator_holo.png");
     private static final Identifier CARD = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/concentrator_card.png");
-    private static final Identifier BRASS = modBlock("hoist_brass");
-    private static final Identifier IRON = modBlock("concentrator_iron");
-    private static final Identifier CRYSTAL = modBlock("concentrator_crystal_soft");
+    private static final Identifier BRASS = modBlock("cm16_aged_brass");
+    private static final Identifier IRON = modBlock("j16_iron");
+    private static final Identifier CRYSTAL = modBlock("cm16_conc_crystal");
+    private static final Identifier SLOT_CARD = modBlock("enc16_card");
 
     private static final int WHITE = 0xFFFFFFFF;
     private static final float LENS_X = 8.0f;
@@ -51,23 +54,29 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
     private static final float LEVER_LEFT_X = 13.05f;
     private static final float LEVER_RIGHT_X = 2.95f;
 
-    private record Meshes(TextureAtlasSprite atlasMark,
+    private record Meshes(int atlasEpoch,
                           BerBuffers.Baked crystalPrism,
+                          BerBuffers.Baked slotCard,
                           BerBuffers.Baked leverEscutcheon,
                           BerBuffers.Baked leverArm) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     public ConcentratorRenderer(BlockEntityRendererProvider.Context context) {
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
-                    mark,
+                    epoch,
                     BerBuffers.bake(ConcentratorRenderer::bakeCrystalPrism),
+                    BerBuffers.bake(ConcentratorRenderer::bakeSlotCard),
                     BerBuffers.bake(ConcentratorRenderer::bakeLeverEscutcheon),
                     BerBuffers.bake(ConcentratorRenderer::bakeLeverArm)
             );
@@ -75,16 +84,23 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
         return meshes;
     }
 
-    /** Bakes a flatter, softly beveled octagonal frost-crystal cabochon centered at origin (pixel units). */
+    /** Bakes a crisp, luminous 16x16 faceted cryo-crystal cabochon that stays jewel-bright from every spin angle. */
     private static void bakeCrystalPrism(VertexConsumer vc, PoseStack pose) {
-        TextureAtlasSprite crystal = sprite(CRYSTAL);
+        bakeCabochon(vc, pose, sprite(CRYSTAL), 1.10f, 0.27f,
+                new int[]{0xFFFFFFFF, 0xFFF4FFFF, 0xFFD8FCFF, 0xFFB6F4FF, 0xFF8EE8FA, 0xFF68DAF2, 0xFF4CC8E8});
+    }
+
+    /** Bakes a crisp punched copper schematic card that glides out of the lower 16px ejection slot when open. */
+    private static void bakeSlotCard(VertexConsumer vc, PoseStack pose) {
+        TextureAtlasSprite card = sprite(SLOT_CARD);
+        box(vc, pose.last(), -2.2f, -0.14f, -1.6f, 2.2f, 0.14f, 1.6f, card, WHITE, 0);
+    }
+
+    private static void bakeCabochon(VertexConsumer vc, PoseStack pose, TextureAtlasSprite crystal,
+                                     float rOuter, float rz, int[] colors) {
         float u0 = crystal.getU0(), v0 = crystal.getV0(), u1 = crystal.getU1(), v1 = crystal.getV1();
-        float rOuter = 1.12f;
-        float rz = 0.33f;
-        // Front-to-back profile rings (radius, z, argb tint) forming a rounded octagonal cabochon
-        float[] radii = {0f, 0.44f, 0.84f, rOuter, 0.84f, 0.44f, 0f};
-        float[] zs = {-rz, -0.29f, -0.18f, 0f, 0.18f, 0.29f, rz};
-        int[] colors = {0xFFFFFFFF, 0xFFFAFEFF, 0xFFEAFAFF, 0xFFD4F3FF, 0xFFB8E8FA, 0xFFA4DDF4, 0xFF94D2EE};
+        float[] radii = {0f, rOuter * 0.40f, rOuter * 0.75f, rOuter, rOuter * 0.75f, rOuter * 0.40f, 0f};
+        float[] zs = {-rz, -rz * 0.88f, -rz * 0.55f, 0f, rz * 0.55f, rz * 0.88f, rz};
 
         int sides = 8;
         float[] cos = new float[sides];
@@ -100,7 +116,6 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
             float rA = radii[ring], zA = zs[ring];
             float rB = radii[ring + 1], zB = zs[ring + 1];
             int col = colors[ring];
-            // Front half expands (rA < rB) and faces -Z; back half contracts (rA > rB) and faces +Z
             boolean frontHalf = rA < rB;
             for (int i = 0; i < sides; i++) {
                 int j = (i + 1) % sides;
@@ -116,7 +131,6 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
                     cx = rB * cos[j]; cy = rB * sin[j]; cz = zB;
                     dx = rB * cos[i]; dy = rB * sin[i]; dz = zB;
                 }
-                // Outward normal via (b - a) x (d - a)
                 float ux = bx - ax, uy = by - ay, uz = bz - az;
                 float vx = dx - ax, vy = dy - ay, vz = dz - az;
                 float nx = uy * vz - uz * vy;
@@ -132,6 +146,14 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
                     nx = 0f;
                     ny = 0f;
                     nz = frontHalf ? -1f : 1f;
+                }
+                if (frontHalf) {
+                    ny = Math.max(ny, 0.25f);
+                    nz = Math.min(nz, -0.78f);
+                    float nInv = Mth.invSqrt(nx * nx + ny * ny + nz * nz);
+                    nx *= nInv;
+                    ny *= nInv;
+                    nz *= nInv;
                 }
                 cabochonVertex(vc, p, ax, ay, az, rOuter, u0, v0, u1, v1, col, nx, ny, nz);
                 cabochonVertex(vc, p, bx, by, bz, rOuter, u0, v0, u1, v1, col, nx, ny, nz);
@@ -158,9 +180,7 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
         TextureAtlasSprite brass = sprite(BRASS);
         TextureAtlasSprite iron = sprite(IRON);
         PoseStack.Pose p = pose.last();
-        // Brass mounting rosette embedded into core wall at z=0.85 (extends back to 0.87)
         box(vc, p, -0.78f, -0.78f, -0.26f, 0.78f, 0.78f, 0.02f, brass, WHITE, 0);
-        // Iron pivot socket collar inset cleanly into the rosette (no coplanar face at -0.26)
         box(vc, p, -0.42f, -0.42f, -0.42f, 0.42f, 0.42f, -0.22f, iron, WHITE, 0);
     }
 
@@ -168,9 +188,7 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
         TextureAtlasSprite brass = sprite(BRASS);
         TextureAtlasSprite iron = sprite(IRON);
         PoseStack.Pose p = pose.last();
-        // Brass toggle lever shaft
         box(vc, p, -0.17f, 0.0f, -0.17f, 0.17f, 1.38f, 0.17f, brass, WHITE, 0);
-        // Wrought-iron grip tip
         box(vc, p, -0.25f, 1.30f, -0.25f, 0.25f, 1.72f, 0.25f, iron, WHITE, 0);
     }
 
@@ -203,26 +221,37 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
         Quads.faceModel(pose, facing);
 
         // 1. Two 3D mechanical brass toggle levers flanking the bottom punch-card slot
-        renderToggleLever(buffers, cutout, m, pose, LEVER_LEFT_X, 1f, holo, frontLight);
-        renderToggleLever(buffers, cutout, m, pose, LEVER_RIGHT_X, -1f, holo, frontLight);
+        renderToggleLever(buffers, cutout, m, pose, LEVER_LEFT_X, 1.00f, 1f, holo, frontLight);
+        renderToggleLever(buffers, cutout, m, pose, LEVER_RIGHT_X, 1.00f, -1f, holo, frontLight);
 
-        // 2. Recessed softly beveled frost-crystal cabochon inside the center of the Fresnel lens well
+        // 1b. Physical engraved copper punch card smoothly sliding out of the recessed lower brass slot when open
+        if (holo > 0.01f) {
+            float slideZ = Mth.lerp(holo, 2.40f, -0.60f);
+            float flutter = Mth.sin(time * 0.18f) * 1.2f * holo;
+            pose.pushPose();
+            pose.translate(LENS_X * PIXEL, 2.40f * PIXEL, slideZ * PIXEL);
+            pose.mulPose(Axis.XP.rotationDegrees(2.5f * holo + flutter));
+            m.slotCard().draw(buffers, cutout, pose.last(), frontLight, 0);
+            pose.popPose();
+        }
+
+        // 2. Luminous 16x16 beveled frost-crystal cabochon inside the center of the Fresnel lens well
         float prismBob = Mth.sin(time * 0.08f) * 0.06f;
         pose.pushPose();
-        pose.translate(LENS_X * PIXEL, (LENS_Y + prismBob) * PIXEL, 0.38f * PIXEL);
+        pose.translate(LENS_X * PIXEL, (LENS_Y + prismBob) * PIXEL, 0.44f * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(Mth.sin(time * 0.05f) * 5f));
         pose.mulPose(Axis.YP.rotationDegrees(Mth.cos(time * 0.05f) * 5f));
         pose.mulPose(Axis.ZP.rotationDegrees(spin * 1.25f));
         m.crystalPrism().draw(buffers, cutout, pose.last(), LightCoordsUtil.FULL_BRIGHT, 0);
         pose.popPose();
 
-        // 3. Rotating concentric brass-and-frost runic lens rings (centered at lens well)
+        // 3. Rotating concentric brass-and-frost runic lens rings cleanly behind the crystal
         pose.pushPose();
         pose.translate(LENS_X * PIXEL, LENS_Y * PIXEL, 0f);
         VertexConsumer vc = buffers.getBuffer(GlowTypes.glow(HOLO));
         float bright = 0.58f + 0.42f * holo + 0.05f * Mth.sin(time * 0.15f);
-        disc(vc, pose, 3.45f, spin, bright, 0.55f);
-        disc(vc, pose, 2.65f, -spin * 1.7f, bright * 0.78f, 0.42f);
+        disc(vc, pose, 3.16f, spin, bright, 0.84f);
+        disc(vc, pose, 2.38f, -spin * 1.7f, bright * 0.84f, 0.76f);
 
         // 4. Five engraved glowing copper punch cards fanning out from the lens beam when open
         if (holo > 0.01f) {
@@ -250,9 +279,9 @@ public class ConcentratorRenderer extends LegacyBer<SchematicConcentratorBlockEn
     }
 
     private static void renderToggleLever(MultiBufferSource buffers, RenderType cutout, Meshes m, PoseStack pose,
-                                          float xPx, float sideSign, float holo, int light) {
+                                          float xPx, float zPx, float sideSign, float holo, int light) {
         pose.pushPose();
-        pose.translate(xPx * PIXEL, LEVER_Y * PIXEL, 0.85f * PIXEL);
+        pose.translate(xPx * PIXEL, LEVER_Y * PIXEL, zPx * PIXEL);
         m.leverEscutcheon().draw(buffers, cutout, pose.last(), light, 0);
 
         pose.translate(0f, 0f, -0.35f * PIXEL);

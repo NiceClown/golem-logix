@@ -1,0 +1,95 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "display": {
+    "gui": {"rotation": [30, 135, 0], "translation": [0, 0, 0], "scale": [0.625, 0.625, 0.625]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.25, 0.25, 0.25]},
+    "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.5, 0.5, 0.5]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
+    "firstperson_righthand": {"rotation": [0, 135, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]},
+    "firstperson_lefthand": {"rotation": [0, 135, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]}
+  },
+  "textures": {
+    "particle": "golem_logix:block/sat16_iron",
+    "copper": "golem_logix:block/sat16_copper",
+    "bronze": "golem_logix:block/cm16_sat_bronze",
+    "brass": "golem_logix:block/sat16_brass",
+    "iron": "golem_logix:block/sat16_iron",
+    "anvil_top": "golem_logix:block/sat16_anvil_top",
+    "waist": "golem_logix:block/sat16_anvil_waist",
+    "waist_glow": "golem_logix:block/sat16_anvil_waist_glow"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 3],
+      "to": [15, 2, 13],
+      "faces": {
+        "north": {"uv": [1, 14, 15, 16], "texture": "#copper"},
+        "south": {"uv": [1, 14, 15, 16], "texture": "#copper"},
+        "east": {"uv": [3, 14, 13, 16], "texture": "#copper"},
+        "west": {"uv": [3, 14, 13, 16], "texture": "#copper"},
+        "up": {"uv": [1, 3, 15, 13], "texture": "#copper"},
+        "down": {"uv": [1, 3, 15, 13], "texture": "#iron"}
+      }
+    },
+    {
+      "from": [2, 2, 4],
+      "to": [14, 4, 12],
+      "faces": {
+        "north": {"uv": [2, 12, 14, 14], "texture": "#bronze"},
+        "south": {"uv": [2, 12, 14, 14], "texture": "#bronze"},
+        "east": {"uv": [4, 12, 12, 14], "texture": "#bronze"},
+        "west": {"uv": [4, 12, 12, 14], "texture": "#bronze"},
+        "up": {"uv": [2, 4, 14, 12], "texture": "#bronze"},
+        "down": {"uv": [2, 4, 14, 12], "texture": "#bronze"}
+      }
+    },
+    {
+      "from": [4, 4, 5],
+      "to": [12, 9, 11],
+      "faces": {
+        "north": {"uv": [4, 7, 12, 12], "texture": "#waist"},
+        "south": {"uv": [4, 7, 12, 12], "texture": "#waist"},
+        "east": {"uv": [5, 7, 11, 12], "texture": "#waist"},
+        "west": {"uv": [5, 7, 11, 12], "texture": "#waist"},
+        "up": {"uv": [4, 5, 12, 11], "texture": "#iron"},
+        "down": {"uv": [4, 5, 12, 11], "texture": "#iron"}
+      }
+    },
+    {
+      "from": [3.96, 4, 4.96],
+      "to": [12.04, 9, 11.04],
+      "shade": false,
+      "faces": {
+        "north": {"uv": [4, 6, 12, 11], "texture": "#waist_glow", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "south": {"uv": [4, 6, 12, 11], "texture": "#waist_glow", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"uv": [5, 6, 11, 11], "texture": "#waist_glow", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"uv": [5, 6, 11, 11], "texture": "#waist_glow", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+      }
+    },
+    {
+      "from": [2, 9, 3],
+      "to": [14, 11, 13],
+      "faces": {
+        "north": {"uv": [2, 5, 14, 7], "texture": "#bronze"},
+        "south": {"uv": [2, 5, 14, 7], "texture": "#bronze"},
+        "east": {"uv": [3, 5, 13, 7], "texture": "#bronze"},
+        "west": {"uv": [3, 5, 13, 7], "texture": "#bronze"},
+        "up": {"uv": [2, 3, 14, 13], "texture": "#bronze"},
+        "down": {"uv": [2, 3, 14, 13], "texture": "#bronze"}
+      }
+    },
+    {
+      "from": [0, 11, 2],
+      "to": [16, 15, 14],
+      "faces": {
+        "north": {"uv": [0, 1, 16, 5], "texture": "#iron"},
+        "south": {"uv": [0, 1, 16, 5], "texture": "#iron"},
+        "east": {"uv": [2, 1, 14, 5], "texture": "#iron"},
+        "west": {"uv": [2, 1, 14, 5], "texture": "#iron"},
+        "up": {"uv": [0, 2, 16, 14], "texture": "#anvil_top"},
+        "down": {"uv": [0, 2, 16, 14], "texture": "#iron"}
+      }
+    }
+  ]
+}

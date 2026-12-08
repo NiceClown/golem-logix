@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "golem_logix:item/ouija_board"
-  }
+  "parent": "golem_logix:block/ouija_board"
 }

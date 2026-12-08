@@ -16,13 +16,14 @@ import net.minecraft.util.LightCoordsUtil;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 /**
- * Copper Tank: the fluid behind the glass, as high as the tank is full (the copper frame and the glass are the baked model). A
- * fluid lighter than air (a gas) hangs from the lid instead; a glowing one (lava) is drawn at full brightness. The needle of the
- * gauge on the front post shows how full it is: from the dial's lower left (empty) round to its lower right (full).
+ * Copper Tank (native 16x16): the fluid behind the glass, as high as the tank is full (the copper frame and the glass are
+ * the baked model). A fluid lighter than air (a gas) hangs from the lid instead; a glowing one (lava) is drawn at full
+ * brightness. The needle of the gauge on the front post shows how full it is: from the dial's lower left (empty) round to
+ * its lower right (full).
  */
 public class CopperTankRenderer extends LegacyBer<CopperTankBlockEntity> {
-    /** The inside of the tank (pixels): within the glass chamber (2..14), between the base (top at 3.5) and the lid (underside at 12.5). */
-    private static final float IN0 = 2.2f, IN1 = 13.8f, BOTTOM = 3.55f, TOP = 12.45f;
+    /** The inside of the tank (pixels): within the glass chamber (2..14), between the base (top at 3.1) and the lid (underside at 12.9). */
+    private static final float IN0 = 2.2f, IN1 = 13.8f, BOTTOM = 3.10f, TOP = 12.90f;
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/bay_white.png");
     /** The gauge's face (pixels): centered on BOTH north (z = 1.35) and south (z = 14.65) glass walls so the dial is always readable. */
     private static final float GAUGE_X = 8.0f, GAUGE_Y = 8.0f, GAUGE_Z_N = 1.24f, GAUGE_Z_S = 14.76f;

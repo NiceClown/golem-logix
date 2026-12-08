@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
@@ -25,18 +24,18 @@ import org.joml.Vector3f;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 
 /**
- * Copper Order Ledger renderer: the Storekeeper (a small copper golem behind the lectern) scribbles when an order is
- * crafting, looks around while idle, and periodically turns a page. A poppy atop its antenna signals the worst slot status:
- * fast-blinking red (missing ingredients), slow-blinking yellow (no pattern), or breathing green (healthy). Nearby players
- * also see the tracked filter items laid out flat across the open ledger pages.
+ * Native 16x16 Copper Order Ledger renderer: the Storekeeper (a small copper golem behind the lectern inside the canopy-roofed
+ * booth) scribbles when an order is crafting, looks around while idle, and periodically turns a page. A poppy atop its antenna
+ * signals the worst slot status: fast-blinking red (missing ingredients), slow-blinking yellow (no pattern), or breathing green
+ * (healthy). Nearby players also see the tracked filter items laid out flat across the open ledger pages.
  */
 public class StockRequesterRenderer extends LegacyBer<StockRequesterBlockEntity> {
     private static final Identifier STEM = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/dev_ledger_flower_stem.png");
     private static final Identifier PETALS = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/dev_ledger_flower_petals.png");
     private static final Identifier PAGE = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/dev_ledger_page.png");
 
-    /** Storekeeper feet on the walnut top behind the lectern (~6.5 px tall with antenna). */
-    private static final float SCALE = 0.27f, FEET_Y = 11f, FEET_Z = 14.6f;
+    /** 16x16 canopy-roofed booth storekeeper standing well behind the tilted ledger desk (fits under y=14 canopy). */
+    private static final float SCALE = 0.24f, FEET_Y = 6f, FEET_Z = 12.2f;
     /** Page turn cadence (halved while actively writing) and duration in ticks. */
     private static final int PAGE_EVERY = 240, PAGE_TICKS = 24;
     /** Beyond this distance (blocks) page item icons are too small to read and are skipped. */
@@ -135,7 +134,7 @@ public class StockRequesterRenderer extends LegacyBer<StockRequesterBlockEntity>
 
     /** True when the camera is close enough and on the facing side of the tilted ledger pages. */
     private static boolean pagesInSight(PoseStack pose, Direction facing) {
-        float py = 12.6f / 16f;
+        float py = 9.1f / 16f;
         if (MachineParts.cameraDistSq(pose, 0.5f, py, 0.5f) > PAGE_SIGHT * PAGE_SIGHT) {
             return false;
         }
@@ -157,21 +156,23 @@ public class StockRequesterRenderer extends LegacyBer<StockRequesterBlockEntity>
             return;
         }
         int rows = n <= 2 ? 1 : n <= 4 ? 2 : 3, cols = n <= 6 ? 1 : 2;
-        float size = n <= 2 ? 4.4f : n <= 4 ? 3.6f : n <= 6 ? 2.6f : 2.2f;
+        float size = (n <= 2 ? 4.4f : n <= 4 ? 3.6f : n <= 6 ? 2.6f : 2.2f) * 0.76f;
         int onLeft = (n + 1) / 2;
         pose.pushPose();
-        pose.translate(8f * PIXEL, 11f * PIXEL, 8f * PIXEL);
+        pose.translate(8f * PIXEL, 7f * PIXEL, 6f * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(LECTERN_TILT_DEG));
-        pose.translate(0f, 1.53f * PIXEL, 0f);
+        pose.translate(0f, 2.05f * PIXEL, 0f);
         for (int i = 0; i < n; i++) {
             ItemStack stack = KEPT[i];
             KEPT[i] = null;
             boolean left = i < onLeft;
             int at = left ? i : i - onLeft;
             int row = Math.min(at / cols, rows - 1), col = at % cols;
-            float pageX = left ? -2.9f : 2.5f;
-            float x = cols == 1 ? pageX : pageX + (col == 0 ? -1.2f : 1.2f);
-            float z = rows == 1 ? 0f : (row - (rows - 1) / 2f) * (rows == 2 ? 3.9f : 2.75f);
+            float pageX = left ? -2.3f : 2.1f;
+            float colOff = 0.95f;
+            float x = cols == 1 ? pageX : pageX + (col == 0 ? -colOff : colOff);
+            float rowStep = rows == 2 ? 2.6f : 1.8f;
+            float z = rows == 1 ? 0f : (row - (rows - 1) / 2f) * rowStep;
             pose.pushPose();
             pose.translate(x * PIXEL, 0f, z * PIXEL);
             pose.mulPose(Axis.XP.rotationDegrees(-90f));
@@ -200,12 +201,12 @@ public class StockRequesterRenderer extends LegacyBer<StockRequesterBlockEntity>
     /** Turning ledger page pivoting 180 degrees about the spine on the tilted lectern top. */
     private static void renderTurningPage(PoseStack pose, VertexConsumer vc, float turn, int light) {
         pose.pushPose();
-        pose.translate(8f * PIXEL, 11f * PIXEL, 8f * PIXEL);
+        pose.translate(8f * PIXEL, 7f * PIXEL, 6f * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(LECTERN_TILT_DEG));
-        pose.translate(0f, 1.6f * PIXEL, 0f);
+        pose.translate(0f, 2.12f * PIXEL, 0f);
         pose.mulPose(Axis.ZP.rotationDegrees(180f * turn));
         PoseStack.Pose p = pose.last();
-        float w = 5.2f * PIXEL, z0 = -4.2f * PIXEL, z1 = 4.2f * PIXEL;
+        float w = 4.3f * PIXEL, z0 = -2.8f * PIXEL, z1 = 2.8f * PIXEL;
         // counter-rotate the shading normal so the turning paper stays evenly lit
         float a = Mth.PI * turn, nx = Mth.sin(a), ny = Mth.cos(a);
         vc.addVertex(p, 0f, 0f, z0).setColor(0xFFFFFFFF).setUv(0f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(p, nx, ny, 0f);
