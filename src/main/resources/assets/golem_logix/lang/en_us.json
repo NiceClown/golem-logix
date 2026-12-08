@@ -1083,6 +1083,8 @@
   "jade.golem_logix.valve.disk_name": "Cassette: %s",
   "config.jade.plugin_golem_logix.pattern_provider": "Golem Logix: Stamping Gateway nameplate",
   "config.jade.plugin_golem_logix.copper_drive_bay": "Golem Logix: Copper Reel Cabinet named cassettes",
+  "config.jade.plugin_golem_logix.cryo_void_valve": "Golem Logix: Cryo-Void Relief Valve status",
+  "config.jade.plugin_golem_logix.copper_reel_rewinder": "Golem Logix: Copper Reel Rewinder status",
   "item.golem_logix.diamond_punch_card": "Diamond-Dusted Punch Card",
   "tooltip.golem_logix.diamond_punch_card.blank": "Blank Diamond-Dusted Card (Encode in Copper Card Perforator; supports per-input side routing)",
   "tooltip.golem_logix.diamond_punch_card.routing": "Side Routing:",
