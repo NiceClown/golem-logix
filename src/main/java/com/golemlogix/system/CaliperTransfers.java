@@ -244,6 +244,7 @@ public final class CaliperTransfers {
         BlockState state = target.state();
         BlockPos pos = target.pos();
         CompoundTag tag = snapshot.payload();
+        ResourceLocation targetId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
 
         boolean appliedAny = false;
         int installed = 0;
@@ -257,7 +258,8 @@ public final class CaliperTransfers {
             installed += ur.installed();
             removed += ur.removed();
             missing += ur.missing();
-            if (ur.changed() || anyCompatibleUpgradeSpec(upgrades.spec(), snapshot.upgrades())) {
+            if (ur.changed() || targetId.equals(snapshot.sourceBlockId())
+                    || anyCompatibleUpgradeSpec(upgrades.spec(), snapshot.upgrades())) {
                 appliedAny = true;
             }
         }
@@ -510,14 +512,15 @@ public final class CaliperTransfers {
                 }
                 appliedAny = true;
             }
-            if (tag.contains(KEY_AUTO_OUTPUT) && sat.autoOutput() != tag.getBoolean(KEY_AUTO_OUTPUT)) {
-                sat.toggleAutoOutput();
+            if (tag.contains(KEY_AUTO_OUTPUT)) {
+                if (sat.autoOutput() != tag.getBoolean(KEY_AUTO_OUTPUT)) {
+                    sat.toggleAutoOutput();
+                }
                 appliedAny = true;
             }
         }
 
         // 3. Apply safe in-place functional FACING when source & target are the same block type
-        ResourceLocation targetId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         if (targetId.equals(snapshot.sourceBlockId()) && tag.contains(KEY_FACING)) {
             Direction savedFacing = snapshot.facing();
             if (savedFacing != null && applySafeFacing(level, pos, state, savedFacing)) {
