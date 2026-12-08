@@ -65,13 +65,13 @@ public final class PhantomAspiratorGolemRenderer {
     private static final ResourceLocation EXPOSED_COPPER = mcBlock("exposed_copper");
     private static final ResourceLocation COPPER = mcBlock("copper_block");
     private static final ResourceLocation WHITE = mcBlock("white_concrete");
-    private static final ResourceLocation BRASS = modBlock("sat_brass");
-    private static final ResourceLocation DARK = modBlock("sat_dark");
-    private static final ResourceLocation ICE = modBlock("sat_ice");
-    private static final ResourceLocation WALNUT = modBlock("mainframe_walnut");
-    private static final ResourceLocation CRYO_COIL = modBlock("telegraph_cryo_coil");
-    private static final ResourceLocation MIRROR_PORTAL = modBlock("telegraph_mirror_portal");
-    private static final ResourceLocation GIMBAL_RUNES = modBlock("telegraph_gimbal_runes");
+    private static final ResourceLocation BRASS = modBlock("j16_brass");
+    private static final ResourceLocation DARK = modBlock("j16_iron");
+    private static final ResourceLocation ICE = modBlock("j16_frost");
+    private static final ResourceLocation WALNUT = modBlock("j16_walnut");
+    private static final ResourceLocation CRYO_COIL = modBlock("st16_tele_cryo_coil");
+    private static final ResourceLocation MIRROR_PORTAL = modBlock("st16_tele_mirror_portal");
+    private static final ResourceLocation GIMBAL_RUNES = modBlock("st16_tele_gimbal_runes");
 
     private static final float GOLEM_SCALE = 0.62f;
     private static final int VORTEX_DURATION_TICKS = 14;

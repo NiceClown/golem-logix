@@ -60,22 +60,12 @@ public class GolemLogixClientEvents {
         event.registerLayerDefinition(CopperGolemPuppet.LAYER, CopperGolemPuppet::createLayer);
     }
 
-    /** Moving parts from separate models: coprocessor fins, interface turbines, atlant head, pipe plugs. */
+    /** Moving parts from separate models: interface turbines/pendulums and atlant head. */
     @SubscribeEvent
     public static void registerModels(ModelEvent.RegisterAdditional event) {
-        event.register(CoolingCoprocessorRenderer.FIN);
         event.register(InterfaceRenderer.TURBINE);
         event.register(InterfaceRenderer.PENDULUM);
         event.register(AtlantHeadRenderer.HEAD);
-        event.register(SnowPipeRenderer.PLUG_BASIC);
-        event.register(SnowPipeRenderer.PLUG_DENSE);
-        event.register(SnowPipeRenderer.DOCK_BASIC);
-        event.register(SnowPipeRenderer.DOCK_DENSE);
-        event.register(CryoDiodeRenderer.WHEEL);
-        event.register(SnowPipeRenderer.LAMP_BASIC);
-        event.register(SnowPipeRenderer.LAMP_DENSE);
-        event.register(SnowPipeRenderer.LAMP_BASIC_WIDE);
-        event.register(SnowPipeRenderer.LAMP_DENSE_WIDE);
     }
 
     /** Rune glow layers on top of the mod's models. */
@@ -190,7 +180,6 @@ public class GolemLogixClientEvents {
             CardCatalogRenderer.clearBaked();
             DistillationTowerRenderer.clearBaked();
             ManaSaturatorRenderer.clearBaked();
-            CatalogCabinetMesh.clearBaked();
             CryoMainframeRenderer.clearBaked();
             VisCondenserRenderer.clearBaked();
             EssentiaCauldronRenderer.clearBaked();
@@ -204,6 +193,7 @@ public class GolemLogixClientEvents {
             PatternEncoderRenderer.clearBaked();
             LogicalManaReceiverRenderer.clearBaked();
             ReelRewinderRenderer.clearBaked();
+            ConcentratorRenderer.clearBaked();
             com.golemlogix.client.book.BookModel.invalidate();
         });
     }

@@ -1,44 +1,45 @@
 {
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "golem_logix:block/atlas_casing",
-    "side": "golem_logix:block/atlas_casing",
-    "top": "golem_logix:block/atlas_casing_top",
-    "ice": "golem_logix:block/atlas_ice_column",
-    "cap": "golem_logix:block/brass_plate"
+    "particle": "golem_logix:block/ap16_casing_formed",
+    "side": "golem_logix:block/ap16_casing_formed",
+    "top": "golem_logix:block/ap16_casing_top",
+    "ice": "golem_logix:block/ap16_frost_col",
+    "brass": "golem_logix:block/ap16_brass"
   },
   "elements": [
     {
       "from": [0, 0, 0],
       "to": [16, 16, 16],
       "faces": {
-        "north": {"texture": "#side", "cullface": "north"},
-        "south": {"texture": "#side", "cullface": "south"},
-        "east": {"texture": "#side", "cullface": "east"},
-        "west": {"texture": "#side", "cullface": "west"},
-        "down": {"texture": "#side", "cullface": "down"},
-        "up": {"texture": "#top", "cullface": "up"}
+        "north": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "north"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "south"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "east"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "west"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "down"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#top", "cullface": "up"}
       }
     },
     {
       "from": [3, 0, -3],
       "to": [13, 2, 0],
       "faces": {
-        "north": {"texture": "#cap"},
-        "east": {"uv": [0, 14, 3, 16], "texture": "#cap"},
-        "west": {"uv": [13, 14, 16, 16], "texture": "#cap"},
-        "up": {"uv": [3, 13, 13, 16], "texture": "#cap"},
-        "down": {"uv": [3, 0, 13, 3], "texture": "#cap"}
+        "north": {"uv": [3, 14, 13, 16], "texture": "#brass"},
+        "east": {"uv": [0, 14, 3, 16], "texture": "#brass"},
+        "west": {"uv": [0, 14, 3, 16], "texture": "#brass"},
+        "up": {"uv": [3, 0, 13, 3], "texture": "#brass"},
+        "down": {"uv": [3, 0, 13, 3], "texture": "#brass"}
       }
     },
     {
-      "from": [4.5, 2, -2.25],
-      "to": [11.5, 16, 0],
+      "from": [5, 2, -2],
+      "to": [11, 16, 0],
       "faces": {
-        "north": {"texture": "#ice", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "east": {"uv": [0, 0, 2.25, 14], "texture": "#ice", "neoforge_data": {"block_light": 15, "sky_light": 15}},
-        "west": {"uv": [13.75, 0, 16, 14], "texture": "#ice", "neoforge_data": {"block_light": 15, "sky_light": 15}}
+        "north": {"uv": [5, 0, 11, 14], "texture": "#ice", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "east": {"uv": [0, 0, 2, 14], "texture": "#ice", "neoforge_data": {"block_light": 15, "sky_light": 15}},
+        "west": {"uv": [0, 0, 2, 14], "texture": "#ice", "neoforge_data": {"block_light": 15, "sky_light": 15}}
       }
     }
   ]

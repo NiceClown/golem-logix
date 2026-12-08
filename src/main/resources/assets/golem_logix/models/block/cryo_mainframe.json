@@ -1,20 +1,21 @@
 {
   "parent": "minecraft:block/block",
-  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
   "display": {
-    "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.625, 0.625, 0.625]},
-    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
-    "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.75, 0.75, 0.75]},
+    "gui": {"rotation": [30, 135, 0], "translation": [0, 0, 0], "scale": [0.625, 0.625, 0.625]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.25, 0.25, 0.25]},
+    "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.5, 0.5, 0.5]},
     "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
-    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]},
-    "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]}
+    "firstperson_righthand": {"rotation": [0, 135, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]},
+    "firstperson_lefthand": {"rotation": [0, 135, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]}
   },
   "textures": {
-    "particle": "golem_logix:block/mainframe_copper",
-    "front": "golem_logix:block/mainframe_front",
-    "side": "golem_logix:block/mainframe_copper",
-    "top": "golem_logix:block/mainframe_walnut",
-    "bottom": "golem_logix:block/sat_dark"
+    "particle": "golem_logix:block/cm16_mf_copper",
+    "front": "golem_logix:block/cm16_mf_front",
+    "front_glow": "golem_logix:block/cm16_mf_front_glow",
+    "side": "golem_logix:block/cm16_mf_copper",
+    "top": "golem_logix:block/cm16_mf_walnut",
+    "bottom": "golem_logix:block/cm16_mf_iron"
   },
   "elements": [
     {
@@ -23,10 +24,18 @@
       "faces": {
         "north": {"uv": [0, 0, 16, 16], "texture": "#front"},
         "south": {"uv": [0, 0, 16, 16], "texture": "#side"},
-        "west": {"uv": [0, 0, 16, 16], "texture": "#side"},
         "east": {"uv": [0, 0, 16, 16], "texture": "#side"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#side"},
         "up": {"uv": [0, 0, 16, 16], "texture": "#top"},
         "down": {"uv": [0, 0, 16, 16], "texture": "#bottom"}
+      }
+    },
+    {
+      "from": [0, 0, -0.04],
+      "to": [16, 16, 0],
+      "shade": false,
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#front_glow", "neoforge_data": {"block_light": 15, "sky_light": 15}}
       }
     }
   ]

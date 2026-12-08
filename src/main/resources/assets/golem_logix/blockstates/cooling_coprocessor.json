@@ -1,19 +1,8 @@
 {
   "variants": {
-    "facing=north": {
-      "model": "golem_logix:block/cooling_coprocessor"
-    },
-    "facing=east": {
-      "model": "golem_logix:block/cooling_coprocessor",
-      "y": 90
-    },
-    "facing=south": {
-      "model": "golem_logix:block/cooling_coprocessor",
-      "y": 180
-    },
-    "facing=west": {
-      "model": "golem_logix:block/cooling_coprocessor",
-      "y": 270
-    }
+    "facing=north": {"model": "golem_logix:block/cooling_coprocessor"},
+    "facing=east": {"model": "golem_logix:block/cooling_coprocessor", "y": 90},
+    "facing=south": {"model": "golem_logix:block/cooling_coprocessor", "y": 180},
+    "facing=west": {"model": "golem_logix:block/cooling_coprocessor", "y": 270}
   }
 }

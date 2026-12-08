@@ -7,16 +7,16 @@ import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,55 +26,42 @@ import org.joml.Vector3f;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.modBlock;
-import static com.golemlogix.client.render.PixelMesh.quad;
-import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Dynamic renderer for the Copper Punch Card Encoder ({@code golem_logix:pattern_encoder}):
- * <ul>
- *   <li>Upper-rear bay: miniature copper golem turning the rotating brass crank wheel + inner rear brass gear.</li>
- *   <li>Lower-left bay: rotating brass drive gear in the iron alcove frame.</li>
- *   <li>Sloped desk: rotating engraved brass runic carriage roller, feeding copper punch card (blank or perforated),
- *       and sweeping analog brass dial gauge needle.</li>
- *   <li>Lower front rail: 8 mechanical copper/brass punch keys tapping smoothly during activity.</li>
- * </ul>
+ * Dynamic 16x16 Dark Occult-Victorian renderer for {@code golem_logix:pattern_encoder}:
+ * original living {@link CopperGolemPuppet} turning the rear dark-bronze/aged-brass crank wheel under the
+ * enclosed booth roof, 6x2x2 runic carriage roller with glowing cyan runes, 6x1x4 Copper Punch Card,
+ * 4 tapping aged-brass punch keys, and a side cogwheel in the pedestal recess.
  */
 public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncoderBlockEntity> {
-    private static final ResourceLocation COPPER = modBlock("enc_copper");
-    private static final ResourceLocation BRASS = modBlock("enc_brass");
-    private static final ResourceLocation IRON = modBlock("enc_iron");
-    private static final ResourceLocation KEYCAP = modBlock("enc_keycap");
-    private static final ResourceLocation ROLLER = modBlock("enc_roller_runes");
-    private static final ResourceLocation ROLLER_GLOW = modBlock("enc_roller_runes_glow");
-    private static final ResourceLocation CARD_PUNCHED = modBlock("enc_punch_card");
-    private static final ResourceLocation CARD_BLANK = modBlock("enc_punch_card_blank");
+    private static final ResourceLocation ROLLER_TEX  = modBlock("enc16_roller");
+    private static final ResourceLocation ROLLER_GLOW = modBlock("enc16_roller_glow");
+    private static final ResourceLocation CARD_TEX    = modBlock("enc16_card");
+    private static final ResourceLocation BRONZE_TEX  = modBlock("cm16_bronze");
+    private static final ResourceLocation BRASS_TEX   = modBlock("cm16_aged_brass");
+    private static final ResourceLocation IRON_TEX    = modBlock("j16_iron");
 
     private static final int WHITE = 0xFFFFFFFF;
-    private static final float SLOPE_PIVOT_X = 8.0f, SLOPE_PIVOT_Y = 5.8f, SLOPE_PIVOT_Z = 4.4f;
-    private static final float SLOPE_DEG = -45f;
 
-    private static final float CRANK_X = 4.25f, CRANK_Y = 10.35f, CRANK_Z = 7.75f;
-    private static final float INNER_GEAR_X = 11.80f, INNER_GEAR_Y = 10.65f, INNER_GEAR_Z = 10.80f;
-    private static final float SIDE_GEAR_X = 14.02f, SIDE_GEAR_Y = 4.55f, SIDE_GEAR_Z = 9.40f;
-    private static final float ROLLER_X = 8.00f, ROLLER_Y = 8.67f, ROLLER_Z = 5.53f;
-    private static final float DIAL_X = 3.85f, DIAL_Y = 6.43f, DIAL_Z = 2.55f;
+    private static final Vector3f GOLEM_POS = new Vector3f(8.6f * PIXEL, 7.0f * PIXEL, 11.2f * PIXEL);
+    private static final Vector3f GOLEM_FWD = new Vector3f(-0.92f, 0f, -0.39f);
+    private static final Vector3f UP        = new Vector3f(0f, 1f, 0f);
 
-    private static final Vector3f GOLEM_POS = new Vector3f(7.20f * PIXEL, 7.90f * PIXEL, 8.70f * PIXEL);
-    private static final Vector3f GOLEM_FWD = new Vector3f(-0.82f, 0f, -0.57f);
-    private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
+    private static final float CRANK_X = 4.5f, CRANK_Y = 10.5f, CRANK_Z = 11.0f;
+    private static final float SIDE_GEAR_X = 15.0f, SIDE_GEAR_Y = 3.5f, SIDE_GEAR_Z = 9.5f;
+    private static final float ROLLER_X = 8.0f, ROLLER_Y = 11.0f, ROLLER_Z = 7.0f;
+    private static final float[] KEY_X = {3.0f, 6.0f, 10.0f, 13.0f};
 
-    private static final double DETAIL_SIGHT_SQ = 28.0 * 28.0;
+    private static final Direction[] DIRS = Direction.values();
+    private static final BlockPos.MutableBlockPos LIGHT_POS = new BlockPos.MutableBlockPos();
 
     private record Meshes(int atlasEpoch,
-                          Baked punchKey,
-                          Baked carriageRoller,
-                          Baked carriageRollerGlow,
                           Baked crankWheel,
                           Baked sideGear,
-                          Baked innerGear,
-                          Baked dialNeedle,
-                          Baked punchedCard,
-                          Baked blankCard) {
+                          Baked roller,
+                          Baked rollerGlow,
+                          Baked punchCard,
+                          Baked punchKey) {
     }
 
     private static Meshes meshes;
@@ -101,141 +88,49 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
         if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
                     epoch,
-                    Baked.bake(PatternEncoderRenderer::bakePunchKey),
-                    Baked.bake(PatternEncoderRenderer::bakeCarriageRoller),
-                    Baked.bake(PatternEncoderRenderer::bakeCarriageRollerGlow),
-                    Baked.bake(PatternEncoderRenderer::bakeCrankWheel),
-                    Baked.bake((vc, p) -> bakeGear(vc, p, 1.85f, 0.22f, 10)),
-                    Baked.bake((vc, p) -> bakeGear(vc, p, 1.55f, 0.20f, 8)),
-                    Baked.bake(PatternEncoderRenderer::bakeDialNeedle),
-                    Baked.bake((vc, p) -> bakePunchCard(vc, p, CARD_PUNCHED)),
-                    Baked.bake((vc, p) -> bakePunchCard(vc, p, CARD_BLANK))
+                    Baked.bake((vc, p) -> bakeCogwheelX(vc, p, BRASS_TEX, IRON_TEX, 2.4f, 1.0f)),
+                    Baked.bake((vc, p) -> bakeCogwheelX(vc, p, BRONZE_TEX, IRON_TEX, 2.2f, 1.0f)),
+                    Baked.bake(PatternEncoderRenderer::bakeRoller),
+                    Baked.bake(PatternEncoderRenderer::bakeRollerGlow),
+                    Baked.bake(PatternEncoderRenderer::bakePunchCard),
+                    Baked.bake(PatternEncoderRenderer::bakePunchKey)
             );
         }
         return meshes;
     }
 
+    private static void bakeCogwheelX(VertexConsumer vc, PoseStack pose, ResourceLocation toothTex, ResourceLocation hubTex,
+                                      float outerRadiusPx, float thicknessPx) {
+        float halfT = thicknessPx * 0.5f;
+        float coreR = Math.max(1.0f, outerRadiusPx - 0.8f);
+        box(vc, pose.last(), -halfT, -coreR, -coreR, halfT, coreR, coreR, toothTex, WHITE, 0);
+        box(vc, pose.last(), -halfT, -0.75f, -outerRadiusPx, halfT, 0.75f, outerRadiusPx, toothTex, WHITE, 0);
+        box(vc, pose.last(), -halfT + 0.02f, -outerRadiusPx, -0.75f, halfT - 0.02f, outerRadiusPx, 0.75f, toothTex, WHITE, 0);
+        pose.pushPose();
+        pose.mulPose(Axis.XP.rotationDegrees(45f));
+        box(vc, pose.last(), -halfT + 0.04f, -0.75f, -outerRadiusPx, halfT - 0.04f, 0.75f, outerRadiusPx, toothTex, WHITE, 0);
+        box(vc, pose.last(), -halfT + 0.06f, -outerRadiusPx, -0.75f, halfT - 0.06f, outerRadiusPx, 0.75f, toothTex, WHITE, 0);
+        pose.popPose();
+        box(vc, pose.last(), -(halfT + 0.25f), -1.0f, -1.0f, halfT + 0.25f, 1.0f, 1.0f, hubTex, WHITE, 0);
+    }
+
+    private static void bakeRoller(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose p = pose.last();
+        box(vc, p, -3.5f, -0.5f, -0.5f, 3.5f, 0.5f, 0.5f, IRON_TEX, WHITE, 0);
+        box(vc, p, -3.0f, -1.0f, -1.0f, 3.0f, 1.0f, 1.0f, ROLLER_TEX, WHITE, 0);
+    }
+
+    private static void bakeRollerGlow(VertexConsumer vc, PoseStack pose) {
+        box(vc, pose.last(), -3.01f, -1.03f, -1.03f, 3.01f, 1.03f, 1.03f,
+                ROLLER_GLOW, WHITE, LightTexture.FULL_BRIGHT);
+    }
+
+    private static void bakePunchCard(VertexConsumer vc, PoseStack pose) {
+        box(vc, pose.last(), -3.0f, 0.0f, -2.0f, 3.0f, 1.0f, 2.0f, CARD_TEX, WHITE, 0);
+    }
+
     private static void bakePunchKey(VertexConsumer vc, PoseStack pose) {
-        PoseStack.Pose p = pose.last();
-        TextureAtlasSprite brass = sprite(BRASS);
-        TextureAtlasSprite copper = sprite(COPPER);
-        TextureAtlasSprite cap = sprite(KEYCAP);
-        // Brass vertical stem (nested cleanly inside static collar y=2.10..2.65 at rest y=2.70)
-        box(vc, p, -0.18f, -0.35f, -0.18f, 0.18f, 0.55f, 0.18f, brass, WHITE, 0);
-        // Copper keycap base body
-        box(vc, p, -0.52f, 0.55f, -0.52f, 0.52f, 0.855f, 0.52f, copper, WHITE, 0);
-        // Full-UV stamped copper keycap top plate (0.025 px above base body, zero Z-fighting)
-        quad(vc, p,
-                -0.52f, 0.88f, 0.52f,
-                0.52f, 0.88f, 0.52f,
-                0.52f, 0.88f, -0.52f,
-                -0.52f, 0.88f, -0.52f,
-                cap.getU0(), cap.getV0(), cap.getU1(), cap.getV1(), WHITE, 0, 0f, 1f, 0f);
-    }
-
-    private static void bakeCarriageRoller(VertexConsumer vc, PoseStack pose) {
-        TextureAtlasSprite brass = sprite(BRASS);
-        TextureAtlasSprite iron = sprite(IRON);
-        TextureAtlasSprite runes = sprite(ROLLER);
-        PoseStack.Pose p = pose.last();
-        // Central iron axle docking into cheek brackets
-        box(vc, p, -2.75f, -0.22f, -0.22f, 2.75f, 0.22f, 0.22f, iron, WHITE, 0);
-        // End brass flange collars
-        box(vc, p, -2.60f, -0.92f, -0.92f, -2.38f, 0.92f, 0.92f, brass, WHITE, 0);
-        box(vc, p, 2.38f, -0.92f, -0.92f, 2.60f, 0.92f, 0.92f, brass, WHITE, 0);
-        // 8-sided engraved brass roller barrel (alternating X inset avoids coplanar end flicker)
-        for (int i = 0; i < 8; i++) {
-            float dx = (i % 2 == 0) ? 0f : 0.025f;
-            pose.pushPose();
-            pose.mulPose(Axis.XP.rotationDegrees(i * 45f));
-            PoseStack.Pose sp = pose.last();
-            box(vc, sp, -2.37f + dx, 0.42f, -0.34f, 2.37f - dx, 0.82f, 0.34f, brass, WHITE, 0);
-            quad(vc, sp,
-                    -2.34f + dx, 0.845f, 0.32f,
-                    2.34f - dx, 0.845f, 0.32f,
-                    2.34f - dx, 0.845f, -0.32f,
-                    -2.34f + dx, 0.845f, -0.32f,
-                    runes.getU0(), runes.getV0(), runes.getU1(), runes.getV1(), WHITE, 0, 0f, 1f, 0f);
-            pose.popPose();
-        }
-    }
-
-    private static void bakeCarriageRollerGlow(VertexConsumer vc, PoseStack pose) {
-        TextureAtlasSprite glow = sprite(ROLLER_GLOW);
-        for (int i = 0; i < 8; i++) {
-            float dx = (i % 2 == 0) ? 0f : 0.025f;
-            pose.pushPose();
-            pose.mulPose(Axis.XP.rotationDegrees(i * 45f));
-            quad(vc, pose.last(),
-                    -2.34f + dx, 0.868f, 0.32f,
-                    2.34f - dx, 0.868f, 0.32f,
-                    2.34f - dx, 0.868f, -0.32f,
-                    -2.34f + dx, 0.868f, -0.32f,
-                    glow.getU0(), glow.getV0(), glow.getU1(), glow.getV1(),
-                    WHITE, LightTexture.FULL_BRIGHT, 0f, 1f, 0f);
-            pose.popPose();
-        }
-    }
-
-    private static void bakeCrankWheel(VertexConsumer vc, PoseStack pose) {
-        TextureAtlasSprite brass = sprite(BRASS);
-        TextureAtlasSprite iron = sprite(IRON);
-        // Axle extending -X into bearing stand + central iron hub
-        box(vc, pose.last(), -0.85f, -0.20f, -0.20f, 0.28f, 0.20f, 0.20f, iron, WHITE, 0);
-        box(vc, pose.last(), -0.26f, -0.38f, -0.38f, 0.26f, 0.38f, 0.38f, brass, WHITE, 0);
-        // 8-segment outer brass wheel rim + 4 spokes (alternating X inset avoids overlap flicker)
-        for (int i = 0; i < 8; i++) {
-            float dx = (i % 2 == 0) ? 0f : 0.03f;
-            pose.pushPose();
-            pose.mulPose(Axis.XP.rotationDegrees(i * 45f));
-            box(vc, pose.last(), -0.20f + dx, 1.18f, -0.58f, 0.20f - dx, 1.56f, 0.58f, brass, WHITE, 0);
-            if (i % 2 == 0) {
-                box(vc, pose.last(), -0.14f, 0.38f, -0.14f, 0.14f, 1.18f, 0.14f, brass, WHITE, 0);
-            }
-            pose.popPose();
-        }
-        // Protruding brass crank handle pin on +X face toward the golem
-        box(vc, pose.last(), 0.20f, 1.12f, -0.16f, 0.84f, 1.44f, 0.16f, brass, WHITE, 0);
-        box(vc, pose.last(), 0.72f, 1.08f, -0.20f, 0.90f, 1.48f, 0.20f, iron, WHITE, 0);
-    }
-
-    private static void bakeGear(VertexConsumer vc, PoseStack pose, float radius, float halfThick, int teeth) {
-        TextureAtlasSprite brass = sprite(BRASS);
-        TextureAtlasSprite iron = sprite(IRON);
-        // Hub & axle
-        box(vc, pose.last(), -halfThick - 0.10f, -0.32f, -0.32f, halfThick + 0.10f, 0.32f, 0.32f, iron, WHITE, 0);
-        box(vc, pose.last(), -halfThick, -radius * 0.72f, -radius * 0.72f, halfThick, radius * 0.72f, radius * 0.72f, brass, WHITE, 0);
-        float step = 360f / teeth;
-        for (int i = 0; i < teeth; i++) {
-            float dx = (i % 2 == 0) ? 0.02f : 0.045f;
-            pose.pushPose();
-            pose.mulPose(Axis.XP.rotationDegrees(i * step));
-            box(vc, pose.last(), -halfThick + dx, radius * 0.70f, -0.20f, halfThick - dx, radius + 0.24f, 0.20f, brass, WHITE, 0);
-            pose.popPose();
-        }
-    }
-
-    private static void bakeDialNeedle(VertexConsumer vc, PoseStack pose) {
-        TextureAtlasSprite iron = sprite(IRON);
-        TextureAtlasSprite brass = sprite(BRASS);
-        PoseStack.Pose p = pose.last();
-        box(vc, p, -0.09f, -0.02f, -0.88f, 0.09f, 0.04f, 0.18f, iron, WHITE, 0);
-        box(vc, p, -0.15f, -0.02f, -0.15f, 0.15f, 0.06f, 0.15f, brass, WHITE, 0);
-    }
-
-    private static void bakePunchCard(VertexConsumer vc, PoseStack pose, ResourceLocation cardTex) {
-        TextureAtlasSprite card = sprite(cardTex);
-        TextureAtlasSprite copper = sprite(COPPER);
-        PoseStack.Pose p = pose.last();
-        // Thin copper card sheet lying above sloped bed & frost slit (y_pre=5.98..6.06)
-        box(vc, p, 6.25f, 5.98f, 2.05f, 9.75f, 6.04f, 6.75f, copper, WHITE, 0);
-        // Full-UV card top surface (0.022 px above base sheet, zero Z-fighting)
-        quad(vc, p,
-                6.25f, 6.062f, 6.75f,
-                9.75f, 6.062f, 6.75f,
-                9.75f, 6.062f, 2.05f,
-                6.25f, 6.062f, 2.05f,
-                card.getU0(), card.getV0(), card.getU1(), card.getV1(), WHITE, 0, 0f, 1f, 0f);
+        box(vc, pose.last(), -1.0f, 0.0f, -1.0f, 1.0f, 1.0f, 1.0f, BRASS_TEX, WHITE, 0);
     }
 
     @Override
@@ -252,23 +147,16 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
         Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);
         long now = level.getGameTime();
         float time = (now % 72000L) + partialTick;
-        int frontLight = MachineParts.frontLight(level, be.getBlockPos(), facing);
+        int frontLight = frontLight(level, be.getBlockPos(), facing);
 
         boolean hasIn = be.clientHasInputCard();
         boolean hasOut = be.clientHasOutputCard();
         boolean active = hasIn || hasOut;
-        float targetNeedleDeg = switch (be.clientMode()) {
-            case 0 -> 48f;
-            case 1 -> -48f;
-            case 2 -> 16f;
-            default -> -16f;
-        };
 
         if (be.clientAnimTick != now) {
             long delta = be.clientAnimTick == Long.MIN_VALUE ? 10L : Math.min(10L, Math.max(1L, now - be.clientAnimTick));
             if (be.clientAnimTick == Long.MIN_VALUE) {
                 be.clientActiveMix = active ? 1f : 0f;
-                be.clientDialNeedle = targetNeedleDeg;
                 be.clientPrevHasOut = hasOut;
             } else {
                 float speed = active ? 3.2f : 0.45f;
@@ -282,7 +170,6 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
                 be.clientPrevHasOut = hasOut;
                 be.clientCrankAngle = (be.clientCrankAngle + speed * delta) % 360f;
                 be.clientActiveMix += ((active ? 1f : 0f) - be.clientActiveMix) * Math.min(1f, 0.18f * delta);
-                be.clientDialNeedle += (targetNeedleDeg - be.clientDialNeedle) * Math.min(1f, 0.20f * delta);
             }
             be.clientAnimTick = now;
         }
@@ -293,93 +180,82 @@ public class PatternEncoderRenderer implements BlockEntityRenderer<PatternEncode
         float activeMix = PixelMesh.smoothstep(Mth.clamp(be.clientActiveMix, 0f, 1f));
 
         Meshes m = meshes();
-        RenderType cutout = Sprites.blocksCutoutNoCull();
-        boolean showDetail = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < DETAIL_SIGHT_SQ;
+        RenderType cutout = Sprites.blocksCutout();
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
 
-        // 1. Miniature copper golem perched in the upper-rear bay turning the crank wheel
-        if (showDetail) {
-            float crankWave = Mth.sin(crankRad);
-            float crankCos = Mth.cos(crankRad);
-            float amp = 0.08f + 0.18f * activeMix + 0.14f * be.clientStampBurst;
-            CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(
-                    -1.22f + crankWave * amp, 0.08f,
-                    -1.18f + crankCos * amp, -0.08f,
-                    crankWave * 0.10f
-            );
-            CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(
-                    time * 0.08f, false, false, 0.12f + 0.10f * activeMix + crankCos * 0.06f);
-            CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.215f, anim, 0, null, arms);
-        }
+        // 1. Original living CopperGolemPuppet perched in the upper-rear bay turning the crank wheel
+        float crankWave = Mth.sin(crankRad);
+        float crankCos = Mth.cos(crankRad);
+        float amp = 0.08f + 0.18f * activeMix + 0.14f * be.clientStampBurst;
+        CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(
+                -1.22f + crankWave * amp, 0.08f,
+                -1.18f + crankCos * amp, -0.08f,
+                crankWave * 0.10f
+        );
+        CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(
+                time * 0.08f, false, false, 0.12f + 0.10f * activeMix + crankCos * 0.06f);
+        CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.215f, anim, 0, null, arms);
 
-        // 2. Rotating brass crank wheel (upper right bay)
+        // 2. Chunky 1px-thick aged-brass crank wheel in upper-rear alcove
         pose.pushPose();
         pose.translate(CRANK_X * PIXEL, CRANK_Y * PIXEL, CRANK_Z * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(-crankDeg));
         m.crankWheel().draw(buffers, cutout, pose.last(), frontLight, 0);
         pose.popPose();
 
-        // 3. Rotating inner rear brass gear (upper left bay) & lower-left side brass gear
-        pose.pushPose();
-        pose.translate(INNER_GEAR_X * PIXEL, INNER_GEAR_Y * PIXEL, INNER_GEAR_Z * PIXEL);
-        pose.mulPose(Axis.XP.rotationDegrees(crankDeg * 0.85f));
-        m.innerGear().draw(buffers, cutout, pose.last(), frontLight, 0);
-        pose.popPose();
-
+        // 3. Chunky dark-bronze side cogwheel in lower-left pedestal recess
         pose.pushPose();
         pose.translate(SIDE_GEAR_X * PIXEL, SIDE_GEAR_Y * PIXEL, SIDE_GEAR_Z * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(-crankDeg * 0.75f));
         m.sideGear().draw(buffers, cutout, pose.last(), frontLight, 0);
         pose.popPose();
 
-        // 4. Rotating engraved brass runic carriage roller + glowing cyan runes
-        float rollerDeg = crankDeg * 0.60f;
+        // 4. Chunky 6x2x2 horizontal runic carriage roller + glowing cyan runes
         pose.pushPose();
         pose.translate(ROLLER_X * PIXEL, ROLLER_Y * PIXEL, ROLLER_Z * PIXEL);
-        pose.mulPose(Axis.XP.rotationDegrees(rollerDeg));
-        m.carriageRoller().draw(buffers, cutout, pose.last(), frontLight, 0);
-        m.carriageRollerGlow().draw(buffers, cutout, pose.last(), LightTexture.FULL_BRIGHT, 0);
+        pose.mulPose(Axis.XP.rotationDegrees(crankDeg * 0.60f));
+        m.roller().draw(buffers, cutout, pose.last(), frontLight, 0);
+        m.rollerGlow().draw(buffers, cutout, pose.last(), LightTexture.FULL_BRIGHT, 0);
         pose.popPose();
 
-        // 5. Sloped deck widgets: copper punch card (when slotted) + sweeping analog dial needle
-        pose.pushPose();
-        pose.translate(SLOPE_PIVOT_X * PIXEL, SLOPE_PIVOT_Y * PIXEL, SLOPE_PIVOT_Z * PIXEL);
-        pose.mulPose(Axis.XP.rotationDegrees(SLOPE_DEG));
-        pose.translate(-SLOPE_PIVOT_X * PIXEL, -SLOPE_PIVOT_Y * PIXEL, -SLOPE_PIVOT_Z * PIXEL);
-
-        if (hasOut || hasIn) {
-            float feedSlide = hasOut ? -0.35f * (1f - be.clientStampBurst) : 0.25f;
+        // 5. Chunky 6x1x4 Copper Punch Card when a card is slotted or encoding
+        if (hasIn || hasOut) {
+            float slideZ = hasOut ? (3.2f - 0.8f * (1f - be.clientStampBurst)) : 4.2f;
             pose.pushPose();
-            pose.translate(0f, 0f, feedSlide * PIXEL);
-            (hasOut ? m.punchedCard() : m.blankCard()).draw(buffers, cutout, pose.last(), frontLight, 0);
+            pose.translate(8.0f * PIXEL, 9.0f * PIXEL, slideZ * PIXEL);
+            m.punchCard().draw(buffers, cutout, pose.last(), frontLight, 0);
             pose.popPose();
         }
 
-        float dialJitter = active ? Mth.sin(time * 0.35f) * 2.5f : Mth.sin(time * 0.06f) * 1.2f;
-        pose.pushPose();
-        pose.translate(DIAL_X * PIXEL, DIAL_Y * PIXEL, DIAL_Z * PIXEL);
-        pose.mulPose(Axis.YP.rotationDegrees(be.clientDialNeedle + dialJitter));
-        m.dialNeedle().draw(buffers, cutout, pose.last(), frontLight, 0);
-        pose.popPose();
-
-        pose.popPose();
-
-        // 6. 8 mechanical copper/brass punch keys tapping in typewriter wave (only when nearby)
-        if (showDetail) {
-            float keyTapAmp = 0.06f + 0.14f * activeMix + 0.10f * be.clientStampBurst;
-            for (int i = 0; i < 8; i++) {
-                float cx = 2.75f + i * 1.50f;
-                float wave = Math.max(0f, Mth.sin(time * (0.28f + 0.22f * activeMix) - i * 0.85f));
-                float drop = wave * wave * keyTapAmp;
-                pose.pushPose();
-                pose.translate(cx * PIXEL, (2.70f - drop) * PIXEL, 1.06f * PIXEL);
-                m.punchKey().draw(buffers, cutout, pose.last(), frontLight, 0);
-                pose.popPose();
-            }
+        // 6. 4 chunky 2x1x2 aged-brass punch keys tapping along the front rail
+        float tapAmp = 0.14f + 0.30f * activeMix + 0.20f * be.clientStampBurst;
+        float tapFreq = 0.28f + 0.24f * activeMix;
+        for (int i = 0; i < KEY_X.length; i++) {
+            float wave = Math.max(0f, Mth.sin(time * tapFreq - i * 1.35f));
+            float drop = wave * wave * tapAmp;
+            pose.pushPose();
+            pose.translate(KEY_X[i] * PIXEL, (4.0f - drop) * PIXEL, 1.0f * PIXEL);
+            m.punchKey().draw(buffers, cutout, pose.last(), frontLight, 0);
+            pose.popPose();
         }
 
         pose.popPose();
+    }
+
+    private static int frontLight(Level level, BlockPos pos, Direction facing) {
+        int self = LevelRenderer.getLightColor(level, pos);
+        int block = LightTexture.block(self), sky = LightTexture.sky(self);
+        Direction back = facing.getOpposite();
+        for (Direction d : DIRS) {
+            if (d != back) {
+                LIGHT_POS.setWithOffset(pos, d);
+                int c = LevelRenderer.getLightColor(level, LIGHT_POS);
+                block = Math.max(block, LightTexture.block(c));
+                sky = Math.max(sky, LightTexture.sky(c));
+            }
+        }
+        return LightTexture.pack(block, sky);
     }
 }

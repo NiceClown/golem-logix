@@ -47,16 +47,24 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
  * mast and stage pavilion stand centered on X -8, Z 24.
  */
 public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEntity> {
-    private static final ResourceLocation RUST = mcBlock("exposed_copper"), VERDIGRIS = mcBlock("weathered_copper"),
-            CUT = mcBlock("exposed_cut_copper"), COPPER = mcBlock("copper_block"), BRASS = modBlock("sat_brass"), DARK = modBlock("sat_dark"),
-            ICE = modBlock("sat_ice"), GAUGE = modBlock("monitor_gauge"), DIAL = modBlock("resonator_dial"),
-            CRYSTAL = modBlock("core_crystal"), GEM = modBlock("sat_crystal"), WHITE = mcBlock("white_concrete"),
-            PANEL = modBlock("telegraph_panel"), BAND = modBlock("telegraph_band"), DARK_OAK = mcBlock("dark_oak_planks"),
-            WALNUT = modBlock("mainframe_walnut"), RED_WOOL = mcBlock("red_wool"),
-            CRYO_COIL = modBlock("telegraph_cryo_coil"), MIRROR_PORTAL = modBlock("telegraph_mirror_portal"),
-            GIMBAL_RUNES = modBlock("telegraph_gimbal_runes");
-    /** Rusty tint over vanilla exposed copper (untinted it reads pink). */
-    private static final int RUST_TINT = 0xFFB07A62;
+    private static final ResourceLocation RUST = modBlock("st16_tele_copper");
+    private static final ResourceLocation VERDIGRIS = modBlock("st16_tele_verdigris");
+    private static final ResourceLocation COPPER = modBlock("j16_copper");
+    private static final ResourceLocation BRASS = modBlock("j16_brass");
+    private static final ResourceLocation DARK = modBlock("j16_iron");
+    private static final ResourceLocation ICE = modBlock("st16_tele_ice");
+    private static final ResourceLocation GAUGE = modBlock("st16_tele_gauge");
+    private static final ResourceLocation DIAL = modBlock("st16_tele_dial");
+    private static final ResourceLocation CRYSTAL = modBlock("st16_tele_crystal");
+    private static final ResourceLocation WHITE = mcBlock("white_concrete");
+    private static final ResourceLocation PANEL = modBlock("st16_tele_panel");
+    private static final ResourceLocation BAND = modBlock("st16_tele_band");
+    private static final ResourceLocation WALNUT = modBlock("j16_walnut");
+    private static final ResourceLocation RED_WOOL = mcBlock("red_wool");
+    private static final ResourceLocation CRYO_COIL = modBlock("st16_tele_cryo_coil");
+    private static final ResourceLocation MIRROR_PORTAL = modBlock("st16_tele_mirror_portal");
+    private static final ResourceLocation GIMBAL_RUNES = modBlock("st16_tele_gimbal_runes");
+    private static final ResourceLocation RUNES_WIDE = modBlock("st16_tele_runes");
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final float TAN_22_5 = 0.41421356f;
     /** Ticks a Morse light pulse takes to run from the base to the stage underside. */
@@ -225,7 +233,7 @@ public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEnti
     private static void renderRunePanel(VertexConsumer vc, PoseStack.Pose p, int light, float wake, float time) {
         float glow = 0.35f + 0.65f * wake * (0.75f + 0.25f * Mth.sin(time * 0.15f));
         int rune = 0xFF000000 | ((int) (0x40 * glow) << 16) | ((int) (0xF0 * glow) << 8) | (int) (0xE8 * glow);
-        fitWall(vc, p, -14f, 2.5f, -2f, 8.5f, -0.06f, MachineParts.RUNES_WIDE, rune, wake > 0.05f ? LightTexture.FULL_BRIGHT : light);
+        fitWall(vc, p, -14f, 2.5f, -2f, 8.5f, -0.06f, RUNES_WIDE, rune, wake > 0.05f ? LightTexture.FULL_BRIGHT : light);
     }
 
     private static void renderCryoCoils(VertexConsumer vc, PoseStack.Pose p, int light, float wake, float flash, float time) {
@@ -244,21 +252,20 @@ public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEnti
         // spinning main crystal inside the mast truss
         float b = Math.min(1f, 0.62f + 0.23f * wake + 0.4f * flash);
         int crystal = rgb(b, Math.min(1f, b * 0.9f + 0.25f * flash), b);
-        TextureAtlasSprite gemSprite = sprite(GEM);
+        TextureAtlasSprite crystalSprite = sprite(CRYSTAL);
         pose.pushPose();
         pose.translate(MAST_X * PIXEL, 24f * PIXEL, MAST_Z * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(45f + time * (0.4f + 2f * flash) * wake));
         PoseStack.Pose gp = pose.last();
-        box(vc, gp, -2.0f, -2.5f, -2.0f, 2.0f, 2.5f, 2.0f, gemSprite, crystal, LightTexture.FULL_BRIGHT);
-        box(vc, gp, -1.4f, -4.5f, -1.4f, 1.4f, 4.5f, 1.4f, gemSprite, crystal, LightTexture.FULL_BRIGHT);
-        box(vc, gp, -0.7f, -6.3f, -0.7f, 0.7f, 6.3f, 0.7f, gemSprite, crystal, LightTexture.FULL_BRIGHT);
+        box(vc, gp, -2.0f, -2.5f, -2.0f, 2.0f, 2.5f, 2.0f, crystalSprite, crystal, LightTexture.FULL_BRIGHT);
+        box(vc, gp, -1.4f, -4.5f, -1.4f, 1.4f, 4.5f, 1.4f, crystalSprite, crystal, LightTexture.FULL_BRIGHT);
+        box(vc, gp, -0.7f, -6.3f, -0.7f, 0.7f, 6.3f, 0.7f, crystalSprite, crystal, LightTexture.FULL_BRIGHT);
         pose.popPose();
 
         // pale-cyan cryo-crystal finial crown atop the pavilion canopy
         boolean active = wake > 0.05f;
         int finialTint = active ? rgb(0.55f + 0.45f * flash, 0.92f + 0.08f * flash, 1f) : 0xFF7BB8CC;
         int finialLight = active ? LightTexture.FULL_BRIGHT : stageLight;
-        TextureAtlasSprite crystalSprite = sprite(CRYSTAL);
         box(vc, pose.last(), MAST_X - 0.65f, 55.32f, MAST_Z - 0.65f, MAST_X + 0.65f, 58.5f, MAST_Z + 0.65f, crystalSprite, finialTint, finialLight);
         box(vc, pose.last(), MAST_X - 1.35f, 55.32f, MAST_Z - 0.35f, MAST_X - 0.68f, 57.1f, MAST_Z + 0.35f, crystalSprite, finialTint, finialLight);
         box(vc, pose.last(), MAST_X + 0.68f, 55.32f, MAST_Z - 0.35f, MAST_X + 1.35f, 57.1f, MAST_Z + 0.35f, crystalSprite, finialTint, finialLight);
@@ -467,8 +474,8 @@ public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEnti
         int white = 0xFFFFFFFF;
         int light = 0;
         box(vc, p, -16.3f, 0, -0.3f, 16.3f, 1.6f, 32.3f, DARK, white, light);
-        box(vc, p, -16, 1.6f, 0, 16, 13, 32, RUST, RUST_TINT, light);
-        box(vc, p, -15.6f, 13, 0.4f, 15.6f, 15, 31.6f, CUT, 0xFFA87460, light);
+        box(vc, p, -16, 1.6f, 0, 16, 13, 32, RUST, OPAQUE_WHITE, light);
+        box(vc, p, -15.6f, 13, 0.4f, 15.6f, 15, 31.6f, COPPER, OPAQUE_WHITE, light);
         for (float[] c : BASE_CORNERS) {
             box(vc, p, c[0], 0, c[1], c[0] + 2f, 15.4f, c[1] + 2f, BRASS, white, light);
         }
@@ -560,7 +567,7 @@ public class TelegraphRenderer implements BlockEntityRenderer<TelegraphBlockEnti
         limb(vc, pose, -4.5f, 15.6f, 6f, -4.5f, 19.6f, 6f, 0.7f, BRASS, light);
         limb(vc, pose, -4.5f, 19.6f, 6f, -4.5f, 20.2f, 4.2f, 0.6f, BRASS, light);
         box(vc, p, -7.5f, 19.2f, 1.8f, -1.5f, 20.6f, 5.2f, VERDIGRIS, white, light);
-        box(vc, p, -14f, 15f, 2.5f, -9f, 16.2f, 8.5f, DARK_OAK, 0xFF8A5A3A, light);
+        box(vc, p, -14f, 15f, 2.5f, -9f, 16.2f, 8.5f, WALNUT, OPAQUE_WHITE, light);
         box(vc, p, -13.6f, 16.2f, 2.9f, -9.4f, 16.4f, 8.1f, WHITE, 0xFFE8DCC0, light);
         box(vc, p, -12.5f, 15f, 10f, -10.5f, 17f, 12f, DARK, white, light);
         box(vc, p, KEY_X - 1.7f, 15f, 2.8f, KEY_X + 1.7f, 15.6f, 8.4f, DARK, white, light);

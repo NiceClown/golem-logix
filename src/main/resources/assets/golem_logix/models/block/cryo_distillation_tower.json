@@ -1,5 +1,5 @@
 {
   "textures": {
-    "particle": "minecraft:block/nether_bricks"
+    "particle": "golem_logix:block/sc16_tower_brick"
   }
 }

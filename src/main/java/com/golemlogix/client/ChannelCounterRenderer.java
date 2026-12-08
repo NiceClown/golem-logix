@@ -1,9 +1,7 @@
 package com.golemlogix.client;
 
-import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.ChannelCounterBlockEntity;
 import com.golemlogix.blocks.ChannelCounterBlock;
-import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
 import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -11,7 +9,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -19,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -33,97 +29,78 @@ import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Dynamic renderer for the Channel Counter Victorian Scoreboard Booth ({@code golem_logix:channel_counter}):
+ * Native 16x16 Dark Occult-Victorian BlockEntityRenderer for {@code golem_logix:channel_counter}:
  * <ul>
- *     <li>4 hanging manual score-card plaques suspended from the upper brass rail (empty hooks when offline), plus a compact
- *     4-digit tally strip on the rear panel so pipe runs remain readable from behind.</li>
- *     <li>Miniature Copper Golem standing on the interior step-stool, performing a 24-tick manual card-swap gesture when the
- *     displayed value or mode changes, gentle checking when online, and rested posture when offline.</li>
+ *   <li>4 crisp, high-contrast cream-white split-flap digit cards ({@code cnt16_card}) with dark charcoal 3x5 numerals
+ *       suspended cleanly in the upper fascia header above the open golem window (front &amp; rear), never blocking the
+ *       golem's chest.</li>
+ *   <li>Original {@link CopperGolemPuppet} standing clearly visible on the interior step-stool, performing the exact
+ *       24-tick manual card-swap gesture when the displayed value or mode changes, gentle checking when online, and
+ *       resting posture when offline.</li>
  * </ul>
  */
 public class ChannelCounterRenderer implements BlockEntityRenderer<ChannelCounterBlockEntity> {
-    private static final ResourceLocation COUNTER_DIGITS =
-            ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/counter_card_digits.png");
-    private static final ResourceLocation BRASS = modBlock("counter_brass");
-    private static final ResourceLocation IRON = modBlock("counter_iron");
-    private static final ResourceLocation WHITE = mcBlock("white_concrete");
+    private static final ResourceLocation CARD_TEX = modBlock("cnt16_card");
+    private static final ResourceLocation AGED_BRASS = modBlock("ap16_brass");
+    private static final ResourceLocation WHITE_TEX = mcBlock("white_concrete");
 
-    private static final int WHITE_ARGB = 0xFFFFFFFF;
-    private static final int CAP_GOLD = 0xFFFFC857;
-    private static final int IDLE_BRASS = 0xFF8C6B3A;
-    private static final float SWAP_TICKS = 24f;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int CHARCOAL_INK = 0xFF14181E;
+    private static final int BRIGHT_CYAN = 0xFF56E4E0;
+    private static final int CAP_GOLD = 0xFFDFB252;
+    private static final int LOAD_AMBER = 0xFFE5A43B;
+    private static final int LOAD_CRIMSON = 0xFFE04838;
+    private static final int OFFLINE_BRASS = 0xFF7D5824;
 
-    /** Hanging front plaque geometry (North-facing model pixels: +X is viewer's left, -X is viewer's right). */
-    private static final float[] FRONT_CARD_X = {11.42f, 9.14f, 6.86f, 4.58f};
-    private static final float FRONT_HOOK_Y = 11.65f, FRONT_CARD_Z = 6.60f;
-    private static final float CARD_W = 1.72f, CARD_H = 2.60f, CARD_D = 0.18f;
+    private static final float SWAP_TICKS = 24.0f;
+    private static final double GOLEM_SIGHT_SQ = 28.0 * 28.0;
+    private static final int GLYPH_DASH = 10;
     private static final int SWAP_SLOT = 2;
 
-    /** Compact rear tally readout (looking from +Z: -X is viewer's left, +X is viewer's right). */
-    private static final float[] REAR_CARD_X = {5.36f, 7.12f, 8.88f, 10.64f};
-    private static final float REAR_CARD_Y = 7.22f, REAR_CARD_Z = 12.06f;
-    private static final float REAR_W = 1.28f, REAR_H = 1.90f, REAR_D = 0.12f;
+    /** 4 upper-fascia hanging card X centers (north-facing -Z model: +X is viewer's left, -X is viewer's right). */
+    private static final float[] FRONT_CARD_X = {11.45f, 9.15f, 6.85f, 4.55f};
+    private static final float FRONT_HOOK_Y = 11.75f;
+    private static final float FRONT_CARD_Z = 4.45f;
+    private static final float CARD_W = 1.96f;
+    private static final float CARD_H = 2.68f;
+    private static final float CARD_D = 0.24f;
 
-    private static final float HELD_W = 1.28f, HELD_H = 1.92f, HELD_D = 0.16f;
+    /** 4 rear upper-fascia split-flap card X centers (viewed from +Z: -X is viewer's left, +X is viewer's right). */
+    private static final float[] REAR_CARD_X = {4.75f, 6.92f, 9.08f, 11.25f};
+    private static final float REAR_CARD_Y = 9.75f;
+    private static final float REAR_CARD_Z = 12.14f;
+    private static final float REAR_W = 1.80f;
+    private static final float REAR_H = 2.40f;
+    private static final float REAR_D = 0.18f;
 
+    private static final float HELD_W = 1.48f;
+    private static final float HELD_H = 2.04f;
+    private static final float HELD_D = 0.20f;
+
+    /** Crisp 3x5 bitmap glyphs (top row -> bottom row; bit 2 = left col, bit 1 = mid col, bit 0 = right col). */
+    private static final int[][] FONT_3X5 = {
+            {0b111, 0b101, 0b101, 0b101, 0b111}, // 0
+            {0b010, 0b110, 0b010, 0b010, 0b111}, // 1
+            {0b111, 0b001, 0b111, 0b100, 0b111}, // 2
+            {0b111, 0b001, 0b111, 0b001, 0b111}, // 3
+            {0b101, 0b101, 0b111, 0b001, 0b001}, // 4
+            {0b111, 0b100, 0b111, 0b001, 0b111}, // 5
+            {0b111, 0b100, 0b111, 0b101, 0b111}, // 6
+            {0b111, 0b001, 0b001, 0b010, 0b010}, // 7
+            {0b111, 0b101, 0b111, 0b101, 0b111}, // 8
+            {0b111, 0b101, 0b111, 0b001, 0b111}, // 9
+            {0b000, 0b000, 0b111, 0b000, 0b000}  // -
+    };
+
+    private static final int[] SCRATCH_GLYPHS = new int[4];
     private static final Vector3f GOLEM_FWD = new Vector3f(-0.34f, 0f, -0.94f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
     private static final Vector3f SCRATCH_POS = new Vector3f();
-    private static final int[] SCRATCH_DIGITS = new int[4];
-    private static final double GOLEM_SIGHT_SQ = 28.0 * 28.0;
-    private static RenderType cardDigitsType;
-
-    private static RenderType cardDigitsType() {
-        RenderType rt = cardDigitsType;
-        if (rt == null) {
-            rt = RenderType.entityCutout(COUNTER_DIGITS);
-            cardDigitsType = rt;
-        }
-        return rt;
-    }
-
-    private record Meshes(int atlasEpoch,
-                          Baked cardBack,
-                          Baked heldCard,
-                          Baked rearCard) {
-    }
-
-    private static Meshes meshes;
 
     public static void clearBaked() {
-        meshes = null;
     }
 
     public ChannelCounterRenderer(BlockEntityRendererProvider.Context context) {
-    }
-
-    private static Meshes meshes() {
-        int epoch = Sprites.atlasEpoch();
-        if (meshes == null || meshes.atlasEpoch() != epoch) {
-            meshes = new Meshes(
-                    epoch,
-                    Baked.bake((vc, p) -> bakeCardFrame(vc, p, CARD_W, CARD_H, CARD_D, 0.28f)),
-                    Baked.bake((vc, p) -> bakeCardFrame(vc, p, HELD_W, HELD_H, HELD_D, 0.22f)),
-                    Baked.bake((vc, p) -> bakeCardFrame(vc, p, REAR_W, REAR_H, REAR_D, 0f))
-            );
-        }
-        return meshes;
-    }
-
-    private static void bakeCardFrame(VertexConsumer vc, PoseStack pose, float w, float h, float d, float ringH) {
-        PoseStack.Pose p = pose.last();
-        TextureAtlasSprite brass = sprite(BRASS);
-        TextureAtlasSprite iron = sprite(IRON);
-        float hw = w * 0.45f, hh = h * 0.45f, hd = d * 0.5f;
-        float ow = w * 0.51f, oh = h * 0.50f, od = hd + 0.025f;
-        box(vc, p, -hw, -hh, -hd, hw, hh, hd, iron, WHITE_ARGB, 0);
-        box(vc, p, -ow, -oh, -od, -hw, oh, od, brass, WHITE_ARGB, 0);
-        box(vc, p, hw, -oh, -od, ow, oh, od, brass, WHITE_ARGB, 0);
-        box(vc, p, -hw, hh, -od, hw, oh, od, brass, WHITE_ARGB, 0);
-        box(vc, p, -hw, -oh, -od, hw, -hh, od, brass, WHITE_ARGB, 0);
-        if (ringH > 0f) {
-            box(vc, p, -0.16f, oh, -hd * 0.85f, 0.16f, oh + ringH, hd * 0.85f, brass, WHITE_ARGB, 0);
-        }
     }
 
     @Override
@@ -167,119 +144,162 @@ public class ChannelCounterRenderer implements BlockEntityRenderer<ChannelCounte
         }
 
         float swapAge = (now - be.clientSwapTick) + partialTick;
-        boolean swapping = online && swapAge >= 0f && swapAge < SWAP_TICKS;
-        float swapProg = swapping ? swapAge / SWAP_TICKS : 1f;
+        boolean swapping = online && swapAge >= 0.0f && swapAge < SWAP_TICKS;
+        float swapProg = swapping ? swapAge / SWAP_TICKS : 1.0f;
 
         int frontLight = MachineParts.frontLight(level, pos, facing);
-        int boothLight = LightTexture.pack(Math.max(LightTexture.block(frontLight), 9), LightTexture.sky(frontLight));
+        int boothLight = LightTexture.pack(Math.max(LightTexture.block(frontLight), 11), LightTexture.sky(frontLight));
+        int cardLight = online
+                ? LightTexture.FULL_BRIGHT
+                : LightTexture.pack(Math.max(LightTexture.block(frontLight), 13), LightTexture.sky(frontLight));
 
-        Meshes m = meshes();
-        RenderType blockCutout = Sprites.blocksCutoutNoCull();
-        RenderType cardCutout = cardDigitsType();
-        TextureAtlasSprite whiteSprite = sprite(WHITE);
-        boolean frontVisible = MachineParts.isFaceVisible(pose, 0.5f, 0.5f, 0.5f, facing, -0.35f);
-        boolean rearVisible = mount != ChannelCounterBlock.Mount.SIDE_BLOCK
-                && MachineParts.isFaceVisible(pose, 0.5f, 0.5f, 0.5f, facing.getOpposite(), -0.35f);
-        boolean showGolem = frontVisible && MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < GOLEM_SIGHT_SQ;
+        float dy = switch (mount) {
+            case HUB_DENSE -> -2.0f;
+            case HUB_BASIC -> -4.0f;
+            default -> 0.0f;
+        };
+
+        fillGlyphs(online, displayedVal, SCRATCH_GLYPHS);
+        int accent = accentColor(online, capMode, be.used(), be.capacity());
+
+        boolean showRear = !mount.side();
+        boolean showGolem = MachineParts.cameraDistSq(pose, 0.5f, 0.5f, 0.5f) < GOLEM_SIGHT_SQ;
+
+        TextureAtlasSprite cardSprite = sprite(CARD_TEX);
+        TextureAtlasSprite whiteSprite = sprite(WHITE_TEX);
+        TextureAtlasSprite brassSprite = sprite(AGED_BRASS);
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
-        float dy = mount.dy, dz = mount.dz;
 
-        int[] digits = null;
-        if (online) {
-            SCRATCH_DIGITS[0] = (displayedVal / 1000) % 10;
-            SCRATCH_DIGITS[1] = (displayedVal / 100) % 10;
-            SCRATCH_DIGITS[2] = (displayedVal / 10) % 10;
-            SCRATCH_DIGITS[3] = displayedVal % 10;
-            digits = SCRATCH_DIGITS;
-        }
-        int accent = online ? accentColor(capMode, be.used(), be.capacity()) : IDLE_BRASS;
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
 
-        if (digits != null && frontVisible) {
-            renderHangingCards(pose, buffers, blockCutout, cardCutout, m.cardBack(), whiteSprite,
-                    digits, accent, dy, dz, time, swapping, swapProg, boothLight);
-        }
-        if (rearVisible) {
-            renderRearTally(pose, buffers, blockCutout, cardCutout, m.rearCard(), whiteSprite,
-                    digits, accent, dy, dz, frontLight);
-        }
-        if (showGolem) {
-            renderGolem(pose, buffers, blockCutout, cardCutout, m.heldCard(), whiteSprite,
-                    digits != null ? digits[SWAP_SLOT] : 0, accent, dy, dz, time, online, swapping, swapProg, boothLight);
-        }
-
-        pose.popPose();
-    }
-
-    private static void renderHangingCards(PoseStack pose, MultiBufferSource buffers, RenderType blockCutout, RenderType cardCutout,
-                                           Baked cardBack, TextureAtlasSprite whiteSprite,
-                                           int[] digits, int accent, float dy, float dz, float time,
-                                           boolean swapping, float swapProg, int light) {
+        // 1. 4 crisp cream-white split-flap digit cards hanging in the upper fascia header (above the golem)
         for (int i = 0; i < 4; i++) {
             if (i == SWAP_SLOT && swapping && swapProg < 0.65f) {
                 continue;
             }
             pose.pushPose();
-            pose.translate(FRONT_CARD_X[i] * PIXEL, (FRONT_HOOK_Y + dy) * PIXEL, (FRONT_CARD_Z + dz) * PIXEL);
-            float sway = Mth.sin(time * 0.045f + i * 1.9f) * 1.1f;
+            pose.translate(FRONT_CARD_X[i] * PIXEL, (FRONT_HOOK_Y + dy) * PIXEL, FRONT_CARD_Z * PIXEL);
+            float sway = online ? Mth.sin(time * 0.045f + i * 1.9f) * 1.0f : 0f;
             if (i == SWAP_SLOT && swapping) {
                 float settle = (swapProg - 0.65f) / 0.35f;
                 sway += (1f - settle) * Mth.sin(settle * Mth.TWO_PI * 1.5f) * 14f;
             }
             pose.mulPose(Axis.XP.rotationDegrees(sway));
             pose.translate(0f, -CARD_H * 0.50f * PIXEL, 0f);
-            drawCardPlaque(pose.last(), buffers, blockCutout, cardCutout, cardBack, whiteSprite,
-                    digits[i], accent, CARD_W, CARD_H, CARD_D, false, light);
+            drawSplitFlapCard(vc, pose.last(), SCRATCH_GLYPHS[i], CARD_W, CARD_H, CARD_D, true, false,
+                    cardSprite, whiteSprite, brassSprite, accent, cardLight);
             pose.popPose();
         }
+
+        // 2. 4 crisp cream-white split-flap digit cards mounted in the rear upper fascia (when not wall-mounted)
+        if (showRear) {
+            for (int i = 0; i < 4; i++) {
+                pose.pushPose();
+                pose.translate(REAR_CARD_X[i] * PIXEL, (REAR_CARD_Y + dy) * PIXEL, REAR_CARD_Z * PIXEL);
+                drawSplitFlapCard(vc, pose.last(), SCRATCH_GLYPHS[i], REAR_W, REAR_H, REAR_D, false, true,
+                        cardSprite, whiteSprite, brassSprite, accent, cardLight);
+                pose.popPose();
+            }
+        }
+
+        // 3. Original living CopperGolemPuppet standing clearly visible on the interior step-stool
+        if (showGolem) {
+            renderStoolGolem(pose, buffers, cardSprite, whiteSprite, brassSprite,
+                    SCRATCH_GLYPHS[SWAP_SLOT], accent, dy, time, online, swapping, swapProg, boothLight, cardLight);
+        }
+
+        pose.popPose();
     }
 
-    private static void renderRearTally(PoseStack pose, MultiBufferSource buffers, RenderType blockCutout, RenderType cardCutout,
-                                        Baked rearCard, TextureAtlasSprite whiteSprite,
-                                        int[] digits, int accent, float dy, float dz, int light) {
-        if (digits == null) {
+    /**
+     * Draws a single high-contrast cream-white split-flap digit card with an aged-brass clip/frame,
+     * top status accent stripe, and crisp dark-charcoal 3x5 numeral rendered with proper outward normal.
+     */
+    private static void drawSplitFlapCard(VertexConsumer vc, PoseStack.Pose p, int glyph,
+                                          float w, float h, float d, boolean hasHook, boolean faceSouth,
+                                          TextureAtlasSprite cardSprite, TextureAtlasSprite whiteSprite,
+                                          TextureAtlasSprite brassSprite, int accentColor, int light) {
+        float hw = w * 0.5f;
+        float hh = h * 0.5f;
+        float hd = d * 0.5f;
+
+        box(vc, p, -hw, -hh, -hd, hw, hh, hd, cardSprite, WHITE, light);
+
+        float faceZ = faceSouth ? (hd + 0.018f) : -(hd + 0.018f);
+        float cu0 = cardSprite.getU0(), cv0 = cardSprite.getV0();
+        float cu1 = cardSprite.getU1(), cv1 = cardSprite.getV1();
+        if (faceSouth) {
+            quad(vc, p, -hw, -hh, faceZ, hw, -hh, faceZ, hw, hh, faceZ, -hw, hh, faceZ,
+                    cu0, cv0, cu1, cv1, WHITE, light, 0f, 0f, 1f);
+        } else {
+            quad(vc, p, hw, -hh, faceZ, -hw, -hh, faceZ, -hw, hh, faceZ, hw, hh, faceZ,
+                    cu0, cv0, cu1, cv1, WHITE, light, 0f, 0f, -1f);
+        }
+
+        float barZ = hd + 0.032f;
+        box(vc, p, -hw * 0.84f, hh * 0.74f, -barZ, hw * 0.84f, hh * 0.92f, barZ, whiteSprite, accentColor, light);
+
+        if (hasHook) {
+            box(vc, p, -0.20f, hh, -hd * 0.90f, 0.20f, hh + 0.34f, hd * 0.90f, brassSprite, WHITE, light);
+        }
+
+        if (glyph < 0 || glyph >= FONT_3X5.length) {
             return;
         }
-        for (int i = 0; i < 4; i++) {
-            pose.pushPose();
-            pose.translate(REAR_CARD_X[i] * PIXEL, (REAR_CARD_Y + dy) * PIXEL, (REAR_CARD_Z + dz) * PIXEL);
-            drawCardPlaque(pose.last(), buffers, blockCutout, cardCutout, rearCard, whiteSprite,
-                    digits[i], accent, REAR_W, REAR_H, REAR_D, true, light);
-            pose.popPose();
+        int[] rows = FONT_3X5[glyph];
+        float pxW = (w * 0.62f) / 3.0f;
+        float pxH = (h * 0.62f) / 5.0f;
+        float totalW = 3.0f * pxW;
+        float totalH = 5.0f * pxH;
+        float topY = -0.10f + totalH * 0.5f;
+        float dirX = faceSouth ? 1.0f : -1.0f;
+        float startLeftX = -dirX * (totalW * 0.5f);
+        float inkZ = faceSouth ? (hd + 0.048f) : -(hd + 0.048f);
+
+        float wu0 = whiteSprite.getU0(), wv0 = whiteSprite.getV0();
+        float wu1 = whiteSprite.getU1(), wv1 = whiteSprite.getV1();
+
+        for (int r = 0; r < 5; r++) {
+            int bits = rows[r];
+            if (bits == 0) {
+                continue;
+            }
+            float y1 = topY - r * pxH;
+            float y0 = y1 - pxH;
+            int c = 0;
+            while (c < 3) {
+                if ((bits & (1 << (2 - c))) == 0) {
+                    c++;
+                    continue;
+                }
+                int end = c + 1;
+                while (end < 3 && (bits & (1 << (2 - end))) != 0) {
+                    end++;
+                }
+                float xa = startLeftX + dirX * (c * pxW);
+                float xb = startLeftX + dirX * (end * pxW);
+                float xMin = Math.min(xa, xb);
+                float xMax = Math.max(xa, xb);
+                if (faceSouth) {
+                    quad(vc, p, xMin, y0, inkZ, xMax, y0, inkZ, xMax, y1, inkZ, xMin, y1, inkZ,
+                            wu0, wv0, wu1, wv1, CHARCOAL_INK, light, 0f, 0f, 1f);
+                } else {
+                    quad(vc, p, xMax, y0, inkZ, xMin, y0, inkZ, xMin, y1, inkZ, xMax, y1, inkZ,
+                            wu0, wv0, wu1, wv1, CHARCOAL_INK, light, 0f, 0f, -1f);
+                }
+                c = end;
+            }
         }
     }
 
-    private static void drawCardPlaque(PoseStack.Pose p, MultiBufferSource buffers, RenderType blockCutout, RenderType cardCutout,
-                                       Baked cardBack, TextureAtlasSprite whiteSprite,
-                                       int digit, int accent, float w, float h, float d, boolean faceSouth, int light) {
-        cardBack.draw(buffers, blockCutout, p, light, 0);
-        VertexConsumer blockVc = buffers.getBuffer(blockCutout);
-        float hd = d * 0.5f;
-        float zBar = hd + 0.055f;
-        box(blockVc, p, -w * 0.43f, h * 0.39f, -zBar, w * 0.43f, h * 0.455f, zBar, whiteSprite, accent, light);
-        VertexConsumer digitVc = buffers.getBuffer(cardCutout);
-        float digitZ = faceSouth ? (hd + 0.030f) : -(hd + 0.030f);
-        drawDigitQuad(p, digitVc, digit, digitZ, w * 0.88f, h * 0.88f, faceSouth, light);
-    }
-
-    private static void drawDigitQuad(PoseStack.Pose p, VertexConsumer vc, int digit,
-                                      float zPx, float wPx, float hPx, boolean faceSouth, int light) {
-        int d = Math.clamp(digit, 0, 9);
-        float u0 = d / 10f, u1 = (d + 1) / 10f;
-        float hw = wPx * 0.5f, hh = hPx * 0.5f;
-        if (faceSouth) {
-            quad(vc, p, -hw, -hh, zPx, hw, -hh, zPx, hw, hh, zPx, -hw, hh, zPx, u0, 0f, u1, 1f, WHITE_ARGB, light, 0f, 0f, 1f);
-        } else {
-            quad(vc, p, hw, -hh, zPx, -hw, -hh, zPx, -hw, hh, zPx, hw, hh, zPx, u0, 0f, u1, 1f, WHITE_ARGB, light, 0f, 0f, -1f);
-        }
-    }
-
-    private static void renderGolem(PoseStack pose, MultiBufferSource buffers, RenderType blockCutout, RenderType cardCutout,
-                                    Baked heldCard, TextureAtlasSprite whiteSprite,
-                                    int swapDigit, int accent, float dy, float dz, float time,
-                                    boolean online, boolean swapping, float swapProg, int light) {
-        SCRATCH_POS.set(8.00f * PIXEL, (4.65f + dy) * PIXEL, (8.20f + dz) * PIXEL);
+    private static void renderStoolGolem(PoseStack pose, MultiBufferSource buffers,
+                                         TextureAtlasSprite cardSprite, TextureAtlasSprite whiteSprite,
+                                         TextureAtlasSprite brassSprite,
+                                         int swapGlyph, int accentColor, float dy, float time,
+                                         boolean online, boolean swapping, float swapProg, int light, int cardLight) {
+        SCRATCH_POS.set(8.00f * PIXEL, (4.05f + dy) * PIXEL, 8.35f * PIXEL);
         float rightX, rightZ, leftX, leftZ, headYaw, bow;
         boolean showHeld = false;
         if (swapping) {
@@ -315,8 +335,9 @@ public class ChannelCounterRenderer implements BlockEntityRenderer<ChannelCounte
                     hp.translate(2.2f * PIXEL, 1.4f * PIXEL, -0.3f * PIXEL);
                     hp.mulPose(Axis.XP.rotation(-rightX));
                     hp.mulPose(Axis.ZP.rotationDegrees(180f));
-                    drawCardPlaque(hp.last(), buffers, blockCutout, cardCutout, heldCard, whiteSprite,
-                            swapDigit, accent, HELD_W, HELD_H, HELD_D, false, light);
+                    VertexConsumer cvc = buffers.getBuffer(Sprites.blocksCutout());
+                    drawSplitFlapCard(cvc, hp.last(), swapGlyph, HELD_W, HELD_H, HELD_D, true, false,
+                            cardSprite, whiteSprite, brassSprite, accentColor, cardLight);
                 } : null,
                 null
         );
@@ -324,14 +345,32 @@ public class ChannelCounterRenderer implements BlockEntityRenderer<ChannelCounte
         CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, GOLEM_FWD, UP, 0.27f, anim, 0, null, arms);
     }
 
-    private static int accentColor(boolean capMode, int used, int capacity) {
+    /** Populates {@code out} with 4 left-to-right glyph indices (e.g. {@code 0 0 0 2}, or {@code - - - -} offline). */
+    private static void fillGlyphs(boolean online, int val, int[] out) {
+        if (!online || val < 0) {
+            out[0] = GLYPH_DASH;
+            out[1] = GLYPH_DASH;
+            out[2] = GLYPH_DASH;
+            out[3] = GLYPH_DASH;
+            return;
+        }
+        out[0] = (val / 1000) % 10;
+        out[1] = (val / 100) % 10;
+        out[2] = (val / 10) % 10;
+        out[3] = val % 10;
+    }
+
+    private static int accentColor(boolean online, boolean capMode, int used, int capacity) {
+        if (!online) {
+            return OFFLINE_BRASS;
+        }
         if (capMode) {
             return CAP_GOLD;
         }
         if (used <= 0) {
-            return IDLE_BRASS;
+            return BRIGHT_CYAN;
         }
         float ratio = used / (float) Math.max(1, capacity);
-        return ratio < 0.50f ? 0xFF6FF4FF : ratio < 0.85f ? 0xFFFFB347 : 0xFFFF5038;
+        return ratio < 0.50f ? BRIGHT_CYAN : (ratio < 0.85f ? LOAD_AMBER : LOAD_CRIMSON);
     }
 }

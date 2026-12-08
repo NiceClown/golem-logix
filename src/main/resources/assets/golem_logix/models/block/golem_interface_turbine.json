@@ -2,20 +2,8 @@
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
   "textures": {
-    "particle": "golem_logix:block/interface_turbine",
-    "side0": "golem_logix:block/interface_side_0",
-    "side1": "golem_logix:block/interface_side_1",
-    "side2": "golem_logix:block/interface_side_2",
-    "side3": "golem_logix:block/interface_side_3",
-    "top": "golem_logix:block/interface_top",
-    "bottom": "golem_logix:block/interface_bottom",
-    "iron": "golem_logix:block/interface_iron",
-    "copper": "golem_logix:block/interface_copper",
-    "brass": "golem_logix:block/interface_brass",
-    "core": "golem_logix:block/interface_core",
-    "metronome": "golem_logix:block/interface_metronome",
-    "turbine": "golem_logix:block/interface_turbine",
-    "rod": "golem_logix:block/cab_dark"
+    "particle": "golem_logix:block/bi16_interface_turbine",
+    "turbine": "golem_logix:block/bi16_interface_turbine"
   },
   "elements": [
     {

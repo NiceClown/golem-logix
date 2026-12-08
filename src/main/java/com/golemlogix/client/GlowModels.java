@@ -51,9 +51,9 @@ public final class GlowModels {
     private static final int GRAD_STRIPS = 4;
 
     enum PillarTone {
-        ICE("block/conduit_ice"),
-        BLUE("block/conduit_blue"),
-        QUANTUM("block/conduit_quantum");
+        ICE("block/ap16_conduit_ice"),
+        BLUE("block/ap16_pillar_beam_cyan"),
+        QUANTUM("block/ap16_pillar_beam_quantum");
 
         final ResourceLocation spriteId;
 

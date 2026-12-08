@@ -4,7 +4,6 @@ import com.golemlogix.blockentity.DistillationTowerBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.client.render.Baked;
-import com.golemlogix.client.render.PixelMesh;
 import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -27,40 +26,33 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.BRICK;
-import static com.golemlogix.client.MachineParts.BRICK_TINT;
-import static com.golemlogix.client.MachineParts.COPPER;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.FRAME;
-import static com.golemlogix.client.MachineParts.GAUGE;
-import static com.golemlogix.client.MachineParts.GLASS;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.RUNES;
-import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
+import static com.golemlogix.client.render.PixelMesh.modBlock;
+import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * The Cryo-Distillation Tower, three blocks high, drawn from its plinth. The plinth: dark bricks with blood-red runes, two brass
- * valves and a gauge. The column: a glass case in a verdigris frame; blood pools at its bottom and a coil climbs it, glowing from
- * blood red through orange and violet to icy cyan as the blood rises and freezes into Source. The head: louvred brass under snow and
- * icicles with the outlet bent to the side. A copper golem on the right turns the valve on the feed pipe while the tower works.
+ * The Cryo-Distillation Tower, three blocks high, drawn from its plinth: an oxblood-burgundy brick plinth with blood-red
+ * runes, brass valves, and a gauge; a glass column with a rising arterial crimson blood level, crimson vapour condenser
+ * column, and five glowing coil rings shifting from crimson through amber and violet to icy cyan; a louvred bronze/brass
+ * head under snow and icicles with overhead pipes to adjacent jars; and a copper golem turning the side feed valve while active.
  * <p>
- * Pixels in the north-facing frame: the front is Z 0, the viewer's right is -X; Y 0..48.
+ * Pixels in the north-facing frame: front is Z 0, viewer's right is -X; Y 0..48.
  */
 public class DistillationTowerRenderer implements BlockEntityRenderer<DistillationTowerBlockEntity> {
-    private static final ResourceLocation BLOOD = mcBlock("water_still"), GLOW = mcBlock("white_concrete");
+    private static final ResourceLocation GLOW = mcBlock("white_concrete");
+    private static final ResourceLocation TOWER_BRICK = modBlock("sc16_tower_brick");
+    private static final ResourceLocation TOWER_BLOOD = modBlock("sc16_tower_blood");
+    private static final ResourceLocation TOWER_VAPOUR = modBlock("sc16_tower_vapour");
     private static final float COLUMN_BOTTOM = 14.5f, COLUMN_TOP = 33.5f;
-    /** The coil's colours from the bottom up: blood, ember, violet, ice. */
-    private static final int[] COIL = {0xD02424, 0xE8661E, 0xC03CB0, 0x7A5CFF, 0x5CE6F8};
-    private static final float[] VALVE_X = {9.4f, 12.2f};
-    private static final float[][] COLUMN_POSTS = {{1.2f, 1.2f}, {13.4f, 1.2f}, {1.2f, 13.4f}, {13.4f, 13.4f}};
-    private static final float[][] HEAD_ICICLES = {{1.2f, 2.4f}, {4.4f, 1.2f}, {7.8f, 3.0f}, {10.6f, 1.6f}, {13.8f, 2.2f}};
+    /** Coil ring colours from bottom to top: blood, ember, violet, indigo, ice. */
+    private static final int[] COIL_COLORS = {0xD02424, 0xE8661E, 0xC03CB0, 0x7A5CFF, 0x5CE6F8};
+    private static final float[] PLINTH_VALVE_X = {9.4f, 12.2f};
+
     private static final Vector3f GOLEM_POS = new Vector3f(-3.2f * PIXEL, 18f * PIXEL, 3.9f * PIXEL);
     private static final Vector3f FWD_EAST = new Vector3f(1f, 0f, 0f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
@@ -87,8 +79,8 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
                     Baked.bake(DistillationTowerRenderer::bakeHead),
                     Baked.bake(DistillationTowerRenderer::bakeCoilRing),
                     Baked.bake((vc, p) -> {
-                        box(vc, p.last(), -0.6f, 14.4f, 3.2f, 0.8f, 34f, 4.6f, COPPER, WHITE, 0);
-                        MachineParts.platform(vc, p, -5f, 1.2f, 17.4f, 2.2f, 5.8f, 13.6f, 0.2f, 0);
+                        box(vc, p.last(), -1f, 14f, 3f, 1f, 34f, 5f, Sc16Tex.COPPER, WHITE, 0);
+                        box(vc, p.last(), -5f, 17f, 2f, 1f, 18f, 6f, Sc16Tex.IRON, WHITE, 0);
                     }),
                     Baked.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.4f, 0f, 0)));
         }
@@ -136,7 +128,7 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         float phase = Mth.lerp(partialTick, be.phasePrev, be.phase);
         float time = ((level.getGameTime() + Math.floorMod(pos.asLong(), 53L)) % 72000L) + partialTick;
         Meshes baked = meshes();
-        RenderType solid = Sprites.blocksCutoutNoCull();
+        RenderType solid = Sprites.blocksCutout();
 
         VertexConsumer vc = buffers.getBuffer(solid);
         // world-aligned outlet pipes connecting to adjacent Cryo-Source Jars
@@ -150,20 +142,17 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         Quads.faceModel(pose, facing);
         PoseStack.Pose p = pose.last();
 
-        // static plinth, column frame, and static louvred head
         baked.lower().draw(buffers, solid, p, light, 0);
         baked.head().draw(buffers, solid, p, lightTop, 0);
 
-        vc = buffers.getBuffer(solid);
         float runeGlow = 0.45f + 0.55f * work * (0.75f + 0.25f * Mth.sin(time * 0.12f));
         int rune = 0xFF000000 | ((int) (0xF0 * runeGlow) << 16) | ((int) (0x30 * runeGlow) << 8) | (int) (0x28 * runeGlow);
         MachineParts.plinthSightTube(vc, p, 1.4f, 2.4f, 14.6f, 5.4f, 0.6f, rune, work > 0.05f,
                 phase * 3.5f + time * 0.45f, 0f, light, showCrew);
 
         if (!piped) {
-            // open outlet spout when no adjacent jar is piped
-            box(vc, p, 2.4f, 48f, 6.6f, 6.6f, 50.2f, 9.4f, BRASS, WHITE, lightTop);
-            box(vc, p, 1.6f, 47.6f, 6.2f, 2.6f, 50.6f, 9.8f, ICE, WHITE, lightTop);
+            box(vc, p, 2.4f, 48f, 6.6f, 6.6f, 50.2f, 9.4f, Sc16Tex.BRASS, WHITE, lightTop);
+            box(vc, p, 1.6f, 47.6f, 6.2f, 2.6f, 50.6f, 9.8f, Sc16Tex.ICE, WHITE, lightTop);
         }
 
         if (showCrew) {
@@ -184,74 +173,91 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
             baked.wheel().draw(buffers, solid, bp, light, 0);
         }
 
-        renderCoil(buffers.getBuffer(solid), buffers, solid, baked.coilRing(), p, phase, work, time, blood);
-
-        // side golem last: its own buffer closes the block-atlas cutout buffer
+        renderCoil(vc, buffers, solid, baked.coilRing(), p, phase, work, time, blood);
         if (showCrew) {
-            float reach = work > 0.05f ? -1.2f + 0.15f * Mth.sin(phase * 0.7f) : -0.85f;
-            CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.25f, reach, -0.25f, 0.2f * Mth.sin(time * 0.013f));
-            PoseStack.Pose bp = SCRATCH_POSE.last();
-            bp.pose().set(p.pose());
-            bp.normal().set(p.normal());
-            if (golemTurn != 0f) {
-                SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
-                bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
-                bp.normal().rotate(SCRATCH_QUAT);
-            }
-            CopperGolemPuppet.render(SCRATCH_POSE, buffers, light, GOLEM_POS, FWD_EAST,
-                    UP, 0.45f, new CopperGolemPuppet.Anim(time * 0.1f, false, false, 0.1f), 1, null, arms);
+            renderOperatorGolem(p, buffers, golemTurn, light, work, phase, time);
         }
+        renderBloodAndGlass(p, buffers, light, blood, work, time);
+        pose.popPose();
+    }
 
-        // translucent blood pool and column glass
+    private static void renderOperatorGolem(PoseStack.Pose basePose, MultiBufferSource buffers, float golemTurn,
+                                            int light, float work, float phase, float time) {
+        float reach = work > 0.05f ? -1.2f + 0.15f * Mth.sin(phase * 0.7f) : -0.85f;
+        CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.25f, reach, -0.25f, 0.2f * Mth.sin(time * 0.013f));
+        PoseStack.Pose bp = SCRATCH_POSE.last();
+        bp.pose().set(basePose.pose());
+        bp.normal().set(basePose.normal());
+        if (golemTurn != 0f) {
+            SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
+            bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
+            bp.normal().rotate(SCRATCH_QUAT);
+        }
+        CopperGolemPuppet.render(SCRATCH_POSE, buffers, light, GOLEM_POS, FWD_EAST,
+                UP, 0.45f, new CopperGolemPuppet.Anim(time * 0.1f, false, false, 0.1f), 1, null, arms);
+    }
+
+    private static void renderBloodAndGlass(PoseStack.Pose p, MultiBufferSource buffers, int light,
+                                            float blood, float work, float time) {
         VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
         if (blood > 0.002f) {
             float top = bloodLevelY(blood);
-            TextureAtlasSprite bloodSprite = sprite(BLOOD);
-            box(tv, p, 2.8f, COLUMN_BOTTOM + 0.6f, 2.8f, 13.2f, top, 13.2f, bloodSprite, 0xE8901018, light);
+            TextureAtlasSprite bloodSprite = sprite(TOWER_BLOOD);
+            box(tv, p, 2.8f, COLUMN_BOTTOM + 0.6f, 2.8f, 13.2f, top, 13.2f, bloodSprite, 0xEEFFFFFF, light);
             float wave = work > 0.05f ? 0.12f * Mth.sin(time * 0.35f) : 0f;
-            box(tv, p, 2.9f, top - 0.25f + wave, 2.9f, 13.1f, top + wave, 13.1f, bloodSprite, 0xF0C02838, LightTexture.FULL_BRIGHT);
+            box(tv, p, 2.9f, top - 0.25f + wave, 2.9f, 13.1f, top + wave, 13.1f, bloodSprite, 0xF4F8B0BC, LightTexture.FULL_BRIGHT);
+            if (top < 32.8f) {
+                float pulse = 0.85f + 0.15f * Mth.sin(time * 0.09f);
+                int vapourAlpha = (int) ((work > 0.05f ? 190 : 135) * pulse);
+                box(tv, p, 3.2f, top + 0.15f, 3.2f, 12.8f, 33.20f, 12.8f, sprite(TOWER_VAPOUR), (vapourAlpha << 24) | 0xFFFFFF,
+                        work > 0.05f ? LightTexture.FULL_BRIGHT : light);
+            }
+        } else {
+            // Subtle residual crimson blood-vapour inner condenser column so the glass chamber retains its blood hue even when idle
+            float pulse = 0.88f + 0.12f * Mth.sin(time * 0.06f);
+            int vapourAlpha = (int) (170 * pulse);
+            box(tv, p, 3.2f, 15.55f, 3.2f, 12.8f, 33.20f, 12.8f, sprite(TOWER_VAPOUR), (vapourAlpha << 24) | 0xFFFFFF, light);
         }
-        // a hair inside the frame rings (their faces are at 15.4 and 33.4: glass in the same planes flickered)
-        box(tv, p, 2.6f, 15.43f, 2.6f, 13.4f, 33.37f, 13.4f, GLASS, 0x80F0F4FF, light);
-        pose.popPose();
+        // inset a hair inside the frame rings (15.4 and 33.4) to avoid coplanar z-fighting
+        box(tv, p, 2.6f, 15.43f, 2.6f, 13.4f, 33.37f, 13.4f, Sc16Tex.GLASS, 0xFFFCEEEF, light);
     }
 
     private static void bakeLower(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        int light = 0;
-        // plinth
-        box(vc, p, 0, 0, 0, 16, 2, 16, DARK, WHITE, light);
-        box(vc, p, 0.6f, 2, 0.6f, 15.4f, 12.6f, 15.4f, BRICK, BRICK_TINT, light);
-        box(vc, p, 0.2f, 12.6f, 0.2f, 15.8f, 14.4f, 15.8f, DARK, WHITE, light);
-        for (float x : VALVE_X) {
-            box(vc, p, x, 7.2f, -0.2f, x + 1.4f, 8.6f, 0.6f, BRASS, WHITE, light);
-            box(vc, p, x - 0.4f, 8.6f, -0.3f, x + 1.8f, 9.2f, 0.4f, BRASS, 0xFFE8C878, light);
+        int oxbloodIron = 0xFFF4E6E8;
+        box(vc, p, 0f, 0f, 0f, 16f, 2f, 16f, Sc16Tex.IRON, oxbloodIron, 0);
+        // Deep blood-burgundy / dark oxblood-crimson boiler masonry
+        box(vc, p, 0.6f, 2f, 0.6f, 15.4f, 13f, 15.4f, TOWER_BRICK, WHITE, 0);
+        box(vc, p, 0f, 13f, 0f, 16f, 14.4f, 16f, Sc16Tex.IRON, oxbloodIron, 0);
+        // Stepped aged-brass front feed valves
+        for (float x : PLINTH_VALVE_X) {
+            box(vc, p, x, 7.2f, -0.15f, x + 1.5f, 8.6f, 0.65f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+            box(vc, p, x - 0.35f, 8.6f, -0.25f, x + 1.85f, 9.25f, 0.55f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
         }
-        fitWall(vc, p, 2.2f, 6.6f, 7.4f, 11.8f, 0.5f, GAUGE, WHITE, light);
-        box(vc, p, 4.4f, 5.8f, 0.2f, 5.2f, 6.6f, 0.6f, BRASS, WHITE, light);
-        // column frame
-        for (float[] c : COLUMN_POSTS) {
-            box(vc, p, c[0], 14.4f, c[1], c[0] + 1.4f, 34.4f, c[1] + 1.4f, FRAME, WHITE, light);
+        // Aged-brass framed front pressure gauge + stem
+        box(vc, p, 1.8f, 6.6f, 0.46f, 7.4f, 12.2f, 0.72f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        fitWall(vc, p, 2.2f, 7.0f, 7.0f, 11.8f, 0.42f, Sc16Tex.GAUGE, WHITE, 0);
+        box(vc, p, 4.2f, 5.8f, 0.35f, 5.0f, 6.6f, 0.72f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        for (int[] c : new int[][]{{1, 1}, {14, 1}, {1, 14}, {14, 14}}) {
+            box(vc, p, c[0], 14.4f, c[1], c[0] + 1f, 34.4f, c[1] + 1f, Sc16Tex.FRAME, WHITE, 0);
         }
-        box(vc, p, 1, 14.4f, 1, 15, 15.4f, 15, FRAME, WHITE, light);
-        box(vc, p, 1, 33.4f, 1, 15, 34.4f, 15, FRAME, WHITE, light);
+        box(vc, p, 1f, 14.4f, 1f, 15f, 15.4f, 15f, Sc16Tex.BRONZE, WHITE, 0);
+        box(vc, p, 1f, 33.4f, 1f, 15f, 34.4f, 15f, Sc16Tex.BRONZE, WHITE, 0);
     }
 
     private static void bakeHead(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        int light = 0;
-        box(vc, p, 1.6f, 34.4f, 1.6f, 14.4f, 44f, 14.4f, BRASS, 0xFFD8B880, light);
-        for (float y = 35.4f; y < 43.5f; y += 1.6f) {
-            box(vc, p, 0.9f, y, 0.9f, 15.1f, y + 0.7f, 15.1f, BRASS, WHITE, light);
+        box(vc, p, 2f, 34.4f, 2f, 14f, 44f, 14f, Sc16Tex.BRONZE, WHITE, 0);
+        for (int y = 35; y <= 43; y += 2) {
+            box(vc, p, 1f, y, 1f, 15f, y + 1f, 15f, Sc16Tex.BRASS, WHITE, 0);
         }
-        box(vc, p, 0.4f, 44f, 0.4f, 15.6f, 45.8f, 15.6f, SNOW, WHITE, light);
-        box(vc, p, 3.6f, 45.8f, 3.6f, 12.4f, 46.6f, 12.4f, SNOW, WHITE, light);
-        for (float[] i : HEAD_ICICLES) {
-            box(vc, p, i[0], 44f - i[1], 0.1f, i[0] + 0.7f, 44f, 0.8f, ICE, WHITE, light);
-            box(vc, p, 0.1f, 44f - i[1] * 0.8f, i[0], 0.8f, 44f, i[0] + 0.7f, ICE, WHITE, light);
+        box(vc, p, 1f, 44f, 1f, 15f, 46f, 15f, Sc16Tex.SNOW, WHITE, 0);
+        box(vc, p, 4f, 46f, 4f, 12f, 47f, 12f, Sc16Tex.SNOW, WHITE, 0);
+        for (int[] ic : new int[][]{{2, 2}, {6, 1}, {9, 3}, {13, 2}}) {
+            box(vc, p, ic[0], 44f - ic[1], 0.5f, ic[0] + 1f, 44f, 1.5f, Sc16Tex.ICE, WHITE, 0);
         }
-        box(vc, p, 6.6f, 46.6f, 6.6f, 9.4f, 50.2f, 9.4f, BRASS, WHITE, light);
-        box(vc, p, 6.2f, 50.2f, 6.2f, 9.8f, 50.8f, 9.8f, ICE, WHITE, light);
+        box(vc, p, 7f, 47f, 7f, 9f, 50f, 9f, Sc16Tex.BRASS, WHITE, 0);
+        box(vc, p, 6f, 50f, 6f, 10f, 51f, 10f, Sc16Tex.ICE, WHITE, 0);
     }
 
     /** Pixel Y height of the blood surface for tank fill fraction {@code blood} ({@code 0..1}). */
@@ -270,25 +276,30 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
         }
     }
 
-    /** The coil: five glowing rings stacked up the column; rings submerged in blood glow and pulse while distilling. */
+    /** Five helical coil rings climbing the column; rings submerged in blood glow and pulse while distilling. */
     private static void renderCoil(VertexConsumer vc, MultiBufferSource buffers, RenderType solid, Baked coilRing,
                                    PoseStack.Pose basePose, float phase, float work, float time, float blood) {
         float surface = blood > 0.002f ? bloodLevelY(blood) : COLUMN_BOTTOM;
         PoseStack.Pose cp = SCRATCH_POSE.last();
-        for (int k = 0; k < COIL.length; k++) {
+        for (int k = 0; k < COIL_COLORS.length; k++) {
             float y = COLUMN_BOTTOM + 2.6f + k * 3.6f;
             float pulse = 0.5f + 0.5f * Mth.sin(phase * 1.6f - k * 1.2f);
-            float b = y > surface ? 0.12f : 0.35f + 0.65f * (0.25f + 0.75f * work) * (0.55f + 0.45f * pulse);
-            int col = PixelMesh.scaledRgb(COIL[k], b);
+            float idleFloor = k == 0 ? 0.34f : (k == 1 ? 0.24f : 0.14f);
+            float b = y > surface ? idleFloor : 0.35f + 0.65f * (0.25f + 0.75f * work) * (0.55f + 0.45f * pulse);
+            int col = scaledRgb(COIL_COLORS[k], b);
             SCRATCH_QUAT.rotationY((phase * 22f + k * 17f) * Mth.DEG_TO_RAD);
             cp.pose().set(basePose.pose()).translate(8f * PIXEL, y * PIXEL, 8f * PIXEL).rotate(SCRATCH_QUAT);
             cp.normal().set(basePose.normal()).rotate(SCRATCH_QUAT);
             coilRing.draw(buffers, solid, cp, LightTexture.FULL_BRIGHT, col);
         }
-        // the core of the column: a faint cold glow that brightens with the work
+        // Blood-crimson lower riser core transitioning to cryo-cyan upper condenser core
         float g = 0.2f + 0.5f * work * (0.8f + 0.2f * Mth.sin(time * 0.2f));
-        int core = 0xFF000000 | ((int) (0x60 * g) << 16) | ((int) (0xC8 * g) << 8) | (int) (0xFF * g);
-        box(vc, basePose, 7.4f, COLUMN_BOTTOM + 2f, 7.4f, 8.6f, COLUMN_TOP - 1.5f, 8.6f, sprite(GLOW), core, LightTexture.FULL_BRIGHT);
+        float bg = 0.38f + 0.52f * work * (0.8f + 0.2f * Mth.sin(time * 0.2f));
+        int bloodCore = 0xFF000000 | ((int) (0xE0 * bg) << 16) | ((int) (0x24 * bg) << 8) | (int) (0x30 * bg);
+        int cryoCore = 0xFF000000 | ((int) (0x60 * g) << 16) | ((int) (0xC8 * g) << 8) | (int) (0xFF * g);
+        float midY = COLUMN_BOTTOM + 10.5f;
+        box(vc, basePose, 7.4f, COLUMN_BOTTOM + 2f, 7.4f, 8.6f, midY, 8.6f, sprite(GLOW), bloodCore, LightTexture.FULL_BRIGHT);
+        box(vc, basePose, 7.4f, midY, 7.4f, 8.6f, COLUMN_TOP - 1.5f, 8.6f, sprite(GLOW), cryoCore, LightTexture.FULL_BRIGHT);
     }
 
     /** Overhead brass outlet pipes running from the tower riser down into adjacent Cryo-Source Jars. */
@@ -305,11 +316,11 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
                 continue;
             }
             any = true;
-            pipeRun(vc, p, d, 1.4f, 14.4f, 1.0f, 47.8f, 49.8f, BRASS, WHITE, light);
-            pipeRun(vc, p, d, 7.4f, 8.4f, 1.3f, 47.5f, 50.1f, ICE, WHITE, light);
-            pipeRun(vc, p, d, 14.4f, 17.6f, 1.6f, 47.2f, 50.4f, BRASS, 0xFFE8C878, light);
-            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 32.4f, 47.2f, BRASS, WHITE, light);
-            pipeRun(vc, p, d, 14.6f, 17.4f, 1.4f, 38.6f, 39.4f, ICE, WHITE, light);
+            pipeRun(vc, p, d, 1.4f, 14.4f, 1.0f, 47.8f, 49.8f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 7.4f, 8.4f, 1.3f, 47.5f, 50.1f, Sc16Tex.ICE, WHITE, light);
+            pipeRun(vc, p, d, 14.4f, 17.6f, 1.6f, 47.2f, 50.4f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 32.4f, 47.2f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 14.6f, 17.4f, 1.4f, 38.6f, 39.4f, Sc16Tex.ICE, WHITE, light);
         }
         return any;
     }

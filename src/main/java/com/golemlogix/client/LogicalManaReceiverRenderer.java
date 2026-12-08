@@ -4,7 +4,6 @@ import com.golemlogix.blockentity.LogicalManaReceiverBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.LogicalManaReceiverBlock;
 import com.golemlogix.client.render.Baked;
-import com.golemlogix.client.render.PixelMesh;
 import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -27,41 +26,28 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.COPPER;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.FRAME;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
-import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Dynamic Concept 4 renderer layered seamlessly onto the chunk-meshed {@code logical_mana_receiver_lower/upper} JSON models:
+ * Pure 16x16 dynamic renderer layered seamlessly onto the chunk-meshed {@code logical_mana_receiver_lower/upper} JSON models:
  * <ul>
- *     <li>Live front brass manometer needle centered on the dial at {@code (8.0, 9.4, 0.35)}</li>
- *     <li>Swirling luminous cyan Cryo-Mana pool surface inside the hollowed basin {@code [2.5..13.5]}</li>
- *     <li>Glowing golden Hopperhock stamen tips, pulsing mana halo, emerald intake motes, and emerald-to-cyan droplets</li>
- *     <li>Always-visible spinning 3D icy Winter Rune snowflake centered at {@code (8.0, 23.0, 8.0)} px ({@code baseY + 1.4375}), matching Botania's exact Mana Spark sprite center</li>
- *     <li>Miniature Antigravity-Reactor-style counter-rotating brass & runic orbital gimbal rings centered around the snowflake & Spark whenever a Mana Spark is attached</li>
- *     <li>Two miniature Copper Golems wearing green leaf-druid capes on opposite basin corners stirring the pool with wooden paddles</li>
+ *     <li>Live front brass manometer needle centered on the dial at {@code (8.0, 8.8, 0.34)}</li>
+ *     <li>Swirling luminous cyan Cryo-Mana pool surface ({@link Sc16Tex#MANA_POOL}) inside the hollowed basin {@code [2.0..14.0]}</li>
+ *     <li>Glowing golden Hopperhock stamen tips, emerald intake motes, and emerald-to-cyan droplets</li>
+ *     <li>Always-visible spinning 3D icy Winter Rune snowflake ({@link Sc16Tex#MANA_SNOWFLAKE}) centered at {@code (8.0, 23.0, 8.0)} px ({@code baseY + 1.4375}), matching Botania's exact Mana Spark sprite center</li>
+ *     <li>Miniature Antigravity-Reactor-style counter-rotating brass &amp; runic orbital gimbal rings centered around the snowflake &amp; Spark whenever a Mana Spark is attached</li>
+ *     <li>Two miniature Copper Golems wearing green leaf-druid capes ({@link Sc16Tex#DRUID_CAPE}) on opposite basin corners stirring the pool with livingwood paddles</li>
  *     <li>Dynamic overhead brass-and-ice conduit auto-connecting to adjacent Cryo-Source Jars</li>
  * </ul>
  */
 public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalManaReceiverBlockEntity> {
-    private static final ResourceLocation REC_BRASS = modBlock("mana_receiver_brass");
-    private static final ResourceLocation CRYO_POOL = modBlock("mana_receiver_cryo_pool");
-    private static final ResourceLocation WINTER_RUNE = modBlock("mana_receiver_winter_rune");
-    private static final ResourceLocation CORE_JEWEL = modBlock("mana_receiver_core_jewel");
-    private static final ResourceLocation DRUID_CAPE = modBlock("mana_receiver_druid_cape");
     private static final ResourceLocation GLOW = mcBlock("white_concrete");
-    private static final ResourceLocation PADDLE_WOOD = mcBlock("spruce_planks");
 
     /** Exact Y center of Botania's Mana Spark visual sprite when attached to LOWER ({@code 1.25 + 0.25 * 0.75 = 1.4375} blocks = {@code 23.0 px}). */
     public static final float SPARK_CENTER_Y_PX = 23.0f;
@@ -90,13 +76,13 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
         if (meshes == null || meshes.atlasEpoch() != epoch) {
             // Outer gimbal radius 3.95 + width/2 0.20 = 4.15 px <= 4.3 px around Y=23.0 -> well clear above liquid surface!
             meshes = new Meshes(epoch,
-                    Baked.bake((vc, p) -> bakeRing(vc, p, 3.95f, 0.40f, 0.36f, 24, FRAME, WHITE)),
+                    Baked.bake((vc, p) -> bakeRing(vc, p, 3.95f, 0.40f, 0.36f, 24, Sc16Tex.FRAME, WHITE)),
                     Baked.bake((vc, p) -> bakeRuneRing(vc, p, 3.95f, 0.42f, 24)),
                     Baked.bake((vc, p) -> {
-                        bakeRing(vc, p, 3.30f, 0.34f, 0.32f, 20, BRASS, LIGHT_BRASS);
-                        bakeTeeth(vc, p, 12, 2.90f, 3.16f, 0.16f, 0.18f, BRASS, LIGHT_BRASS);
+                        bakeRing(vc, p, 3.30f, 0.34f, 0.32f, 20, Sc16Tex.BRASS, Sc16Tex.BRASS_HI);
+                        bakeTeeth(vc, p, 12, 2.90f, 3.16f, 0.16f, 0.18f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI);
                     }),
-                    Baked.bake((vc, p) -> bakeRing(vc, p, 2.65f, 0.28f, 0.26f, 16, COPPER, WHITE)));
+                    Baked.bake((vc, p) -> bakeRing(vc, p, 2.65f, 0.28f, 0.26f, 16, Sc16Tex.COPPER, WHITE)));
         }
         return meshes;
     }
@@ -162,18 +148,18 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
         VertexConsumer vc = buffers.getBuffer(solid);
 
         // World-aligned overhead brass-and-ice conduit connecting to any adjacent horizontal Cryo-Source Jar
-        renderJarPipes(vc, pose.last(), level, pos, lightTop);
+        renderJarPipes(vc, pose.last(), level, pos, lightTop, active);
 
         boolean showCrew = MachineParts.cameraDistSq(pose, 0.5f, 1.35f, 0.5f) < CREW_SIGHT_SQ;
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
 
-        // 1. Live front brass manometer needle aligned to logical_mana_receiver_lower.json dial [5.2..10.8, 6.6..12.2, z=0.4]
+        // 1. Live front brass manometer needle aligned to logical_mana_receiver_lower.json dial
         renderManometerNeedle(vc, pose, needle, active, paused || disabled, lightLow);
 
-        // 2. Swirling cyan Cryo-Mana pool surface inside the carved basin [2.5..13.5]
-        renderCryoPool(vc, pose, time, phase, fillFrac, active, lightLow);
+        // 2. Swirling cyan Cryo-Mana pool surface inside the carved basin [2.0..14.0]
+        renderCryoPool(vc, pose, time, fillFrac, active, lightLow);
 
         // 3. Glowing Hopperhock stamens + falling emerald-to-cyan droplets + intake shimmer
         renderHopperhockEffects(vc, pose, time, work, receivePulse, active, showCrew, lightTop);
@@ -183,12 +169,12 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
 
         // 5. Miniature Antigravity-Reactor-style counter-rotating orbital gimbal rings when Mana Spark is attached
         if (hasSpark) {
-            renderSparkOrbitalRings(vc, buffers, solid, baked, pose, time, active, lightTop);
+            renderSparkOrbitalRings(buffers, solid, baked, pose, time, active, lightTop);
         }
 
         // 6. Two miniature leaf-druid-caped Copper Golems stirring the cryo-mana pool
         if (showCrew) {
-            renderDruidGolems(pose, buffers, lightTop, time, phase, work, active);
+            renderDruidGolems(pose, buffers, lightTop, time, phase, active);
         }
 
         pose.popPose();
@@ -204,20 +190,19 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
         pose.translate(DIAL_CX * PIXEL, DIAL_CY * PIXEL, DIAL_Z * PIXEL);
         pose.mulPose(Axis.ZP.rotationDegrees(angle));
         PoseStack.Pose np = pose.last();
-        box(vc, np, -0.18f, -0.36f, -0.04f, 0.18f, 1.85f, 0.05f, DARK, 0xFF3A1A14, light);
+        box(vc, np, -0.18f, -0.36f, -0.04f, 0.18f, 1.85f, 0.05f, Sc16Tex.IRON, 0xFF3A1A14, light);
         int tipCol = warn ? 0xFFFF3838 : active ? 0xFF56F4FF : 0xFFE8A438;
         box(vc, np, -0.13f, 1.10f, -0.06f, 0.13f, 1.96f, 0.03f, glowSprite, tipCol, LightTexture.FULL_BRIGHT);
         pose.popPose();
 
         box(vc, p, DIAL_CX - 0.36f, DIAL_CY - 0.36f, DIAL_Z - 0.12f, DIAL_CX + 0.36f, DIAL_CY + 0.36f, DIAL_Z + 0.04f,
-                REC_BRASS, LIGHT_BRASS, light);
+                Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
     }
 
-    private static void renderCryoPool(VertexConsumer vc, PoseStack pose, float time, float phase,
+    private static void renderCryoPool(VertexConsumer vc, PoseStack pose, float time,
                                        float fillFrac, boolean active, int light) {
-        TextureAtlasSprite pool = sprite(CRYO_POOL);
-        // Single stationary wall-to-wall square quad ([2.0..14.0] x [2.0..14.0]) animated by 20-frame .mcmeta sprite strip
-        // -- vertices are NEVER rotated in 3D, so there are zero rotating square corners or edges!
+        TextureAtlasSprite pool = sprite(Sc16Tex.MANA_POOL);
+        // Single stationary wall-to-wall square quad ([2.0..14.0] x [2.0..14.0]) animated by 16x16 .mcmeta sprite strip
         float y = 14.6f + 0.50f * Mth.clamp(fillFrac, 0f, 1f);
         int poolLight = (active || fillFrac > 0.01f) ? LightTexture.FULL_BRIGHT : light;
         float pulse = active ? (0.90f + 0.10f * Mth.sin(time * 0.14f)) : (0.82f + 0.16f * fillFrac);
@@ -290,7 +275,7 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
      */
     private static void renderWinterRuneSnowflake(VertexConsumer vc, PoseStack pose, float time, float phase,
                                                   boolean active, boolean hasSpark) {
-        TextureAtlasSprite rune = sprite(WINTER_RUNE);
+        TextureAtlasSprite rune = sprite(Sc16Tex.MANA_SNOWFLAKE);
         float bob = hasSpark ? 0f : 0.28f * Mth.sin(time * 0.08f);
         float spin = (time * (active ? 2.4f : 1.0f) + phase * 18f) % 360f;
         int col = (active || hasSpark) ? 0xFFE8FCFF : 0xFFC8F0FF;
@@ -319,7 +304,7 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
         }
         pose.popPose();
 
-        // When NO Spark is attached: render a textured pixel-art faceted Cryo-Mana Core Jewel inside the hollow snowflake core.
+        // When NO Spark is attached: render a textured 16x16 faceted Cryo-Mana Core Jewel inside the hollow snowflake core.
         // When a Mana Spark IS attached: skip the inner jewel completely so ONLY the Botania Mana Spark sits inside!
         if (!hasSpark) {
             renderCoreJewel(vc, pose, time, active);
@@ -329,7 +314,7 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
 
     /** Fullbright textured faceted Cryo-Mana Core Jewel rendered inside the hollow snowflake aperture when no Spark is attached. */
     private static void renderCoreJewel(VertexConsumer vc, PoseStack pose, float time, boolean energized) {
-        TextureAtlasSprite jewel = sprite(CORE_JEWEL);
+        TextureAtlasSprite jewel = sprite(Sc16Tex.MANA_JEWEL);
         float u0 = jewel.getU0(), v0 = jewel.getV0(), u1 = jewel.getU1(), v1 = jewel.getV1();
         float h = 0.86f;
         float pulse = energized ? (0.94f + 0.06f * Mth.sin(time * 0.16f)) : 0.90f;
@@ -354,10 +339,10 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
     }
 
     /**
-     * Miniature Antigravity-Reactor-style counter-rotating brass & runic orbital gimbal rings centered dead-center
-     * around the Winter Rune snowflake & attached Botania Mana Spark at {@code (8.0, 23.0, 8.0)} px.
+     * Miniature Antigravity-Reactor-style counter-rotating brass &amp; runic orbital gimbal rings centered dead-center
+     * around the Winter Rune snowflake &amp; attached Botania Mana Spark at {@code (8.0, 23.0, 8.0)} px.
      */
-    private static void renderSparkOrbitalRings(VertexConsumer vc, MultiBufferSource buffers, RenderType solid, Meshes baked,
+    private static void renderSparkOrbitalRings(MultiBufferSource buffers, RenderType solid, Meshes baked,
                                                 PoseStack pose, float time, boolean active, int lightTop) {
         float spin = time * (active ? 1.45f : 0.75f);
         int runeCol = MachineParts.cyanRuneColor(time, true);
@@ -386,7 +371,7 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
 
     /** Two miniature Copper Golems in green leaf-druid capes standing on opposite basin rim corners stirring the pool. */
     private static void renderDruidGolems(PoseStack pose, MultiBufferSource buffers, int light,
-                                          float time, float phase, float work, boolean active) {
+                                          float time, float phase, boolean active) {
         float stir = active ? phase * 1.25f + time * 0.08f : time * 0.03f;
         float amp = active ? 0.26f : 0.05f;
         float bow = active ? 0.18f + 0.04f * Mth.sin(stir) : 0.08f;
@@ -412,11 +397,11 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
                 headPose -> renderDruidLeafMantle(headPose, buffers, light));
     }
 
-    /** Green leaf-druid shoulder mantle & cape anchored in CopperGolemPuppet's head/shoulder frame (+Y down, face -Z, back +Z). */
+    /** Green leaf-druid shoulder mantle &amp; cape anchored in CopperGolemPuppet's head/shoulder frame (+Y down, face -Z, back +Z). */
     private static void renderDruidLeafMantle(PoseStack pose, MultiBufferSource buffers, int light) {
         VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         PoseStack.Pose p = pose.last();
-        TextureAtlasSprite cape = sprite(DRUID_CAPE);
+        TextureAtlasSprite cape = sprite(Sc16Tex.DRUID_CAPE);
         // Sculpted leafy druid shoulder collar + flowing multi-tier green cloak draping down the golem's back
         box(vc, p, -5.0f, -0.3f, -3.5f, 5.0f, 1.8f, 4.2f, cape, WHITE, light);
         box(vc, p, -4.6f, 1.2f, 2.8f, 4.6f, 5.8f, 4.9f, cape, 0xFFF4FFF0, light);
@@ -425,13 +410,13 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
         box(vc, p, 4.0f, 0.2f, -2.4f, 5.6f, 3.8f, 3.0f, cape, WHITE, light);
     }
 
-    /** Wooden stirring oar dipping from the copper golem's hand into the cryo-mana pool (-Z forward in hand frame). */
+    /** Livingwood stirring oar dipping from the copper golem's hand into the cryo-mana pool (-Z forward in hand frame). */
     private static void renderStirringPaddle(PoseStack pose, MultiBufferSource buffers, int light) {
         VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         PoseStack.Pose p = pose.last();
-        box(vc, p, -0.55f, -0.55f, -11.5f, 0.55f, 0.55f, 2.2f, PADDLE_WOOD, WHITE, light);
-        box(vc, p, -0.75f, -0.75f, -1.8f, 0.75f, 0.75f, -0.9f, REC_BRASS, LIGHT_BRASS, light);
-        box(vc, p, -1.25f, -0.45f, -14.2f, 1.25f, 0.45f, -10.8f, PADDLE_WOOD, 0xFFE8D0A8, light);
+        box(vc, p, -0.55f, -0.55f, -11.5f, 0.55f, 0.55f, 2.2f, Sc16Tex.LIVINGWOOD, WHITE, light);
+        box(vc, p, -0.75f, -0.75f, -1.8f, 0.75f, 0.75f, -0.9f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+        box(vc, p, -1.25f, -0.45f, -14.2f, 1.25f, 0.45f, -10.8f, Sc16Tex.LIVINGWOOD, 0xFFE8D0A8, light);
     }
 
     // ----------------------------------------------------------------- baked gimbal rings
@@ -473,20 +458,22 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
     }
 
     /** Dynamic overhead brass-and-ice conduit auto-connecting from the basin rim to any adjacent horizontal Cryo-Source Jar. */
-    private static void renderJarPipes(VertexConsumer vc, PoseStack.Pose p, Level level, BlockPos base, int light) {
+    private static void renderJarPipes(VertexConsumer vc, PoseStack.Pose p, Level level, BlockPos base,
+                                       int light, boolean working) {
+        int iceLight = working ? LightTexture.FULL_BRIGHT : light;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             JAR_PROBE.set(base.getX() + d.getStepX(), base.getY(), base.getZ() + d.getStepZ());
             BlockState s = level.getBlockState(JAR_PROBE);
             if (!(s.getBlock() instanceof CryoJarBlock) || s.getValue(CryoJarBlock.HALF) != DoubleBlockHalf.LOWER) {
                 continue;
             }
-            pipeRun(vc, p, d, 6.2f, 9.6f, 1.15f, 14.5f, 17.5f, REC_BRASS, WHITE, light);
-            pipeRun(vc, p, d, 8.2f, 10.6f, 1.0f, 15.2f, 17.4f, REC_BRASS, LIGHT_BRASS, light);
-            pipeRun(vc, p, d, 8.6f, 10.8f, 1.05f, 17.4f, 33.4f, ICE, 0xE8D8FAFF, light);
-            pipeRun(vc, p, d, 8.4f, 11.0f, 1.25f, 22.8f, 24.4f, REC_BRASS, LIGHT_BRASS, light);
-            pipeRun(vc, p, d, 8.4f, 11.0f, 1.25f, 31.8f, 34.2f, REC_BRASS, WHITE, light);
-            pipeRun(vc, p, d, 10.4f, 16.8f, 1.0f, 32.0f, 34.0f, ICE, 0xE8D8FAFF, light);
-            pipeRun(vc, p, d, 15.0f, 17.4f, 1.25f, 31.2f, 34.2f, REC_BRASS, 0xFFE8C878, light);
+            pipeRun(vc, p, d, 6.4f, 10.6f, 1.20f, 13.5f, 16.0f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+            pipeRun(vc, p, d, 8.8f, 11.2f, 1.00f, 15.6f, 20.5f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 8.9f, 11.1f, 0.90f, 20.5f, 29.0f, Sc16Tex.ICE, 0xFFE4FAFF, iceLight);
+            pipeRun(vc, p, d, 8.7f, 11.3f, 1.15f, 29.0f, 34.0f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 8.8f, 17.4f, 0.95f, 32.1f, 34.0f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 11.4f, 14.8f, 1.08f, 31.95f, 34.15f, Sc16Tex.ICE, 0xFFE4FAFF, iceLight);
+            pipeRun(vc, p, d, 14.8f, 17.2f, 1.25f, 31.4f, 34.1f, Sc16Tex.BRASS, WHITE, light);
         }
     }
 

@@ -1,44 +1,55 @@
 package com.golemlogix.client;
 
-import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.CryoDiodeBlockEntity;
 import com.golemlogix.blocks.CryoDiodeBlock;
 import com.golemlogix.client.render.Baked;
+import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Cryo-Diode: the handwheel on the valve's stem (rendered from the baked model so the spokes and hub have full 3D geometry).
- * Turns slowly while Source flows through the valve and freezes at its angle when flow stops.
+ * Cryo-Diode: 16x16 3D crimson-painted iron and aged-brass handwheel on the valve's stem. It turns slowly while Source flows
+ * through the valve and stops where it is when the flow stops.
  */
 public class CryoDiodeRenderer implements BlockEntityRenderer<CryoDiodeBlockEntity> {
-    public static final ModelResourceLocation WHEEL = ModelResourceLocation.standalone(
-            ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "block/cryo_diode_wheel"));
     private static final float SPEED = 2.5f;
+    private static final ResourceLocation WHEEL_TEX = PixelMesh.modBlock("ap16_crimson_iron");
+    private static final ResourceLocation BRASS_TEX = PixelMesh.modBlock("ap16_brass");
+    private static final int WHITE = 0xFFFFFFFF;
 
-    private static BakedModel wheelModelMark;
-    private static Baked wheelMesh;
-
-    public static void clearBaked() {
-        wheelModelMark = null;
-        wheelMesh = null;
+    private record Meshes(int atlasEpoch, Baked wheel) {
     }
 
-    private static Baked wheelMesh() {
-        BakedModel model = Minecraft.getInstance().getModelManager().getModel(WHEEL);
-        if (wheelMesh == null || wheelModelMark != model) {
-            wheelModelMark = model;
-            wheelMesh = Baked.bake((vc, p) -> Baked.drawModel(p.last(), vc, WHEEL));
+    private static Meshes meshes;
+
+    public static void clearBaked() {
+        meshes = null;
+    }
+
+    private static Meshes meshes() {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
+                    Baked.bake((vc, p) -> {
+                        PoseStack.Pose lp = p.last();
+                        // Integer-voxel 16x16 dark crimson-iron & aged-brass valve handwheel at y=15..16
+                        PixelMesh.box(vc, lp, 4f, 15f, 4f, 12f, 16f, 5f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 4f, 15f, 11f, 12f, 16f, 12f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 4f, 15f, 5f, 5f, 16f, 11f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 11f, 15f, 5f, 12f, 16f, 11f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 5f, 15f, 7f, 7f, 16f, 9f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 9f, 15f, 7f, 11f, 16f, 9f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 7f, 15f, 5f, 9f, 16f, 7f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 7f, 15f, 9f, 9f, 16f, 11f, WHEEL_TEX, WHITE, 0);
+                        PixelMesh.box(vc, lp, 7f, 14.5f, 7f, 9f, 16.25f, 9f, BRASS_TEX, WHITE, 0);
+                    }));
         }
-        return wheelMesh;
+        return meshes;
     }
 
     public CryoDiodeRenderer(BlockEntityRendererProvider.Context context) {
@@ -71,7 +82,7 @@ public class CryoDiodeRenderer implements BlockEntityRenderer<CryoDiodeBlockEnti
         pose.translate(0.5f, 0, 0.5f);
         pose.mulPose(Axis.YP.rotationDegrees(angle));
         pose.translate(-0.5f, 0, -0.5f);
-        wheelMesh().draw(buffers, RenderType.cutout(), pose.last(), light, 0);
+        meshes().wheel().draw(buffers, Sprites.blocksCutout(), pose.last(), light, 0);
         pose.popPose();
     }
 }

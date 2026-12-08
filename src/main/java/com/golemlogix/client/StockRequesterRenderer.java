@@ -31,8 +31,8 @@ import static com.golemlogix.client.render.PixelMesh.PIXEL;
  * a page. A poppy on its head shows worst order status: red blinking (missing ingredients), yellow (no pattern), green (all fine).
  */
 public class StockRequesterRenderer implements BlockEntityRenderer<StockRequesterBlockEntity> {
-    /** Feet on the walnut top behind the lectern (pixels, the block facing north), about 6.5 pixels tall with the antenna. */
-    private static final float SCALE = 0.27f, FEET_Y = 11f, FEET_Z = 14.6f;
+    /** 16x16 canopy-roofed booth storekeeper standing well behind the tilted ledger desk (fits under y=14 canopy). */
+    private static final float SCALE = 0.24f, FEET_Y = 6f, FEET_Z = 12.2f;
 
     private static final ResourceLocation STEM = ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/dev_ledger_flower_stem.png");
     private static final ResourceLocation PETALS = ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/dev_ledger_flower_petals.png");
@@ -135,11 +135,11 @@ public class StockRequesterRenderer implements BlockEntityRenderer<StockRequeste
      * lectern's tilt turns them towards the back of the block).
      */
     private static boolean pagesInSight(PoseStack pose, Direction facing) {
-        if (MachineParts.cameraDistSq(pose, 0.5f, 12.6f / 16f, 0.5f) > PAGE_SIGHT * PAGE_SIGHT) {
+        if (MachineParts.cameraDistSq(pose, 0.5f, 9.1f / 16f, 0.5f) > PAGE_SIGHT * PAGE_SIGHT) {
             return false;
         }
         Direction back = facing.getOpposite();
-        return MachineParts.isFaceVisible(pose, 0.5f, 12.6f / 16f, 0.5f,
+        return MachineParts.isFaceVisible(pose, 0.5f, 9.1f / 16f, 0.5f,
                 (float) (back.getStepX() * SIN_225), (float) COS_225, (float) (back.getStepZ() * SIN_225), 0f);
     }
 
@@ -159,21 +159,23 @@ public class StockRequesterRenderer implements BlockEntityRenderer<StockRequeste
             return;
         }
         int rows = n <= 2 ? 1 : n <= 4 ? 2 : 3, cols = n <= 6 ? 1 : 2;
-        float size = n <= 2 ? 4.4f : n <= 4 ? 3.6f : n <= 6 ? 2.6f : 2.2f;
+        float size = (n <= 2 ? 4.4f : n <= 4 ? 3.6f : n <= 6 ? 2.6f : 2.2f) * 0.76f;
         int onLeft = (n + 1) / 2;
         pose.pushPose();
-        pose.translate(8f * PIXEL, 11f * PIXEL, 8f * PIXEL);
+        pose.translate(8f * PIXEL, 7f * PIXEL, 6f * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(22.5f));
-        pose.translate(0f, 1.53f * PIXEL, 0f);
+        pose.translate(0f, 2.05f * PIXEL, 0f);
         for (int i = 0; i < n; i++) {
             ItemStack stack = KEPT[i];
             KEPT[i] = null;
             boolean left = i < onLeft;
             int at = left ? i : i - onLeft;
             int row = Math.min(at / cols, rows - 1), col = at % cols;
-            float pageX = left ? -2.9f : 2.5f;
-            float x = cols == 1 ? pageX : pageX + (col == 0 ? -1.2f : 1.2f);
-            float z = rows == 1 ? 0f : (row - (rows - 1) / 2f) * (rows == 2 ? 3.9f : 2.75f);
+            float pageX = left ? -2.3f : 2.1f;
+            float colOff = 0.95f;
+            float x = cols == 1 ? pageX : pageX + (col == 0 ? -colOff : colOff);
+            float rowStep = rows == 2 ? 2.6f : 1.8f;
+            float z = rows == 1 ? 0f : (row - (rows - 1) / 2f) * rowStep;
             pose.pushPose();
             pose.translate(x * PIXEL, 0f, z * PIXEL);
             // the picture lies on the page, its top towards the far edge for a reader at the back of the block
@@ -208,12 +210,12 @@ public class StockRequesterRenderer implements BlockEntityRenderer<StockRequeste
      */
     private static void page(PoseStack pose, VertexConsumer vc, float turn, int light) {
         pose.pushPose();
-        pose.translate(8f * PIXEL, 11f * PIXEL, 8f * PIXEL);
+        pose.translate(8f * PIXEL, 7f * PIXEL, 6f * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(22.5f));
-        pose.translate(0f, 1.6f * PIXEL, 0f);
+        pose.translate(0f, 2.12f * PIXEL, 0f);
         pose.mulPose(Axis.ZP.rotationDegrees(180f * turn));
         PoseStack.Pose p = pose.last();
-        float w = 5.2f * PIXEL, z0 = -4.2f * PIXEL, z1 = 4.2f * PIXEL;
+        float w = 4.3f * PIXEL, z0 = -2.8f * PIXEL, z1 = 2.8f * PIXEL;
         // lit as if it lay flat all the way over: paper does not go dark while it turns
         float a = Mth.PI * turn, nx = Mth.sin(a), ny = Mth.cos(a);
         vc.addVertex(p, 0f, 0f, z0).setColor(0xFFFFFFFF).setUv(0f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(p, nx, ny, 0f);
