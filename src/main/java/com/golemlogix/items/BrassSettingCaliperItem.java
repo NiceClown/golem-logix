@@ -1,5 +1,6 @@
 package com.golemlogix.items;
 
+import com.golemlogix.blockentity.ReelRewinderBlockEntity;
 import com.golemlogix.blocks.ProviderOutput;
 import com.golemlogix.data.CaliperSettingsData;
 import com.golemlogix.init.ModDataComponents;
@@ -155,11 +156,18 @@ public class BrassSettingCaliperItem extends ModItemWithTooltip {
                     Component.translatable(rs.key())).withStyle(ChatFormatting.RED));
         }
         Integer provOut = saved.providerOutputOrdinal();
+        Integer rewDir = saved.rewinderDirection();
         if (provOut != null) {
             ProviderOutput out = ProviderOutput.byId(provOut);
             Component dirComp = out.direction() == null
                     ? Component.translatable("gui.golem_logix.provider.output.all")
                     : Component.translatable("gui.golem_logix.provider.output." + out.direction().getName());
+            lines.accept(Component.translatable("tooltip.golem_logix.caliper.direction", dirComp)
+                    .withStyle(ChatFormatting.AQUA));
+        } else if (rewDir != null) {
+            Component dirComp = Component.translatable(rewDir == ReelRewinderBlockEntity.NETWORK_TO_REEL
+                    ? "gui.golem_logix.rewinder.dir.net_to_reel"
+                    : "gui.golem_logix.rewinder.dir.reel_to_net");
             lines.accept(Component.translatable("tooltip.golem_logix.caliper.direction", dirComp)
                     .withStyle(ChatFormatting.AQUA));
         } else {

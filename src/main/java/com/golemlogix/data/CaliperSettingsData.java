@@ -104,6 +104,11 @@ public record CaliperSettingsData(Identifier sourceBlockId, CompoundTag payload)
     }
 
     @Nullable
+    public Integer rewinderDirection() {
+        return payload.contains(KEY_REWINDER_DIR) ? payload.getIntOr(KEY_REWINDER_DIR, 0) : null;
+    }
+
+    @Nullable
     public Direction facing() {
         if (!payload.contains(KEY_FACING)) {
             return null;
