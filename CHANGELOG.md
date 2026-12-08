@@ -1,6 +1,15 @@
 # Changelog
 
-## 2.6.0 (1.21.1) - Cryo-Void Relief Valve, Copper Reel Rewinder & Brass Setting Caliper
+## 2.6.0 (1.21.1) - Cryo-Void Relief Valve, Copper Reel Rewinder, Brass Setting Caliper, Diamond-Dusted Punch Card & Aetherial Aspirator
+
+- **Diamond-Dusted Punch Card (`diamond_punch_card`):**
+  - Added an upgraded copper punch card inlaid with crushed diamond dust, crafted from either a blank or already-encoded `Copper Punch Card` + `Diamond` (preserving the encoded pattern cleanly).
+  - Pressing `Shift + Right-Click` in air on an encoded card opens a dedicated per-ingredient side-routing window (`Auto / Up / Down / North / South / East / West` per processing input) with `Reset Sides` and `Clear Pattern`, allowing a single `Stamping Gateway` to atomically feed different faces of one sided machine with full rollback if any face is full.
+  - Preserves existing input face assignments when re-stamping a `Diamond-Dusted Punch Card` in the `Copper Card Perforator`.
+- **Aetherial Aspirator & Phantom Vacuum Copper Golem (`aetherial_aspirator`):**
+  - Added an escapement vacuum companion upgrade module that slots into a dedicated right-hand external brass tab on the `Portable Chronometer` terminal GUI (with a gear `Configure` button and quick `ON/OFF` toggle).
+  - Includes a separate `54`-slot (`9x6`) filter and control window (`Allow / Deny`, `Fuzzy / #tag`, `Radius 1..11m`, `Active / Paused`, `Golem: ON / OFF`, `Clear`, JEI ghost drag-and-drop, and a back button to the Chronometer).
+  - Summons an intangible 3D translucent **Phantom Vacuum Copper Golem** carrying a dark-walnut bellows backpack, twin frosted cryo-coils, and a miniature `Telegraph` portal-mirror that magnetically gathers nearby drops in front of its wide brass nozzle before vortex-sucking them straight into the bound network (skipping pickup-delayed items such as pedestals and fresh Q-drops, guaranteeing zero overflow loss, and costing 1 Source per ingested stack or 0 with an `Eternal Frost Source Resonator`).
 
 - **Cryo-Void Relief Valve (`cryo_void_valve`):**
   - Added a 0-channel brass-and-obsidian relief valve that mounts flush onto any horizontal side wall of a `Copper Reel Cabinet` (`2x2` `CopperDriveBay`) and doubles as a standalone **54-slot (`9x6`) cassette partitioning bench** for both item and fluid magnetic disks.
@@ -24,7 +33,7 @@
   - Added brass reticle **Ping** (`◎`) buttons in `Cryo Schematic Concentrator` (Click highlights for 15s & closes; Shift+Click keeps open) and **Locate** / CPU reticle / clickable waiting-item targets in `Crafting Roster` (`RecipeMonitor`) that render a pulsing cryo-cyan & warm-brass 3D beacon box plus camera-facing `<Label> (<Distance>m)` distance plaque visible through solid walls (`WorldPingRenderer`).
   - Upgraded `ConcentratorMenu` target detection with `MultiblockTargetResolver` so gateways adjacent to assembled `Mana Saturator` wings, `Cryo-Mixer`, `Cryo-Distillation Tower`, `Essentia Cryo-Cauldron`, `Ouija Board`, fluid-only tanks, and external mod controller-delegating multiblock parts resolve automatically to their proper controller icon and title.
 - **JEI, Jade & Guidebook (`Occult Logistics Grimoire`):**
-  - Added JEI ingredient info pages and 54-slot ghost drag-and-drop for `Cryo-Void Relief Valve`, Jade tooltips for `Cryo-Void Relief Valve` and `Copper Reel Rewinder`, and complete EN/RU `Occult Logistics Grimoire` entries (including `Equal Quotas`, no-void `Blacklist` mode, and `[R]` Vernier Gimbal Dial rotation) with crafting recipe pages (`BookAudit 0/0`).
+  - Added JEI ingredient info pages and 54-slot ghost drag-and-drop for `Cryo-Void Relief Valve` and `Aetherial Aspirator`, JEI info for `Diamond-Dusted Punch Card`, Jade tooltips for `Cryo-Void Relief Valve` and `Copper Reel Rewinder`, and complete EN/RU `Occult Logistics Grimoire` entries (including `Diamond-Dusted Punch Card`, `Aetherial Aspirator`, `Equal Quotas`, no-void `Blacklist` mode, and `[R]` Vernier Gimbal Dial rotation) with crafting recipe pages (`BookAudit 0/0`).
 - **Snow Pipe & Dense Frost Pipe Micro-Models:**
   - Redesigned the pipe warehouse depot gate into a volumetric 3D weathered-copper and brass iris airlock with four glowing cyan clamp gems and a protruding stamped-brass Golem emblem lock medallion over a warm amber depot rim, replacing the old roller shutter.
   - Replaced the installed `Pipe Plug` with a clean volumetric stepped patinated-copper cap featuring a raised polished-brass `+` cross-rib, glowing cyan center frost-pin, matching 32x32 isometric inventory icon, and proper world-directional face shading with full-bright emissive pass in `SnowPipeRenderer`.

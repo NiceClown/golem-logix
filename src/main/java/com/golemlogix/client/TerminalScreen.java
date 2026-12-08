@@ -2,9 +2,11 @@ package com.golemlogix.client;
 
 import com.golemlogix.client.book.BookScreen;
 import com.golemlogix.config.GolemClientConfig;
+import com.golemlogix.init.ModItems;
 import com.golemlogix.menu.TerminalMenu;
 import com.golemlogix.network.TerminalActionPayload;
 import com.golemlogix.network.TerminalActionPayload.Action;
+import com.google.common.base.Suppliers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -28,6 +30,7 @@ import org.lwjgl.glfw.GLFW;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Terminal screen: search, sorting, scrolling; the "Crafting" variant also has a 3x3 grid. The window height follows the "Size" button:
@@ -45,12 +48,25 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     private static final int TITLE_MAX_W = 79;
     private static final Component LABEL_EMPTY = Component.translatable("gui.golem_logix.terminal.empty");
     private static final Component LABEL_NOT_FOUND = Component.translatable("gui.golem_logix.catalog.not_found");
+    private static final Component TIP_ASPIRATOR_SLOT = Component.translatable("gui.golem_logix.chronometer.aspirator.slot_tip");
+    private static final Component TIP_ASPIRATOR_CONFIG = Component.translatable("gui.golem_logix.chronometer.aspirator.config_tip");
+    private static final Component TIP_ASPIRATOR_TOGGLE_ON = Component.translatable("gui.golem_logix.chronometer.aspirator.toggle_on");
+    private static final Component TIP_ASPIRATOR_TOGGLE_OFF = Component.translatable("gui.golem_logix.chronometer.aspirator.toggle_off");
+    private static final Component BTN_ASPIRATOR_ON = Component.translatable("gui.golem_logix.aspirator.short.on");
+    private static final Component BTN_ASPIRATOR_OFF = Component.translatable("gui.golem_logix.aspirator.short.off");
+    private static final Supplier<ItemStack> ICON_ASPIRATOR = Suppliers.memoize(() -> new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+    private static final int PAUSED_ACCENT = 0xFFE6A84C;
+    private static final int PAUSED_TINT = 0x38D89238;
 
     private final boolean crafting;
     private final TerminalCatalog catalog = new TerminalCatalog();
     private final TerminalHud hud = new TerminalHud();
 
     private EditBox search;
+    @Nullable
+    private GolemButton aspiratorConfigButton;
+    @Nullable
+    private GolemButton aspiratorToggleButton;
     /** Last JEI search line seen: if it changed in JEI, it is picked up here. */
     private String lastJei;
     private int scroll = 0;
@@ -90,7 +106,10 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         this.titleLabelY = 6;
         this.inventoryLabelX = TerminalMenu.LIST_X;
         this.inventoryLabelY = TerminalMenu.invY(crafting, rows()) - 11;
-        this.cachedExtraAreas = List.of(new Rect2i(leftPos + imageWidth, topPos + 2, SIDE_BTN_W + 4, 110));
+        this.cachedExtraAreas = List.of(new Rect2i(
+                leftPos + imageWidth, topPos + 2,
+                SIDE_BTN_W + 4,
+                menu.wireless ? (TerminalMenu.ASPIRATOR_TAB_Y + TerminalMenu.ASPIRATOR_TAB_H) : 110));
 
         initSearchBox();
         initSideButtons();
@@ -181,9 +200,83 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             addRenderableWidget(new ClearGridButton(leftPos + TerminalMenu.LIST_X, cy + 36, 18, 16,
                     b -> {
                         if (minecraft != null && minecraft.gameMode != null) {
-                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0);
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, TerminalMenu.BUTTON_CLEAR_GRID);
                         }
                     }));
+        }
+        aspiratorConfigButton = null;
+        aspiratorToggleButton = null;
+        if (menu.wireless) {
+            int tx = leftPos + TerminalMenu.ASPIRATOR_TAB_X + 5;
+            int ty = topPos + TerminalMenu.ASPIRATOR_TAB_Y;
+            aspiratorConfigButton = addRenderableWidget(new GearConfigButton(tx, ty + 30, 36, 15,
+                    b -> {
+                        if (minecraft != null && minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, TerminalMenu.BUTTON_OPEN_ASPIRATOR);
+                        }
+                    }));
+            aspiratorToggleButton = addRenderableWidget(new GolemButton(tx, ty + 47, 36, 15,
+                    () -> menu.isAspiratorEnabled() ? BTN_ASPIRATOR_ON : BTN_ASPIRATOR_OFF,
+                    () -> menu.isAspiratorEnabled() ? TIP_ASPIRATOR_TOGGLE_ON : TIP_ASPIRATOR_TOGGLE_OFF,
+                    menu::isAspiratorEnabled,
+                    b -> {
+                        if (minecraft != null && minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, TerminalMenu.BUTTON_TOGGLE_ASPIRATOR);
+                        }
+                    }) {
+                @Override
+                protected int highlightColor() {
+                    return menu.isAspiratorEnabled() ? GolemGui.CYAN : PAUSED_ACCENT;
+                }
+
+                @Override
+                protected int idleEdgeColor() {
+                    return menu.hasAspirator() && !menu.isAspiratorEnabled() ? PAUSED_ACCENT : GolemGui.BRASS;
+                }
+
+                @Override
+                protected int fillTint() {
+                    return menu.hasAspirator() && !menu.isAspiratorEnabled() ? PAUSED_TINT : 0;
+                }
+            });
+            updateAspiratorButtons();
+        }
+    }
+
+    private void updateAspiratorButtons() {
+        boolean has = menu.hasAspirator();
+        if (aspiratorConfigButton != null) {
+            aspiratorConfigButton.active = has;
+        }
+        if (aspiratorToggleButton != null) {
+            aspiratorToggleButton.active = has;
+        }
+    }
+
+    /** Compact brass configure button with a pixel-drawn clockwork gear icon for opening the Aspirator GUI. */
+    private static class GearConfigButton extends GolemButton {
+        GearConfigButton(int x, int y, int w, int h, OnPress onPress) {
+            super(x, y, w, h, Component::empty, () -> TIP_ASPIRATOR_CONFIG, () -> false, onPress);
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
+            super.renderWidget(g, mouseX, mouseY, partial);
+            int cx = getX() + width / 2;
+            int cy = getY() + height / 2;
+            int col = !active ? 0xFF6B5C4A : isHoveredOrFocused() ? GolemGui.CYAN : GolemGui.BRASS_L;
+            // 9x9 pixel clockwork gear silhouette
+            g.fill(cx - 1, cy - 4, cx + 1, cy - 3, col);
+            g.fill(cx - 1, cy + 3, cx + 1, cy + 4, col);
+            g.fill(cx - 4, cy - 1, cx - 3, cy + 1, col);
+            g.fill(cx + 3, cy - 1, cx + 4, cy + 1, col);
+            g.fill(cx - 3, cy - 3, cx - 2, cy - 2, col);
+            g.fill(cx + 2, cy - 3, cx + 3, cy - 2, col);
+            g.fill(cx - 3, cy + 2, cx - 2, cy + 3, col);
+            g.fill(cx + 2, cy + 2, cx + 3, cy + 3, col);
+            g.fill(cx - 2, cy - 3, cx + 2, cy + 3, col);
+            g.fill(cx - 3, cy - 2, cx + 3, cy + 2, col);
+            g.fill(cx - 1, cy - 1, cx + 1, cy + 1, GolemGui.WOOD_DARK);
         }
     }
 
@@ -257,6 +350,10 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             scroll = Math.max(0, Math.min(scroll, maxScroll()));
         }
         GolemGui.panel(g, leftPos, topPos, imageWidth, imageHeight);
+        if (menu.wireless) {
+            GolemGui.panel(g, leftPos + TerminalMenu.ASPIRATOR_TAB_X, topPos + TerminalMenu.ASPIRATOR_TAB_Y,
+                    TerminalMenu.ASPIRATOR_TAB_W, TerminalMenu.ASPIRATOR_TAB_H);
+        }
         GolemGui.inset(g, leftPos + 91, topPos + 5, 80, 15);
 
         int lx = leftPos + TerminalMenu.LIST_X;
@@ -271,6 +368,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         for (Slot slot : menu.slots) {
             GolemGui.slot(g, leftPos + slot.x - 1, topPos + slot.y - 1);
+        }
+        if (menu.wireless && !menu.hasAspirator() && menu.aspiratorMenuSlot() >= 0) {
+            Slot as = menu.slots.get(menu.aspiratorMenuSlot());
+            int ax = leftPos + as.x, ay = topPos + as.y;
+            g.renderItem(ICON_ASPIRATOR.get(), ax, ay);
+            g.fill(ax, ay, ax + 16, ay + 16, 0xA8241A12);
         }
         renderLockedChronometerOutline(g);
         if (crafting) {
@@ -400,8 +503,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        updateAspiratorButtons();
         super.render(g, mouseX, mouseY, partialTick);
         renderTooltip(g, mouseX, mouseY);
+        if (menu.wireless && menu.getCarried().isEmpty() && hoveredSlot != null
+                && hoveredSlot.index == menu.aspiratorMenuSlot() && !hoveredSlot.hasItem()) {
+            g.renderTooltip(font, TIP_ASPIRATOR_SLOT, mouseX, mouseY);
+            return;
+        }
         if (font.width(title) > TITLE_MAX_W
                 && mouseX >= leftPos + titleLabelX && mouseX < leftPos + titleLabelX + TITLE_MAX_W
                 && mouseY >= topPos + titleLabelY && mouseY < topPos + titleLabelY + 10) {

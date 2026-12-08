@@ -9,6 +9,7 @@ import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.Ingredients;
 import com.golemlogix.system.ItemKey;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -483,7 +484,7 @@ public class CraftingJob {
                 }
                 continue;
             }
-            PatternProviderBlockEntity.PushOutcome outcome = p.tryPushDetailed(s.pattern, taken.stacks(), rejected);
+            PatternProviderBlockEntity.PushOutcome outcome = p.tryPushDetailed(s.pattern, taken.stacks(), taken.faces(), rejected);
             if (outcome == PatternProviderBlockEntity.PushOutcome.PUSHED) {
                 provider = p;
                 break;
@@ -604,9 +605,10 @@ public class CraftingJob {
     /**
      * The items one execution takes from the job's inventory: per input the encoded item, and for a fuzzy input also what may stand
      * for it (the encoded one first). stacks: what goes into the machine or the crafting grid (for a crafting pattern one per cell,
-     * empty cells included); used: how much of each kind. Null if something is missing.
+     * empty cells included); faces: optional parallel per-stack machine face overrides (null when all inputs use default side);
+     * used: how much of each kind. Null if something is missing.
      */
-    private record Taken(List<ItemStack> stacks, Map<ItemKey, Long> used) {
+    private record Taken(List<ItemStack> stacks, @Nullable List<Direction> faces, Map<ItemKey, Long> used) {
     }
 
     @Nullable
@@ -614,6 +616,8 @@ public class CraftingJob {
         List<ItemStack> inputs = pattern.inputs();
         Map<ItemKey, Long> used = new LinkedHashMap<>(inputs.size() * 2);
         List<ItemStack> stacks = new ArrayList<>(inputs.size());
+        List<Direction> faces = pattern.mode() == PatternData.Mode.PROCESSING && pattern.hasInputFaces()
+                ? new ArrayList<>(inputs.size()) : null;
         for (int i = 0; i < inputs.size(); i++) {
             ItemStack s = inputs.get(i);
             if (s.isEmpty()) {
@@ -622,6 +626,7 @@ public class CraftingJob {
                 }
                 continue;
             }
+            Direction face = faces != null ? pattern.inputFace(i) : null;
             ItemKey key = Ingredients.key(s);
             long amount = Ingredients.amount(s);
             if (Ingredients.isFluid(key)) {
@@ -630,6 +635,9 @@ public class CraftingJob {
                 }
                 used.merge(key, amount, Long::sum);
                 stacks.add(s);
+                if (faces != null) {
+                    faces.add(face);
+                }
                 continue;
             }
             Predicate<ItemStack> alt = pattern.matcher(i, level);
@@ -639,21 +647,27 @@ public class CraftingJob {
                 }
                 used.merge(key, amount, Long::sum);
                 stacks.add(key.toStack((int) amount));
-            } else if (!takeFuzzy(key, amount, alt, pattern.isInternalCpu(), used, stacks)) {
+                if (faces != null) {
+                    faces.add(face);
+                }
+            } else if (!takeFuzzy(key, amount, alt, pattern.isInternalCpu(), face, used, stacks, faces)) {
                 return null;
             }
         }
-        return new Taken(stacks, used);
+        return new Taken(stacks, faces, used);
     }
 
     /** Takes amount of a fuzzy input from the job's inventory (encoded item first, then matching substitutes). */
-    private boolean takeFuzzy(ItemKey key, long amount, Predicate<ItemStack> alt, boolean crafting,
-                              Map<ItemKey, Long> used, List<ItemStack> stacks) {
+    private boolean takeFuzzy(ItemKey key, long amount, Predicate<ItemStack> alt, boolean crafting, @Nullable Direction face,
+                              Map<ItemKey, Long> used, List<ItemStack> stacks, @Nullable List<Direction> faces) {
         long rest = amount;
         long first = Math.min(rest, free(key, used));
         if (first > 0 && (!crafting || first >= rest)) {
             used.merge(key, first, Long::sum);
             stacks.add(key.toStack((int) first));
+            if (faces != null) {
+                faces.add(face);
+            }
             rest -= first;
             if (rest <= 0) {
                 return true;
@@ -670,6 +684,9 @@ public class CraftingJob {
             }
             used.merge(k, n, Long::sum);
             stacks.add(k.toStack((int) n));
+            if (faces != null) {
+                faces.add(face);
+            }
             rest -= n;
             if (rest <= 0) {
                 return true;

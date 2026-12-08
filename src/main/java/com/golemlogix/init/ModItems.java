@@ -80,6 +80,9 @@ public class ModItems {
     public static final DeferredItem<CopperPunchCardItem> COPPER_PUNCH_CARD = ITEMS.register("copper_punch_card",
             () -> new CopperPunchCardItem(new Item.Properties()));
 
+    public static final DeferredItem<DiamondPunchCardItem> DIAMOND_PUNCH_CARD = ITEMS.register("diamond_punch_card",
+            () -> new DiamondPunchCardItem(new Item.Properties()));
+
     public static final DeferredItem<IdentityPunchCardItem> IDENTITY_PUNCH_CARD = ITEMS.register("identity_punch_card",
             () -> new IdentityPunchCardItem(new Item.Properties()));
 
@@ -97,6 +100,10 @@ public class ModItems {
 
     public static final DeferredItem<PortableChronometerItem> PORTABLE_CHRONOMETER = ITEMS.register("portable_chronometer",
             () -> new PortableChronometerItem(new Item.Properties().stacksTo(1)));
+
+    /** Aetherial Aspirator: spectral vacuum golem upgrade module for the Portable Chronometer. */
+    public static final DeferredItem<AetherialAspiratorItem> AETHERIAL_ASPIRATOR = ITEMS.register("aetherial_aspirator",
+            () -> new AetherialAspiratorItem(new Item.Properties().stacksTo(1)));
 
     // Cryo-Source Telegraph cards: the link card and the two range cards (the same tiers as the Chronometer)
     public static final DeferredItem<TelegraphLinkCardItem> AETHERIAL_LINKAGE = ITEMS.register("aetherial_linkage",

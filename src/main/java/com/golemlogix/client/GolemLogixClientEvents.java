@@ -86,6 +86,9 @@ public class GolemLogixClientEvents {
         var card = net.minecraft.client.resources.model.ModelResourceLocation.inventory(
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.golemlogix.GolemLogixMod.MOD_ID, "copper_punch_card"));
         event.getModels().computeIfPresent(card, (k, m) -> new PunchCardModel(m));
+        var diamondCard = net.minecraft.client.resources.model.ModelResourceLocation.inventory(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.golemlogix.GolemLogixMod.MOD_ID, "diamond_punch_card"));
+        event.getModels().computeIfPresent(diamondCard, (k, m) -> new PunchCardModel(m));
     }
 
     @SubscribeEvent
@@ -116,6 +119,8 @@ public class GolemLogixClientEvents {
         event.register(ModMenus.OUIJA_BOARD.get(), OuijaBoardScreen::new);
         event.register(ModMenus.LOGICAL_MANA_RECEIVER.get(), LogicalManaReceiverScreen::new);
         event.register(ModMenus.REEL_REWINDER.get(), ReelRewinderScreen::new);
+        event.register(ModMenus.DIAMOND_CARD.get(), DiamondCardScreen::new);
+        event.register(ModMenus.AETHERIAL_ASPIRATOR.get(), AetherialAspiratorScreen::new);
     }
 
     @SubscribeEvent
@@ -144,7 +149,7 @@ public class GolemLogixClientEvents {
             public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return PunchCardModel.renderer();
             }
-        }, com.golemlogix.init.ModItems.COPPER_PUNCH_CARD.get());
+        }, com.golemlogix.init.ModItems.COPPER_PUNCH_CARD.get(), com.golemlogix.init.ModItems.DIAMOND_PUNCH_CARD.get());
     }
 
     @SubscribeEvent
@@ -221,6 +226,7 @@ public class GolemLogixClientEvents {
             SnowPipeRenderer.clearCaches();
             com.golemlogix.client.book.BookModel.invalidate();
             WorldPingRenderer.clear();
+            PhantomAspiratorGolemRenderer.clear();
         }
     }
 }

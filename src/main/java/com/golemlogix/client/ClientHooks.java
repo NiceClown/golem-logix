@@ -37,4 +37,12 @@ public final class ClientHooks {
         mc.getToasts().addToast(new CraftDoneToast(items));
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.6f, 0.45f));
     }
+
+    public static void onAspiratorPresence(int playerEntityId, boolean visible, boolean hasTarget, float tx, float ty, float tz) {
+        PhantomAspiratorGolemRenderer.updatePresence(playerEntityId, visible, hasTarget, tx, ty, tz);
+    }
+
+    public static void onAspiratorVisual(int playerEntityId, float sx, float sy, float sz, List<ItemStack> stacks) {
+        PhantomAspiratorGolemRenderer.triggerSuctionBurst(playerEntityId, sx, sy, sz, stacks);
+    }
 }
