@@ -32,6 +32,10 @@ public class ModNetwork {
                 com.golemlogix.network.CraftPlanPayload::handle);
         registrar.playToClient(com.golemlogix.network.ConcentratorLayoutPayload.TYPE, com.golemlogix.network.ConcentratorLayoutPayload.STREAM_CODEC,
                 com.golemlogix.network.ConcentratorLayoutPayload::handle);
+        registrar.playToClient(com.golemlogix.network.AspiratorPresencePayload.TYPE, com.golemlogix.network.AspiratorPresencePayload.STREAM_CODEC,
+                com.golemlogix.network.AspiratorPresencePayload::handle);
+        registrar.playToClient(com.golemlogix.network.AspiratorVisualPayload.TYPE, com.golemlogix.network.AspiratorVisualPayload.STREAM_CODEC,
+                com.golemlogix.network.AspiratorVisualPayload::handle);
         registrar.playToServer(TerminalActionPayload.TYPE, TerminalActionPayload.STREAM_CODEC, TerminalActionPayload::handle);
         registrar.playToServer(CraftRequestPayload.TYPE, CraftRequestPayload.STREAM_CODEC, CraftRequestPayload::handle);
         registrar.playToServer(RecipeFillPayload.TYPE, RecipeFillPayload.STREAM_CODEC, RecipeFillPayload::handle);

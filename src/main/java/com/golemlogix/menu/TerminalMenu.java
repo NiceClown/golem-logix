@@ -1,8 +1,10 @@
 package com.golemlogix.menu;
 
 import com.golemlogix.crafting.CraftingPlan;
+import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.init.ModMenus;
 import com.golemlogix.init.ModSounds;
+import com.golemlogix.items.AetherialAspiratorItem;
 import com.golemlogix.items.Chronometers;
 import com.golemlogix.items.PortableChronometerItem;
 import com.golemlogix.network.CraftPlanPayload;
@@ -23,6 +25,7 @@ import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
@@ -62,6 +65,16 @@ public class TerminalMenu extends GolemMenu {
     public static final int RESULT_X = 130;
     /** Chronometer: the Source charge gauge to the right of the result. */
     public static final int GAUGE_X = 160;
+    /** Wireless Chronometer: external right-hand brass tab holding the Aetherial Aspirator slot & quick controls. */
+    public static final int ASPIRATOR_TAB_X = WIDTH;
+    public static final int ASPIRATOR_TAB_Y = 114;
+    public static final int ASPIRATOR_TAB_W = 46;
+    public static final int ASPIRATOR_TAB_H = 68;
+    public static final int ASPIRATOR_SLOT_X = ASPIRATOR_TAB_X + 15;
+    public static final int ASPIRATOR_SLOT_Y = ASPIRATOR_TAB_Y + 9;
+    public static final int BUTTON_CLEAR_GRID = 0;
+    public static final int BUTTON_OPEN_ASPIRATOR = 1;
+    public static final int BUTTON_TOGGLE_ASPIRATOR = 2;
 
     /** Default number of list rows of the window. */
     public static int defaultRows(boolean crafting) {
@@ -98,6 +111,15 @@ public class TerminalMenu extends GolemMenu {
      */
     public final int lockedSlot;
     private int lockedMenuSlot = -1;
+    private int aspiratorMenuSlot = -1;
+    private final SimpleContainer aspiratorContainer = new SimpleContainer(1) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            persistAspiratorSlot();
+        }
+    };
+    private boolean syncingAspirator;
     /** How many list rows are shown (client; the server does not depend on the layout). */
     public int rows;
 
@@ -225,6 +247,70 @@ public class TerminalMenu extends GolemMenu {
         }
         addPlayerSlots(inv, LIST_X, invY(crafting, rows));
         lockChronometerSlot(inv);
+        if (wireless) {
+            initAspiratorSlot();
+        }
+    }
+
+    private void initAspiratorSlot() {
+        ItemStack chrono = chronometer();
+        if (chrono != null) {
+            ItemStack installed = PortableChronometerItem.getAspirator(chrono);
+            if (!installed.isEmpty()) {
+                syncingAspirator = true;
+                try {
+                    aspiratorContainer.setItem(0, installed.copy());
+                } finally {
+                    syncingAspirator = false;
+                }
+            }
+        }
+        aspiratorMenuSlot = this.slots.size();
+        this.addSlot(new Slot(aspiratorContainer, 0, ASPIRATOR_SLOT_X, ASPIRATOR_SLOT_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.getItem() instanceof AetherialAspiratorItem;
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+        });
+    }
+
+    private void persistAspiratorSlot() {
+        if (syncingAspirator || player == null || player.level().isClientSide()) {
+            return;
+        }
+        ItemStack live = chronometer();
+        if (live != null) {
+            PortableChronometerItem.setAspirator(live, aspiratorContainer.getItem(0));
+            player.getInventory().setChanged();
+        }
+    }
+
+    /** Menu slot index of the Chronometer's Aetherial Aspirator upgrade slot, or -1 on wired terminals. */
+    public int aspiratorMenuSlot() {
+        return aspiratorMenuSlot;
+    }
+
+    /** Current Aetherial Aspirator stack in the Chronometer upgrade slot, or EMPTY. */
+    public ItemStack aspiratorStack() {
+        if (aspiratorMenuSlot < 0 || aspiratorMenuSlot >= this.slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack s = this.slots.get(aspiratorMenuSlot).getItem();
+        return (!s.isEmpty() && s.getItem() instanceof AetherialAspiratorItem) ? s : ItemStack.EMPTY;
+    }
+
+    public boolean hasAspirator() {
+        return !aspiratorStack().isEmpty();
+    }
+
+    public boolean isAspiratorEnabled() {
+        ItemStack mod = aspiratorStack();
+        return !mod.isEmpty() && AetherialAspiratorItem.getConfig(mod).enabled();
     }
 
     /** Locks the inventory slot holding the active Chronometer (Curios slots are outside this menu). */
@@ -545,12 +631,45 @@ public class TerminalMenu extends GolemMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id == 0 && player instanceof ServerPlayer sp && netLevel != null) {
+        if (id == BUTTON_CLEAR_GRID && player instanceof ServerPlayer sp && netLevel != null) {
             GolemNetwork net = network();
             if (checkAccess(sp, net) && requirePermission(sp, net, SecurityPermission.INSERT)) {
                 clearGrid(net, sp);
                 sync.markDirty();
             }
+            return true;
+        }
+        if (wireless && id == BUTTON_OPEN_ASPIRATOR && player instanceof ServerPlayer sp) {
+            ItemStack chrono = chronometer();
+            if (chrono != null && !PortableChronometerItem.getAspirator(chrono).isEmpty()) {
+                sp.level().playSound(null, sp.blockPosition(), ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.25f, 1.35f);
+                AetherialAspiratorItem.openForChronometer(sp, lockedSlot);
+                return true;
+            }
+            return false;
+        }
+        if (wireless && id == BUTTON_TOGGLE_ASPIRATOR && player instanceof ServerPlayer sp) {
+            ItemStack chrono = chronometer();
+            if (chrono == null) {
+                return false;
+            }
+            ItemStack mod = PortableChronometerItem.getAspirator(chrono);
+            if (mod.isEmpty()) {
+                return false;
+            }
+            AspiratorConfigData cur = AetherialAspiratorItem.getConfig(mod);
+            ItemStack updated = mod.copyWithCount(1);
+            AetherialAspiratorItem.setConfig(updated, cur.withEnabled(!cur.enabled()));
+            PortableChronometerItem.setAspirator(chrono, updated);
+            syncingAspirator = true;
+            try {
+                aspiratorContainer.setItem(0, updated.copy());
+            } finally {
+                syncingAspirator = false;
+            }
+            player.getInventory().setChanged();
+            sp.level().playSound(null, sp.blockPosition(), ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.25f,
+                    cur.enabled() ? 1.05f : 1.45f);
             return true;
         }
         return false;
@@ -891,6 +1010,19 @@ public class TerminalMenu extends GolemMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
+        if (wireless && index == aspiratorMenuSlot) {
+            if (!this.moveItemStackTo(stack, playerStart, playerEnd, true)) {
+                return ItemStack.EMPTY;
+            }
+            return finishQuickMove(slot, stack, copy, player);
+        }
+        if (wireless && aspiratorMenuSlot >= 0 && index >= playerStart && index < playerEnd
+                && stack.getItem() instanceof AetherialAspiratorItem
+                && !this.slots.get(aspiratorMenuSlot).hasItem()) {
+            if (this.moveItemStackTo(stack, aspiratorMenuSlot, aspiratorMenuSlot + 1, false)) {
+                return finishQuickMove(slot, stack, copy, player);
+            }
+        }
         if (crafting && index >= 1 && index < 10) {
             if (!quickMoveFromGrid(player, slot, stack)) {
                 return ItemStack.EMPTY;

@@ -1,6 +1,7 @@
 package com.golemlogix.integration.jei;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.client.AetherialAspiratorScreen;
 import com.golemlogix.client.AnnihilationBusScreen;
 import com.golemlogix.client.BusScreen;
 import com.golemlogix.client.ClientHooks;
@@ -414,6 +415,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addGhostIngredientHandler(StockRequesterScreen.class, new GhostTargets<>());
         registration.addGhostIngredientHandler(StockManometerScreen.class, new GhostTargets<>());
         registration.addGhostIngredientHandler(CryoVoidValveScreen.class, new GhostTargets<>());
+        registration.addGhostIngredientHandler(AetherialAspiratorScreen.class, new GhostTargets<>());
         // the upgrade column on the right and the settings buttons on the left of machine windows
         registration.addGenericGuiContainerHandler(GolemScreen.class, new IGuiContainerHandler<GolemScreen<?>>() {
             @Override
@@ -531,6 +533,10 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                 VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.copper_reel_rewinder"));
         registration.addIngredientInfo(new ItemStack(ModItems.BRASS_SETTING_CALIPER.get()),
                 VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.brass_setting_caliper"));
+        registration.addIngredientInfo(new ItemStack(ModItems.DIAMOND_PUNCH_CARD.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.diamond_punch_card"));
+        registration.addIngredientInfo(new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.aetherial_aspirator"));
     }
 
     private static void registerOuijaRecipes(IRecipeRegistration registration, @Nullable Level level) {

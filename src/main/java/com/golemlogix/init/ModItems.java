@@ -85,6 +85,9 @@ public class ModItems {
     public static final DeferredItem<CopperPunchCardItem> COPPER_PUNCH_CARD = item("copper_punch_card",
             () -> new CopperPunchCardItem(props()));
 
+    public static final DeferredItem<DiamondPunchCardItem> DIAMOND_PUNCH_CARD = item("diamond_punch_card",
+            () -> new DiamondPunchCardItem(props()));
+
     public static final DeferredItem<IdentityPunchCardItem> IDENTITY_PUNCH_CARD = item("identity_punch_card",
             () -> new IdentityPunchCardItem(props()));
 
@@ -102,6 +105,10 @@ public class ModItems {
 
     public static final DeferredItem<PortableChronometerItem> PORTABLE_CHRONOMETER = item("portable_chronometer",
             () -> new PortableChronometerItem(props().stacksTo(1)));
+
+    /** Aetherial Aspirator: vacuum companion upgrade module that slots into a Portable Chronometer. */
+    public static final DeferredItem<AetherialAspiratorItem> AETHERIAL_ASPIRATOR = item("aetherial_aspirator",
+            () -> new AetherialAspiratorItem(props().stacksTo(1)));
 
     // Cryo-Source Telegraph cards: the link card and the two range cards (the same tiers as the Chronometer)
     public static final DeferredItem<TelegraphLinkCardItem> AETHERIAL_LINKAGE = item("aetherial_linkage",

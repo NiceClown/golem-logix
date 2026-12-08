@@ -31,6 +31,7 @@ public class GolemLogixClientEvents {
         if (level != null) {
             StaleLight.clientTick(level);
             WorldPingRenderer.clientTick(level);
+            PhantomAspiratorGolemRenderer.clientTick(level);
         }
     }
 
@@ -39,6 +40,7 @@ public class GolemLogixClientEvents {
         StaleLight.forgetClient();
         GhostProjection.clear();
         WorldPingRenderer.clear();
+        PhantomAspiratorGolemRenderer.clear();
         HammerClientEvents.reset();
         PipeRunners.clear();
         SnowPipeRenderer.clearCaches();
@@ -157,6 +159,8 @@ public class GolemLogixClientEvents {
         event.register(ModMenus.STOCK_REQUESTER.get(), StockRequesterScreen::new);
         event.register(ModMenus.SECURITY_TERMINAL.get(), SecurityTerminalScreen::new);
         event.register(ModMenus.REEL_REWINDER.get(), ReelRewinderScreen::new);
+        event.register(ModMenus.DIAMOND_CARD.get(), DiamondCardScreen::new);
+        event.register(ModMenus.AETHERIAL_ASPIRATOR.get(), AetherialAspiratorScreen::new);
     }
 
     /** The runes of the mod's blocks glow (see GlowModels). */

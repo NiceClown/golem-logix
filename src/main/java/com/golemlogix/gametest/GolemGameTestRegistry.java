@@ -383,7 +383,15 @@ public final class GolemGameTestRegistry {
             new Test("v260caliperrewinderandprovidersynergy", CrossFeatureV260GameTests::caliperRewinderAndProviderSynergy, 60, 0),
             // Inline Brass Nameplate Rename & 15s World Ping
             new Test("renameproviderandcassettepersistenceandsearch", RenameAndPingGameTests::renameProviderAndCassettePersistenceAndSearch, 100, 0),
-            new Test("concentratorandrecipemonitorpingtargets", RenameAndPingGameTests::concentratorAndRecipeMonitorPingTargets, 120, 0)
+            new Test("concentratorandrecipemonitorpingtargets", RenameAndPingGameTests::concentratorAndRecipeMonitorPingTargets, 120, 0),
+            // Diamond-Dusted Punch Card & Per-Input Directional Routing
+            new Test("diamondcardupgradeandrecipes", DiamondPunchCardGameTests::diamondCardUpgradeAndRecipes, 100, 0),
+            new Test("diamondcardmenuandencoderfaces", DiamondPunchCardGameTests::diamondCardMenuAndEncoderFaces, 100, 0),
+            new Test("diamondcardblastfurnacesidedautocraft", DiamondPunchCardGameTests::diamondCardBlastFurnaceSidedAutocraft, 300, 0),
+            // Aetherial Aspirator & Phantom Vacuum Copper Golem
+            new Test("aspiratorconfigcodecfilterfuzzyandtags", AetherialAspiratorGameTests::aspiratorConfigCodecFilterFuzzyAndTags, 40, 0),
+            new Test("aspiratorslottingmenusandgathersuction", AetherialAspiratorGameTests::aspiratorSlottingMenusAndGatherSuction, 80, 0),
+            new Test("aspiratoroffhandcuriosfullnetworkzeroloss", AetherialAspiratorGameTests::aspiratorOffhandCuriosFullNetworkZeroLoss, 80, 0)
     );
 
     private GolemGameTestRegistry() {

@@ -2,6 +2,7 @@ package com.golemlogix.integration.jei;
 
 import com.golemlogix.client.GolemScreen;
 import com.golemlogix.items.FluidGhostItem;
+import com.golemlogix.menu.AetherialAspiratorMenu;
 import com.golemlogix.menu.CryoVoidValveMenu;
 import com.golemlogix.menu.GolemMenu;
 import com.golemlogix.menu.PatternEncoderMenu;
@@ -40,6 +41,11 @@ public final class GhostTargets<T extends GolemScreen<?>> implements IGhostIngre
                 return out;
             }
             stack = CryoVoidValveMenu.normalizeFilterForDisk(raw, valve.isFluidDisk());
+            if (stack.isEmpty()) {
+                return out;
+            }
+        } else if (menu instanceof AetherialAspiratorMenu) {
+            stack = AetherialAspiratorMenu.normalizeFilter(raw);
             if (stack.isEmpty()) {
                 return out;
             }

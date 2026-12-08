@@ -1041,6 +1041,53 @@ public final class DevShots {
                     mc.setScreen(null);
                     return true;
                 };
+            case "keepscreen": {
+                boolean on = t[1].equalsIgnoreCase("on");
+                return mc -> {
+                    keepScreen = on;
+                    return true;
+                };
+            }
+            case "camera": {
+                net.minecraft.client.CameraType type = switch (t[1].toLowerCase(Locale.ROOT)) {
+                    case "third_back" -> net.minecraft.client.CameraType.THIRD_PERSON_BACK;
+                    case "third_front" -> net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
+                    default -> net.minecraft.client.CameraType.FIRST_PERSON;
+                };
+                return mc -> {
+                    mc.options.setCameraType(type);
+                    return true;
+                };
+            }
+            case "golemburst": {
+                // golemburst <dx> <dy> <dz> : trigger Stage 2 suction burst on local player's Phantom Vacuum Copper Golem
+                float dx = t.length > 1 ? Float.parseFloat(t[1]) : 1.1f;
+                float dy = t.length > 2 ? Float.parseFloat(t[2]) : -0.05f;
+                float dz = t.length > 3 ? Float.parseFloat(t[3]) : 1.1f;
+                return mc -> {
+                    if (mc.player == null) {
+                        return true;
+                    }
+                    Vec3 gpos = com.golemlogix.system.AspiratorGeometry.golemPosition(mc.player.position(), mc.player.getYRot());
+                    float tx = (float) (gpos.x + dx);
+                    float ty = (float) (gpos.y + dy);
+                    float tz = (float) (gpos.z + dz);
+                    int pid = mc.player.getId();
+                    com.golemlogix.client.PhantomAspiratorGolemRenderer.updatePresence(pid, true, true, tx, ty, tz);
+                    com.golemlogix.client.PhantomAspiratorGolemRenderer.triggerSuctionBurst(pid, tx, ty, tz, java.util.List.of(
+                            new ItemStack(net.minecraft.world.item.Items.DIAMOND_ORE),
+                            new ItemStack(net.minecraft.world.item.Items.GOLD_ORE),
+                            new ItemStack(net.minecraft.world.item.Items.REDSTONE_ORE),
+                            new ItemStack(net.minecraft.world.item.Items.AMETHYST_BLOCK),
+                            new ItemStack(net.minecraft.world.item.Items.COBBLESTONE),
+                            new ItemStack(net.minecraft.world.item.Items.OAK_LOG),
+                            new ItemStack(net.minecraft.world.item.Items.GRASS_BLOCK),
+                            new ItemStack(net.minecraft.world.item.Items.FURNACE),
+                            new ItemStack(net.minecraft.world.item.Items.CHEST)
+                    ));
+                    return true;
+                };
+            }
             case "use": {
                 int x = Integer.parseInt(t[1]), y = Integer.parseInt(t[2]), z = Integer.parseInt(t[3]);
                 if (REMOTE != null) {

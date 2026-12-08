@@ -64,7 +64,32 @@ public class PortableChronometerItem extends Item {
         }
     }
 
-    private record TargetCore(Level level, BlockPos pos) {
+    public record TargetCore(Level level, BlockPos pos) {
+    }
+
+    /** Returns a copy of the installed Aetherial Aspirator module on this Chronometer, or EMPTY if none is slotted. */
+    public static ItemStack getAspirator(ItemStack chrono) {
+        if (chrono.isEmpty() || !(chrono.getItem() instanceof PortableChronometerItem)) {
+            return ItemStack.EMPTY;
+        }
+        com.golemlogix.data.AspiratorSlotData slot = chrono.get(ModDataComponents.CHRONO_ASPIRATOR.get());
+        if (slot == null || slot.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack mod = slot.copyStack();
+        return (!mod.isEmpty() && mod.getItem() instanceof AetherialAspiratorItem) ? mod : ItemStack.EMPTY;
+    }
+
+    /** Installs or removes an Aetherial Aspirator module on this Chronometer (omits component when empty). */
+    public static void setAspirator(ItemStack chrono, ItemStack module) {
+        if (chrono.isEmpty() || !(chrono.getItem() instanceof PortableChronometerItem)) {
+            return;
+        }
+        if (module == null || module.isEmpty() || !(module.getItem() instanceof AetherialAspiratorItem)) {
+            chrono.remove(ModDataComponents.CHRONO_ASPIRATOR.get());
+        } else {
+            chrono.set(ModDataComponents.CHRONO_ASPIRATOR.get(), com.golemlogix.data.AspiratorSlotData.of(module));
+        }
     }
 
     public static RangeTier getTier(ItemStack stack) {
@@ -207,13 +232,26 @@ public class PortableChronometerItem extends Item {
         return true;
     }
 
+    /** Quietly resolves a Chronometer's live Atlas Core for background ticks without sending chat/overlay messages. */
+    @Nullable
+    public static TargetCore resolveLiveCore(ServerPlayer sp, ItemStack stack) {
+        return resolveTargetCore(sp, stack, getTier(stack).ordinal(), true);
+    }
+
     @Nullable
     private static TargetCore resolveTargetCore(ServerPlayer sp, ItemStack stack, int tier) {
+        return resolveTargetCore(sp, stack, tier, false);
+    }
+
+    @Nullable
+    private static TargetCore resolveTargetCore(ServerPlayer sp, ItemStack stack, int tier, boolean quiet) {
         Level level = sp.level();
         UUID boundId = getBoundId(stack);
         GlobalPos bound = getBound(stack);
         if (boundId == null && bound == null) {
-            sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.unbound").withStyle(ChatFormatting.RED));
+            if (!quiet) {
+                sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.unbound").withStyle(ChatFormatting.RED));
+            }
             return null;
         }
         Level netLevel = null;
@@ -229,11 +267,13 @@ public class PortableChronometerItem extends Item {
         }
         if (netLevel == null && bound != null) {
             // trying to reach the core from another dimension is one of the secret recipe trials
-            if (level.dimension() != bound.dimension()) {
+            if (!quiet && level.dimension() != bound.dimension()) {
                 ModTriggers.CHRONOMETER_DIMENSION.get().trigger(sp);
             }
             if (tier < 2 && level.dimension() != bound.dimension()) {
-                sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.other_dimension").withStyle(ChatFormatting.RED));
+                if (!quiet) {
+                    sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.other_dimension").withStyle(ChatFormatting.RED));
+                }
                 return null;
             }
             ServerLevel candidate = sp.level().getServer().getLevel(bound.dimension());
@@ -245,19 +285,25 @@ public class PortableChronometerItem extends Item {
             }
         }
         if (netLevel == null || corePos == null) {
-            sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.lost").withStyle(ChatFormatting.RED));
+            if (!quiet) {
+                sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.lost").withStyle(ChatFormatting.RED));
+            }
             return null;
         }
         // trying to reach the core from another dimension is one of the secret recipe trials
-        if (level.dimension() != netLevel.dimension()) {
+        if (!quiet && level.dimension() != netLevel.dimension()) {
             ModTriggers.CHRONOMETER_DIMENSION.get().trigger(sp);
         }
         if (tier < 2 && level.dimension() != netLevel.dimension()) {
-            sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.other_dimension").withStyle(ChatFormatting.RED));
+            if (!quiet) {
+                sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.other_dimension").withStyle(ChatFormatting.RED));
+            }
             return null;
         }
         if (!inRange(tier, sp, netLevel, corePos)) {
-            sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.out_of_range").withStyle(ChatFormatting.RED));
+            if (!quiet) {
+                sp.sendOverlayMessage(Component.translatable("message.golem_logix.chronometer.out_of_range").withStyle(ChatFormatting.RED));
+            }
             return null;
         }
         return new TargetCore(netLevel, corePos);
@@ -344,6 +390,10 @@ public class PortableChronometerItem extends Item {
                 lines.accept(Component.translatable("tooltip.golem_logix.chronometer.charge", getCharge(stack), MAX_CHARGE)
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
             }
+        }
+        ItemStack aspirator = getAspirator(stack);
+        if (!aspirator.isEmpty()) {
+            lines.accept(AetherialAspiratorItem.chronometerSummaryLine(aspirator));
         }
         super.appendHoverText(stack, context, display, lines, tooltipFlag);
     }

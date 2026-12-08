@@ -7,11 +7,13 @@ import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.init.ModMenus;
 import com.golemlogix.items.CopperPunchCardItem;
+import com.golemlogix.items.DiamondPunchCardItem;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.system.Fuzzy;
 import com.golemlogix.system.Ingredients;
 import com.golemlogix.system.ItemKey;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
@@ -68,6 +70,9 @@ public class PatternEncoderMenu extends GolemMenu {
     private boolean updating = false;
     private final Consumer<Container> listener = this::slotsChanged;
     private final ContainerLevelAccess access;
+    /** Preserved per-input routing faces loaded from a Diamond-Dusted Punch Card, keyed by each slot's item identity. */
+    private final Direction[] loadedFaces = new Direction[9];
+    private final ItemKey[] loadedInputKeys = new ItemKey[9];
 
     public static PatternEncoderMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
         ListeningContainer clientContainer = new ListeningContainer(SLOT_COUNT) {
@@ -136,6 +141,45 @@ public class PatternEncoderMenu extends GolemMenu {
 
         if (container instanceof ListeningContainer sc) {
             sc.addListener(listener);
+        }
+        if (!level.isClientSide()) {
+            seedLoadedFacesFromExistingCard();
+        }
+    }
+
+    private void seedLoadedFacesFromExistingCard() {
+        ItemStack out = container.getItem(CARD_OUT);
+        ItemStack in = container.getItem(CARD_IN);
+        PatternData source = out.getItem() instanceof DiamondPunchCardItem ? out.get(ModDataComponents.PATTERN.get())
+                : (in.getItem() instanceof DiamondPunchCardItem ? in.get(ModDataComponents.PATTERN.get()) : null);
+        if (source == null || source.mode() != PatternData.Mode.PROCESSING || !source.hasInputFaces()) {
+            return;
+        }
+        for (int i = 0; i < Math.min(9, source.inputs().size()); i++) {
+            ItemStack cur = container.getItem(i);
+            ItemStack pat = source.inputs().get(i);
+            Direction face = source.inputFace(i);
+            if (!cur.isEmpty() && !pat.isEmpty() && face != null) {
+                ItemKey patKey = Ingredients.key(Fuzzy.plain(pat));
+                if (patKey.equals(Ingredients.key(Fuzzy.plain(cur)))) {
+                    loadedFaces[i] = face;
+                    loadedInputKeys[i] = patKey;
+                }
+            }
+        }
+    }
+
+    private void clearLoadedFaces() {
+        java.util.Arrays.fill(loadedFaces, null);
+        java.util.Arrays.fill(loadedInputKeys, null);
+    }
+
+    private void syncLoadedFacesForEmptySlots() {
+        for (int i = 0; i < 9; i++) {
+            if (container.getItem(i).isEmpty()) {
+                loadedFaces[i] = null;
+                loadedInputKeys[i] = null;
+            }
         }
     }
 
@@ -336,6 +380,7 @@ public class PatternEncoderMenu extends GolemMenu {
             return;
         }
         super.setGhost(player, slotId, stack);
+        syncLoadedFacesForEmptySlots();
         refreshCraftingResult();
     }
 
@@ -358,6 +403,7 @@ public class PatternEncoderMenu extends GolemMenu {
     }
 
     private void clearRecipeSlots() {
+        clearLoadedFaces();
         for (int i = 0; i < OUT_START + 3; i++) {
             container.setItem(i, ItemStack.EMPTY);
         }
@@ -381,6 +427,7 @@ public class PatternEncoderMenu extends GolemMenu {
             }
         }
         if (handleGhostClick(slotId, button, clickType)) {
+            syncLoadedFacesForEmptySlots();
             if (!isProcessingMode()) {
                 refreshCraftingResult();
             }
@@ -393,6 +440,7 @@ public class PatternEncoderMenu extends GolemMenu {
     public void slotsChanged(Container changed) {
         super.slotsChanged(changed);
         if (!updating) {
+            syncLoadedFacesForEmptySlots();
             refreshCraftingResult();
         }
     }
@@ -757,6 +805,11 @@ public class PatternEncoderMenu extends GolemMenu {
                     for (int i = 0; i < Math.min(9, pattern.inputs().size()); i++) {
                         ItemStack in = pattern.inputs().get(i).copy();
                         container.setItem(i, Fuzzy.withTag(in, Fuzzy.tagOfSpec(pattern.spec(i))));
+                        Direction face = pattern.inputFace(i);
+                        if (!in.isEmpty() && face != null) {
+                            loadedFaces[i] = face;
+                            loadedInputKeys[i] = Ingredients.key(Fuzzy.plain(in));
+                        }
                     }
                 }
                 case STONECUTTING -> {
@@ -794,14 +847,15 @@ public class PatternEncoderMenu extends GolemMenu {
             return;
         }
 
-        PatternData pattern = buildPatternData(player);
+        ItemStack outCard = container.getItem(CARD_OUT);
+        boolean keepInputFaces = (rewrite ? outCard.getItem() : card.getItem()) instanceof DiamondPunchCardItem;
+        PatternData pattern = buildPatternData(player, keepInputFaces);
         if (pattern == null) {
             return;
         }
 
         if (rewrite) {
-            ItemStack out = container.getItem(CARD_OUT);
-            container.setItem(CARD_OUT, CopperPunchCardItem.written(out.getItem(), pattern));
+            container.setItem(CARD_OUT, CopperPunchCardItem.written(outCard.getItem(), pattern));
             player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.rewritten"));
             return;
         }
@@ -813,11 +867,12 @@ public class PatternEncoderMenu extends GolemMenu {
     }
 
     @Nullable
-    private PatternData buildPatternData(Player player) {
+    private PatternData buildPatternData(Player player, boolean keepInputFaces) {
         List<ItemStack> inputs = new ArrayList<>();
         List<ItemStack> outputs = new ArrayList<>();
         // fuzziness per input: the recipe's own choice in internal-CPU modes, the ghost's tag (or any components) in processing
         List<String> fuzzy = new ArrayList<>();
+        List<String> inputFaces = new ArrayList<>();
         PatternData.Mode m = mode();
         switch (m) {
             case CRAFTING -> {
@@ -863,8 +918,13 @@ public class PatternEncoderMenu extends GolemMenu {
                 for (int i = 0; i < 9; i++) {
                     ItemStack s = container.getItem(i);
                     if (!s.isEmpty()) {
-                        inputs.add(Fuzzy.plain(s).copy());
+                        ItemStack plain = Fuzzy.plain(s).copy();
+                        inputs.add(plain);
                         fuzzy.add(isFuzzy() ? Fuzzy.specOf(s) : Fuzzy.EXACT);
+                        Direction preserved = (keepInputFaces && loadedFaces[i] != null && loadedInputKeys[i] != null
+                                && loadedInputKeys[i].equals(Ingredients.key(plain)))
+                                ? loadedFaces[i] : null;
+                        inputFaces.add(PatternData.serializeFace(preserved));
                     }
                 }
                 for (int i = 0; i < 3; i++) {
@@ -875,7 +935,7 @@ public class PatternEncoderMenu extends GolemMenu {
                 }
             }
         }
-        PatternData pattern = new PatternData(m, inputs, outputs, fuzzy);
+        PatternData pattern = new PatternData(m, inputs, outputs, fuzzy, keepInputFaces ? inputFaces : List.of());
         if (!pattern.isValid()) {
             player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.incomplete"));
             return null;
