@@ -33,6 +33,8 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
     private static final Supplier<ItemStack> HINT_ADDITION = Suppliers.memoize(() -> new ItemStack(Items.NETHERITE_INGOT));
 
     private int stonecutPage = 0;
+    private GolemButton multiply2Button;
+    private GolemButton divide2Button;
 
     public PatternEncoderScreen(PatternEncoderMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, 176, PatternEncoderMenu.IMAGE_HEIGHT);
@@ -70,6 +72,39 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
                 () -> Component.translatable("gui.golem_logix.encoder.load"),
                 () -> Component.translatable("gui.golem_logix.encoder.load_tooltip"), () -> false,
                 b -> menuButton(PatternEncoderMenu.BUTTON_LOAD)));
+        multiply2Button = addRenderableWidget(new GolemButton(leftPos + 141, topPos + 26, 26, 15,
+                () -> Component.literal("x2"),
+                () -> Component.translatable(menu.canMultiply2()
+                        ? "gui.golem_logix.encoder.multiply2_tooltip"
+                        : "gui.golem_logix.encoder.multiply2_disabled"),
+                () -> false,
+                b -> menuButton(PatternEncoderMenu.BUTTON_MULTIPLY_2)));
+        divide2Button = addRenderableWidget(new GolemButton(leftPos + 141, topPos + 45, 26, 15,
+                () -> Component.literal("/2"),
+                () -> Component.translatable(menu.canDivide2()
+                        ? "gui.golem_logix.encoder.divide2_tooltip"
+                        : "gui.golem_logix.encoder.divide2_disabled"),
+                () -> false,
+                b -> menuButton(PatternEncoderMenu.BUTTON_DIVIDE_2)));
+        updateBatchButtons();
+    }
+
+    private void updateBatchButtons() {
+        boolean processing = menu.isProcessingMode();
+        if (multiply2Button != null) {
+            multiply2Button.visible = processing;
+            multiply2Button.active = processing && menu.canMultiply2();
+        }
+        if (divide2Button != null) {
+            divide2Button.visible = processing;
+            divide2Button.active = processing && menu.canDivide2();
+        }
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        updateBatchButtons();
     }
 
     private void addModeButton(int x, PatternData.Mode target, Supplier<ItemStack> icon,
@@ -144,6 +179,7 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
 
     @Override
     protected void renderOverlay(GuiGraphicsExtractor g, float partialTick, int mouseX, int mouseY) {
+        updateBatchButtons();
         GolemGui.craftingArrow(g, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_W, ARROW_H, 1.0);
         for (int i = 0; i < PatternEncoderMenu.OUT_START + 3; i++) {
             if (!menu.isSlotActiveInMode(i)) {

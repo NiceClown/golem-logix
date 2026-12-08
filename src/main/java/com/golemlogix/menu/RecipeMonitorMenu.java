@@ -1,5 +1,6 @@
 package com.golemlogix.menu;
 
+import com.golemlogix.blockentity.PatternProviderBlockEntity;
 import com.golemlogix.crafting.CraftingCpu;
 import com.golemlogix.crafting.CraftingJob;
 import com.golemlogix.init.ModBlocks;
@@ -9,7 +10,9 @@ import com.golemlogix.security.SecurityPermission;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.ItemKey;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -23,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Recipe Monitor console: a list of all Cryo-Calculators of the network with orders, progress, steps and waits. There are no slots:
@@ -92,11 +96,11 @@ public class RecipeMonitorMenu extends GolemMenu {
         return false;
     }
 
-    @Override
-    public void broadcastChanges() {
-        super.broadcastChanges();
-        if (level == null || pos == null || !(player instanceof ServerPlayer sp) || level.getGameTime() % 10 != 0) {
-            return;
+    /** Builds the current server-side monitor snapshot (also used by GameTests). */
+    @Nullable
+    public MonitorPayload buildSnapshot() {
+        if (level == null || pos == null) {
+            return null;
         }
         GolemNetwork net = GolemNetwork.get(level, pos);
         String err = net.accessError(pos);
@@ -111,12 +115,21 @@ public class RecipeMonitorMenu extends GolemMenu {
                     continue;
                 }
                 order.add(cpu);
-                list.add(describe(cpu));
+                list.add(describe(cpu, level, net));
             }
         }
-        MonitorPayload p = new MonitorPayload(containerId, err == null ? "" : err, list);
         sentOrder = order;
-        if (!samePayload(p, lastSent)) {
+        return new MonitorPayload(containerId, err == null ? "" : err, list);
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (level == null || pos == null || !(player instanceof ServerPlayer sp) || level.getGameTime() % 10 != 0) {
+            return;
+        }
+        MonitorPayload p = buildSnapshot();
+        if (p != null && !samePayload(p, lastSent)) {
             lastSent = p;
             PacketDistributor.sendToPlayer(sp, p);
         }
@@ -139,6 +152,9 @@ public class RecipeMonitorMenu extends GolemMenu {
     private static boolean sameCpu(MonitorPayload.Cpu a, MonitorPayload.Cpu b) {
         return a.pos().equals(b.pos()) && a.core() == b.core() && a.state() == b.state()
                 && a.coprocessors() == b.coprocessors() && a.done() == b.done() && a.total() == b.total()
+                && a.cpuInDim() == b.cpuInDim()
+                && Objects.equals(a.focusPos(), b.focusPos())
+                && Objects.equals(a.focusLabel(), b.focusLabel())
                 && ItemStack.matches(a.current(), b.current())
                 && sameSteps(a.targets(), b.targets())
                 && sameSteps(a.steps(), b.steps())
@@ -150,26 +166,64 @@ public class RecipeMonitorMenu extends GolemMenu {
             return false;
         }
         for (int i = 0; i < a.size(); i++) {
-            if (a.get(i).left() != b.get(i).left() || !ItemStack.matches(a.get(i).item(), b.get(i).item())) {
+            MonitorPayload.Step sa = a.get(i), sb = b.get(i);
+            if (sa.left() != sb.left() || !ItemStack.matches(sa.item(), sb.item())
+                    || !Objects.equals(sa.providerPos(), sb.providerPos())
+                    || !Objects.equals(sa.providerLabel(), sb.providerLabel())) {
                 return false;
             }
         }
         return true;
     }
 
-    private static MonitorPayload.Cpu describe(CraftingCpu cpu) {
+    private static Component providerLabel(Level level, BlockPos providerPos) {
+        if (level.isLoaded(providerPos) && level.getBlockEntity(providerPos) instanceof PatternProviderBlockEntity be) {
+            Component custom = be.getCustomName();
+            if (custom != null && !custom.getString().isEmpty()) {
+                return custom;
+            }
+            ItemStack machine = ConcentratorMenu.machineOf(level, be);
+            if (!machine.isEmpty()) {
+                return machine.getHoverName();
+            }
+            return be.getDisplayName();
+        }
+        return Component.translatable("block.golem_logix.pattern_provider");
+    }
+
+    @Nullable
+    private static BlockPos providerInDim(@Nullable GlobalPos gp, Level monitorLevel) {
+        return gp != null && gp.dimension().equals(monitorLevel.dimension()) ? gp.pos().immutable() : null;
+    }
+
+    private static MonitorPayload.Cpu describe(CraftingCpu cpu, Level monitorLevel, GolemNetwork net) {
+        Level cpuLevel = cpu.cpuLevel();
+        boolean cpuInDim = cpuLevel == null || cpuLevel.dimension().equals(monitorLevel.dimension());
         CraftingJob job = cpu.getJob();
         if (job == null) {
             return new MonitorPayload.Cpu(cpu.cpuPos(), cpu.core(), -1, cpu.getCoprocessors(), 0, 0, ItemStack.EMPTY,
-                    List.of(), List.of(), List.of());
+                    List.of(), List.of(), List.of(), null, Component.empty(), cpuInDim);
         }
         List<MonitorPayload.Step> targets = new ArrayList<>();
         for (Map.Entry<ItemKey, Long> e : job.targets().entrySet()) {
             targets.add(new MonitorPayload.Step(e.getKey().stack(), e.getValue()));
         }
         List<MonitorPayload.Step> steps = new ArrayList<>();
+        BlockPos fallbackStepProvider = null;
         for (CraftingJob.StepState s : job.steps()) {
-            if (s.remaining <= 0 || steps.size() >= MAX_STEPS) {
+            if (s.remaining <= 0) {
+                continue;
+            }
+            if (fallbackStepProvider == null && !s.pattern.isInternalCpu()) {
+                for (PatternProviderBlockEntity p : net.providersFor(s.pattern)) {
+                    Level pl = p.getLevel() != null ? p.getLevel() : monitorLevel;
+                    if (pl.dimension().equals(monitorLevel.dimension())) {
+                        fallbackStepProvider = p.getBlockPos().immutable();
+                        break;
+                    }
+                }
+            }
+            if (steps.size() >= MAX_STEPS) {
                 continue;
             }
             ItemStack out = s.pattern.primaryOutput();
@@ -177,15 +231,41 @@ public class RecipeMonitorMenu extends GolemMenu {
                 steps.add(new MonitorPayload.Step(out.copyWithCount(1), s.remaining * out.getCount()));
             }
         }
+        List<CraftingJob.InFlight> flights = job.inFlight();
         List<MonitorPayload.Step> waiting = new ArrayList<>();
+        BlockPos firstWaitingProvider = null;
         for (Map.Entry<ItemKey, Long> e : job.awaiting().entrySet()) {
             if (waiting.size() >= 9) {
                 break;
             }
-            waiting.add(new MonitorPayload.Step(e.getKey().stack(), e.getValue()));
+            BlockPos provPos = null;
+            for (CraftingJob.InFlight f : flights) {
+                if (f.left.getOrDefault(e.getKey(), 0L) > 0) {
+                    BlockPos inDim = providerInDim(f.provider, monitorLevel);
+                    if (inDim != null) {
+                        provPos = inDim;
+                        break;
+                    }
+                }
+            }
+            if (provPos != null && firstWaitingProvider == null) {
+                firstWaitingProvider = provPos;
+            }
+            Component provLabel = provPos != null ? providerLabel(monitorLevel, provPos) : Component.empty();
+            waiting.add(new MonitorPayload.Step(e.getKey().stack(), e.getValue(), provPos, provLabel));
         }
+
+        BlockPos focusPos = firstWaitingProvider;
+        if (focusPos == null) {
+            focusPos = providerInDim(job.blockedProvider(), monitorLevel);
+        }
+        if (focusPos == null) {
+            focusPos = fallbackStepProvider;
+        }
+        Component focusLabel = focusPos != null ? providerLabel(monitorLevel, focusPos) : Component.empty();
+
         return new MonitorPayload.Cpu(cpu.cpuPos(), cpu.core(), job.status().ordinal(), cpu.getCoprocessors(), job.doneExecutions(),
-                job.totalExecutions(), job.current().stack(), targets, steps, waiting);
+                job.totalExecutions(), job.current().stack(), targets, steps, waiting, focusPos, focusLabel, cpuInDim);
     }
 
     @Override

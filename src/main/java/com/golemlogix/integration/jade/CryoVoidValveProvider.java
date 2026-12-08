@@ -6,6 +6,7 @@ import com.golemlogix.blocks.GolemProperties;
 import com.golemlogix.data.DiskPartitionData;
 import com.golemlogix.system.DiskStorage;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -44,6 +45,10 @@ public enum CryoVoidValveProvider implements IBlockComponentProvider {
                 t.putBoolean("hasDisk", true);
                 t.putInt("parts", part == null ? 0 : part.filterCount());
                 t.putInt("voids", part == null ? 0 : part.voidCount());
+                Component custom = disk.get(DataComponents.CUSTOM_NAME);
+                if (custom != null && !custom.getString().isEmpty()) {
+                    t.putString("diskName", custom.getString());
+                }
             }
             data.put(TAG, t);
         }
@@ -78,6 +83,11 @@ public enum CryoVoidValveProvider implements IBlockComponentProvider {
         }
 
         if (t.getBooleanOr("hasDisk", false)) {
+            String diskName = t.getStringOr("diskName", "");
+            if (!diskName.isEmpty()) {
+                tooltip.add(Component.translatable("jade.golem_logix.valve.disk_name",
+                        Component.literal(diskName).withStyle(ChatFormatting.AQUA)).withStyle(ChatFormatting.GOLD));
+            }
             int parts = t.getIntOr("parts", 0);
             int voids = t.getIntOr("voids", 0);
             tooltip.add(Component.translatable("jade.golem_logix.valve.disk", parts, voids).withStyle(ChatFormatting.GRAY));

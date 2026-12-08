@@ -1401,6 +1401,8 @@ Insert any item or fluid magnetic disk into the bench slot to open its **9x6 fil
 
 - **Clear** wipes every filter slot, mode, quota, void mark, and fuzzy flag so the disk accepts all items again.
 
+- **Brass Nameplate (✎)** renames the inserted cassette directly in the bench without an anvil; custom names persist on the disk and appear in Jade tooltips on valves and **Copper Reel Cabinets**.
+
 #### Overflow voiding
 
 In **Allow** mode, right-click any filled whitelist slot with an empty hand to mark it for **Void Overflow** (or use **Void**). Marked slots glow with a violet-cyan border.
@@ -2043,7 +2045,7 @@ In **Crafting**, lay out a 3x3 recipe; output fills automatically. In **Processi
 
 ##### Buttons
 
-**Punch** encodes, **Read** loads a card for editing, **Clear** resets. In JEI, **+** picks the matching mode automatically.
+**Punch** encodes, **Read** loads a card for editing, **Clear** resets. Dropping an already-stamped card into either the **input** or **output** card slot unpacks its full recipe into the grid automatically. In **Processing** mode, **x2** and **/2** atomically double or halve every item and fluid quantity while keeping ratios exact. In JEI, **+** picks the matching mode automatically.
 
 #### Stonecutting & Smithing
 
@@ -2105,6 +2107,8 @@ Use blocking mode for machines that jam when ingredients from two batches mix, o
 When switched off (hopper icon), the Gateway keeps feeding new batches as fast as the machine accepts them.
 
 The slot on the right accepts a **Redstone Module**.
+
+Click the **✎** Brass Nameplate button in the header to rename the gateway in place without an anvil. Custom names survive breaking and replacing, display in Jade tooltips, and label the gateway in the **Cryo Schematic Concentrator** and **Crafting Roster**.
 
 ### Cryo-Arithmometer
 <!-- {"id": "ac_cpu", "icon": "golem_logix:cryo_calculator", "x": 1, "y": 1, "parents": ["ac_overview"]} -->
@@ -2319,7 +2323,7 @@ Opening the cabinet lists every channel-powered Stamping Gateway and every Punch
 
 - **Crafting table:** crafting-only gateways, empty standalone gateways, and all Catalogs;
 
-- **By machine:** grouped by the touching machine's icon and name (all furnace gateways share one heading);
+- **By machine:** grouped by the touching machine's icon and name (all furnace gateways share one heading). Multiblock parts, fluid-only machines, and assembled **Mana Saturators**, **Cryo-Mixers**, **Cryo-Distillation Towers**, and **Essentia Cryo-Cauldrons** resolve automatically to their controller icon and title;
 
 - **No machine:** gateways holding machine cards with no adjacent machine (easy to spot mistakes).
 
@@ -2331,7 +2335,9 @@ Every slot shown here links live to its real gateway or catalog, letting you **i
 
 Shift-click any punch card in your inventory to file it straight into the first matching crafting or machine row.
 
-Search at the bottom filters rows by recipe output.
+Search at the bottom filters rows by recipe output, machine category, or custom gateway name.
+
+Click the brass reticle (**◎**) on any row to project a **15-second through-wall Cryo-Beacon** onto that gateway or catalog (Click highlights and closes; **Shift+Click** highlights while keeping the cabinet open).
 
 *Opening the cabinet flips both brass toggle levers and fans five illuminated punch cards out from the frost lens.*
 
@@ -2354,7 +2360,9 @@ Open it to browse **every Cryo-Arithmometer on the network** down the left colum
 
 - items still awaited from machines,
 
-- the **Abort** button to cancel cleanly and return all reserved items to storage.
+- the **Abort** button to cancel and return reserved items,
+
+- **Locate**, the CPU reticle (**◎**), and waiting-item slots to project a **15s through-wall Cryo-Beacon** onto a stalled gateway or arithmometer.
 
 *One punch card orbits inside the porthole for each running craft.*
 

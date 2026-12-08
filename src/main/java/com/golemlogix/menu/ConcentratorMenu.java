@@ -3,16 +3,14 @@ package com.golemlogix.menu;
 import com.golemlogix.blockentity.CardCatalogBlockEntity;
 import com.golemlogix.blockentity.PatternProviderBlockEntity;
 import com.golemlogix.blockentity.SchematicConcentratorBlockEntity;
-import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.data.PatternData;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.init.ModMenus;
 import com.golemlogix.network.ConcentratorLayoutPayload;
 import com.golemlogix.system.GolemNetwork;
-import com.golemlogix.system.GolemNode;
+import com.golemlogix.system.MultiblockTargetResolver;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,14 +26,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -47,17 +44,22 @@ import java.util.TreeMap;
  * the layout (headers, icons, labels) in a ConcentratorLayoutPayload packet.
  */
 public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
-    public static final int IMAGE_WIDTH = 210;
+    public static final int IMAGE_WIDTH = 224;
     public static final int IMAGE_HEIGHT = 240;
     public static final int COLS = 9, ROWS = 6, WINDOW = COLS * ROWS;
     public static final int ICON_X = 9, GRID_X = 30, GRID_Y = 20;
-    public static final int SCROLL_X = GRID_X + COLS * 18 + 4, INFO_Y = GRID_Y + ROWS * 18 + 3;
+    public static final int PING_X = GRID_X + COLS * 18 + 3;
+    public static final int SCROLL_X = PING_X + 15, INFO_Y = GRID_Y + ROWS * 18 + 3;
     public static final int DATA_ROW = 0, DATA_SIZE = 1;
     /** Minimum ticks between filter-driven layout rebuilds so packet spam coalesces in broadcastChanges(). */
     private static final int FILTER_COOLDOWN = 4;
 
     /** A layout row: a category header or a row of slots (count = how many slots in it are active). */
-    public record RowInfo(boolean header, ItemStack icon, Component title, int count) {
+    public record RowInfo(boolean header, ItemStack icon, Component title, int count,
+                          @Nullable BlockPos targetPos, Component pingLabel, String customName) {
+        public RowInfo(boolean header, ItemStack icon, Component title, int count) {
+            this(header, icon, title, count, null, Component.empty(), "");
+        }
     }
 
     /** A row on the server: where its slots come from. */
@@ -76,6 +78,7 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
     private int row = 0;
     private String filter = "";
     private int rebuildIn = 0;
+    private int lastPatternEpoch = GolemNetwork.patternEpoch();
     private boolean filterDirty = false;
     private int pendingRow = 0;
     private long lastFilterBuildTick = Long.MIN_VALUE;
@@ -127,23 +130,7 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
 
     /** The machine the provider feeds (the first suitable side), as an item for the icon and the name; empty if there is none. */
     public static ItemStack machineOf(Level level, PatternProviderBlockEntity p) {
-        Direction only = p.output().direction();
-        for (Direction d : only == null ? Direction.values() : new Direction[]{only}) {
-            BlockPos t = p.getBlockPos().relative(d);
-            if (!level.isLoaded(t)) {
-                continue;
-            }
-            BlockState s = level.getBlockState(t);
-            if (s.isAir() || (s.getBlock() instanceof GolemNode && !(s.getBlock() instanceof SaturatorPartBlock))) {
-                continue;
-            }
-            if (level.getCapability(Capabilities.Item.BLOCK, t, d.getOpposite()) == null) {
-                continue;
-            }
-            ItemStack icon = s.getCloneItemStack(level, t, false);
-            return icon.isEmpty() ? new ItemStack(s.getBlock()) : icon;
-        }
-        return ItemStack.EMPTY;
+        return MultiblockTargetResolver.machineOf(level, p.getBlockPos(), p.output().direction());
     }
 
     private static final class Category {
@@ -155,6 +142,26 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
             this.header = header;
             this.crafting = crafting;
         }
+    }
+
+    private static boolean matchesText(@Nullable String text, @Nullable FilterQuery query) {
+        if (query == null || query.empty()) {
+            return true;
+        }
+        if (query.byMod() || text == null || text.isEmpty()) {
+            return false;
+        }
+        return text.toLowerCase(Locale.ROOT).contains(query.needle());
+    }
+
+    private static boolean matchesCategory(Component categoryTitle, ItemStack machine, @Nullable FilterQuery query) {
+        if (query == null || query.empty()) {
+            return true;
+        }
+        if (!machine.isEmpty() && query.matches(machine)) {
+            return true;
+        }
+        return matchesText(categoryTitle.getString(), query);
     }
 
     private static boolean matchesAnyCard(Container c, int start, int count, @Nullable FilterQuery query) {
@@ -253,15 +260,27 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
             Level providerLevel = p.getLevel() != null ? p.getLevel() : level;
             ItemStack machine = internalMode != null ? ItemStack.EMPTY : machineOf(providerLevel, p);
             Category cat = categoryFor(cats, craftTitle, internalMode, pats.isEmpty(), machine);
-            if (!matchesAnyCard(p.getContainer(), 0, PatternProviderBlockEntity.SLOTS, query)) {
+            String customName = p.getCustomName() != null ? p.getCustomName().getString() : "";
+            if (query != null
+                    && !matchesAnyCard(p.getContainer(), 0, PatternProviderBlockEntity.SLOTS, query)
+                    && !matchesText(customName, query)
+                    && !matchesCategory(cat.header.title(), machine, query)) {
                 continue;
             }
-            Component label = Component.translatable("gui.golem_logix.concentrator.provider", posText(p.getBlockPos()));
+            Component baseLabel = Component.translatable("gui.golem_logix.concentrator.provider", posText(p.getBlockPos()));
             if (!machine.isEmpty()) {
-                label = label.copy().append(" → ").append(machine.getHoverName());
+                baseLabel = baseLabel.copy().append(" \u2192 ").append(machine.getHoverName());
             }
-            cat.rows.add(new Entry(new RowInfo(false, new ItemStack(ModBlocks.PATTERN_PROVIDER.get()), label, PatternProviderBlockEntity.SLOTS),
-                    p.getContainer(), p, 0, cat.crafting, "P" + p.getBlockPos().asLong()));
+            Component label = customName.isEmpty()
+                    ? baseLabel
+                    : Component.literal(customName).append(" \u2014 ").append(baseLabel);
+            Component pingLabel = !customName.isEmpty()
+                    ? Component.literal(customName)
+                    : !machine.isEmpty() ? machine.getHoverName() : cat.header.title();
+            BlockPos targetPos = providerLevel.dimension().equals(level.dimension()) ? p.getBlockPos().immutable() : null;
+            cat.rows.add(new Entry(new RowInfo(false, new ItemStack(ModBlocks.PATTERN_PROVIDER.get()), label,
+                    PatternProviderBlockEntity.SLOTS, targetPos, pingLabel, customName),
+                    p.getContainer(), p, 0, cat.crafting, "P" + p.getBlockPos().asLong() + ":" + customName));
         }
     }
 
@@ -282,20 +301,27 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
                 Component.translatable("gui.golem_logix.concentrator.unconnected"), 0), false));
     }
 
-    private static void addCatalogs(GolemNetwork net, Map<String, Category> cats, Component craftTitle, @Nullable FilterQuery query) {
+    private void addCatalogs(GolemNetwork net, Map<String, Category> cats, Component craftTitle, @Nullable FilterQuery query) {
         for (CardCatalogBlockEntity c : net.catalogs()) {
             if (c.isRemoved() || !c.formed()) {
                 continue;
             }
+            Level catLevel = c.getLevel() != null ? c.getLevel() : level;
+            BlockPos targetPos = catLevel.dimension().equals(level.dimension()) ? c.getBlockPos().immutable() : null;
+            Component catalogName = ModBlocks.CARD_CATALOG.get().getName();
             int cap = c.capacity();
             for (int start = 0; start < cap; start += COLS) {
                 int count = Math.min(COLS, cap - start);
-                if (!matchesAnyCard(c.getCards(), start, count, query)) {
+                Category cat = internalCategory(cats, craftTitle, catalogRowMode(c.getCards(), start, count));
+                if (query != null
+                        && !matchesAnyCard(c.getCards(), start, count, query)
+                        && !matchesText(cat.header.title().getString(), query)
+                        && !matchesText(catalogName.getString(), query)) {
                     continue;
                 }
-                Category cat = internalCategory(cats, craftTitle, catalogRowMode(c.getCards(), start, count));
                 Component label = Component.translatable("gui.golem_logix.concentrator.catalog", posText(c.getBlockPos()), start + 1, start + count);
-                cat.rows.add(new Entry(new RowInfo(false, start == 0 ? new ItemStack(ModBlocks.CARD_CATALOG.get()) : ItemStack.EMPTY, label, count),
+                cat.rows.add(new Entry(new RowInfo(false, start == 0 ? new ItemStack(ModBlocks.CARD_CATALOG.get()) : ItemStack.EMPTY,
+                        label, count, targetPos, catalogName, ""),
                         c.getCards(), c, start, true, "C" + c.getBlockPos().asLong() + ":" + start + ":" + count));
             }
         }
@@ -471,6 +497,15 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
         return clientRows;
     }
 
+    /** Server-side snapshot of the current layout rows (including target positions and custom names). */
+    public List<RowInfo> serverRows() {
+        List<RowInfo> out = new ArrayList<>(entries.size());
+        for (Entry e : entries) {
+            out.add(e.info());
+        }
+        return out;
+    }
+
     public void setClientRows(List<RowInfo> rows) {
         clientRows = List.copyOf(rows);
         clientVersion++;
@@ -540,6 +575,11 @@ public class ConcentratorMenu extends GolemMenu implements ScrollableMenu {
     public void broadcastChanges() {
         if (level != null) {
             long now = level.getGameTime();
+            int curEpoch = GolemNetwork.patternEpoch();
+            if (curEpoch != lastPatternEpoch) {
+                lastPatternEpoch = curEpoch;
+                rebuildIn = 0;
+            }
             boolean cooldownElapsed = lastFilterBuildTick == Long.MIN_VALUE || now - lastFilterBuildTick >= FILTER_COOLDOWN;
             if (--rebuildIn <= 0 || (filterDirty && cooldownElapsed)) {
                 // providers appear and disappear, cards get moved: rebuild once a second or when a throttled filter is due

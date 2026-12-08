@@ -4,6 +4,7 @@ import com.golemlogix.blocks.AtlasCoreBlock;
 import com.golemlogix.blocks.CardCatalogBlock;
 import com.golemlogix.blocks.CatalogPartBlock;
 import com.golemlogix.blocks.ChannelCounterBlock;
+import com.golemlogix.blocks.CopperDriveBayBlock;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.CryoMainframeBlock;
 import com.golemlogix.blocks.CryoPumpBlock;
@@ -14,6 +15,7 @@ import com.golemlogix.blocks.LogicalManaReceiverBlock;
 import com.golemlogix.blocks.MainframePartBlock;
 import com.golemlogix.blocks.ManaSaturatorBlock;
 import com.golemlogix.blocks.OuijaBoardBlock;
+import com.golemlogix.blocks.PatternProviderBlock;
 import com.golemlogix.blocks.PrometheusCageBlock;
 import com.golemlogix.blocks.ReelRewinderBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
@@ -48,6 +50,8 @@ public class GolemJadePlugin implements IWailaPlugin {
             registration.registerBlockDataProvider(ChannelCounterProvider.Server.INSTANCE, ChannelCounterBlock.class);
             registration.registerBlockDataProvider(CryoVoidValveProvider.Server.INSTANCE, CryoVoidValveBlock.class);
             registration.registerBlockDataProvider(ReelRewinderProvider.Server.INSTANCE, ReelRewinderBlock.class);
+            registration.registerBlockDataProvider(PatternProviderProvider.Server.INSTANCE, PatternProviderBlock.class);
+            registration.registerBlockDataProvider(DriveBayProvider.Server.INSTANCE, CopperDriveBayBlock.class);
         });
     }
 
@@ -66,6 +70,8 @@ public class GolemJadePlugin implements IWailaPlugin {
             registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
             registration.registerBlockComponent(CryoVoidValveProvider.INSTANCE, CryoVoidValveBlock.class);
             registration.registerBlockComponent(ReelRewinderProvider.INSTANCE, ReelRewinderBlock.class);
+            registration.registerBlockComponent(PatternProviderProvider.INSTANCE, PatternProviderBlock.class);
+            registration.registerBlockComponent(DriveBayProvider.INSTANCE, CopperDriveBayBlock.class);
             registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
             registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);
             registration.registerBlockComponent(MainframeProvider.INSTANCE, CryoMainframeBlock.class);

@@ -1602,6 +1602,124 @@ final class DevScenes {
                 }
                 log.accept("v260pulse fired");
             }
+            case "qolwave1" -> {
+                // Clean showcase for QoL Wave 1 screenshots (Perforator x2/2, Gateway inline rename, Concentrator Mana Saturator + Ping, Through-wall Ping)
+                for (int x = 32; x <= 56; x++) {
+                    for (int z = 32; z <= 56; z++) {
+                        level.setBlock(new BlockPos(x, -61, z), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
+                        for (int y = -60; y <= -52; y++) {
+                            level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                }
+                // Starter Atlas Tower at (42, -60, 44) powered by Creative Source Jar
+                BlockPos bushing = new BlockPos(42, -60, 44);
+                level.setBlock(bushing, ModBlocks.CABLE_BUSHING.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(1), ModBlocks.ATLAS_CONDUIT.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(2), ModBlocks.ATLAS_CONDUIT.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(3), ModBlocks.ATLAS_CORE.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(3).north(), ModBlocks.CREATIVE_SOURCE_JAR.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(41, -60, 44), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(43, -60, 44), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(42, -60, 43), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+
+                // 1. Copper Card Perforator at (40, -60, 44) with unpacked Processing batch recipe
+                BlockPos encPos = new BlockPos(40, -60, 44);
+                level.setBlock(encPos, ModBlocks.PATTERN_ENCODER.get().defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.NORTH), 3);
+                if (level.getBlockEntity(encPos) instanceof com.golemlogix.blockentity.PatternEncoderBlockEntity enc) {
+                    enc.data().set(0, com.golemlogix.data.PatternData.Mode.PROCESSING.ordinal());
+                    enc.data().set(1, 0);
+                    enc.getItems().clearContent();
+                    enc.getItems().setItem(0, new ItemStack(Items.RAW_IRON, 8));
+                    enc.getItems().setItem(1, com.golemlogix.items.FluidGhostItem.of(
+                            new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000)));
+                    enc.getItems().setItem(2, new ItemStack(Items.COAL, 4));
+                    enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.OUT_START, new ItemStack(Items.IRON_INGOT, 16));
+                    enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.OUT_START + 1, new ItemStack(Items.COPPER_INGOT, 4));
+                    enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.CARD_IN,
+                            new ItemStack(ModItems.COPPER_PUNCH_CARD.get(), 16));
+                    enc.getItems().setItem(com.golemlogix.menu.PatternEncoderMenu.CARD_OUT,
+                            card(new com.golemlogix.data.PatternData(
+                                    com.golemlogix.data.PatternData.Mode.PROCESSING,
+                                    List.of(new ItemStack(Items.RAW_IRON, 8),
+                                            com.golemlogix.items.FluidGhostItem.of(
+                                                    new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000)),
+                                            new ItemStack(Items.COAL, 4)),
+                                    List.of(new ItemStack(Items.IRON_INGOT, 16), new ItemStack(Items.COPPER_INGOT, 4)),
+                                    List.of())));
+                    enc.setChanged();
+                }
+
+                // 2. Cryo Schematic Concentrator at (42, -60, 42)
+                BlockPos concPos = new BlockPos(42, -60, 42);
+                level.setBlock(concPos, ModBlocks.SCHEMATIC_CONCENTRATOR.get().defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.NORTH), 3);
+
+                // 3. Assembled Mana Saturator at controller (47, -58, 44) + Stamping Gateway against wing at (45, -59, 44)
+                BlockPos satCtl = new BlockPos(47, -58, 44);
+                for (int i = 0; i < com.golemlogix.system.SaturatorStructure.CELLS; i++) {
+                    BlockState s = com.golemlogix.system.SaturatorStructure.required(i).defaultBlockState();
+                    if (i == com.golemlogix.system.SaturatorStructure.CONTROLLER) {
+                        s = s.setValue(com.golemlogix.blocks.ManaSaturatorBlock.FACING, net.minecraft.core.Direction.NORTH);
+                    }
+                    level.setBlock(com.golemlogix.system.SaturatorStructure.cellPos(satCtl, net.minecraft.core.Direction.NORTH, i), s, 3);
+                }
+                com.golemlogix.system.SaturatorStructure.form(level, satCtl, net.minecraft.core.Direction.NORTH);
+                level.setBlock(new BlockPos(44, -60, 44), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(45, -60, 44), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                BlockPos satProvPos = new BlockPos(45, -59, 44);
+                level.setBlock(satProvPos, ModBlocks.PATTERN_PROVIDER.get().defaultBlockState(), 3);
+                if (level.getBlockEntity(satProvPos) instanceof com.golemlogix.blockentity.PatternProviderBlockEntity sp) {
+                    sp.setCustomName(net.minecraft.network.chat.Component.literal("Plate Press #1"));
+                    sp.getContainer().setItem(0, card(new com.golemlogix.data.PatternData(
+                            false,
+                            List.of(new ItemStack(Items.IRON_BLOCK)),
+                            List.of(new ItemStack(ModItems.FLATTENED_IRON_CORE.get(), 2)))));
+                    sp.getContainer().setItem(1, card(new com.golemlogix.data.PatternData(
+                            false,
+                            List.of(new ItemStack(Items.COPPER_BLOCK)),
+                            List.of(new ItemStack(ModItems.FLATTENED_COPPER_MATRIX.get(), 2)))));
+                    sp.setChanged();
+                }
+
+                // 4. Solid Deepslate Bricks wall at z=48 hiding a named Stamping Gateway + Blast Furnace behind it at (42, -60, 51)
+                for (int x = 34; x <= 52; x++) {
+                    for (int y = -60; y <= -54; y++) {
+                        Block wallBlock = (y == -60 || y == -54 || x == 34 || x == 52 || x == 39 || x == 45)
+                                ? Blocks.POLISHED_DEEPSLATE : Blocks.DEEPSLATE_BRICKS;
+                        level.setBlock(new BlockPos(x, y, 48), wallBlock.defaultBlockState(), 3);
+                    }
+                }
+                // Warm lanterns mounted along the viewer side of the deepslate wall for crisp depth readability
+                level.setBlock(new BlockPos(39, -57, 47), Blocks.WALL_TORCH.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.WallTorchBlock.FACING, net.minecraft.core.Direction.NORTH), 3);
+                level.setBlock(new BlockPos(45, -57, 47), Blocks.WALL_TORCH.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.WallTorchBlock.FACING, net.minecraft.core.Direction.NORTH), 3);
+                // Subfloor Snow Pipe connecting the hidden gateway at (42, -60, 51) to the Atlas Tower without piercing the wall
+                level.setBlock(new BlockPos(43, -61, 44), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                for (int z = 45; z <= 51; z++) {
+                    level.setBlock(new BlockPos(43, -61, z), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                }
+                level.setBlock(new BlockPos(42, -61, 51), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                BlockPos hiddenProvPos = new BlockPos(42, -60, 51);
+                level.setBlock(hiddenProvPos, ModBlocks.PATTERN_PROVIDER.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(43, -60, 51), Blocks.BLAST_FURNACE.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BlastFurnaceBlock.FACING, net.minecraft.core.Direction.NORTH), 3);
+                if (level.getBlockEntity(hiddenProvPos) instanceof com.golemlogix.blockentity.PatternProviderBlockEntity hp) {
+                    hp.setCustomName(net.minecraft.network.chat.Component.literal("Ore Smelter #1"));
+                    hp.getContainer().setItem(0, card(new com.golemlogix.data.PatternData(
+                            false, List.of(new ItemStack(Items.RAW_IRON, 8)), List.of(new ItemStack(Items.IRON_INGOT, 8)))));
+                    hp.getContainer().setItem(1, card(new com.golemlogix.data.PatternData(
+                            false, List.of(new ItemStack(Items.RAW_GOLD, 8)), List.of(new ItemStack(Items.GOLD_INGOT, 8)))));
+                    hp.getContainer().setItem(2, card(new com.golemlogix.data.PatternData(
+                            false, List.of(new ItemStack(Items.RAW_COPPER, 8)), List.of(new ItemStack(Items.COPPER_INGOT, 8)))));
+                    hp.setChanged();
+                }
+
+                refresh(level, bushing.above(3));
+                log.accept("qolwave1 built");
+            }
             case "surface" -> {
                 // surface x z [x z ...]: the height and the block on top
                 for (int i = 0; i + 1 < a.length; i += 2) {

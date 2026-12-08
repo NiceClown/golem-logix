@@ -35,6 +35,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -132,6 +133,9 @@ public class CraftingJob {
     /** What is being made right now, for the mini model above the calculator. */
     @Nullable
     private ItemKey current;
+    /** Last Stamping Gateway that blocked a processing step (for Recipe Monitor Locate/Ping). */
+    @Nullable
+    private GlobalPos blockedProvider;
     /** Its last cycle ended only because the steps ran out: more of them would have got more done. */
     private boolean starved;
 
@@ -224,6 +228,17 @@ public class CraftingJob {
 
     public Map<ItemKey, Long> awaiting() {
         return awaiting;
+    }
+
+    /** Active in-flight batches sent to Stamping Gateways whose outputs have not yet returned. */
+    public List<InFlight> inFlight() {
+        return Collections.unmodifiableList(inFlight);
+    }
+
+    /** Most recent Stamping Gateway that blocked a processing step (busy, paused, or missing machine), if any. */
+    @Nullable
+    public GlobalPos blockedProvider() {
+        return blockedProvider;
     }
 
     public boolean isDone() {
@@ -451,16 +466,23 @@ public class CraftingJob {
             return Status.NO_SOURCE;
         }
         PatternProviderBlockEntity provider = null;
+        PatternProviderBlockEntity firstBlocker = null;
         Status why = Status.NO_MACHINE;
         for (PatternProviderBlockEntity p : candidates) {
             // Wait mode: until the result of the previous portion returns, no new one is loaded
             if (p.isBlocking() && net.providerBusy(providerPos(p, net.level()))) {
                 why = Status.WAITING_MACHINE;
+                if (firstBlocker == null) {
+                    firstBlocker = p;
+                }
                 continue;
             }
             if (!p.redstoneAllows(false)) {
                 if (why == Status.NO_MACHINE) {
                     why = Status.PAUSED;
+                }
+                if (firstBlocker == null) {
+                    firstBlocker = p;
                 }
                 continue;
             }
@@ -471,11 +493,17 @@ public class CraftingJob {
             }
             if (outcome == PatternProviderBlockEntity.PushOutcome.BUSY) {
                 why = Status.WAITING_MACHINE;
+                if (firstBlocker == null) {
+                    firstBlocker = p;
+                }
             }
         }
         if (provider == null) {
+            PatternProviderBlockEntity blamed = firstBlocker != null ? firstBlocker : candidates.get(0);
+            blockedProvider = providerPos(blamed, net.level());
             return why;
         }
+        blockedProvider = null;
         provider.redstoneAllows(true);
         net.consumeSource(stepSource);
         consume(taken);
@@ -566,6 +594,7 @@ public class CraftingJob {
         inventory.clear();
         awaiting.clear();
         inFlight.clear();
+        blockedProvider = null;
         return overflow;
     }
 

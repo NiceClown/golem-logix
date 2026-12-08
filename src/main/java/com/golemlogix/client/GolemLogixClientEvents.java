@@ -30,6 +30,7 @@ public class GolemLogixClientEvents {
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null) {
             StaleLight.clientTick(level);
+            WorldPingRenderer.clientTick(level);
         }
     }
 
@@ -37,6 +38,7 @@ public class GolemLogixClientEvents {
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         StaleLight.forgetClient();
         GhostProjection.clear();
+        WorldPingRenderer.clear();
         HammerClientEvents.reset();
         PipeRunners.clear();
         SnowPipeRenderer.clearCaches();

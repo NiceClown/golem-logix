@@ -4,6 +4,9 @@ import com.golemlogix.data.DiskPartitionData;
 import com.golemlogix.menu.CryoVoidValveMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -55,6 +58,7 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
     private static final Component TIP_TOGGLE_VOID = Component.translatable("gui.golem_logix.valve.tip.toggle_void").withStyle(ChatFormatting.DARK_GRAY);
     private static final Component TIP_BLACKLIST_LOCKED = Component.translatable("gui.golem_logix.valve.tip.blacklist_locked").withStyle(ChatFormatting.GOLD);
     private static final Component TIP_CLEAR_SLOT = Component.translatable("gui.golem_logix.valve.tip.clear_slot").withStyle(ChatFormatting.DARK_GRAY);
+    private static final Component TIP_RENAME_DISK = Component.translatable("gui.golem_logix.valve.tip.rename_disk");
 
     private GolemButton modeButton;
     private GolemButton equalButton;
@@ -62,6 +66,7 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
     private GolemButton fromDiskButton;
     private GolemButton voidAllButton;
     private GolemButton clearButton;
+    private InlineNameEditor nameEditor;
 
     public CryoVoidValveScreen(CryoVoidValveMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, CryoVoidValveMenu.IMAGE_WIDTH, CryoVoidValveMenu.IMAGE_HEIGHT);
@@ -130,6 +135,21 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
                 () -> false,
                 b -> { menuButton(CryoVoidValveMenu.BUTTON_CLEAR); setFocused(null); }));
 
+        nameEditor = new InlineNameEditor(
+                font,
+                menu.containerId,
+                leftPos + imageWidth - 24, topPos + 3, 14, 10,
+                leftPos + 10, topPos + 13, imageWidth - 20, 12,
+                () -> {
+                    String cur = menu.currentDiskCustomName();
+                    return cur.isEmpty() ? TIP_RENAME_DISK
+                            : TIP_RENAME_DISK.copy().append("\n").append(Component.literal(cur).withStyle(ChatFormatting.AQUA));
+                },
+                menu::hasDisk,
+                menu::currentDiskCustomName,
+                saved -> {},
+                this::addRenderableWidget);
+
         updateButtons();
     }
 
@@ -151,6 +171,9 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
     protected void containerTick() {
         super.containerTick();
         updateButtons();
+        if (nameEditor != null) {
+            nameEditor.tick();
+        }
     }
 
     @Override
@@ -160,20 +183,54 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
 
     @Override
     protected void renderExtraBg(GuiGraphicsExtractor g, float partialTick, int mouseX, int mouseY) {
-        // Live attachment status strip
-        int sx = leftPos + 10;
-        int sy = topPos + 14;
-        int sw = imageWidth - 20;
-        GolemGui.inset(g, sx, sy, sw, 10);
-        boolean attached = menu.isAttached();
-        GolemGui.statusLamp(g, sx + 3, sy + 2, attached ? GolemGui.GREEN : AMBER, attached ? GREEN_SPEC : AMBER_SPEC);
-        Component statusText = attached ? STATUS_ATTACHED : STATUS_STANDALONE;
-        int statusColor = attached ? GolemGui.GREEN : AMBER;
-        GolemGui.drawFitted(g, font, statusText, sx + 12, sy + 1, sw - 15, statusColor, false);
+        // Live attachment status strip (replaced by inline cassette nameplate editor while renaming)
+        if (nameEditor != null && nameEditor.isEditing()) {
+            nameEditor.renderBackground(g);
+        } else {
+            int sx = leftPos + 10;
+            int sy = topPos + 14;
+            int sw = imageWidth - 20;
+            GolemGui.inset(g, sx, sy, sw, 10);
+            boolean attached = menu.isAttached();
+            GolemGui.statusLamp(g, sx + 3, sy + 2, attached ? GolemGui.GREEN : AMBER, attached ? GREEN_SPEC : AMBER_SPEC);
+            Component statusText = attached ? STATUS_ATTACHED : STATUS_STANDALONE;
+            int statusColor = attached ? GolemGui.GREEN : AMBER;
+            GolemGui.drawFitted(g, font, statusText, sx + 12, sy + 1, sw - 15, statusColor, false);
+        }
 
         // Sunken frame around the 9x6 filter grid
         GolemGui.inset(g, leftPos + CryoVoidValveMenu.GRID_X - 1, topPos + CryoVoidValveMenu.GRID_Y - 1,
                 DiskPartitionData.COLS * 18 + 2, DiskPartitionData.ROWS * 18 + 2);
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        GolemGui.drawFitted(g, font, title, titleLabelX, titleLabelY, imageWidth - titleLabelX - 28, GolemGui.PARCHMENT, false);
+        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GolemGui.PARCHMENT, false);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (nameEditor != null && nameEditor.mouseClicked(event)) {
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (nameEditor != null && nameEditor.keyPressed(event)) {
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (nameEditor != null && nameEditor.charTyped(event)) {
+            return true;
+        }
+        return super.charTyped(event);
     }
 
     @Override
