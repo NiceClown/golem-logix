@@ -536,7 +536,7 @@ public final class CaliperTransfers {
 
     /**
      * Reconciles a machine's {@link UpgradeContainer} to match {@code desiredMap} (clamped by target {@link UpgradeSpec}).
-     * Excess upgrades are returned to the player (or dropped at their feet if inventory is full) — never voided.
+     * Excess upgrades are returned to the player (or dropped at their feet if inventory is full) - never voided.
      * Missing upgrades are pulled from the player's inventory in Survival or supplied directly in Creative.
      */
     public static UpgradeResult reconcileUpgrades(UpgradeContainer container, Map<UpgradeType, Integer> desiredMap, Player player) {
