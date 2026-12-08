@@ -7,12 +7,19 @@ import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.blockentity.PatternProviderBlockEntity;
 import com.golemlogix.blockentity.PeriscopeBlockEntity;
 import com.golemlogix.blockentity.ReelRewinderBlockEntity;
+import com.golemlogix.blocks.CryoDiodeBlock;
+import com.golemlogix.blocks.CryoMixerBlock;
+import com.golemlogix.blocks.CryoVoidValveBlock;
+import com.golemlogix.blocks.PatternProviderBlock;
 import com.golemlogix.blocks.ProviderOutput;
+import com.golemlogix.blocks.ReelRewinderBlock;
+import com.golemlogix.blockentity.CryoVoidValveBlockEntity;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.menu.BusMenu;
+import com.golemlogix.system.CaliperRotations;
 import com.golemlogix.system.DiskStorage;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.ItemKey;
@@ -28,10 +35,23 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.ResourceHandler;
@@ -460,6 +480,223 @@ public final class RewinderAndCaliperGameTests {
         caliper.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         player.setShiftKeyDown(false);
         helper.assertTrue(!caliper.has(ModDataComponents.CALIPER_SETTINGS.get()), "Shift+Right-Click air cleared Caliper");
+
+        helper.succeed();
+    }
+
+    private static int findCandidateIndex(List<CaliperRotations.RotationCandidate> list,
+                                          java.util.function.Predicate<BlockState> match) {
+        for (int i = 0; i < list.size(); i++) {
+            if (match.test(list.get(i).state())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static Player positionedCaliperPlayer(GameTestHelper helper, BlockPos relPos) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos abs = helper.absolutePos(relPos);
+        player.setPos(abs.getX() + 0.5, abs.getY(), abs.getZ() + 2.0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.BRASS_SETTING_CALIPER.get()));
+        return player;
+    }
+
+    /**
+     * Verifies rotating a stocked Copper Reel Rewinder with the Brass Setting Caliper changes FACING
+     * while preserving 100% of its cassettes, 28 Compressed Cryo-Accelerators, Redstone Module, and non-default modes.
+     */
+    public static void caliperRotateRewinderPreservesStateAndUpgrades(GameTestHelper helper) {
+        BlockPos rewPos = new BlockPos(3, 1, 3);
+        helper.setBlock(rewPos, ModBlocks.COPPER_REEL_REWINDER.get().defaultBlockState()
+                .setValue(ReelRewinderBlock.FACING, Direction.NORTH));
+
+        ReelRewinderBlockEntity rew = helper.getBlockEntity(rewPos, ReelRewinderBlockEntity.class);
+        ItemStack inDisk = new ItemStack(ModItems.COPPER_DISK_4K.get());
+        DiskStorage.insertItem(inDisk, new ItemStack(Items.IRON_INGOT, 321), false);
+        ItemStack actDisk = new ItemStack(ModItems.FLUID_DISK_4K.get());
+        DiskStorage.insertFluid(actDisk, new FluidStack(Fluids.WATER, 2500), false);
+        ItemStack outDisk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        DiskStorage.insertItem(outDisk, new ItemStack(Items.GOLD_INGOT, 42), false);
+
+        rew.getInput().setItem(0, inDisk);
+        rew.getActive().setItem(0, actDisk);
+        rew.getOutput().setItem(0, outDisk);
+        rew.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 28));
+        rew.getUpgrades().setItem(1, new ItemStack(ModItems.REDSTONE_MODULE.get(), 1));
+        rew.redstone().setMode(RedstoneMode.LOW);
+        rew.setDirectionMode(ReelRewinderBlockEntity.NETWORK_TO_REEL);
+        rew.setCompletionPolicy(ReelRewinderBlockEntity.WHEN_IDLE);
+
+        BlockPos abs = helper.absolutePos(rewPos);
+        List<CaliperRotations.RotationCandidate> cands = CaliperRotations.candidates(helper.getLevel(), abs);
+        helper.assertTrue(cands.size() == 4, "ReelRewinder exposes 4 horizontal rotation candidates, got " + cands.size());
+        int eastIdx = findCandidateIndex(cands, s -> s.getValue(ReelRewinderBlock.FACING) == Direction.EAST);
+        helper.assertTrue(eastIdx >= 0, "EAST candidate present for ReelRewinder");
+
+        // Player NOT holding Caliper must be rejected
+        Player emptyHandPlayer = helper.makeMockPlayer(GameType.SURVIVAL);
+        emptyHandPlayer.setPos(abs.getX() + 0.5, abs.getY(), abs.getZ() + 2.0);
+        helper.assertTrue(!CaliperRotations.apply(helper.getLevel(), abs, emptyHandPlayer, eastIdx),
+                "rotation rejected without Brass Setting Caliper in hand");
+        helper.assertTrue(helper.getBlockState(rewPos).getValue(ReelRewinderBlock.FACING) == Direction.NORTH,
+                "facing unchanged after rejected rotation");
+
+        // Holding Caliper applies lossless in-place rotation
+        Player player = positionedCaliperPlayer(helper, rewPos);
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), abs, player, eastIdx),
+                "caliper rotation to EAST succeeded");
+        helper.assertTrue(helper.getBlockState(rewPos).getValue(ReelRewinderBlock.FACING) == Direction.EAST,
+                "ReelRewinder now faces EAST");
+
+        ReelRewinderBlockEntity after = helper.getBlockEntity(rewPos, ReelRewinderBlockEntity.class);
+        helper.assertTrue(after == rew, "same BlockEntity instance preserved in-place");
+        helper.assertTrue(DiskStorage.storedItems(after.getInput().getItem(0)) == 321, "input cassette preserved");
+        helper.assertTrue(DiskStorage.storedItems(after.getActive().getItem(0)) == 2500, "active fluid cassette preserved");
+        helper.assertTrue(DiskStorage.storedItems(after.getOutput().getItem(0)) == 42, "output cassette preserved");
+        helper.assertTrue(after.getUpgrades().count(UpgradeType.SPEED) == 28, "28 Compressed Cryo-Accelerators preserved");
+        helper.assertTrue(after.getUpgrades().count(UpgradeType.REDSTONE) == 1, "Redstone Module preserved");
+        helper.assertTrue(after.redstone().mode() == RedstoneMode.LOW, "RedstoneMode.LOW preserved");
+        helper.assertTrue(after.directionMode() == ReelRewinderBlockEntity.NETWORK_TO_REEL, "NETWORK_TO_REEL preserved");
+        helper.assertTrue(after.completionPolicy() == ReelRewinderBlockEntity.WHEN_IDLE, "WHEN_IDLE preserved");
+
+        helper.succeed();
+    }
+
+    /**
+     * Verifies Caliper rotation across PatternProviderBlock (7 ProviderOutput modes), CryoDiodeBlock (6-way FACING),
+     * CryoVoidValveBlock (live ATTACHED snapping onto adjacent CopperDriveBay and detaching away),
+     * vanilla HopperBlock (5-way FACING_HOPPER with inventory preserved), and RotatedPillarBlock (3-way AXIS).
+     */
+    public static void caliperRotateGolemAndVanillaBlocks(GameTestHelper helper) {
+        Player player = positionedCaliperPlayer(helper, new BlockPos(4, 1, 4));
+
+        // 1. PatternProviderBlock: 7 modes (ALL + 6 directions)
+        BlockPos provPos = new BlockPos(3, 1, 3);
+        helper.setBlock(provPos, ModBlocks.PATTERN_PROVIDER.get());
+        PatternProviderBlockEntity provBe = helper.getBlockEntity(provPos, PatternProviderBlockEntity.class);
+        provBe.setBlocking(true);
+        BlockPos provAbs = helper.absolutePos(provPos);
+        List<CaliperRotations.RotationCandidate> provCands = CaliperRotations.candidates(helper.getLevel(), provAbs);
+        helper.assertTrue(provCands.size() == 7, "PatternProvider exposes all 7 ProviderOutput modes, got " + provCands.size());
+        int upIdx = findCandidateIndex(provCands, s -> s.getValue(PatternProviderBlock.OUTPUT) == ProviderOutput.UP);
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), provAbs, player, upIdx), "PatternProvider rotated to UP");
+        helper.assertTrue(helper.getBlockState(provPos).getValue(PatternProviderBlock.OUTPUT) == ProviderOutput.UP, "PatternProvider OUTPUT == UP");
+        helper.assertTrue(helper.getBlockEntity(provPos, PatternProviderBlockEntity.class).isBlocking(), "PatternProvider blocking preserved");
+
+        // 2. CryoDiodeBlock: 6-way FACING
+        BlockPos diodePos = new BlockPos(5, 1, 3);
+        helper.setBlock(diodePos, ModBlocks.CRYO_DIODE.get().defaultBlockState().setValue(CryoDiodeBlock.FACING, Direction.NORTH));
+        BlockPos diodeAbs = helper.absolutePos(diodePos);
+        List<CaliperRotations.RotationCandidate> diodeCands = CaliperRotations.candidates(helper.getLevel(), diodeAbs);
+        helper.assertTrue(diodeCands.size() == 6, "CryoDiode exposes 6-way FACING, got " + diodeCands.size());
+        int downIdx = findCandidateIndex(diodeCands, s -> s.getValue(CryoDiodeBlock.FACING) == Direction.DOWN);
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), diodeAbs, player, downIdx), "CryoDiode rotated to DOWN");
+        helper.assertTrue(helper.getBlockState(diodePos).getValue(CryoDiodeBlock.FACING) == Direction.DOWN, "CryoDiode FACING == DOWN");
+
+        // 3. Standalone CryoVoidValveBlock next to a CopperDriveBay -> rotating back onto bay snaps ATTACHED=true!
+        BlockPos bayPos = new BlockPos(3, 1, 5);
+        GolemGameTests.putBay(helper, bayPos);
+        // CopperDriveBay faces NORTH at (3,1,5): occupies (3,1,5), (4,1,5), (3,2,5), (4,2,5). Place valve at (3,1,4) (NORTH of bay).
+        BlockPos valvePos = new BlockPos(3, 1, 4);
+        helper.setBlock(valvePos, ModBlocks.CRYO_VOID_VALVE.get().defaultBlockState()
+                .setValue(CryoVoidValveBlock.FACING, Direction.SOUTH)
+                .setValue(CryoVoidValveBlock.ATTACHED, false));
+        CryoVoidValveBlockEntity valveBe = helper.getBlockEntity(valvePos, CryoVoidValveBlockEntity.class);
+        valveBe.getDiskSlot().setItem(0, new ItemStack(ModItems.COPPER_DISK_1K.get()));
+
+        BlockPos valveAbs = helper.absolutePos(valvePos);
+        List<CaliperRotations.RotationCandidate> valveCands = CaliperRotations.candidates(helper.getLevel(), valveAbs);
+        helper.assertTrue(valveCands.size() == 4, "CryoVoidValve exposes 4 horizontal directions");
+        // Facing NORTH means its back (SOUTH, at (3,1,5)) touches the CopperDriveBay -> ATTACHED must be true!
+        int attachIdx = findCandidateIndex(valveCands, s -> s.getValue(CryoVoidValveBlock.FACING) == Direction.NORTH);
+        helper.assertTrue(attachIdx >= 0 && valveCands.get(attachIdx).state().getValue(CryoVoidValveBlock.ATTACHED),
+                "NORTH candidate computes ATTACHED=true against adjacent CopperDriveBay");
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), valveAbs, player, attachIdx), "valve rotated to snap onto bay");
+        helper.assertTrue(helper.getBlockState(valvePos).getValue(CryoVoidValveBlock.ATTACHED), "valve snapped ATTACHED=true live");
+        helper.assertTrue(helper.getBlockEntity(valvePos, CryoVoidValveBlockEntity.class).getDiskSlot().getItem(0)
+                .is(ModItems.COPPER_DISK_1K.get()), "valve bench cassette preserved across attach rotation");
+
+        // Rotating away (EAST) detaches cleanly
+        int detachIdx = findCandidateIndex(valveCands, s -> s.getValue(CryoVoidValveBlock.FACING) == Direction.EAST);
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), valveAbs, player, detachIdx), "valve rotated away to EAST");
+        helper.assertTrue(!helper.getBlockState(valvePos).getValue(CryoVoidValveBlock.ATTACHED), "valve detached cleanly");
+
+        // 4. Vanilla HopperBlock: 5-way FACING_HOPPER with contents preserved
+        BlockPos hopperPos = new BlockPos(5, 1, 5);
+        helper.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
+        HopperBlockEntity hopperBe = helper.getBlockEntity(hopperPos, HopperBlockEntity.class);
+        hopperBe.setItem(0, new ItemStack(Items.EMERALD, 17));
+        BlockPos hopperAbs = helper.absolutePos(hopperPos);
+        List<CaliperRotations.RotationCandidate> hopperCands = CaliperRotations.candidates(helper.getLevel(), hopperAbs);
+        helper.assertTrue(hopperCands.size() == 5, "Hopper exposes 5 FACING_HOPPER candidates, got " + hopperCands.size());
+        int hopperWestIdx = findCandidateIndex(hopperCands, s -> s.getValue(HopperBlock.FACING) == Direction.WEST);
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), hopperAbs, player, hopperWestIdx), "Hopper rotated to WEST");
+        helper.assertTrue(helper.getBlockState(hopperPos).getValue(HopperBlock.FACING) == Direction.WEST, "Hopper FACING == WEST");
+        helper.assertTrue(helper.getBlockEntity(hopperPos, HopperBlockEntity.class).getItem(0).getCount() == 17, "Hopper contents preserved");
+
+        // 5. Vanilla RotatedPillarBlock (Oak Log): 3-way AXIS
+        BlockPos logPos = new BlockPos(6, 1, 4);
+        helper.setBlock(logPos, Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y));
+        BlockPos logAbs = helper.absolutePos(logPos);
+        List<CaliperRotations.RotationCandidate> logCands = CaliperRotations.candidates(helper.getLevel(), logAbs);
+        helper.assertTrue(logCands.size() == 3, "Oak Log exposes 3 AXIS candidates, got " + logCands.size());
+        int axisXIdx = findCandidateIndex(logCands, s -> s.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.X);
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), logAbs, player, axisXIdx), "Oak Log rotated to AXIS X");
+        helper.assertTrue(helper.getBlockState(logPos).getValue(RotatedPillarBlock.AXIS) == Direction.Axis.X, "Oak Log AXIS == X");
+
+        helper.succeed();
+    }
+
+    /**
+     * Verifies unsafe/multiblock blocks (CopperDriveBay 2x2, CryoMixer 2-tall, double chests, beds, doors,
+     * extended pistons, unbreakable bedrock) return 0 rotation candidates and refuse server rotation.
+     */
+    public static void caliperRotateRefusesUnsafeBlocks(GameTestHelper helper) {
+        Player player = positionedCaliperPlayer(helper, new BlockPos(4, 1, 4));
+
+        // 1. CopperDriveBay (2x2 multiblock)
+        BlockPos bayPos = new BlockPos(2, 1, 2);
+        GolemGameTests.putBay(helper, bayPos);
+        BlockPos bayAbs = helper.absolutePos(bayPos);
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), bayAbs).isEmpty(), "CopperDriveBay returns 0 candidates");
+        helper.assertTrue(!CaliperRotations.apply(helper.getLevel(), bayAbs, player, 0), "CopperDriveBay refuses rotation");
+
+        // 2. CryoMixer (2-tall multiblock)
+        BlockPos mixerPos = new BlockPos(5, 1, 2);
+        CryoMixerBlock.place(helper.getLevel(), helper.absolutePos(mixerPos), Direction.NORTH, ModBlocks.CRYO_MIXER.get());
+        BlockPos mixerAbs = helper.absolutePos(mixerPos);
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), mixerAbs).isEmpty(), "CryoMixer lower returns 0 candidates");
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), mixerAbs.above()).isEmpty(), "CryoMixer upper returns 0 candidates");
+
+        // 3. Double Chest (LEFT + RIGHT)
+        BlockPos chestL = new BlockPos(2, 1, 5);
+        BlockPos chestR = new BlockPos(3, 1, 5);
+        helper.setBlock(chestL, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH).setValue(ChestBlock.TYPE, ChestType.RIGHT));
+        helper.setBlock(chestR, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH).setValue(ChestBlock.TYPE, ChestType.LEFT));
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), helper.absolutePos(chestL)).isEmpty(), "double chest right returns 0 candidates");
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), helper.absolutePos(chestR)).isEmpty(), "double chest left returns 0 candidates");
+
+        // 4. Bed (2-block)
+        BlockPos bedFoot = new BlockPos(5, 1, 5);
+        helper.setBlock(bedFoot, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.FOOT));
+        helper.setBlock(bedFoot.north(), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.HEAD));
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), helper.absolutePos(bedFoot)).isEmpty(), "Bed returns 0 candidates");
+
+        // 5. Door (2-tall)
+        BlockPos doorPos = new BlockPos(7, 1, 2);
+        helper.setBlock(doorPos, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        helper.setBlock(doorPos.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), helper.absolutePos(doorPos)).isEmpty(), "Door returns 0 candidates");
+
+        // 6. Extended Piston & Unbreakable Bedrock
+        BlockPos pistonPos = new BlockPos(7, 1, 5);
+        helper.setBlock(pistonPos, Blocks.PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.UP).setValue(PistonBaseBlock.EXTENDED, true));
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), helper.absolutePos(pistonPos)).isEmpty(), "Extended piston returns 0 candidates");
+
+        BlockPos bedrockPos = new BlockPos(7, 1, 7);
+        helper.setBlock(bedrockPos, Blocks.BEDROCK);
+        helper.assertTrue(CaliperRotations.candidates(helper.getLevel(), helper.absolutePos(bedrockPos)).isEmpty(), "Bedrock returns 0 candidates");
 
         helper.succeed();
     }

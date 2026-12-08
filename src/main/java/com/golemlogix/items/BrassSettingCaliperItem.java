@@ -40,6 +40,10 @@ import java.util.function.Consumer;
  * </ul>
  */
 public class BrassSettingCaliperItem extends ModItemWithTooltip {
+    /** Overridden on the client to format the Caliper rotate key cleanly across bilingual OS keyboard layouts. */
+    public static java.util.function.Supplier<Component> rotateKeyDisplay =
+            () -> Component.keybind("key.golem_logix.caliper_rotate");
+
     public BrassSettingCaliperItem(Properties properties) {
         super("tooltip.golem_logix.brass_setting_caliper", properties.stacksTo(1));
     }
@@ -141,6 +145,8 @@ public class BrassSettingCaliperItem extends ModItemWithTooltip {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> lines, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, lines, tooltipFlag);
+        lines.accept(Component.translatable("tooltip.golem_logix.caliper.rotate_hint",
+                rotateKeyDisplay.get()).withStyle(ChatFormatting.AQUA));
         CaliperSettingsData saved = stack.get(ModDataComponents.CALIPER_SETTINGS.get());
         if (saved == null) {
             lines.accept(Component.translatable("tooltip.golem_logix.caliper.empty_hint").withStyle(ChatFormatting.GRAY));
