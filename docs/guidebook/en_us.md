@@ -1389,21 +1389,25 @@ A brass-and-obsidian relief valve that doubles as a **54-slot cassette partition
 
 #### Partitioning cassettes
 
-Insert any item or fluid magnetic disk into the bench slot to open its **9x6 whitelist grid** (54 filter slots). Click with items or fluid containers, or drag ingredients directly from JEI.
+Insert any item or fluid magnetic disk into the bench slot to open its **9x6 filter grid** (54 filter slots). Click with items or fluid containers, or drag ingredients directly from JEI.
+
+- **Allow / Deny** switches between **Whitelist** (accepts only listed types) and **Blacklist** (rejects listed types and accepts everything else). In **Deny** mode, Void Overflow and Equal Quotas stay permanently locked off for safety.
+
+- **Equal** reserves an even `1/k` capacity quota for each filled whitelist slot so fast bulk drops never starve rarer items or fluids on the same cassette.
 
 - **From Disk** copies everything already stored on the cassette into empty filter slots.
 
 - **Fuzzy** ignores item components on item disks; middle-clicking a filter slot cycles through its item tags.
 
-- **Clear** wipes every filter slot, void mark, and fuzzy flag so the disk accepts all items again.
+- **Clear** wipes every filter slot, mode, quota, void mark, and fuzzy flag so the disk accepts all items again.
 
 #### Overflow voiding
 
-Right-click any filled whitelist slot with an empty hand to mark it for **Void Overflow** (or use **Void: All**). Marked slots glow with a violet-cyan border.
+In **Allow** mode, right-click any filled whitelist slot with an empty hand to mark it for **Void Overflow** (or use **Void**). Marked slots glow with a violet-cyan border.
 
 Mount the valve flush against any horizontal side wall of a **Copper Reel Cabinet** to arm overflow venting. When a partitioned cassette inside that cabinet fills completely, incoming excess of **marked whitelisted types only** is safely vented instead of stalling farms.
 
-Unmarked slots, unpartitioned disks, and detached benches never void anything.
+Blacklisted disks, unmarked slots, unpartitioned disks, and detached benches never void anything.
 
 ### Copper Reel Rewinder
 <!-- {"id": "st_rewinder", "icon": "golem_logix:copper_reel_rewinder", "x": 0, "y": -1, "parents": ["st_disks"]} -->
@@ -1967,9 +1971,15 @@ A precision brass vernier tool with a rolled punch-tape drum that **copies and p
 
 - **Shift + Right-Click air** to wipe the tape clean before starting a fresh copy.
 
+#### Rotating blocks in place
+
+Hold the Caliper in hand and press **R** (rebindable) while aiming at a block to open the **Vernier Gimbal Dial**. Move the mouse or scroll to pick any valid orientation, then release **R** or left-click to turn the block in place (right-click cancels).
+
+Rotates directional machines, buses, **Cryo-Frost Valves**, **Stamping Gateway** output faces, **Cryo-Void Relief Valves** (snapping cleanly onto adjacent cabinets), and standard vanilla directional or axis blocks while preserving every stored item, setting, and upgrade.
+
 #### Supported devices & upgrades
 
-Works across **Import, Export, Formation, Annihilation, and Periscope Storage Buses**, **Golem Interfaces**, **Stamping Gateways** (preserving output face and blocking mode), **Copper Reel Rewinders**, **Brass Stock Manometers**, **Copper Order Ledgers**, **Copper Reel Cabinets**, **Cryo-Source Telegraphs**, and **Cryo-Pumps**.
+Copy and paste works across **Import, Export, Formation, Annihilation, and Periscope Storage Buses**, **Golem Interfaces**, **Stamping Gateways** (preserving output face and blocking mode), **Copper Reel Rewinders**, **Brass Stock Manometers**, **Copper Order Ledgers**, **Copper Reel Cabinets**, **Cryo-Source Telegraphs**, and **Cryo-Pumps**.
 
 In Survival mode, pasting automatically **pulls required upgrades** (including full 28-stack accelerators and Redstone Modules) from your inventory and **returns surplus upgrades** removed from the target machine.
 

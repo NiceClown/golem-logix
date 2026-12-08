@@ -959,6 +959,20 @@ public final class DevShots {
                     net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new com.golemlogix.network.OpenChronometerPayload());
                     return true;
                 };
+            case "caliperdial": {
+                // caliperdial x y z : opens the Brass Setting Caliper Vernier Gimbal Dial for a block
+                int x = Integer.parseInt(t[1]), y = Integer.parseInt(t[2]), z = Integer.parseInt(t[3]);
+                return mc -> {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    var candidates = com.golemlogix.system.CaliperRotations.candidates(mc.level, pos);
+                    if (candidates.size() < 2) {
+                        throw new IllegalStateException("caliperdial: block at " + pos + " has " + candidates.size() + " candidates");
+                    }
+                    keepScreen = true;
+                    mc.setScreen(new com.golemlogix.client.CaliperRotateScreen(pos, candidates));
+                    return true;
+                };
+            }
             case "jeioverlay": {
                 // jeioverlay on|off : JEI's item list beside windows (by reflection: JEI is only in the -PtestMods runs)
                 boolean on = t[1].equalsIgnoreCase("on");

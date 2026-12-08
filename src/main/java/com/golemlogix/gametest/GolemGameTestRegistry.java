@@ -366,12 +366,18 @@ public final class GolemGameTestRegistry {
             new Test("cryovalvestrictvoidoverflownospill", CryoVoidValveGameTests::strictVoidOverflowNoSpill, 80, 0),
             new Test("cryovalvedetachstopsvoidingandunmarkednevervoids", CryoVoidValveGameTests::detachStopsVoidingAndUnmarkedNeverVoids, 80, 0),
             new Test("cryovalvemenuactionsandstandalonebench", CryoVoidValveGameTests::valveMenuActionsAndStandaloneBench, 60, 0),
+            new Test("cryovalveequalquotasitemandfluid", CryoVoidValveGameTests::equalQuotasItemAndFluid, 80, 0),
+            new Test("cryovalveequalfuzzytagquotas", CryoVoidValveGameTests::equalFuzzyTagQuotas, 60, 0),
+            new Test("cryovalveblacklistnovoidandsynergy", CryoVoidValveGameTests::blacklistNoVoidAndSynergy, 80, 0),
             // Feature 2 & 3: Copper Reel Rewinder and Brass Setting Caliper
             new Test("rewinderitemandfluidbothdirections", RewinderAndCaliperGameTests::rewinderItemAndFluidBothDirections, 120, 0),
             new Test("rewinderspeedscaling0vs28", RewinderAndCaliperGameTests::rewinderSpeedScaling0Vs28, 60, 0),
             new Test("rewinderpolicyredstoneandcapabilities", RewinderAndCaliperGameTests::rewinderPolicyRedstoneAndCapabilities, 100, 0),
             new Test("caliperinterfaceandsurvivalupgrades", RewinderAndCaliperGameTests::caliperInterfaceAndSurvivalUpgrades, 60, 0),
             new Test("caliperproviderbusesandrewinder", RewinderAndCaliperGameTests::caliperProviderBusesAndRewinder, 60, 0),
+            new Test("caliperrotaterewinderpreservesstateandupgrades", RewinderAndCaliperGameTests::caliperRotateRewinderPreservesStateAndUpgrades, 60, 0),
+            new Test("caliperrotategolemandvanillablocks", RewinderAndCaliperGameTests::caliperRotateGolemAndVanillaBlocks, 60, 0),
+            new Test("caliperrotaterefusesunsafeblocks", RewinderAndCaliperGameTests::caliperRotateRefusesUnsafeBlocks, 60, 0),
             // Cross-feature v2.6.0 integration synergies
             new Test("v260rewinderpartitionhonorandnovoid", CrossFeatureV260GameTests::rewinderPartitionHonorAndNoVoid, 80, 0),
             new Test("v260caliperrewinderandprovidersynergy", CrossFeatureV260GameTests::caliperRewinderAndProviderSynergy, 60, 0)
