@@ -1412,6 +1412,196 @@ final class DevScenes {
                 }
                 log.accept("occguirollover complete");
             }
+            case "v260stage" -> {
+                // Builds a crisp workshop staging area for all 5 v2.6.0 1080p screenshots:
+                // 1) Copper Reel Rewinder at (5, -60, 10) facing NORTH
+                // 2) 2x2 Copper Drive Bay at (12, -60, 10) facing NORTH (occupies x=11..12, y=-60..-59, z=10)
+                //    with Cryo-Void Relief Valve mounted flush at (10, -60, 10) facing WEST (viewer's right side)
+                // 3) Display pedestal + Stamping Gateway at (17..19, -60, 10) with GlowItemFrame holding Brass Setting Caliper
+                for (int x = 1; x <= 23; x++) {
+                    for (int z = 3; z <= 17; z++) {
+                        Block floor = ((x + z) & 1) == 0 ? Blocks.DEEPSLATE_TILES : Blocks.POLISHED_DEEPSLATE;
+                        level.setBlock(new BlockPos(x, -61, z), floor.defaultBlockState(), 3);
+                        for (int y = -60; y <= -54; y++) {
+                            level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                }
+                // Subtle deepslate brick backdrop wall far enough behind machines
+                for (int x = 1; x <= 23; x++) {
+                    for (int y = -60; y <= -56; y++) {
+                        level.setBlock(new BlockPos(x, y, 16), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                    }
+                }
+                // Remove old item frames in staging zone
+                for (var frame : level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class,
+                        new net.minecraft.world.phys.AABB(1, -61, 3, 24, -54, 17))) {
+                    frame.discard();
+                }
+
+                // Starter Atlas Tower at (14, -60, 13)
+                BlockPos bushing = new BlockPos(14, -60, 13);
+                level.setBlock(bushing, ModBlocks.CABLE_BUSHING.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(1), ModBlocks.ATLAS_CONDUIT.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(2), ModBlocks.ATLAS_CONDUIT.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(3), ModBlocks.ATLAS_CORE.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(3).south(), ModBlocks.CREATIVE_SOURCE_JAR.get().defaultBlockState(), 3);
+
+                // Snow Pipe network spine behind machines at z=13, branches to Rewinder (x=5) and Drive Bay (x=12)
+                for (int x = 5; x <= 13; x++) {
+                    level.setBlock(new BlockPos(x, -60, 13), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                }
+                for (int z = 11; z <= 12; z++) {
+                    level.setBlock(new BlockPos(5, -60, z), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                    level.setBlock(new BlockPos(12, -60, z), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                }
+
+                // 1) Copper Reel Rewinder at (5, -60, 10) facing NORTH
+                BlockPos rewPos = new BlockPos(5, -60, 10);
+                level.setBlock(rewPos, ModBlocks.COPPER_REEL_REWINDER.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.ReelRewinderBlock.FACING, net.minecraft.core.Direction.NORTH), 3);
+                if (level.getBlockEntity(rewPos) instanceof com.golemlogix.blockentity.ReelRewinderBlockEntity rew) {
+                    rew.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 28));
+                    rew.getUpgrades().setItem(1, new ItemStack(ModItems.REDSTONE_MODULE.get(), 1));
+                    rew.setDirectionMode(com.golemlogix.blockentity.ReelRewinderBlockEntity.REEL_TO_NETWORK);
+                    rew.setCompletionPolicy(com.golemlogix.blockentity.ReelRewinderBlockEntity.WHEN_DONE);
+                    ItemStack activeDisk = new ItemStack(ModItems.COPPER_DISK_256K.get());
+                    com.golemlogix.system.DiskStorage.insertItem(activeDisk, new ItemStack(Items.COBBLESTONE, 140_000), false);
+                    rew.getActive().setItem(0, activeDisk);
+                    ItemStack in1 = new ItemStack(ModItems.COPPER_DISK_64K.get());
+                    com.golemlogix.system.DiskStorage.insertItem(in1, new ItemStack(Items.IRON_INGOT, 16_000), false);
+                    rew.getInput().setItem(0, in1);
+                    ItemStack in2 = new ItemStack(ModItems.FLUID_DISK_64K.get());
+                    com.golemlogix.system.DiskStorage.insertFluid(in2, new net.neoforged.neoforge.fluids.FluidStack(
+                            net.minecraft.world.level.material.Fluids.WATER, 24_000), false);
+                    rew.getInput().setItem(1, in2);
+                    rew.getOutput().setItem(0, new ItemStack(ModItems.COPPER_DISK_4K.get()));
+                    rew.setChanged();
+                }
+
+                // 2) 2x2 Copper Drive Bay at (12, -60, 10) facing NORTH (occupies x=11..12, y=-60..-59, z=10)
+                BlockPos bayPos = new BlockPos(12, -60, 10);
+                com.golemlogix.blocks.CopperDriveBayBlock.place(level, bayPos, net.minecraft.core.Direction.NORTH);
+                stock(level, bayPos);
+                if (level.getBlockEntity(bayPos) instanceof CopperDriveBayBlockEntity bay) {
+                    // Fill item disks in cabinet nearly full so sight-tube fill gauges glow vividly and
+                    // v260pulse leaves the Rewinder actively mid-rewind (~53%) instead of instantly emptying.
+                    for (int i = 0; i < CopperDriveBayBlockEntity.SLOTS; i++) {
+                        ItemStack d = bay.getContainer().getItem(i);
+                        if (com.golemlogix.system.DiskStorage.isItemDisk(d)) {
+                            int cap = com.golemlogix.system.DiskStorage.capacity(d);
+                            com.golemlogix.system.DiskStorage.insertItem(d, new ItemStack(Items.IRON_INGOT, cap), false);
+                        } else if (com.golemlogix.system.DiskStorage.isFluidDisk(d)) {
+                            int cap = com.golemlogix.system.DiskStorage.capacity(d);
+                            com.golemlogix.system.DiskStorage.insertFluid(d,
+                                    new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, cap * 3 / 4), false);
+                        }
+                    }
+                    bay.setChanged();
+                }
+
+                // Cryo-Void Relief Valve mounted flush on WEST wall of cabinet at (10, -60, 10) facing WEST
+                BlockPos valvePos = new BlockPos(10, -60, 10);
+                level.setBlock(valvePos, ModBlocks.CRYO_VOID_VALVE.get().defaultBlockState()
+                        .setValue(com.golemlogix.blocks.CryoVoidValveBlock.FACING, net.minecraft.core.Direction.WEST)
+                        .setValue(com.golemlogix.blocks.CryoVoidValveBlock.ATTACHED, true)
+                        .setValue(com.golemlogix.blocks.GolemProperties.ACTIVE, true), 3);
+                if (level.getBlockEntity(valvePos) instanceof com.golemlogix.blockentity.CryoVoidValveBlockEntity valve) {
+                    ItemStack partDisk = new ItemStack(ModItems.COPPER_DISK_64K.get());
+                    java.util.List<ItemStack> filters = new java.util.ArrayList<>(java.util.Collections.nCopies(
+                            com.golemlogix.data.DiskPartitionData.SLOTS, ItemStack.EMPTY));
+                    Item[] sampleItems = {
+                            Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.NETHERRACK, Items.DIRT, Items.GRAVEL,
+                            Items.SAND, Items.FLINT, Items.ROTTEN_FLESH, Items.BONE,
+                            Items.STRING, Items.SPIDER_EYE, Items.ARROW, Items.GUNPOWDER, Items.COPPER_INGOT,
+                            Items.IRON_INGOT, Items.GOLD_INGOT, Items.REDSTONE, Items.DIAMOND
+                    };
+                    for (int i = 0; i < sampleItems.length; i++) {
+                        filters.set(i, new ItemStack(sampleItems[i]));
+                    }
+                    filters.set(18, com.golemlogix.system.Fuzzy.withTag(new ItemStack(Items.OAK_PLANKS), net.minecraft.tags.ItemTags.PLANKS));
+                    // Mark first 9 bulk farm items (slots 0..8) + slots 9..11 for Void Overflow (glowing purple-cyan border)
+                    long voidMask = 0x0FFFL;
+                    com.golemlogix.system.DiskStorage.setPartition(partDisk,
+                            new com.golemlogix.data.DiskPartitionData(filters, voidMask, true));
+                    valve.getDiskSlot().setItem(0, partDisk);
+                    valve.onVoided(64);
+                    valve.setChanged();
+                }
+
+                // 3) Caliper display pedestal at (18, -60, 10) + Stamping Gateway at (17, -60, 10)
+                BlockPos provPos = new BlockPos(17, -60, 10);
+                level.setBlock(provPos, ModBlocks.PATTERN_PROVIDER.get().defaultBlockState(), 3);
+                if (level.getBlockEntity(provPos) instanceof com.golemlogix.blockentity.PatternProviderBlockEntity prov) {
+                    prov.setOutput(com.golemlogix.blocks.ProviderOutput.EAST);
+                    prov.setBlocking(true);
+                    prov.getUpgrades().setItem(0, new ItemStack(ModItems.REDSTONE_MODULE.get(), 1));
+                    prov.menuData().set(1, com.golemlogix.upgrade.RedstoneMode.LOW.ordinal());
+                }
+                level.setBlock(new BlockPos(19, -60, 10), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(19, -59, 10), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
+
+                // Configure a Brass Setting Caliper with rich copied settings (Copper Reel Rewinder + 28x Accelerators + Redstone)
+                ItemStack caliper = new ItemStack(ModItems.BRASS_SETTING_CALIPER.get());
+                var rewTarget = com.golemlogix.system.CaliperTransfers.resolveTarget(level, rewPos);
+                if (rewTarget != null && level.getBlockEntity(rewPos) instanceof com.golemlogix.blockentity.ReelRewinderBlockEntity rbe) {
+                    rbe.redstone().setMode(com.golemlogix.upgrade.RedstoneMode.HIGH);
+                    var snap = com.golemlogix.system.CaliperTransfers.capture(level, rewTarget);
+                    caliper.set(com.golemlogix.init.ModDataComponents.CALIPER_SETTINGS.get(), snap);
+                    rbe.redstone().setMode(com.golemlogix.upgrade.RedstoneMode.IGNORE);
+                }
+                // Also a second Caliper holding Stamping Gateway (ProviderOutput.EAST + RedstoneMode.LOW)
+                ItemStack caliperProv = new ItemStack(ModItems.BRASS_SETTING_CALIPER.get());
+                var provTarget = com.golemlogix.system.CaliperTransfers.resolveTarget(level, provPos);
+                if (provTarget != null) {
+                    caliperProv.set(com.golemlogix.init.ModDataComponents.CALIPER_SETTINGS.get(),
+                            com.golemlogix.system.CaliperTransfers.capture(level, provTarget));
+                }
+
+                // Glow Item Frame on NORTH face of (19, -59, 10) at (19, -59, 9) showcasing crisp un-glinted 3D voxel caliper
+                var frame = new net.minecraft.world.entity.decoration.GlowItemFrame(
+                        level, new BlockPos(19, -59, 9), net.minecraft.core.Direction.NORTH);
+                frame.setItem(new ItemStack(ModItems.BRASS_SETTING_CALIPER.get()), false);
+                frame.setInvisible(true);
+                level.addFreshEntity(frame);
+
+                player.getInventory().clearContent();
+                player.getInventory().setItem(0, caliper);
+                player.getInventory().setItem(1, caliperProv);
+                player.getInventory().setSelectedSlot(0);
+
+                refresh(level, bushing.above(3));
+                log.accept("v260stage built");
+            }
+            case "v260pulse" -> {
+                // Keep rewinder visibly active (spinning reels + ~53% active disk) and valve venting right before screenshots
+                BlockPos rewPos = new BlockPos(5, -60, 10);
+                BlockPos bayPos = new BlockPos(12, -60, 10);
+                BlockPos valvePos = new BlockPos(10, -60, 10);
+                if (level.getBlockEntity(bayPos) instanceof CopperDriveBayBlockEntity bay) {
+                    // Leave exactly 82,144 space on slot 5 so the 28-speed Rewinder transfers for 2 ticks
+                    // (triggering full active spin + VISUAL_HOLD_TICKS) and settles with active disk at ~53% full!
+                    ItemStack sink = new ItemStack(ModItems.COPPER_DISK_256K.get());
+                    com.golemlogix.system.DiskStorage.insertItem(sink, new ItemStack(Items.COBBLESTONE, 180_000), false);
+                    bay.getContainer().setItem(5, sink);
+                    bay.setChanged();
+                }
+                if (level.getBlockEntity(rewPos) instanceof com.golemlogix.blockentity.ReelRewinderBlockEntity rew) {
+                    ItemStack activeDisk = new ItemStack(ModItems.COPPER_DISK_256K.get());
+                    com.golemlogix.system.DiskStorage.insertItem(activeDisk, new ItemStack(Items.COBBLESTONE, 220_000), false);
+                    rew.getActive().setItem(0, activeDisk);
+                    rew.getInput().setItem(0, new ItemStack(ModItems.COPPER_DISK_64K.get()));
+                    rew.getInput().setItem(1, new ItemStack(ModItems.FLUID_DISK_64K.get()));
+                    rew.getOutput().clearContent();
+                    rew.getOutput().setItem(0, new ItemStack(ModItems.COPPER_DISK_4K.get()));
+                    rew.wake();
+                    rew.setChanged();
+                }
+                if (level.getBlockEntity(valvePos) instanceof com.golemlogix.blockentity.CryoVoidValveBlockEntity valve) {
+                    valve.onVoided(64);
+                }
+                log.accept("v260pulse fired");
+            }
             case "surface" -> {
                 // surface x z [x z ...]: the height and the block on top
                 for (int i = 0; i + 1 < a.length; i += 2) {

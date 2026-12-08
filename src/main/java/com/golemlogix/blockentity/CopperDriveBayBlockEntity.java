@@ -1,5 +1,7 @@
 package com.golemlogix.blockentity;
 
+import com.golemlogix.blocks.CopperDriveBayBlock;
+import com.golemlogix.blocks.CryoVoidValveBlock;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.items.MagneticDiskItem;
 import com.golemlogix.menu.Priority;
@@ -7,6 +9,7 @@ import com.golemlogix.system.ClientRenderMath;
 import com.golemlogix.system.DiskStorage;
 import com.golemlogix.system.GolemNetwork;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -95,6 +98,10 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     private long lastContentsMarkTick = Long.MIN_VALUE;
     /** Higher-priority cabinets fill earlier and empty later. */
     private int priority = 0;
+    /** O(1) cached Cryo-Void Relief Valve mounted on any horizontal side of this 2x2x1 cabinet. */
+    private long cachedValveEpoch = Long.MIN_VALUE;
+    @org.jetbrains.annotations.Nullable
+    private CryoVoidValveBlockEntity cachedValve;
 
     /** Client-only slot visual cache and baked cassette mesh cache (rebuilt on load/update/refreshVisuals). */
     public final transient byte[] clientTier = new byte[SLOTS];
@@ -193,6 +200,51 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
 
     public NonNullList<ItemStack> getDisks() {
         return container.getItems();
+    }
+
+    /**
+     * O(1) lookup of an attached Cryo-Void Relief Valve mounted on any horizontal side face of this 2x2x1 cabinet.
+     * Re-scans the cabinet perimeter only when {@link CryoVoidValveBlockEntity#topologyEpoch()} advances.
+     */
+    @org.jetbrains.annotations.Nullable
+    public CryoVoidValveBlockEntity attachedVoidValve() {
+        if (level == null || isRemoved()) {
+            return null;
+        }
+        long epoch = CryoVoidValveBlockEntity.topologyEpoch();
+        if (cachedValveEpoch == epoch && (cachedValve == null || !cachedValve.isRemoved())) {
+            return cachedValve;
+        }
+        cachedValveEpoch = epoch;
+        cachedValve = findAttachedVoidValve();
+        return cachedValve;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private CryoVoidValveBlockEntity findAttachedVoidValve() {
+        BlockState state = getBlockState();
+        if (!(state.getBlock() instanceof CopperDriveBayBlock)) {
+            return null;
+        }
+        Direction facing = state.getValue(CopperDriveBayBlock.FACING);
+        for (CopperDriveBayBlock.Part part : CopperDriveBayBlock.Part.values()) {
+            BlockPos partPos = CopperDriveBayBlock.partPos(worldPosition, facing, part);
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos valvePos = partPos.relative(dir);
+                if (!level.isLoaded(valvePos)) {
+                    continue;
+                }
+                BlockState valveState = level.getBlockState(valvePos);
+                if (valveState.getBlock() instanceof CryoVoidValveBlock
+                        && valveState.getValue(CryoVoidValveBlock.ATTACHED)
+                        && valveState.getValue(CryoVoidValveBlock.FACING) == dir
+                        && level.getBlockEntity(valvePos) instanceof CryoVoidValveBlockEntity valve
+                        && !valve.isRemoved()) {
+                    return valve;
+                }
+            }
+        }
+        return null;
     }
 
     public int getMask() {

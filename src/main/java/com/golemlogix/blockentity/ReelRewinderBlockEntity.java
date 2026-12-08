@@ -1,0 +1,861 @@
+package com.golemlogix.blockentity;
+
+import com.golemlogix.init.ModBlockEntities;
+import com.golemlogix.init.ModSounds;
+import com.golemlogix.system.BusLoad;
+import com.golemlogix.system.CryoSource;
+import com.golemlogix.system.DiskStorage;
+import com.golemlogix.system.GolemNetwork;
+import com.golemlogix.system.Ingredients;
+import com.golemlogix.system.ItemKey;
+import com.golemlogix.system.ReelRewinderMath;
+import com.golemlogix.system.Transfers;
+import com.golemlogix.upgrade.RedstoneControl;
+import com.golemlogix.upgrade.RedstoneMode;
+import com.golemlogix.upgrade.UpgradeContainer;
+import com.golemlogix.upgrade.UpgradeSpec;
+import com.golemlogix.upgrade.UpgradeType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Clearable;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.CombinedResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Copper Reel Rewinder: drains or fills magnetic item/fluid cassettes against the rest of the network in bulk,
+ * scaling smoothly from 0..28 Compressed Co-Processors (up to 65,536 items or 256,000 mB per tick).
+ * Cassettes inside the rewinder are never mounted as network storage.
+ */
+public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
+    public static final int INPUT_SLOTS = 3;
+    public static final int OUTPUT_SLOTS = 4;
+
+    public static final int REEL_TO_NETWORK = 0;
+    public static final int NETWORK_TO_REEL = 1;
+
+    public static final int WHEN_DONE = 0;
+    public static final int WHEN_IDLE = 1;
+
+    public static final int STATUS_IDLE = 0;
+    public static final int STATUS_WORKING = 1;
+    public static final int STATUS_OFFLINE = 2;
+    public static final int STATUS_REDSTONE = 3;
+    public static final int STATUS_NO_SOURCE = 4;
+    public static final int STATUS_OUTPUT_FULL = 5;
+    public static final int STATUS_NO_DISK = 6;
+
+    public static final int DATA_COUNT = 10;
+
+    private static final int MAX_IDLE_TICKS = 100;
+    private static final int MAX_IDLE_STEPS = 6;
+    private static final int VISUAL_HOLD_TICKS = 8;
+    private static final int SOUND_COOLDOWN = 16;
+
+    private final OwnedContainer input = diskContainer(INPUT_SLOTS);
+    private final OwnedContainer active = diskContainer(1);
+    private final OwnedContainer output = diskContainer(OUTPUT_SLOTS);
+    private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.REEL_REWINDER, this, this::onUpgradesChanged);
+    private final RedstoneControl redstone = new RedstoneControl();
+
+    /** Automation: external pipes/hoppers insert only into input queue and extract only from finished outputs. */
+    private final ResourceHandler<ItemResource> itemResources = new CombinedResourceHandler<>(
+            Transfers.insertOnly(VanillaContainerWrapper.of(input)),
+            Transfers.extractOnly(VanillaContainerWrapper.of(output)));
+
+    private int directionMode = REEL_TO_NETWORK;
+    private int completionPolicy = WHEN_DONE;
+    private int status = STATUS_NO_DISK;
+
+    private boolean upgradesDirty = true;
+    private boolean cachedHasRedstone = false;
+    private int cachedSpeed = 0;
+
+    private int idleSteps = 0;
+    private long nextRun = 0;
+    private int deferrals = 0;
+    private boolean sleeping = false;
+    private int sleepStatus = STATUS_NO_DISK;
+    private long sleepStorageEpoch = Long.MIN_VALUE;
+    private long sleepDiskEpoch = Long.MIN_VALUE;
+    private long sleepPowerEpoch = Long.MIN_VALUE;
+
+    private long lastActiveTick = -1000L;
+    private long lastSoundTick = -1000L;
+
+    // Server -> client sync memoization
+    private boolean sentWorking;
+    private int sentDirection = -1;
+    private boolean sentHasActive;
+    private boolean sentFluidDisk;
+    private boolean sentHasOutput;
+    private int sentFillBucket = -1;
+    private int sentSpeed = -1;
+
+    // Client animation state
+    public boolean clientWorking;
+    public int clientDirection;
+    public boolean clientHasActive;
+    public boolean clientFluidDisk;
+    public boolean clientHasOutput;
+    public int clientFillPermille;
+    public int clientSpeed;
+    public float reelAngle, reelAnglePrev;
+    public float workMix, workMixPrev;
+    public float ejectSlide, ejectSlidePrev;
+
+    /** Diagnostic counter of executed transfer passes (inspected by GameTests). */
+    public int operations;
+
+    public ReelRewinderBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.REEL_REWINDER.get(), pos, state);
+    }
+
+    private OwnedContainer diskContainer(int size) {
+        return new OwnedContainer(size, this, DiskStorage::isDisk) {
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public int getMaxStackSize(ItemStack stack) {
+                return 1;
+            }
+
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                wake();
+            }
+        };
+    }
+
+    public OwnedContainer getInput() {
+        return input;
+    }
+
+    public OwnedContainer getActive() {
+        return active;
+    }
+
+    public OwnedContainer getOutput() {
+        return output;
+    }
+
+    public UpgradeContainer getUpgrades() {
+        return upgrades;
+    }
+
+    public RedstoneControl redstone() {
+        return redstone;
+    }
+
+    public ResourceHandler<ItemResource> itemResources() {
+        return itemResources;
+    }
+
+    public int directionMode() {
+        return directionMode;
+    }
+
+    public void setDirectionMode(int mode) {
+        int next = Math.floorMod(mode, 2);
+        if (this.directionMode != next) {
+            this.directionMode = next;
+            wake();
+            setChanged();
+            syncVisuals(false);
+        }
+    }
+
+    public int completionPolicy() {
+        return completionPolicy;
+    }
+
+    public void setCompletionPolicy(int policy) {
+        int next = Math.floorMod(policy, 2);
+        if (this.completionPolicy != next) {
+            this.completionPolicy = next;
+            wake();
+            setChanged();
+        }
+    }
+
+    public int status() {
+        return status;
+    }
+
+    public int speedCount() {
+        refreshUpgrades();
+        return cachedSpeed;
+    }
+
+    public boolean hasRedstoneModule() {
+        refreshUpgrades();
+        return cachedHasRedstone;
+    }
+
+    private void refreshUpgrades() {
+        if (upgradesDirty) {
+            cachedHasRedstone = upgrades.has(UpgradeType.REDSTONE);
+            cachedSpeed = upgrades.count(UpgradeType.SPEED);
+            upgradesDirty = false;
+        }
+    }
+
+    private void onUpgradesChanged() {
+        upgradesDirty = true;
+        wake();
+        syncVisuals(false);
+    }
+
+    public void wake() {
+        idleSteps = 0;
+        nextRun = 0;
+        sleeping = false;
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        upgradesDirty = true;
+    }
+
+    /** Manually or automatically ejects the active cassette into the first empty output slot. */
+    public boolean ejectActive() {
+        ItemStack disk = active.getItem(0);
+        if (disk.isEmpty()) {
+            return false;
+        }
+        int outSlot = firstEmptyOutputSlot();
+        if (outSlot < 0) {
+            return false;
+        }
+        DiskStorage.syncStored(disk);
+        active.setItem(0, ItemStack.EMPTY);
+        output.setItem(outSlot, disk);
+        promoteFromInput();
+        wake();
+        syncVisuals(false);
+        return true;
+    }
+
+    private int firstEmptyOutputSlot() {
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            if (output.getItem(i).isEmpty()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean hasAnyOutputDisk() {
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            if (!output.getItem(i).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Pulls the next queued cassette from the input queue into the active deck slot if empty. */
+    private boolean promoteFromInput() {
+        if (!active.getItem(0).isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < INPUT_SLOTS; i++) {
+            ItemStack queued = input.getItem(i);
+            if (!queued.isEmpty() && DiskStorage.isDisk(queued)) {
+                input.setItem(i, ItemStack.EMPTY);
+                active.setItem(0, queued);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public int comparatorSignal() {
+        int finished = 0;
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            if (!output.getItem(i).isEmpty()) {
+                finished++;
+            }
+        }
+        if (finished > 0) {
+            return Math.min(15, 3 + finished * 3);
+        }
+        return active.getItem(0).isEmpty() ? 0 : 1;
+    }
+
+    public void dropContents() {
+        BlockEntities.dropContainers(level, worldPosition, input, active, output, upgrades);
+    }
+
+    @Override
+    public void clearContent() {
+        BlockEntities.clearContainers(input, active, output, upgrades);
+    }
+
+    public ContainerData menuData() {
+        return new ContainerData() {
+            @Override
+            public int get(int index) {
+                ItemStack disk = active.getItem(0);
+                long stored = DiskStorage.isDisk(disk) ? DiskStorage.storedItems(disk) : 0L;
+                int cap = DiskStorage.isDisk(disk) ? DiskStorage.capacity(disk) : 0;
+                int clampedStored = (int) Math.min(stored, Integer.MAX_VALUE);
+                return switch (index) {
+                    case 0 -> directionMode;
+                    case 1 -> completionPolicy;
+                    case 2 -> redstone.mode().ordinal();
+                    case 3 -> status;
+                    case 4 -> cap > 0 ? (int) Math.min(1000L, stored * 1000L / cap) : 0;
+                    case 5 -> speedCount();
+                    case 6 -> clampedStored & 0xFFFF;
+                    case 7 -> (clampedStored >>> 16) & 0xFFFF;
+                    case 8 -> cap & 0xFFFF;
+                    case 9 -> (cap >>> 16) & 0xFFFF;
+                    default -> 0;
+                };
+            }
+
+            @Override
+            public void set(int index, int value) {
+                switch (index) {
+                    case 0 -> setDirectionMode(value);
+                    case 1 -> setCompletionPolicy(value);
+                    case 2 -> {
+                        redstone.setMode(RedstoneMode.byId(value));
+                        wake();
+                        setChanged();
+                    }
+                    default -> {
+                    }
+                }
+            }
+
+            @Override
+            public int getCount() {
+                return DATA_COUNT;
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------ server tick
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, ReelRewinderBlockEntity be) {
+        be.tickServer(level, pos);
+    }
+
+    private void tickServer(Level level, BlockPos pos) {
+        long now = level.getGameTime();
+        boolean hasRedstone = hasRedstoneModule();
+        boolean powered = BlockEntities.pollRedstone(level, pos, hasRedstone, redstone);
+
+        // Instant wake if redstone started allowing operation
+        if (sleeping && sleepStatus == STATUS_REDSTONE && redstone.allows(hasRedstone, powered, false)) {
+            wake();
+        }
+
+        // Keep client animation hold smooth: when hold expires after work stops, sync idle state
+        boolean visualWorkingNow = now - lastActiveTick <= VISUAL_HOLD_TICKS;
+        if (sentWorking && !visualWorkingNow) {
+            syncVisuals(false);
+        }
+
+        if (now < nextRun && !wokeFromEpochChange(level, pos)) {
+            return;
+        }
+
+        // Always keep active slot fed from input queue when empty
+        if (active.getItem(0).isEmpty()) {
+            promoteFromInput();
+        }
+        ItemStack disk = active.getItem(0);
+        if (disk.isEmpty() || !DiskStorage.isDisk(disk)) {
+            status = STATUS_NO_DISK;
+            sleepBackoff(now, ReelRewinderMath.BASE_INTERVAL, STATUS_NO_DISK);
+            syncVisuals(false);
+            return;
+        }
+
+        GolemNetwork net = GolemNetwork.get(level, pos);
+        int speed = speedCount();
+        int interval = ReelRewinderMath.interval(speed);
+
+        if (!net.isOnline() || !net.isDeviceActive(pos)) {
+            status = STATUS_OFFLINE;
+            sleepBackoff(now, interval, STATUS_OFFLINE);
+            syncVisuals(false);
+            return;
+        }
+
+        if (!redstone.allows(hasRedstone, powered, false)) {
+            status = STATUS_REDSTONE;
+            sleepBackoff(now, interval, STATUS_REDSTONE);
+            syncVisuals(false);
+            return;
+        }
+
+        if (isDone(disk)) {
+            handleDoneOrIdleEject(now, interval);
+            syncVisuals(false);
+            return;
+        }
+
+        if (!net.hasSource(1)) {
+            status = STATUS_NO_SOURCE;
+            sleepBackoff(now, interval, STATUS_NO_SOURCE);
+            syncVisuals(false);
+            return;
+        }
+
+        if (deferrals < BusLoad.MAX_DEFERRALS && BusLoad.overBudget(level)) {
+            deferrals++;
+            nextRun = now + 1;
+            BusLoad.deferred();
+            return;
+        }
+        deferrals = 0;
+
+        long started = System.nanoTime();
+        long movedItems = 0L;
+        long movedFluids = 0L;
+        if (DiskStorage.isItemDisk(disk)) {
+            int budget = ReelRewinderMath.itemsPerOperation(speed);
+            movedItems = directionMode == REEL_TO_NETWORK
+                    ? drainItemDisk(disk, net, budget)
+                    : fillItemDisk(disk, net, budget);
+        } else if (DiskStorage.isFluidDisk(disk)) {
+            int budget = ReelRewinderMath.fluidPerOperation(speed);
+            movedFluids = directionMode == REEL_TO_NETWORK
+                    ? drainFluidDisk(disk, net, budget)
+                    : fillFluidDisk(disk, net, budget);
+        }
+        BusLoad.ran(level, System.nanoTime() - started);
+        operations++;
+
+        long moved = movedItems + movedFluids;
+        if (moved > 0) {
+            int cost = ReelRewinderMath.sourceCost(movedItems, movedFluids);
+            if (cost > 0) {
+                net.consumeSource(cost);
+            }
+            redstone.allows(hasRedstone, powered, true);
+            lastActiveTick = now;
+            status = STATUS_WORKING;
+            idleSteps = 0;
+            sleeping = false;
+            setChanged();
+            if (now - lastSoundTick >= SOUND_COOLDOWN) {
+                lastSoundTick = now;
+                level.playSound(null, pos, ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.22f,
+                        directionMode == REEL_TO_NETWORK ? 1.15f : 0.92f);
+            }
+            if (isDone(disk)) {
+                handleDoneOrIdleEject(now, interval);
+            } else {
+                nextRun = now + interval;
+            }
+            syncVisuals(true);
+            return;
+        }
+
+        // Zero units moved on an active pass against a live network
+        if (completionPolicy == WHEN_IDLE) {
+            handleDoneOrIdleEject(now, interval);
+        } else {
+            status = STATUS_IDLE;
+            sleepBackoff(now, interval, STATUS_IDLE);
+        }
+        syncVisuals(false);
+    }
+
+    private void handleDoneOrIdleEject(long now, int interval) {
+        if (ejectActive()) {
+            if (!active.getItem(0).isEmpty()) {
+                // Immediately start working on the next queued cassette next tick
+                status = STATUS_WORKING;
+                nextRun = now + 1;
+                idleSteps = 0;
+                sleeping = false;
+            } else {
+                status = STATUS_NO_DISK;
+                sleepBackoff(now, interval, STATUS_NO_DISK);
+            }
+        } else {
+            status = STATUS_OUTPUT_FULL;
+            sleepBackoff(now, interval, STATUS_OUTPUT_FULL);
+        }
+    }
+
+    private boolean isDone(ItemStack disk) {
+        if (directionMode == REEL_TO_NETWORK) {
+            if (DiskStorage.storedItems(disk) > 0) {
+                return false;
+            }
+            return DiskStorage.isFluidDisk(disk)
+                    ? DiskStorage.fluids(disk).isEmpty()
+                    : DiskStorage.items(disk).isEmpty();
+        }
+        int cap = DiskStorage.capacity(disk);
+        return cap > 0 && DiskStorage.storedItems(disk) >= cap;
+    }
+
+    // ------------------------------------------------------------------ bulk transfers
+
+    private static long drainItemDisk(ItemStack disk, GolemNetwork net, int budget) {
+        Map<ItemKey, Integer> raw = DiskStorage.items(disk);
+        if (raw.isEmpty() || budget <= 0) {
+            return 0L;
+        }
+        List<Map.Entry<ItemKey, Integer>> entries = new ArrayList<>(raw.entrySet());
+        long moved = 0L;
+        int remaining = budget;
+        for (int i = 0, n = entries.size(); i < n && remaining > 0; i++) {
+            Map.Entry<ItemKey, Integer> e = entries.get(i);
+            int have = e.getValue();
+            if (have <= 0) {
+                continue;
+            }
+            ItemKey key = e.getKey();
+            int want = Math.min(have, remaining);
+            ItemStack restSim = net.insertItem(key.toStack(want), true);
+            int accepted = want - restSim.getCount();
+            if (accepted <= 0) {
+                continue;
+            }
+            int extracted = DiskStorage.extractItem(disk, key.toStack(1), accepted, false);
+            if (extracted <= 0) {
+                continue;
+            }
+            ItemStack leftover = net.insertItem(key.toStack(extracted), false);
+            int stored = extracted - leftover.getCount();
+            if (!leftover.isEmpty()) {
+                DiskStorage.insertItem(disk, leftover, false);
+            }
+            if (stored > 0) {
+                moved += stored;
+                remaining -= stored;
+            }
+        }
+        return moved;
+    }
+
+    private static long fillItemDisk(ItemStack disk, GolemNetwork net, int budget) {
+        if (budget <= 0) {
+            return 0L;
+        }
+        Map<ItemKey, Long> stock = net.listItems();
+        if (stock.isEmpty()) {
+            return 0L;
+        }
+        long moved = 0L;
+        int remaining = budget;
+        for (Map.Entry<ItemKey, Long> e : stock.entrySet()) {
+            if (remaining <= 0) {
+                break;
+            }
+            long have = e.getValue();
+            ItemKey key = e.getKey();
+            if (have <= 0 || Ingredients.isFluid(key)) {
+                continue;
+            }
+            int want = (int) Math.min(have, remaining);
+            int canFit = DiskStorage.insertItem(disk, key.toStack(want), true);
+            if (canFit <= 0) {
+                continue;
+            }
+            ItemStack got = net.extractItem(key.toStack(1), canFit, false);
+            if (got.isEmpty()) {
+                continue;
+            }
+            int wrote = DiskStorage.insertItem(disk, got, false);
+            if (wrote < got.getCount()) {
+                net.insertItem(got.copyWithCount(got.getCount() - wrote), false);
+            }
+            if (wrote > 0) {
+                moved += wrote;
+                remaining -= wrote;
+            }
+        }
+        return moved;
+    }
+
+    private static long drainFluidDisk(ItemStack disk, GolemNetwork net, int budget) {
+        List<FluidStack> raw = DiskStorage.fluids(disk);
+        if (raw.isEmpty() || budget <= 0) {
+            return 0L;
+        }
+        List<FluidStack> snapshot = new ArrayList<>(raw.size());
+        for (FluidStack f : raw) {
+            if (!f.isEmpty()) {
+                snapshot.add(f.copy());
+            }
+        }
+        long moved = 0L;
+        int remaining = budget;
+        for (int i = 0, n = snapshot.size(); i < n && remaining > 0; i++) {
+            FluidStack f = snapshot.get(i);
+            int want = Math.min(f.getAmount(), remaining);
+            if (want <= 0) {
+                continue;
+            }
+            int accepted = net.insertFluid(f.copyWithAmount(want), true);
+            if (accepted <= 0) {
+                continue;
+            }
+            int extracted = DiskStorage.extractFluid(disk, f, accepted, false);
+            if (extracted <= 0) {
+                continue;
+            }
+            int stored = net.insertFluid(f.copyWithAmount(extracted), false);
+            if (stored < extracted) {
+                DiskStorage.insertFluid(disk, f.copyWithAmount(extracted - stored), false);
+            }
+            if (stored > 0) {
+                moved += stored;
+                remaining -= stored;
+            }
+        }
+        return moved;
+    }
+
+    private static long fillFluidDisk(ItemStack disk, GolemNetwork net, int budget) {
+        if (budget <= 0) {
+            return 0L;
+        }
+        List<FluidStack> fluids = net.listFluids();
+        if (fluids.isEmpty()) {
+            return 0L;
+        }
+        long moved = 0L;
+        int remaining = budget;
+        for (int i = 0, n = fluids.size(); i < n && remaining > 0; i++) {
+            FluidStack f = fluids.get(i);
+            if (f.isEmpty() || CryoSource.is(f)) {
+                continue;
+            }
+            int want = Math.min(f.getAmount(), remaining);
+            int canFit = DiskStorage.insertFluid(disk, f.copyWithAmount(want), true);
+            if (canFit <= 0) {
+                continue;
+            }
+            FluidStack got = net.extractFluid(f, canFit, false);
+            if (got.isEmpty()) {
+                continue;
+            }
+            int wrote = DiskStorage.insertFluid(disk, got, false);
+            if (wrote < got.getAmount()) {
+                net.insertFluid(got.copyWithAmount(got.getAmount() - wrote), false);
+            }
+            if (wrote > 0) {
+                moved += wrote;
+                remaining -= wrote;
+            }
+        }
+        return moved;
+    }
+
+    // ------------------------------------------------------------------ sleep & wake
+
+    private void sleepBackoff(long now, int interval, int reason) {
+        idleSteps = Math.min(MAX_IDLE_STEPS, idleSteps + 1);
+        int wait = Math.max(interval, Math.min(MAX_IDLE_TICKS, interval << idleSteps));
+        nextRun = now + wait;
+        sleeping = true;
+        sleepStatus = reason;
+        sleepStorageEpoch = GolemNetwork.storageEpoch();
+        sleepDiskEpoch = CopperDriveBayBlockEntity.diskChangeEpoch();
+        sleepPowerEpoch = GolemNetwork.powerOrTopologyEpoch();
+    }
+
+    private boolean wokeFromEpochChange(Level level, BlockPos pos) {
+        if (!sleeping) {
+            return false;
+        }
+        if (sleepStatus == STATUS_OFFLINE) {
+            long curPower = GolemNetwork.powerOrTopologyEpoch();
+            if (curPower == sleepPowerEpoch) {
+                return false;
+            }
+            sleepPowerEpoch = curPower;
+            GolemNetwork net = GolemNetwork.get(level, pos);
+            if (net.isOnline() && net.isDeviceActive(pos)) {
+                wake();
+                return true;
+            }
+            return false;
+        }
+        if (sleepStatus == STATUS_IDLE) {
+            long curStorage = GolemNetwork.storageEpoch();
+            long curDisk = CopperDriveBayBlockEntity.diskChangeEpoch();
+            if (curStorage != sleepStorageEpoch || curDisk != sleepDiskEpoch) {
+                wake();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ client tick & sync
+
+    public void clientTick() {
+        reelAnglePrev = reelAngle;
+        workMixPrev = workMix;
+        ejectSlidePrev = ejectSlide;
+
+        float targetWork = clientWorking ? 1.0f : 0.0f;
+        workMix += (targetWork - workMix) * (clientWorking ? 0.25f : 0.12f);
+
+        float targetSlide = clientHasOutput ? 1.0f : 0.0f;
+        ejectSlide += (targetSlide - ejectSlide) * 0.22f;
+
+        if (workMix > 0.01f) {
+            float speedScale = 1.0f + (clientSpeed / (float) ReelRewinderMath.MAX_SPEED) * 3.5f;
+            float sign = clientDirection == REEL_TO_NETWORK ? 1.0f : -1.0f;
+            reelAngle += sign * (9.0f * speedScale) * workMix;
+            if (Math.abs(reelAngle) > 36000.0f) {
+                float shift = Math.signum(reelAngle) * 36000.0f;
+                reelAngle -= shift;
+                reelAnglePrev -= shift;
+            }
+        }
+    }
+
+    private void syncVisuals(boolean workingNow) {
+        if (level == null || level.isClientSide()) {
+            return;
+        }
+        boolean holdWorking = workingNow || (level.getGameTime() - lastActiveTick <= VISUAL_HOLD_TICKS);
+        ItemStack disk = active.getItem(0);
+        boolean hasActive = DiskStorage.isDisk(disk);
+        boolean fluidDisk = hasActive && DiskStorage.isFluidDisk(disk);
+        boolean hasOutput = hasAnyOutputDisk();
+        int cap = hasActive ? DiskStorage.capacity(disk) : 0;
+        int fillPermille = cap > 0 ? (int) Math.min(1000L, DiskStorage.storedItems(disk) * 1000L / cap) : 0;
+        int fillBucket = fillPermille / 50; // 20 discrete visual steps to avoid spamming chunk updates
+        int speed = speedCount();
+
+        if (holdWorking != sentWorking || directionMode != sentDirection || hasActive != sentHasActive
+                || fluidDisk != sentFluidDisk || hasOutput != sentHasOutput
+                || fillBucket != sentFillBucket || speed != sentSpeed) {
+            sentWorking = holdWorking;
+            sentDirection = directionMode;
+            sentHasActive = hasActive;
+            sentFluidDisk = fluidDisk;
+            sentHasOutput = hasOutput;
+            sentFillBucket = fillBucket;
+            sentSpeed = speed;
+            BlockEntities.sendUpdate(this);
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        boolean workingNow = level != null && (level.getGameTime() - lastActiveTick <= VISUAL_HOLD_TICKS);
+        ItemStack disk = active.getItem(0);
+        boolean hasActive = DiskStorage.isDisk(disk);
+        int cap = hasActive ? DiskStorage.capacity(disk) : 0;
+        int fillPermille = cap > 0 ? (int) Math.min(1000L, DiskStorage.storedItems(disk) * 1000L / cap) : 0;
+        tag.putBoolean("W", workingNow);
+        tag.putInt("D", directionMode);
+        tag.putBoolean("A", hasActive);
+        tag.putBoolean("F", hasActive && DiskStorage.isFluidDisk(disk));
+        tag.putBoolean("O", hasAnyOutputDisk());
+        tag.putInt("P", fillPermille);
+        tag.putInt("S", speedCount());
+        return tag;
+    }
+
+    @Nullable
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ValueInput input) {
+        loadClientVisuals(com.golemlogix.system.NbtBridge.read(input));
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        loadClientVisuals(com.golemlogix.system.NbtBridge.read(input));
+    }
+
+    private void loadClientVisuals(CompoundTag tag) {
+        clientWorking = tag.getBooleanOr("W", false);
+        clientDirection = Math.floorMod(tag.getIntOr("D", REEL_TO_NETWORK), 2);
+        clientHasActive = tag.getBooleanOr("A", false);
+        clientFluidDisk = tag.getBooleanOr("F", false);
+        clientHasOutput = tag.getBooleanOr("O", false);
+        clientFillPermille = Mth.clamp(tag.getIntOr("P", 0), 0, 1000);
+        clientSpeed = Mth.clamp(tag.getIntOr("S", 0), 0, ReelRewinderMath.MAX_SPEED);
+    }
+
+    // ------------------------------------------------------------------ persistence
+
+    protected void saveTag(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.put("Input", input.createTag(registries));
+        tag.put("Active", active.createTag(registries));
+        tag.put("Output", output.createTag(registries));
+        tag.put("Upgrades", upgrades.createTag(registries));
+        tag.putInt("Direction", directionMode);
+        tag.putInt("Policy", completionPolicy);
+        redstone.save(tag);
+    }
+
+    protected void loadTag(CompoundTag tag, HolderLookup.Provider registries) {
+        input.fromTag(tag.getListOrEmpty("Input"), registries);
+        active.fromTag(tag.getListOrEmpty("Active"), registries);
+        output.fromTag(tag.getListOrEmpty("Output"), registries);
+        upgrades.fromTag(tag.getListOrEmpty("Upgrades"), registries);
+        directionMode = Math.floorMod(tag.getIntOr("Direction", REEL_TO_NETWORK), 2);
+        completionPolicy = Math.floorMod(tag.getIntOr("Policy", WHEN_DONE), 2);
+        redstone.load(tag);
+        upgradesDirty = true;
+        wake();
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        BlockEntities.save(this, output, this::saveTag);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        BlockEntities.load(input, this::loadTag);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        BlockEntities.onPreRemove(this, pos, state);
+    }
+}

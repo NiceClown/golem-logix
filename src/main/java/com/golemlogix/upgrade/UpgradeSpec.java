@@ -51,6 +51,8 @@ public record UpgradeSpec(int slots, int maxSpeed, boolean crafting, boolean red
     public static final UpgradeSpec REDSTONE_ONLY = new UpgradeSpec(1, 0, false, true, false);
     /** Stock Manometer: Autocraft Module (emit while craft running) and Fuzzy Card. */
     public static final UpgradeSpec MANOMETER = new UpgradeSpec(2, 0, true, false, true);
+    /** Copper Reel Rewinder: one stackable slot of up to 28 Compressed Co-Processors and a Redstone Module. */
+    public static final UpgradeSpec REEL_REWINDER = new UpgradeSpec(2, BUS_MAX_SPEED, false, true, false, false, true);
 
     private static final UpgradeType[] SINGLE_TYPES = {
             UpgradeType.CRAFTING, UpgradeType.REDSTONE, UpgradeType.FUZZY, UpgradeType.TEMPER

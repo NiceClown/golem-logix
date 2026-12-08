@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.6.0 (26.1.2) - Cryo-Void Relief Valve, Copper Reel Rewinder & Brass Setting Caliper
+
+- **Cryo-Void Relief Valve (`cryo_void_valve`):**
+  - Added a 0-channel brass-and-obsidian relief valve that mounts flush onto any horizontal side wall of a `Copper Reel Cabinet` (`2x2` `CopperDriveBay`) and doubles as a standalone **54-slot (`9x6`) cassette partitioning bench** for both item and fluid magnetic disks.
+  - Supports **From Disk**, **Fuzzy** (component-agnostic and tag cycling via middle-click), **Void: All**, **Clear**, and full JEI item/fluid ghost drag-and-drop across all 54 slots.
+  - Enforces strict whitelist-only overflow voiding: only excess items or fluids explicitly marked for **Void Overflow** on full partitioned cassettes inside a cabinet with an attached Relief Valve are vented; unmarked slots, unpartitioned disks, and detached benches never void.
+- **Copper Reel Rewinder (`copper_reel_rewinder`):**
+  - Added a 1-channel open-deck copper tape rewinder with animated spoked copper reels, glowing cyan cryo read/write head, rear crank-turning miniature copper golem, and sliding front cassette output.
+  - Bulk-transfers item and fluid disks in both directions (`Cassette -> Network` and `Network -> Cassette`), scaling smoothly from `0` to `28` `Compressed Cryo-Accelerators` (up to `65 536` items or `256 000 mB` per tick) with `When Done` / `When Idle` ejection policies, Redstone Module support, and pipe/hopper automation on its 3 input and 4 output slots.
+  - Strictly honors cassette partition whitelists in `Network -> Cassette` mode and never voids overflow inside the Rewinder.
+- **Brass Setting Caliper (`brass_setting_caliper`):**
+  - Added a 3D voxel brass vernier caliper with punch-tape drum that copies (`Shift + Right-Click`) and pastes (`Right-Click`) machine modes, output directions (`Stamping Gateway`), priorities, redstone modes, filter/stock slots, and upgrades across buses, interfaces, gateways, rewinders, cabinets, manometers, ledgers, telegraphs, and cryo-pumps (`Shift + Right-Click` air clears).
+  - Automatically pulls required upgrades (including stacked accelerators and Redstone Modules) from Survival player inventory and returns surplus upgrades cleanly.
+- **JEI, Jade & Guidebook (`Occult Logistics Grimoire`):**
+  - Added JEI ingredient info pages and 54-slot ghost drag-and-drop for `Cryo-Void Relief Valve`, Jade tooltips for `Cryo-Void Relief Valve` and `Copper Reel Rewinder`, and complete EN/RU `Occult Logistics Grimoire` entries with crafting recipe pages (`BookAudit 0/0`).
+
 ## 2.5.3 (26.1.2) - Fork-Safe Integration Guards & Compatibility Hardening
 
 - **Fork-Safe Integration Guards (`ModCompatGuard`):**

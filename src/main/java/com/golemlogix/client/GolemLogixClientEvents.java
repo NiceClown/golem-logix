@@ -74,6 +74,7 @@ public class GolemLogixClientEvents {
         VisCondenserRenderer.clearBaked();
         PrometheusCageRenderer.clearBaked();
         LogicalManaReceiverRenderer.clearBaked();
+        ReelRewinderRenderer.clearBaked();
     }
 
     @SubscribeEvent
@@ -112,6 +113,7 @@ public class GolemLogixClientEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.CRYO_DIODE.get(), CryoDiodeRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.SECURITY_TERMINAL.get(), SecurityTerminalRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PATTERN_ENCODER.get(), PatternEncoderRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.REEL_REWINDER.get(), ReelRewinderRenderer::new);
     }
 
     @SubscribeEvent
@@ -128,6 +130,7 @@ public class GolemLogixClientEvents {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.TERMINAL.get(), TerminalScreen::new);
         event.register(ModMenus.DRIVE_BAY.get(), DriveBayScreen::new);
+        event.register(ModMenus.CRYO_VOID_VALVE.get(), CryoVoidValveScreen::new);
         event.register(ModMenus.BUS.get(), BusScreen::new);
         event.register(ModMenus.ANNIHILATION_BUS.get(), AnnihilationBusScreen::new);
         event.register(ModMenus.PATTERN_ENCODER.get(), PatternEncoderScreen::new);
@@ -150,6 +153,7 @@ public class GolemLogixClientEvents {
         event.register(ModMenus.STOCK_MANOMETER.get(), StockManometerScreen::new);
         event.register(ModMenus.STOCK_REQUESTER.get(), StockRequesterScreen::new);
         event.register(ModMenus.SECURITY_TERMINAL.get(), SecurityTerminalScreen::new);
+        event.register(ModMenus.REEL_REWINDER.get(), ReelRewinderScreen::new);
     }
 
     /** The runes of the mod's blocks glow (see GlowModels). */

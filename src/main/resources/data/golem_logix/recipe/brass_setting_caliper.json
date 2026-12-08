@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:gold_ingot",
+    "M": "golem_logix:flattened_copper_matrix",
+    "P": "golem_logix:copper_punch_card"
+  },
+  "pattern": [
+    "PMG",
+    "CG ",
+    "A A"
+  ],
+  "result": {
+    "count": 1,
+    "id": "golem_logix:brass_setting_caliper"
+  }
+}

@@ -70,6 +70,9 @@ public final class ModCapabilities {
                 ModBlocks.PROMETHEUS_CAGE.get());
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.OUIJA_BOARD.get(),
                 (be, side) -> be.itemResources());
+        // Copper Reel Rewinder: external pipes/hoppers insert only into input queue and extract only from output slots
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.REEL_REWINDER.get(),
+                (be, side) -> be.itemResources());
         // Botania ManaReceiver & ManaSparkAttachable reflective capabilities (only when Botania is loaded)
         com.golemlogix.integration.botania.BotaniaCompat.registerCapabilities(event);
     }

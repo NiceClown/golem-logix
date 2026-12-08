@@ -25,6 +25,11 @@ public class ModDataComponents {
     public static final Supplier<DataComponentType<Integer>> STORED = COMPONENTS.registerComponentType(
             "stored", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /** Cassette whitelist partition and per-slot overflow-void settings configured in a Cryo-Void Relief Valve. */
+    public static final Supplier<DataComponentType<com.golemlogix.data.DiskPartitionData>> DISK_PARTITION = COMPONENTS.registerComponentType(
+            "disk_partition", b -> b.persistent(com.golemlogix.data.DiskPartitionData.CODEC)
+                    .networkSynchronized(com.golemlogix.data.DiskPartitionData.STREAM_CODEC));
+
     /** The encoded recipe of a punch card. */
     public static final Supplier<DataComponentType<PatternData>> PATTERN = COMPONENTS.registerComponentType(
             "pattern", b -> b.persistent(PatternData.CODEC).networkSynchronized(PatternData.STREAM_CODEC));
@@ -98,4 +103,9 @@ public class ModDataComponents {
     /** Permissions bitmask of an Identity Punch Card (1: insert, 2: extract, 4: craft, 8: build). */
     public static final Supplier<DataComponentType<Integer>> IDENTITY_PERMISSIONS = COMPONENTS.registerComponentType(
             "identity_permissions", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** Recorded machine configuration snapshot stored on a Brass Setting Caliper. */
+    public static final Supplier<DataComponentType<com.golemlogix.data.CaliperSettingsData>> CALIPER_SETTINGS = COMPONENTS.registerComponentType(
+            "caliper_settings", b -> b.persistent(com.golemlogix.data.CaliperSettingsData.CODEC)
+                    .networkSynchronized(com.golemlogix.data.CaliperSettingsData.STREAM_CODEC));
 }
