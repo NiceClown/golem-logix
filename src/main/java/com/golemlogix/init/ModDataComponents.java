@@ -1,6 +1,8 @@
 package com.golemlogix.init;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.data.AspiratorConfigData;
+import com.golemlogix.data.AspiratorSlotData;
 import com.golemlogix.data.CaliperSettingsData;
 import com.golemlogix.data.DiskPartitionData;
 import com.golemlogix.data.PatternData;
@@ -108,4 +110,12 @@ public class ModDataComponents {
     /** Recorded machine configuration snapshot stored on a Brass Setting Caliper. */
     public static final Supplier<DataComponentType<CaliperSettingsData>> CALIPER_SETTINGS = COMPONENTS.registerComponentType(
             "caliper_settings", b -> b.persistent(CaliperSettingsData.CODEC).networkSynchronized(CaliperSettingsData.STREAM_CODEC));
+
+    /** Filter, mode, radius, and Phantom Golem settings stored on an Aetherial Aspirator module. */
+    public static final Supplier<DataComponentType<AspiratorConfigData>> ASPIRATOR_CONFIG = COMPONENTS.registerComponentType(
+            "aspirator_config", b -> b.persistent(AspiratorConfigData.CODEC).networkSynchronized(AspiratorConfigData.STREAM_CODEC));
+
+    /** Installed Aetherial Aspirator module stored inside a Portable Chronometer's external upgrade tab. */
+    public static final Supplier<DataComponentType<AspiratorSlotData>> CHRONO_ASPIRATOR = COMPONENTS.registerComponentType(
+            "chrono_aspirator", b -> b.persistent(AspiratorSlotData.CODEC).networkSynchronized(AspiratorSlotData.STREAM_CODEC));
 }

@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GLG",
+    "MVM",
+    "GJG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "L": {
+      "item": "golem_logix:aetherial_linkage"
+    },
+    "M": {
+      "item": "golem_logix:flattened_copper_matrix"
+    },
+    "V": {
+      "item": "golem_logix:vacuum_import_bus"
+    },
+    "J": {
+      "item": "golem_logix:cryo_source_jar"
+    }
+  },
+  "result": {
+    "id": "golem_logix:aetherial_aspirator",
+    "count": 1
+  }
+}

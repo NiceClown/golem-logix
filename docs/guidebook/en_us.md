@@ -2092,6 +2092,31 @@ An input matches the item regardless of NBT/components when **≈** is active on
 
 The card's tooltip shows every active tag override.
 
+### Diamond-Dusted Punch Card
+<!-- {"id": "ac_diamond_card", "icon": "golem_logix:diamond_punch_card", "x": 1, "y": -2, "parents": ["ac_cards"]} -->
+
+<!-- {"type": "crafting", "recipe": "golem_logix:diamond_punch_card"} -->
+
+Craft a blank or already-encoded **Copper Punch Card** with a **Diamond** to inlay its copper plate with diamond dust. Upgrading an encoded card keeps its full recipe intact.
+
+#### Per-ingredient side routing
+
+Hold an encoded **Diamond-Dusted Punch Card** and press **Shift+right-click in air** to open its directional routing window.
+
+Each of the 9 processing input slots displays a color-coded target face badge: **Auto** (Gateway default), **Up**, **Down**, **North**, **South**, **East**, or **West**.
+
+- **Left-click** advances the target face, **right-click** steps backward, and **middle-click** resets a slot to **Auto**.
+
+- A single **Stamping Gateway** holding this card atomically feeds every ingredient into its chosen face of the same sided machine, rolling back cleanly if any side is full.
+
+#### Resetting and re-stamping
+
+Click **Reset Sides** inside the routing window to return all inputs to **Auto**, or click **Clear Pattern** to wipe the recipe and recover a blank stackable card.
+
+Re-stamping an encoded **Diamond-Dusted Punch Card** in the **Copper Card Perforator** preserves existing side assignments for matching slots, while standard copper cards always reset to default routing.
+
+*Ideal for blast furnaces, brewing stands, and sided machinery: ore enters from the top while fuel slides cleanly into a side face from one Stamping Gateway.*
+
 ### Stamping Gateway
 <!-- {"id": "ac_provider", "icon": "golem_logix:pattern_provider", "x": 1, "y": 0, "parents": ["ac_overview"]} -->
 
@@ -2532,6 +2557,35 @@ Once an **Eternal Frost Source Resonator** joins the network, you never need to 
 Press **Ctrl+E** to open the Chronometer from anywhere in your inventory or curio/accessory slot without holding it. Rebind the key anytime in Minecraft Controls under Golem Logix.
 
 *With an accessory mod installed, it equips in its own dedicated slot, leaving your hotbar completely clear.*
+
+### Aetherial Aspirator
+<!-- {"id": "eg_aspirator", "icon": "golem_logix:aetherial_aspirator", "x": 0, "y": 1, "parents": ["eg_chrono"]} -->
+
+<!-- {"type": "crafting", "recipe": "golem_logix:aetherial_aspirator"} -->
+
+A glass escapement module housing a bound spectral golem spirit. Slot it into the **Portable Chronometer's** right-hand brass upgrade tab to gather nearby ground drops straight into your bound storage network.
+
+#### Chronometer tab & controls
+
+The Chronometer's external brass tab holds one **Aetherial Aspirator** alongside a quick **ON/OFF** power switch and a gear button that opens the module's separate **54-slot (9x6)** configuration window.
+
+- **Active / Paused** toggles collection without removing the module.
+
+- **Radius (1..11m)** sets the horizontal pickup reach (Shift+click jumps to `1m` or `11m`).
+
+- **Allow / Deny** switches between whitelist (empty collects all items) and blacklist filtering across 54 ghost slots with **Fuzzy**, **#tag** cycling (middle-click or Ctrl+click), and recipe-viewer drag-and-drop.
+
+- **Golem: ON / OFF** toggles the 3D companion while keeping vacuum collection active.
+
+#### Phantom Vacuum Copper Golem
+
+While active and within network range, an intangible **Phantom Vacuum Copper Golem** hovers at your side carrying a walnut bellows pack, twin cryo-coils, and a miniature **Telegraph** portal-mirror.
+
+Drops first drift magnetically in front of its wide brass nozzle before swirling straight into your storage network through the mirror.
+
+- **Safe pickup delay:** skips items with active pickup delay, leaving decorative pedestals and freshly thrown **Q** drops untouched.
+
+- **Zero item loss:** checks network capacity before suction and draws **1 Source** per ingested stack (free when an **Eternal Frost Source Resonator** is attached).
 
 ### Range and upgrades
 <!-- {"id": "eg_tiers", "icon": "minecraft:ender_eye", "x": 1, "y": 0, "parents": ["eg_chrono"]} -->

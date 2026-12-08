@@ -6,6 +6,7 @@ import com.golemlogix.system.Ingredients;
 import com.golemlogix.system.ItemKey;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -22,13 +23,15 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * An encoded recipe on a copper punch card.
+ * An encoded recipe on a punch card.
  *
- * @param mode  execution mode ({@link Mode#CRAFTING}, {@link Mode#PROCESSING}, {@link Mode#STONECUTTING}, {@link Mode#SMITHING})
- * @param fuzzy empty = every input exactly as encoded; otherwise one entry per input (see {@link Fuzzy}): "" exactly, "~" the
- *              same item with any components, "#ns:path" any item of the tag, "@" whatever the recipe accepts there
+ * @param mode       execution mode ({@link Mode#CRAFTING}, {@link Mode#PROCESSING}, {@link Mode#STONECUTTING}, {@link Mode#SMITHING})
+ * @param fuzzy      empty = every input exactly as encoded; otherwise one entry per input (see {@link Fuzzy}): "" exactly, "~" the
+ *                   same item with any components, "#ns:path" any item of the tag, "@" whatever the recipe accepts there
+ * @param inputFaces optional per-input machine face overrides for {@link Mode#PROCESSING} on a Diamond-Dusted Punch Card
+ *                   ("" = default gateway side, or "down"/"up"/"north"/"south"/"west"/"east"); empty list when all slots use default
  */
-public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> outputs, List<String> fuzzy) {
+public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> outputs, List<String> fuzzy, List<String> inputFaces) {
     public enum Mode {
         CRAFTING("crafting"),
         PROCESSING("processing"),
@@ -68,11 +71,13 @@ public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> out
             ItemStack.OPTIONAL_CODEC.listOf().fieldOf("inputs").forGetter(PatternData::inputs),
             ItemStack.OPTIONAL_CODEC.listOf().fieldOf("outputs").forGetter(PatternData::outputs),
             // patterns written before fuzzy mode have no such field: exact
-            Codec.STRING.listOf().optionalFieldOf("fuzzy", List.of()).forGetter(PatternData::fuzzy)
-    ).apply(i, (modeName, craftingFlag, inputs, outputs, fuzzy) -> {
+            Codec.STRING.listOf().optionalFieldOf("fuzzy", List.of()).forGetter(PatternData::fuzzy),
+            // optional per-input side overrides for Diamond-Dusted Punch Cards
+            Codec.STRING.listOf().optionalFieldOf("input_faces", List.of()).forGetter(PatternData::inputFaces)
+    ).apply(i, (modeName, craftingFlag, inputs, outputs, fuzzy, inputFaces) -> {
         Mode resolved = modeName.map(Mode::byName)
                 .orElseGet(() -> craftingFlag.orElse(false) ? Mode.CRAFTING : Mode.PROCESSING);
-        return new PatternData(resolved, inputs, outputs, fuzzy);
+        return new PatternData(resolved, inputs, outputs, fuzzy, inputFaces);
     }));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternData> STREAM_CODEC = StreamCodec.composite(
@@ -80,6 +85,7 @@ public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> out
             ItemStack.OPTIONAL_LIST_STREAM_CODEC, PatternData::inputs,
             ItemStack.OPTIONAL_LIST_STREAM_CODEC, PatternData::outputs,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), PatternData::fuzzy,
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), PatternData::inputFaces,
             PatternData::new);
 
     public PatternData {
@@ -99,21 +105,27 @@ public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> out
             }
             fuzzy = List.copyOf(f);
         }
+        inputFaces = normalizeInputFaces(mode, inputs, inputFaces);
+    }
+
+    /** A pattern with explicit mode and fuzziness, using default gateway side for all inputs. */
+    public PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> outputs, List<String> fuzzy) {
+        this(mode, inputs, outputs, fuzzy, List.of());
     }
 
     /** An exact pattern with an explicit mode. */
     public PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> outputs) {
-        this(mode, inputs, outputs, List.of());
+        this(mode, inputs, outputs, List.of(), List.of());
     }
 
     /** Legacy constructor: crafting = true -> CRAFTING, false -> PROCESSING. */
     public PatternData(boolean crafting, List<ItemStack> inputs, List<ItemStack> outputs, List<String> fuzzy) {
-        this(crafting ? Mode.CRAFTING : Mode.PROCESSING, inputs, outputs, fuzzy);
+        this(crafting ? Mode.CRAFTING : Mode.PROCESSING, inputs, outputs, fuzzy, List.of());
     }
 
     /** Legacy constructor for an exact crafting/processing pattern. */
     public PatternData(boolean crafting, List<ItemStack> inputs, List<ItemStack> outputs) {
-        this(crafting ? Mode.CRAFTING : Mode.PROCESSING, inputs, outputs, List.of());
+        this(crafting ? Mode.CRAFTING : Mode.PROCESSING, inputs, outputs, List.of(), List.of());
     }
 
     public boolean crafting() {
@@ -279,14 +291,72 @@ public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> out
         return new ArrayList<>(map.values());
     }
 
-    /** The same recipe whatever the inputs' fuzziness: the same kind, the same inputs and outputs as encoded. */
+    // ------------------------------------------------------------ per-input face routing
+
+    /** Parses a serialized input face name ("down"/"up"/"north"/"south"/"west"/"east"), or null for Default. */
+    @Nullable
+    public static Direction parseFace(@Nullable String name) {
+        String norm = InputFaceRouting.normalizeName(name);
+        return norm.isEmpty() ? null : Direction.byName(norm);
+    }
+
+    /** Serializes a target face (null -> "" for Default). */
+    public static String serializeFace(@Nullable Direction face) {
+        return face == null ? "" : face.getSerializedName();
+    }
+
+    /** Normalizes face overrides to match input slots; returns an empty list if all inputs use the default side. */
+    public static List<String> normalizeInputFaces(Mode mode, List<ItemStack> inputs, @Nullable List<String> raw) {
+        if (mode != Mode.PROCESSING || raw == null || raw.isEmpty() || inputs.isEmpty()) {
+            return List.of();
+        }
+        boolean[] nonEmpty = new boolean[inputs.size()];
+        for (int i = 0; i < inputs.size(); i++) {
+            nonEmpty[i] = !inputs.get(i).isEmpty();
+        }
+        return InputFaceRouting.normalizeFaceList(true, nonEmpty, raw);
+    }
+
+    /** True when at least one processing input has a non-default target machine face override. */
+    public boolean hasInputFaces() {
+        return !inputFaces.isEmpty();
+    }
+
+    /** Configured target machine face for input {@code slot}, or null for the gateway's default contact side. */
+    @Nullable
+    public Direction inputFace(int slot) {
+        if (mode != Mode.PROCESSING || slot < 0 || slot >= inputFaces.size()) {
+            return null;
+        }
+        return parseFace(inputFaces.get(slot));
+    }
+
+    /** Returns a copy of this pattern with input {@code slot} routed to {@code face} (null = Default). */
+    public PatternData withInputFace(int slot, @Nullable Direction face) {
+        if (mode != Mode.PROCESSING || slot < 0 || slot >= inputs.size() || inputs.get(slot).isEmpty()) {
+            return this;
+        }
+        List<String> next = new ArrayList<>(inputs.size());
+        for (int i = 0; i < inputs.size(); i++) {
+            next.add(i < inputFaces.size() ? inputFaces.get(i) : "");
+        }
+        next.set(slot, serializeFace(face));
+        return new PatternData(mode, inputs, outputs, fuzzy, next);
+    }
+
+    /** Returns a copy of this pattern with all per-input face overrides cleared back to Default. */
+    public PatternData withoutInputFaces() {
+        return inputFaces.isEmpty() ? this : new PatternData(mode, inputs, outputs, fuzzy, List.of());
+    }
+
+    /** The same recipe whatever the inputs' fuzziness or face overrides: the same kind, inputs and outputs as encoded. */
     public boolean sameRecipe(PatternData p) {
         return mode == p.mode && ItemStack.listMatches(inputs, p.inputs) && ItemStack.listMatches(outputs, p.outputs);
     }
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof PatternData p && mode == p.mode && fuzzy.equals(p.fuzzy)
+        return o instanceof PatternData p && mode == p.mode && fuzzy.equals(p.fuzzy) && inputFaces.equals(p.inputFaces)
                 && ItemStack.listMatches(inputs, p.inputs) && ItemStack.listMatches(outputs, p.outputs);
     }
 
@@ -300,6 +370,7 @@ public record PatternData(Mode mode, List<ItemStack> inputs, List<ItemStack> out
             h = h * 37 + ItemStack.hashItemAndComponents(s) + s.getCount();
         }
         h = h * 41 + fuzzy.hashCode();
+        h = h * 43 + inputFaces.hashCode();
         return h;
     }
 }

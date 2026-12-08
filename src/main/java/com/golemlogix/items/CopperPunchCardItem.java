@@ -65,15 +65,29 @@ public class CopperPunchCardItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag tooltipFlag) {
         PatternData data = stack.get(ModDataComponents.PATTERN.get());
         if (data != null) {
-            appendPatternTooltip(data, lines);
+            appendPatternBody(data, lines);
+            appendPatternExtra(data, lines);
+            appendPatternHint(lines);
         } else {
-            lines.add(Component.translatable("tooltip.golem_logix.punch_card.blank")
-                    .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            appendBlankTooltip(lines);
         }
         super.appendHoverText(stack, context, lines, tooltipFlag);
     }
 
-    private static void appendPatternTooltip(PatternData data, List<Component> lines) {
+    protected void appendBlankTooltip(List<Component> lines) {
+        lines.add(Component.translatable("tooltip.golem_logix.punch_card.blank")
+                .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+    }
+
+    protected void appendPatternExtra(PatternData data, List<Component> lines) {
+    }
+
+    protected void appendPatternHint(List<Component> lines) {
+        lines.add(Component.translatable("tooltip.golem_logix.punch_card.clear_hint")
+                .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+    }
+
+    protected static void appendPatternBody(PatternData data, List<Component> lines) {
         String modeKey = switch (data.mode()) {
             case CRAFTING -> "tooltip.golem_logix.punch_card.mode_crafting";
             case PROCESSING -> "tooltip.golem_logix.punch_card.mode_processing";
@@ -101,8 +115,6 @@ public class CopperPunchCardItem extends Item {
         for (Map.Entry<ItemKey, Integer> e : data.outputTotals().entrySet()) {
             lines.add(line(e.getValue(), e.getKey().stack()));
         }
-        lines.add(Component.translatable("tooltip.golem_logix.punch_card.clear_hint")
-                .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
     }
 
     private static MutableComponent line(int count, ItemStack stack) {

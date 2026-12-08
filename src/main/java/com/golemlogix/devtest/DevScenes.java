@@ -793,6 +793,210 @@ final class DevScenes {
                 }
                 log.accept("map written: " + out.toAbsolutePath());
             }
+            case "qolwave2" -> {
+                // qolwave2: Deepslate workshop with powered Atlas Core, Copper Reel Cabinet, Eternal Frost Resonator,
+                // Stamping Gateway + Blast Furnace, Glow Item Frame showcase wall for Diamond-Dusted Punch Card (1B)
+                // and Aetherial Aspirator (3B), plus configured hotbar items for Wave 2 parity screenshots.
+                int ox = 80, oy = -60, oz = 40;
+                for (int x = ox - 10; x <= ox + 10; x++) {
+                    for (int z = oz - 10; z <= oz + 10; z++) {
+                        boolean border = ((x + z) & 1) == 0;
+                        level.setBlock(new BlockPos(x, oy - 1, z),
+                                (border ? Blocks.DEEPSLATE_TILES : Blocks.POLISHED_DEEPSLATE).defaultBlockState(), 3);
+                        for (int y = oy; y <= oy + 8; y++) {
+                            level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                }
+                // Back workshop wall at z = oz - 5 (North of player at (ox, oy, oz))
+                for (int x = ox - 9; x <= ox + 9; x++) {
+                    for (int y = oy; y <= oy + 6; y++) {
+                        boolean trim = (y == oy || y == oy + 6 || x == ox - 9 || x == ox + 9 || x == ox - 3 || x == ox + 3);
+                        level.setBlock(new BlockPos(x, y, oz - 5),
+                                (trim ? Blocks.POLISHED_DEEPSLATE : Blocks.DEEPSLATE_BRICKS).defaultBlockState(), 3);
+                    }
+                }
+                // Warm workshop lighting along back wall + floor accent lamps
+                for (int lx : new int[]{ox - 6, ox - 3, ox + 3, ox + 6}) {
+                    level.setBlock(new BlockPos(lx, oy + 4, oz - 4), Blocks.LANTERN.defaultBlockState(), 3);
+                    level.setBlock(new BlockPos(lx, oy + 5, oz - 4), Blocks.DARK_OAK_FENCE.defaultBlockState(), 3);
+                }
+                level.setBlock(new BlockPos(ox - 5, oy - 1, oz + 2), Blocks.SHROOMLIGHT.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(ox + 5, oy - 1, oz + 2), Blocks.SHROOMLIGHT.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(ox, oy - 1, oz + 3), Blocks.SHROOMLIGHT.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(ox, oy - 1, oz - 2), Blocks.SHROOMLIGHT.defaultBlockState(), 3);
+
+                // Powered Atlas Core Tower at (ox - 4, oy, oz - 3)
+                BlockPos bushing = new BlockPos(ox - 4, oy, oz - 3);
+                level.setBlock(bushing, ModBlocks.CABLE_BUSHING.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(1), ModBlocks.ATLAS_CONDUIT.get().defaultBlockState(), 3);
+                level.setBlock(bushing.above(2), ModBlocks.ATLAS_CONDUIT.get().defaultBlockState(), 3);
+                BlockPos corePos = bushing.above(3);
+                level.setBlock(corePos, ModBlocks.ATLAS_CORE.get().defaultBlockState(), 3);
+                level.setBlock(corePos.west(), ModBlocks.CREATIVE_SOURCE_JAR.get().defaultBlockState(), 3);
+                level.setBlock(bushing.east(), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                level.setBlock(bushing.east(2), ModBlocks.ETERNAL_FROST_RESONATOR.get().defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+
+                // Copper Reel Cabinet (2x2) at (ox + 3, oy, oz - 3) piped cleanly under seamless floor (oy - 2)
+                for (int x = ox - 4; x <= ox + 6; x++) {
+                    level.setBlock(new BlockPos(x, oy - 2, oz - 3), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                }
+                level.setBlock(new BlockPos(ox - 4, oy - 1, oz - 3), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(ox + 3, oy - 1, oz - 3), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(ox + 6, oy - 1, oz - 3), ModBlocks.BASIC_SNOW_PIPE.get().defaultBlockState(), 3);
+                BlockPos bayPos = new BlockPos(ox + 3, oy, oz - 3);
+                com.golemlogix.blocks.CopperDriveBayBlock.place(level, bayPos, net.minecraft.core.Direction.SOUTH);
+                stock(level, bayPos);
+                if (level.getBlockEntity(bayPos) instanceof CopperDriveBayBlockEntity bay) {
+                    ItemStack d = bay.getContainer().getItem(5); // 256K item disk
+                    if (com.golemlogix.system.DiskStorage.isItemDisk(d)) {
+                        for (ItemStack s : List.of(
+                                new ItemStack(Items.RAW_IRON, 512),
+                                new ItemStack(Items.RAW_GOLD, 256),
+                                new ItemStack(Items.RAW_COPPER, 1024),
+                                new ItemStack(Items.IRON_INGOT, 384),
+                                new ItemStack(Items.GOLD_INGOT, 192),
+                                new ItemStack(Items.COPPER_INGOT, 768),
+                                new ItemStack(Items.DIAMOND, 128),
+                                new ItemStack(Items.EMERALD, 96),
+                                new ItemStack(Items.COAL, 640),
+                                new ItemStack(Items.REDSTONE, 512),
+                                new ItemStack(Items.LAPIS_LAZULI, 320),
+                                new ItemStack(Items.AMETHYST_SHARD, 256),
+                                new ItemStack(Items.COBBLED_DEEPSLATE, 2048),
+                                new ItemStack(Items.OAK_LOG, 256),
+                                new ItemStack(ModItems.FLATTENED_COPPER_MATRIX.get(), 64),
+                                new ItemStack(ModItems.FLATTENED_CRYO_SUBSTRATE.get(), 64),
+                                new ItemStack(ModItems.COPPER_PUNCH_CARD.get(), 48),
+                                new ItemStack(ModItems.DIAMOND_PUNCH_CARD.get(), 16))) {
+                            com.golemlogix.system.DiskStorage.insertItem(d, s, false);
+                        }
+                    }
+                    bay.setChanged();
+                }
+
+                // Stamping Gateway + Blast Furnace at (ox + 6, oy, oz - 3)
+                BlockPos provPos = new BlockPos(ox + 6, oy, oz - 3);
+                level.setBlock(provPos, ModBlocks.PATTERN_PROVIDER.get().defaultBlockState(), 3);
+                level.setBlock(new BlockPos(ox + 7, oy, oz - 3), Blocks.BLAST_FURNACE.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BlastFurnaceBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+
+                refresh(level, corePos);
+
+                // Item showcase alcove at z = oz - 5 with 2 side-by-side Glow Item Frames at (ox - 1, oy + 1) and (ox, oy + 1)
+                for (var frame : level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class,
+                        new net.minecraft.world.phys.AABB(ox - 10, oy - 1, oz - 10, ox + 10, oy + 8, oz + 10))) {
+                    frame.discard();
+                }
+                for (int sx = ox - 2; sx <= ox + 1; sx++) {
+                    for (int sy = oy; sy <= oy + 3; sy++) {
+                        boolean frameEdge = (sx == ox - 2 || sx == ox + 1 || sy == oy || sy == oy + 3);
+                        level.setBlock(new BlockPos(sx, sy, oz - 5),
+                                (frameEdge ? Blocks.CHISELED_COPPER : Blocks.POLISHED_DEEPSLATE).defaultBlockState(), 3);
+                    }
+                }
+                level.setBlock(new BlockPos(ox - 2, oy + 3, oz - 4), Blocks.LANTERN.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(ox + 1, oy + 3, oz - 4), Blocks.LANTERN.defaultBlockState(), 3);
+                var cardFrame = new net.minecraft.world.entity.decoration.GlowItemFrame(
+                        level, new BlockPos(ox - 1, oy + 1, oz - 4), net.minecraft.core.Direction.SOUTH);
+                cardFrame.setItem(new ItemStack(ModItems.DIAMOND_PUNCH_CARD.get()), false);
+                level.addFreshEntity(cardFrame);
+                var aspFrame = new net.minecraft.world.entity.decoration.GlowItemFrame(
+                        level, new BlockPos(ox, oy + 1, oz - 4), net.minecraft.core.Direction.SOUTH);
+                aspFrame.setItem(new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()), false);
+                level.addFreshEntity(aspFrame);
+
+                var blastPattern = new com.golemlogix.data.PatternData(
+                        com.golemlogix.data.PatternData.Mode.PROCESSING,
+                        List.of(new ItemStack(Items.RAW_IRON, 8), new ItemStack(Items.COAL, 1)),
+                        List.of(new ItemStack(Items.IRON_INGOT, 8)),
+                        List.of(),
+                        List.of("up", "north"));
+                ItemStack encodedDiamondCard = com.golemlogix.items.CopperPunchCardItem.written(
+                        ModItems.DIAMOND_PUNCH_CARD.get(), blastPattern);
+
+                List<ItemStack> filterSlots = new java.util.ArrayList<>(com.golemlogix.data.AspiratorConfigData.SLOTS);
+                for (int i = 0; i < com.golemlogix.data.AspiratorConfigData.SLOTS; i++) {
+                    filterSlots.add(ItemStack.EMPTY);
+                }
+                filterSlots.set(0, com.golemlogix.system.Fuzzy.withTag(new ItemStack(Items.RAW_IRON),
+                        net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                                net.minecraft.resources.ResourceLocation.parse("c:raw_materials"))));
+                filterSlots.set(1, new ItemStack(Items.DIAMOND));
+                filterSlots.set(2, new ItemStack(Items.EMERALD));
+                filterSlots.set(3, new ItemStack(Items.RAW_GOLD));
+                filterSlots.set(4, new ItemStack(Items.RAW_COPPER));
+                filterSlots.set(5, new ItemStack(Items.COAL));
+                filterSlots.set(6, new ItemStack(Items.REDSTONE));
+                filterSlots.set(7, new ItemStack(Items.LAPIS_LAZULI));
+                filterSlots.set(8, new ItemStack(Items.AMETHYST_SHARD));
+                filterSlots.set(9, com.golemlogix.system.Fuzzy.withTag(new ItemStack(Items.OAK_LOG),
+                        net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                                net.minecraft.resources.ResourceLocation.parse("minecraft:logs"))));
+                filterSlots.set(10, new ItemStack(Items.QUARTZ));
+                filterSlots.set(11, new ItemStack(Items.ANCIENT_DEBRIS));
+                filterSlots.set(12, new ItemStack(Items.ENDER_PEARL));
+                filterSlots.set(13, new ItemStack(Items.BLAZE_ROD));
+                ItemStack aspiratorMod = new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get());
+                com.golemlogix.items.AetherialAspiratorItem.setConfig(aspiratorMod,
+                        new com.golemlogix.data.AspiratorConfigData(filterSlots, false, true, true, 11, true));
+
+                ItemStack chrono = new ItemStack(ModItems.PORTABLE_CHRONOMETER.get());
+                chrono.set(com.golemlogix.init.ModDataComponents.BOUND_CORE.get(),
+                        net.minecraft.core.GlobalPos.of(level.dimension(), corePos));
+                chrono.set(com.golemlogix.init.ModDataComponents.WIRELESS_TIER.get(), 2);
+                com.golemlogix.items.PortableChronometerItem.setCharge(chrono, com.golemlogix.items.PortableChronometerItem.MAX_CHARGE);
+                com.golemlogix.items.PortableChronometerItem.setResonator(chrono, true);
+                com.golemlogix.items.PortableChronometerItem.setAspirator(chrono, aspiratorMod);
+
+                player.getInventory().clearContent();
+                player.getInventory().setItem(0, encodedDiamondCard);
+                player.getInventory().setItem(1, chrono);
+                player.getInventory().setItem(2, aspiratorMod.copy());
+                player.getInventory().setItem(3, new ItemStack(ModItems.DIAMOND_PUNCH_CARD.get(), 16));
+                player.getInventory().setItem(4, new ItemStack(ModItems.COPPER_PUNCH_CARD.get(), 24));
+                player.getInventory().setItem(5, new ItemStack(Items.DIAMOND, 32));
+                player.getInventory().setItem(6, new ItemStack(Items.RAW_IRON, 64));
+                player.getInventory().setItem(7, new ItemStack(ModItems.GUIDE_BOOK.get()));
+                player.getInventory().setItem(8, ItemStack.EMPTY);
+                player.getInventory().selected = 0;
+                player.inventoryMenu.broadcastChanges();
+                log.accept("qolwave2 built at (" + ox + "," + oy + "," + oz + ")");
+            }
+            case "qol2_select_slot" -> {
+                int slot = Integer.parseInt(a[0]);
+                player.getInventory().selected = slot;
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(slot));
+                log.accept("qol2_select_slot " + slot);
+            }
+            case "qol2_open_diamond_card" -> {
+                ItemStack cardStack = player.getInventory().getItem(0);
+                var data = cardStack.get(com.golemlogix.init.ModDataComponents.PATTERN.get());
+                if (data == null) {
+                    throw new IllegalStateException("slot 0 has no encoded Diamond-Dusted Punch Card");
+                }
+                player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                        (id, inv, p) -> new com.golemlogix.menu.DiamondCardMenu(id, inv, 0, data),
+                        net.minecraft.network.chat.Component.translatable("gui.golem_logix.diamond_card.title")),
+                        buf -> {
+                            buf.writeVarInt(0);
+                            com.golemlogix.data.PatternData.STREAM_CODEC.encode(buf, data);
+                        });
+                log.accept("qol2_open_diamond_card opened");
+            }
+            case "qol2_open_chronometer" -> {
+                ItemStack chrono = player.getInventory().getItem(1);
+                boolean ok = com.golemlogix.items.PortableChronometerItem.open(player, chrono, 1);
+                if (!ok) {
+                    throw new IllegalStateException("failed to open Portable Chronometer in slot 1");
+                }
+                log.accept("qol2_open_chronometer opened");
+            }
+            case "qol2_open_aspirator_from_chrono" -> {
+                com.golemlogix.items.AetherialAspiratorItem.openForChronometer(player, 1);
+                log.accept("qol2_open_aspirator_from_chrono opened");
+            }
             case "surface" -> {
                 // surface x z [x z ...]: the height and the block on top
                 for (int i = 0; i + 1 < a.length; i += 2) {
