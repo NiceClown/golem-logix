@@ -6,6 +6,7 @@ import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.BlockQuads;
 import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.init.ModBlocks;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -29,6 +30,7 @@ import org.joml.Vector3f;
 /**
  * Powered Atlas Core renderer:
  * <ul>
+ * <li>16x16 openwork aged-brass lantern cage and tiered crystal crown (cyan on Atlas Core, verdant on Overgrown Atlas Core).</li>
  * <li>Copper golems running along inclined orbits around the crystal (three orbits on a formed array, one on a starter tower).</li>
  * <li>On a formed array: four mini golems ferrying barrel crates around the top casing ring, plus glowing purple glyphs
  * drifting across all five exposed faces of the multiblock.</li>
@@ -36,9 +38,10 @@ import org.joml.Vector3f;
  */
 public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
     private static final Identifier GLYPH = Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/atlas_glyph.png");
-    private static final Identifier CORE_CRYSTAL = PixelMesh.modBlock("core_crystal");
-    private static final Identifier RIM_BRASS = PixelMesh.modBlock("atlas_rim_wheel");
-    private static final Identifier RIM_IRON = PixelMesh.modBlock("atlas_rim_iron");
+    private static final Identifier CORE_CRYSTAL = PixelMesh.modBlock("ap16_crystal_cyan");
+    private static final Identifier OVERGROWN_CRYSTAL = PixelMesh.modBlock("ap16_overgrown_crystal");
+    private static final Identifier RIM_BRASS = PixelMesh.modBlock("ap16_brass");
+    private static final Identifier RIM_IRON = PixelMesh.modBlock("ap16_iron");
     private static final int WHITE = 0xFFFFFFFF;
 
     private static final int ORBITS = 3;
@@ -67,11 +70,13 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
     private static TextureAtlasSprite cornerBarrelsAtlasMark;
     private static BerBuffers.Baked cornerBarrelsMesh;
     private static BerBuffers.Baked crystalCrownMesh;
+    private static BerBuffers.Baked overgrownCrystalCrownMesh;
     private static BerBuffers.Baked lanternCageMesh;
 
     private static void ensureBaked() {
         TextureAtlasSprite mark = PixelMesh.sprite(MachineParts.BRASS);
-        if (cornerBarrelsMesh == null || crystalCrownMesh == null || lanternCageMesh == null || cornerBarrelsAtlasMark != mark) {
+        if (cornerBarrelsMesh == null || crystalCrownMesh == null || overgrownCrystalCrownMesh == null
+                || lanternCageMesh == null || cornerBarrelsAtlasMark != mark) {
             cornerBarrelsAtlasMark = mark;
             BlockState barrel = Blocks.BARREL.defaultBlockState();
             cornerBarrelsMesh = BerBuffers.bake((vc, p) -> {
@@ -87,38 +92,42 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
                     }
                 }
             });
-            crystalCrownMesh = BerBuffers.bake((vc, p) -> {
-                PoseStack.Pose lp = p.last();
-                TextureAtlasSprite crystal = PixelMesh.sprite(CORE_CRYSTAL);
-                crystalBox(vc, lp, 5.25f, 15.5f, 5.25f, 10.75f, 16.5f, 10.75f, crystal);
-                crystalBox(vc, lp, 4.5f, 16.5f, 4.5f, 11.5f, 22.5f, 11.5f, crystal);
-                crystalBox(vc, lp, 5.25f, 22.5f, 5.25f, 10.75f, 25.0f, 10.75f, crystal);
-                crystalBox(vc, lp, 6.5f, 25.0f, 6.5f, 9.5f, 27.0f, 9.5f, crystal);
-            });
+            crystalCrownMesh = bakeCrystalCrown(CORE_CRYSTAL);
+            overgrownCrystalCrownMesh = bakeCrystalCrown(OVERGROWN_CRYSTAL);
             lanternCageMesh = BerBuffers.bake((vc, p) -> {
                 PoseStack.Pose lp = p.last();
                 TextureAtlasSprite brass = PixelMesh.sprite(RIM_BRASS);
                 TextureAtlasSprite iron = PixelMesh.sprite(RIM_IRON);
-                // Four openwork brass corner posts
-                PixelMesh.box(vc, lp, 3.25f, 11.5f, 3.25f, 4.15f, 21.5f, 4.15f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.25f, 11.5f, 11.85f, 4.15f, 21.5f, 12.75f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.85f, 11.5f, 3.25f, 12.75f, 21.5f, 4.15f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.85f, 11.5f, 11.85f, 12.75f, 21.5f, 12.75f, brass, WHITE, 0);
-                // Top brass frame rails
-                PixelMesh.box(vc, lp, 3.0f, 21.5f, 3.0f, 13.0f, 22.4f, 4.25f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.0f, 21.5f, 11.75f, 13.0f, 22.4f, 13.0f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.0f, 21.5f, 4.25f, 4.25f, 22.4f, 11.75f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.75f, 21.5f, 4.25f, 13.0f, 22.4f, 11.75f, brass, WHITE, 0);
-                // Four iron finials
-                PixelMesh.box(vc, lp, 3.05f, 22.4f, 3.05f, 4.05f, 23.5f, 4.05f, iron, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.05f, 22.4f, 11.95f, 4.05f, 23.5f, 12.95f, iron, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.95f, 22.4f, 3.05f, 12.95f, 23.5f, 4.05f, iron, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.95f, 22.4f, 11.95f, 12.95f, 23.5f, 12.95f, iron, WHITE, 0);
+                // Four 1x10x1 integer-voxel aged-brass corner posts
+                PixelMesh.box(vc, lp, 3f, 12f, 3f, 4f, 22f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 12f, 12f, 4f, 22f, 13f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 12f, 3f, 13f, 22f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 12f, 12f, 13f, 22f, 13f, brass, WHITE, 0);
+                // Top aged-brass frame rails
+                PixelMesh.box(vc, lp, 3f, 21f, 3f, 13f, 22f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 21f, 12f, 13f, 22f, 13f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 21f, 4f, 4f, 22f, 12f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 21f, 4f, 13f, 22f, 12f, brass, WHITE, 0);
+                // Four dark cast-iron finials
+                PixelMesh.box(vc, lp, 3f, 22f, 3f, 4f, 24f, 4f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 22f, 12f, 4f, 24f, 13f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 22f, 3f, 13f, 24f, 4f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 22f, 12f, 13f, 24f, 13f, iron, WHITE, 0);
             });
         }
     }
 
-    /** Crystal tier with centered symmetric UVs matching the core_crystal diamond facet. */
+    private static BerBuffers.Baked bakeCrystalCrown(Identifier crystalId) {
+        return BerBuffers.bake((vc, p) -> {
+            PoseStack.Pose lp = p.last();
+            TextureAtlasSprite crystal = PixelMesh.sprite(crystalId);
+            crystalBox(vc, lp, 5f, 16f, 5f, 11f, 22f, 11f, crystal);
+            crystalBox(vc, lp, 6f, 22f, 6f, 10f, 25f, 10f, crystal);
+            crystalBox(vc, lp, 7f, 25f, 7f, 9f, 27f, 9f, crystal);
+        });
+    }
+
+    /** Crystal tier with centered symmetric UVs matching the 16x16 diamond facet. */
     private static void crystalBox(VertexConsumer vc, PoseStack.Pose p,
                                    float x0, float y0, float z0, float x1, float y1, float z1, TextureAtlasSprite s) {
         float u0 = s.getU(x0 / 16f), u1 = s.getU(x1 / 16f);
@@ -141,6 +150,7 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
         cornerBarrelsAtlasMark = null;
         cornerBarrelsMesh = null;
         crystalCrownMesh = null;
+        overgrownCrystalCrownMesh = null;
         lanternCageMesh = null;
     }
 
@@ -197,7 +207,9 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
         if (openAbove) {
             ensureBaked();
             lanternCageMesh.draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), light, 0);
-            crystalCrownMesh.draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), LightCoordsUtil.FULL_BRIGHT, 0);
+            BerBuffers.Baked crown = be.getBlockState().is(ModBlocks.OVERGROWN_ATLAS_CORE.get())
+                    ? overgrownCrystalCrownMesh : crystalCrownMesh;
+            crown.draw(buffers, Sheets.cutoutBlockSheet(), pose.last(), LightCoordsUtil.FULL_BRIGHT, 0);
         }
         if (!be.isPowered()) {
             return;

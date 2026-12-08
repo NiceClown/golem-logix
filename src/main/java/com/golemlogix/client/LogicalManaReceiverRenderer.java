@@ -28,23 +28,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.COPPER;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.FRAME;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
-import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Concept 4 Logical Mana Receiver dynamic renderer (static Livingrock basin &amp; livingwood trellis arch come from JSON):
+ * Logical Mana Receiver dynamic renderer (static Livingrock basin &amp; livingwood trellis arch come from JSON):
  * <ul>
  *   <li>Swirling cyan Cryo-Mana vortex inside the basin + live front brass manometer needle.</li>
  *   <li>Pulsing emerald-to-cyan Mana droplets descending from the upside-down purple Hopperhock.</li>
@@ -57,19 +50,14 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
  * </ul>
  */
 public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBlockEntity> {
-    private static final Identifier CRYO_POOL_TEX = modBlock("mana_receiver_cryo_pool");
-    private static final Identifier WINTER_RUNE_TEX = modBlock("mana_receiver_winter_rune");
-    private static final Identifier CORE_JEWEL_TEX = modBlock("mana_receiver_core_jewel");
-    private static final Identifier DRUID_CAPE_TEX = modBlock("mana_receiver_druid_cape");
-    private static final Identifier LIVINGWOOD_TEX = modBlock("mana_receiver_livingwood");
     private static final Identifier GLOW_TEX = mcBlock("white_concrete");
 
     /** Exact visual Spark center confirmed from Botania 457-SNAPSHOT BaseSparkRenderer (baseY + 1.4375 = 23.0 px). */
     public static final float SNOWFLAKE_CENTER_Y = 23.0f;
 
     private static final float DIAL_CENTER_X = 8.0f;
-    private static final float DIAL_CENTER_Y = 8.8f;
-    private static final float DIAL_Z = 0.34f;
+    private static final float DIAL_CENTER_Y = 9.0f;
+    private static final float DIAL_Z = -0.05f;
 
     private static final float GOLEM_SCALE = 0.25f;
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
@@ -99,13 +87,13 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
         if (meshes == null || meshes.atlasEpoch() != epoch) {
             // Outer gimbal radius 3.95 + width/2 0.20 = 4.15 px <= 4.3 px around Y=23.0 -> well clear above liquid surface!
             meshes = new Meshes(epoch,
-                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 3.95f, 0.40f, 0.36f, 24, FRAME, WHITE)),
+                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 3.95f, 0.40f, 0.36f, 24, Sc16Tex.FRAME, WHITE)),
                     BerBuffers.bake((vc, pose) -> bakeRuneRing(vc, pose, 3.95f, 0.42f, 24)),
                     BerBuffers.bake((vc, pose) -> {
-                        bakeRing(vc, pose, 3.30f, 0.34f, 0.32f, 20, BRASS, LIGHT_BRASS);
-                        bakeTeeth(vc, pose, 12, 2.90f, 3.16f, 0.16f, 0.18f, BRASS, LIGHT_BRASS);
+                        bakeRing(vc, pose, 3.30f, 0.34f, 0.32f, 20, Sc16Tex.BRASS, Sc16Tex.BRASS_HI);
+                        bakeTeeth(vc, pose, 12, 2.90f, 3.16f, 0.16f, 0.18f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI);
                     }),
-                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 2.65f, 0.28f, 0.26f, 16, COPPER, WHITE)));
+                    BerBuffers.bake((vc, pose) -> bakeRing(vc, pose, 2.65f, 0.28f, 0.26f, 16, Sc16Tex.COPPER, WHITE)));
         }
         return meshes;
     }
@@ -205,9 +193,7 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
 
     private static void renderPoolVortex(MultiBufferSource buffers, PoseStack pose, float manaFill, float time,
                                          boolean working, int light) {
-        TextureAtlasSprite pool = sprite(CRYO_POOL_TEX);
-        // Single stationary wall-to-wall square quad ([2.0..14.0] x [2.0..14.0]) animated by 20-frame .mcmeta sprite strip
-        // — vertices are NEVER rotated in 3D, so there are zero rotating square corners or edges!
+        TextureAtlasSprite pool = sprite(Sc16Tex.MANA_POOL);
         float y = 14.6f + 0.50f * Mth.clamp(manaFill, 0f, 1f);
         int poolLight = (working || manaFill > 0.01f) ? LightCoordsUtil.FULL_BRIGHT : light;
         float pulse = working ? (0.90f + 0.10f * Mth.sin(time * 0.14f)) : (0.82f + 0.16f * manaFill);
@@ -220,15 +206,13 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
     }
 
     private static void renderDialNeedle(VertexConsumer vc, PoseStack pose, float manaFill, int light) {
-        // Needle sweeps from -120 deg (empty) to +120 deg (full) around front dial center
         float angleDeg = Mth.lerp(Mth.clamp(manaFill, 0f, 1f), 120f, -120f);
         pose.pushPose();
         pose.translate(DIAL_CENTER_X * PIXEL, DIAL_CENTER_Y * PIXEL, DIAL_Z * PIXEL);
         pose.mulPose(Axis.ZP.rotationDegrees(angleDeg));
         PoseStack.Pose np = pose.last();
-        // Crimson indicator hand + brass center cap sized for the crisp 12x12 pixel-art manometer dial
         box(vc, np, -0.18f, -0.30f, -0.14f, 0.18f, 1.85f, 0.04f, GLOW_TEX, 0xFFC82E24, light);
-        box(vc, np, -0.36f, -0.36f, -0.20f, 0.36f, 0.36f, 0.06f, BRASS, LIGHT_BRASS, light);
+        box(vc, np, -0.36f, -0.36f, -0.20f, 0.36f, 0.36f, 0.06f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
         pose.popPose();
     }
 
@@ -254,7 +238,7 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
 
     private static void renderWinterSnowflake(MultiBufferSource buffers, PoseStack pose, float time,
                                               boolean energized, boolean hasSpark) {
-        TextureAtlasSprite rune = sprite(WINTER_RUNE_TEX);
+        TextureAtlasSprite rune = sprite(Sc16Tex.MANA_SNOWFLAKE);
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
         // Lock dead-center at Y=23.0 px when a Spark is attached so Spark sits inside snowflake with 0.0 px offset
         float bob = hasSpark ? 0f : 0.28f * Mth.sin(time * 0.09f);
@@ -282,8 +266,6 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
         }
         pose.popPose();
 
-        // When NO Spark is attached: render a textured pixel-art faceted Cryo-Mana Core Jewel inside the hollow snowflake core.
-        // When a Mana Spark IS attached: skip the inner jewel completely so ONLY the Botania Mana Spark sits inside!
         if (!hasSpark) {
             renderCoreJewel(vc, pose, time, energized);
         }
@@ -292,7 +274,7 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
 
     /** Fullbright textured faceted Cryo-Mana Core Jewel rendered inside the hollow snowflake aperture when no Spark is attached. */
     private static void renderCoreJewel(VertexConsumer vc, PoseStack pose, float time, boolean energized) {
-        TextureAtlasSprite jewel = sprite(CORE_JEWEL_TEX);
+        TextureAtlasSprite jewel = sprite(Sc16Tex.MANA_JEWEL);
         float u0 = jewel.getU0(), v0 = jewel.getV0(), u1 = jewel.getU1(), v1 = jewel.getV1();
         float h = 0.86f;
         float pulse = energized ? (0.94f + 0.06f * Mth.sin(time * 0.16f)) : 0.90f;
@@ -376,24 +358,22 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
         pose.pushPose();
         pose.mulPose(Axis.XP.rotationDegrees(42f));
         PoseStack.Pose p = pose.last();
-        // Livingwood handle + brass ferrule + dipped oar blade
-        box(vc, p, -0.45f, -0.45f, -1.6f, 0.45f, 0.45f, 9.2f, LIVINGWOOD_TEX, WHITE, light);
-        box(vc, p, -0.60f, -0.60f, 3.8f, 0.60f, 0.60f, 4.7f, BRASS, LIGHT_BRASS, light);
-        box(vc, p, -1.15f, -0.35f, 8.4f, 1.15f, 0.35f, 11.4f, LIVINGWOOD_TEX, 0xFFD8D0B8, light);
+        box(vc, p, -0.45f, -0.45f, -1.6f, 0.45f, 0.45f, 9.2f, Sc16Tex.LIVINGWOOD, WHITE, light);
+        box(vc, p, -0.60f, -0.60f, 3.8f, 0.60f, 0.60f, 4.7f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+        box(vc, p, -1.15f, -0.35f, 8.4f, 1.15f, 0.35f, 11.4f, Sc16Tex.LIVINGWOOD, 0xFFD8D0B8, light);
         pose.popPose();
     }
 
     private static void renderDruidCape(PoseStack pose, MultiBufferSource buffers, int light,
                                         Vector3f golemPos, Vector3f forward, float bow, float stir) {
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
-        TextureAtlasSprite cape = sprite(DRUID_CAPE_TEX);
+        TextureAtlasSprite cape = sprite(Sc16Tex.DRUID_CAPE);
         float yawDeg = (float) Math.toDegrees(Math.atan2(forward.x, forward.z));
         pose.pushPose();
         pose.translate(golemPos.x, golemPos.y + 2.75f * PIXEL, golemPos.z);
         pose.mulPose(Axis.YP.rotationDegrees(yawDeg));
         pose.mulPose(Axis.XP.rotationDegrees(20f + bow * 18f + stir * 4f));
         PoseStack.Pose cp = pose.last();
-        // Draped leafy mantle behind shoulders (negative Z is behind golem in local forward=+Z frame)
         float hw = 1.25f;
         float h = 2.45f;
         float z = -0.95f;
@@ -401,8 +381,7 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
                 cape.getU0(), cape.getV1(), cape.getU1(), cape.getV0(), WHITE, light, 0f, 0f, -1f);
         quad(vc, cp, hw, -h, z, -hw, -h, z, -hw * 0.85f, 0.1f, z + 0.15f, hw * 0.85f, 0.1f, z + 0.15f,
                 cape.getU0(), cape.getV1(), cape.getU1(), cape.getV0(), 0xFFD8E8D8, light, 0f, 0f, 1f);
-        // Leafy shoulder collar
-        box(vc, cp, -1.10f, -0.25f, -1.10f, 1.10f, 0.35f, 0.25f, DRUID_CAPE_TEX, WHITE, light);
+        box(vc, cp, -1.10f, -0.25f, -1.10f, 1.10f, 0.35f, 0.25f, Sc16Tex.DRUID_CAPE, WHITE, light);
         pose.popPose();
     }
 
@@ -416,14 +395,13 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
             if (!(s.getBlock() instanceof CryoJarBlock) || s.getValue(CryoJarBlock.HALF) != DoubleBlockHalf.LOWER) {
                 continue;
             }
-            // Side outlet collar on basin rim (Y=13.4..16.2) -> vertical brass/ice riser -> overhead bridge into Jar top
-            pipeRun(vc, p, d, 6.4f, 10.6f, 1.20f, 13.5f, 16.0f, BRASS, LIGHT_BRASS, light);
-            pipeRun(vc, p, d, 8.8f, 11.2f, 1.00f, 15.6f, 20.5f, BRASS, WHITE, light);
-            pipeRun(vc, p, d, 8.9f, 11.1f, 0.90f, 20.5f, 29.0f, ICE, 0xFFE4FAFF, iceLight);
-            pipeRun(vc, p, d, 8.7f, 11.3f, 1.15f, 29.0f, 34.0f, BRASS, 0xFFE8C878, light);
-            pipeRun(vc, p, d, 8.8f, 17.4f, 0.95f, 32.1f, 34.0f, BRASS, 0xFFE8C878, light);
-            pipeRun(vc, p, d, 11.4f, 14.8f, 1.08f, 31.95f, 34.15f, ICE, 0xFFE4FAFF, iceLight);
-            pipeRun(vc, p, d, 14.8f, 17.2f, 1.25f, 31.4f, 34.1f, BRASS, WHITE, light);
+            pipeRun(vc, p, d, 6.4f, 10.6f, 1.20f, 13.5f, 16.0f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+            pipeRun(vc, p, d, 8.8f, 11.2f, 1.00f, 15.6f, 20.5f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 8.9f, 11.1f, 0.90f, 20.5f, 29.0f, Sc16Tex.ICE, 0xFFE4FAFF, iceLight);
+            pipeRun(vc, p, d, 8.7f, 11.3f, 1.15f, 29.0f, 34.0f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 8.8f, 17.4f, 0.95f, 32.1f, 34.0f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 11.4f, 14.8f, 1.08f, 31.95f, 34.15f, Sc16Tex.ICE, 0xFFE4FAFF, iceLight);
+            pipeRun(vc, p, d, 14.8f, 17.2f, 1.25f, 31.4f, 34.1f, Sc16Tex.BRASS, WHITE, light);
         }
     }
 

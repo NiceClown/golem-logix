@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Models the renderers draw by hand (turbines, fins, the atlant head, pipe plugs, docks and heat lamps): baked as standalone quad collections and
- * drawn quad by quad into a buffer.
+ * Models the renderers draw by hand (interface turbines, pendulums, and the atlant head): baked as standalone quad
+ * collections and drawn quad by quad into a buffer.
  */
 @EventBusSubscriber(modid = GolemLogixMod.MOD_ID, value = Dist.CLIENT)
 public final class StandaloneModels {
@@ -32,19 +32,9 @@ public final class StandaloneModels {
     private static final QuadInstance INSTANCE = new QuadInstance();
     private static final Vector3f SCRATCH_NORMAL = new Vector3f();
 
-    public static final Identifier FIN = add("block/cooling_coprocessor_fin");
-    public static final Identifier DIODE_WHEEL = add("block/cryo_diode_wheel");
     public static final Identifier TURBINE = add("block/golem_interface_turbine");
     public static final Identifier PENDULUM = add("block/golem_interface_pendulum");
     public static final Identifier ATLANT_HEAD = add("block/atlas_atlant_head");
-    public static final Identifier PLUG_BASIC = add("block/basic_snow_pipe_plug");
-    public static final Identifier PLUG_DENSE = add("block/dense_frost_pipe_plug");
-    public static final Identifier DOCK_BASIC = add("block/basic_snow_pipe_dock");
-    public static final Identifier DOCK_DENSE = add("block/dense_frost_pipe_dock");
-    public static final Identifier LAMP_BASIC = add("block/basic_snow_pipe_lamp");
-    public static final Identifier LAMP_DENSE = add("block/dense_frost_pipe_lamp");
-    public static final Identifier LAMP_BASIC_WIDE = add("block/basic_snow_pipe_lamp_wide");
-    public static final Identifier LAMP_DENSE_WIDE = add("block/dense_frost_pipe_lamp_wide");
 
     private StandaloneModels() {
     }

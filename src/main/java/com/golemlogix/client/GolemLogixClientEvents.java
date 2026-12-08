@@ -80,6 +80,10 @@ public class GolemLogixClientEvents {
         PrometheusCageRenderer.clearBaked();
         LogicalManaReceiverRenderer.clearBaked();
         ReelRewinderRenderer.clearBaked();
+        ConcentratorRenderer.clearBaked();
+        CryoPumpRenderer.clearBaked();
+        EssentiaCauldronRenderer.clearBaked();
+        OuijaBoardRenderer.clearBaked();
     }
 
     @SubscribeEvent

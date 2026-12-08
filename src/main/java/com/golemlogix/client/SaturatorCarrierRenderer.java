@@ -60,6 +60,49 @@ final class SaturatorCarrierRenderer {
     private SaturatorCarrierRenderer() {
     }
 
+    /**
+     * Computes a carrier golem's current position in {@link ManaSaturatorRenderer} local pixel coordinates
+     * ({@code out[0]=bx, out[1]=by, out[2]=bz}) plus its Z travel direction ({@code out[3]}: -1 toward front anvil,
+     * +1 toward rear deck, 0 idle) so stage curtains can part and billow accurately around the carrier.
+     */
+    static void carrierState(ManaSaturatorBlockEntity.Carrier c, boolean isBringer, float pt, float[] out) {
+        float[][] path = isBringer ? PATH_IN : PATH_OUT;
+        float walkT = ManaSaturatorBlockEntity.WALK, w = ManaSaturatorBlockEntity.WAIT_AT;
+        float left = Math.max(0f, c.timer - pt);
+        float f;
+        float dirZ = 0f;
+        switch (c.phase) {
+            case ManaSaturatorBlockEntity.TO_ANVIL -> {
+                f = 1f - left / walkT;
+                dirZ = left > 0f ? -1f : 0f;
+            }
+            case ManaSaturatorBlockEntity.TO_WAIT -> {
+                f = w * (1f - left / ManaSaturatorBlockEntity.TO_WAIT_TICKS);
+                dirZ = left > 0f ? -1f : 0f;
+            }
+            case ManaSaturatorBlockEntity.HOP -> {
+                f = w + (1f - w) * (1f - left / ManaSaturatorBlockEntity.HOP_TICKS);
+                dirZ = left > 0f ? -1f : 0f;
+            }
+            case ManaSaturatorBlockEntity.AT_WAIT -> f = w;
+            case ManaSaturatorBlockEntity.BACK -> {
+                f = w * left / ManaSaturatorBlockEntity.TO_WAIT_TICKS;
+                dirZ = left > 0f ? 1f : 0f;
+            }
+            case ManaSaturatorBlockEntity.AT_ANVIL -> f = 1f;
+            case ManaSaturatorBlockEntity.TO_DECK -> {
+                f = left / walkT;
+                dirZ = left > 0f ? 1f : 0f;
+            }
+            default -> f = 0f;
+        }
+        along(path, f, ALONG_OUT);
+        out[0] = 32f - ALONG_OUT[0];
+        out[1] = ALONG_OUT[1] - 32f;
+        out[2] = ALONG_OUT[2];
+        out[3] = dirZ;
+    }
+
     /** Renders both carrier golems and the queued blank / output item stacks resting on the side decks. */
     static void render(ManaSaturatorBlockEntity entity, PoseStack pose, MultiBufferSource buffers, int light,
                        float time, float partialTick) {

@@ -12,8 +12,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,17 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.BRICK;
-import static com.golemlogix.client.MachineParts.BRICK_TINT;
-import static com.golemlogix.client.MachineParts.COPPER;
 import static com.golemlogix.client.MachineParts.CRYO;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.FRAME;
-import static com.golemlogix.client.MachineParts.GAUGE;
-import static com.golemlogix.client.MachineParts.GLASS;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
@@ -47,19 +35,15 @@ import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * The Cryo-Mixer, two blocks high, drawn from its lower block: a dark brick plinth with glowing cyan runes, louvred brass
- * wings around a verdigris module with a gauge and spinning gear, a front output tray holding snow/ice cubes, twin upper
- * glass flasks (water left, Cryo-Source with a glowing spiral right), and a copper golem tending the side valve.
- * <p>
- * Pixels in the north-facing frame: front is Z 0, viewer's right is -X; Y 0..32 over both blocks.
+ * Pure 16x16 Cryo-Mixer renderer, two blocks high, drawn from its lower block: a dark brick plinth with a glowing
+ * cyan sight-tube, louvred bronze/brass wings around a verdigris module with a gauge and spinning gear, a front
+ * output tray holding snow/ice cubes, twin upper glass flasks (water left, Cryo-Source with a glowing spiral right),
+ * and a copper golem tending the side valve.
  */
 public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
-    private static final Identifier WATER = mcBlock("water_still"), GLOW = mcBlock("white_concrete"),
-            ICE_BLOCK = mcBlock("ice"), SNOW_BLOCK = mcBlock("snow");
+    private static final Identifier WATER = mcBlock("water_still"), GLOW = mcBlock("white_concrete");
     private static final int[] SPIRAL_COLORS = {0x5CE6F8, 0x7A5CFF, 0xC03CB0};
-    /** Inner bounds and horizontal centres of the twin upper flasks. */
     private static final float FLASK_BOTTOM = 17.06f, FLASK_TOP = 27.4f, WATER_X = 12.1f, CRYO_X = 3.9f, FLASK_Z = 8f;
-    private static final float[][] SIDE_WINGS = {{1.0f, 5.4f}, {10.6f, 15.0f}};
     private static final float[] FLASK_CENTERS_X = {WATER_X, CRYO_X};
 
     private static final Vector3f GOLEM_POS = new Vector3f(-2.1f * PIXEL, 6.6f * PIXEL, 3.5f * PIXEL);
@@ -87,8 +71,8 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
                     BerBuffers.bake(CryoMixerRenderer::bakeUpper),
                     BerBuffers.bake(CryoMixerRenderer::bakeGear),
                     BerBuffers.bake((vc, p) -> {
-                        box(vc, p.last(), 0.2f, 6.4f, 3.0f, 1.2f, 14.6f, 4.0f, COPPER, WHITE, 0);
-                        MachineParts.platform(vc, p, -3.8f, 1.0f, 6.0f, 1.6f, 5.4f, 1.4f, 0.4f, 0);
+                        box(vc, p.last(), 0f, 6f, 3f, 1f, 15f, 4f, Sc16Tex.COPPER, WHITE, 0);
+                        box(vc, p.last(), -4f, 6f, 2f, 1f, 7f, 6f, Sc16Tex.IRON, WHITE, 0);
                     }),
                     BerBuffers.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.0f, 0f, 0)));
         }
@@ -147,7 +131,6 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
         baked.lower().draw(buffers, solid, p, light, 0);
         baked.upper().draw(buffers, solid, p, lightTop, 0);
 
-        // spinning brass gear on the front module
         pose.pushPose();
         pose.translate(8f * PIXEL, 8.6f * PIXEL, 1.6f * PIXEL);
         pose.mulPose(Axis.ZP.rotationDegrees(phase * 40f));
@@ -177,7 +160,7 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
         if (tray == 0) {
             return;
         }
-        TextureAtlasSprite cubeSprite = sprite(tray < 0 ? ICE_BLOCK : SNOW_BLOCK);
+        TextureAtlasSprite cubeSprite = sprite(tray < 0 ? Sc16Tex.ICE : Sc16Tex.SNOW);
         for (int i = 0; i < Math.min(3, Math.abs(tray)); i++) {
             float x0 = 10.3f + i * 1.5f;
             float y0 = 6.2f + (i == 1 ? 0.3f : 0f);
@@ -208,7 +191,6 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
             bp.pose().rotateAround(SCRATCH_QUAT, 0.5f, 0.5f, 0.5f);
             bp.normal().rotate(SCRATCH_QUAT);
         }
-        // draw puppet last so its own render type ends the cutout block batch cleanly
         float reach = work > 0.05f ? -1.1f + 0.12f * Mth.sin(phase * 0.8f) : -0.85f;
         CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.2f, reach, -0.2f, 0.15f * Mth.sin(phase * 0.05f));
         CopperGolemPuppet.render(SCRATCH_POSE, buffers, light, GOLEM_POS, FWD_EAST,
@@ -227,62 +209,52 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
             box(tv, p, CRYO_X - 2.4f, FLASK_BOTTOM + 0.1f, FLASK_Z - 2.9f, CRYO_X + 2.4f, top, FLASK_Z + 2.9f, CRYO, 0xC8FFFFFF,
                     LightCoordsUtil.FULL_BRIGHT);
         }
-        TextureAtlasSprite glassSprite = sprite(GLASS);
-        box(tv, p, WATER_X - 2.8f, FLASK_BOTTOM, FLASK_Z - 3.3f, WATER_X + 2.8f, FLASK_TOP, FLASK_Z + 3.3f, glassSprite, 0x90E8F8FF, lightTop);
-        box(tv, p, CRYO_X - 2.8f, FLASK_BOTTOM, FLASK_Z - 3.3f, CRYO_X + 2.8f, FLASK_TOP, FLASK_Z + 3.3f, glassSprite, 0x90E8F8FF, lightTop);
+        TextureAtlasSprite glassSprite = sprite(Sc16Tex.GLASS);
+        box(tv, p, WATER_X - 2.8f, FLASK_BOTTOM, FLASK_Z - 3.3f, WATER_X + 2.8f, FLASK_TOP, FLASK_Z + 3.3f, glassSprite, WHITE, lightTop);
+        box(tv, p, CRYO_X - 2.8f, FLASK_BOTTOM, FLASK_Z - 3.3f, CRYO_X + 2.8f, FLASK_TOP, FLASK_Z + 3.3f, glassSprite, WHITE, lightTop);
     }
 
     private static void bakeLower(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        int light = 0;
-        box(vc, p, 0.4f, 0, 0.4f, 15.6f, 1.4f, 15.6f, DARK, WHITE, light);
-        box(vc, p, 1, 1.4f, 1, 15, 5, 15, BRICK, BRICK_TINT, light);
-        box(vc, p, 0.8f, 5, 0.8f, 15.2f, 6, 15.2f, DARK, WHITE, light);
-        for (float[] s : SIDE_WINGS) {
-            box(vc, p, s[0], 6, 1.6f, s[1], 15, 14.4f, BRASS, 0xFFD8B880, light);
-            for (float y = 6.8f; y < 14.4f; y += 1.5f) {
-                box(vc, p, s[0] - 0.4f, y, 1.2f, s[1] + 0.4f, y + 0.6f, 14.8f, BRASS, WHITE, light);
+        box(vc, p, 0f, 0f, 0f, 16f, 1f, 16f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, 1f, 1f, 1f, 15f, 5f, 15f, Sc16Tex.BRICK, WHITE, 0);
+        box(vc, p, 1f, 5f, 1f, 15f, 6f, 15f, Sc16Tex.IRON, WHITE, 0);
+        for (int[] s : new int[][]{{1, 5}, {11, 15}}) {
+            box(vc, p, s[0], 6f, 2f, s[1], 15f, 14f, Sc16Tex.BRONZE, WHITE, 0);
+            for (int y = 7; y <= 13; y += 2) {
+                box(vc, p, s[0] - 0.3f, y, 1.5f, s[1] + 0.3f, y + 1f, 14.5f, Sc16Tex.BRASS, WHITE, 0);
             }
-            box(vc, p, s[0] - 0.3f, 15, 1.3f, s[1] + 0.3f, 15.8f, 14.7f, SNOW, WHITE, light);
-            for (float[] i : new float[][]{{s[0] + 0.4f, 1.4f}, {s[0] + 2.4f, 0.8f}, {s[1] - 1.2f, 1.8f}}) {
-                box(vc, p, i[0], 15 - i[1], 1.0f, i[0] + 0.6f, 15, 1.6f, ICE, WHITE, light);
-            }
+            box(vc, p, s[0], 15f, 1.5f, s[1], 16f, 14.5f, Sc16Tex.SNOW, WHITE, 0);
         }
-        // central verdigris module, gauge, coupling, and front tray
-        box(vc, p, 5.4f, 6, 2.2f, 10.6f, 16, 13.8f, FRAME, WHITE, light);
-        box(vc, p, 5.2f, 15.4f, 2.0f, 10.8f, 16.2f, 14.0f, FRAME, 0xFFB8D8C8, light);
-        fitWall(vc, p, 6.0f, 11.2f, 10.0f, 14.6f, 1.8f, GAUGE, WHITE, light);
-        box(vc, p, 6.8f, 16.2f, 6.8f, 9.2f, 17.0f, 9.2f, BRASS, 0xFFE8C878, light);
-        box(vc, p, 9.4f, 5.4f, -1.6f, 15.4f, 6.2f, 2.4f, BRASS, 0xFFD8B880, light);
-        box(vc, p, 9.4f, 6.2f, -1.6f, 15.4f, 7.2f, -1.0f, BRASS, WHITE, light);
-        box(vc, p, 9.4f, 6.2f, -1.0f, 10.0f, 7.2f, 2.4f, BRASS, WHITE, light);
-        box(vc, p, 14.8f, 6.2f, -1.0f, 15.4f, 7.2f, 2.4f, BRASS, WHITE, light);
+        box(vc, p, 5f, 6f, 2f, 11f, 16f, 14f, Sc16Tex.FRAME, WHITE, 0);
+        fitWall(vc, p, 6f, 11f, 10f, 15f, 1.8f, Sc16Tex.GAUGE, WHITE, 0);
+        box(vc, p, 7f, 16f, 7f, 9f, 17f, 9f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, 9f, 5f, -2f, 15f, 6f, 2f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 9f, 6f, -2f, 15f, 7f, -1f, Sc16Tex.BRASS, WHITE, 0);
+        box(vc, p, 9f, 6f, -1f, 10f, 7f, 2f, Sc16Tex.BRASS, WHITE, 0);
+        box(vc, p, 14f, 6f, -1f, 15f, 7f, 2f, Sc16Tex.BRASS, WHITE, 0);
     }
 
     private static void bakeUpper(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        int light = 0;
         for (float cx : FLASK_CENTERS_X) {
-            box(vc, p, cx - 3.1f, 15.8f, FLASK_Z - 3.6f, cx + 3.1f, 17.0f, FLASK_Z + 3.6f, BRASS, 0xFFD8B880, light);
-            box(vc, p, cx - 3.2f, FLASK_TOP + 0.04f, FLASK_Z - 3.7f, cx + 3.2f, FLASK_TOP + 1.2f, FLASK_Z + 3.7f, SNOW, WHITE, light);
-            for (float[] i : new float[][]{{cx - 2.8f, 1.6f}, {cx - 0.6f, 0.9f}, {cx + 1.6f, 1.3f}}) {
-                box(vc, p, i[0], FLASK_TOP + 0.04f - i[1], FLASK_Z - 3.9f, i[0] + 0.6f, FLASK_TOP + 0.04f, FLASK_Z - 3.3f, ICE, WHITE, light);
-            }
-            box(vc, p, cx - 0.6f, FLASK_TOP + 1.2f, FLASK_Z - 0.6f, cx + 0.6f, 29.0f, FLASK_Z + 0.6f, COPPER, WHITE, light);
+            box(vc, p, cx - 3f, 16f, FLASK_Z - 3.5f, cx + 3f, 17f, FLASK_Z + 3.5f, Sc16Tex.BRONZE, WHITE, 0);
+            box(vc, p, cx - 3f, FLASK_TOP + 0.04f, FLASK_Z - 3.6f, cx + 3f, FLASK_TOP + 1.2f, FLASK_Z + 3.6f, Sc16Tex.SNOW, WHITE, 0);
+            box(vc, p, cx - 0.6f, FLASK_TOP + 1.2f, FLASK_Z - 0.6f, cx + 0.6f, 29f, FLASK_Z + 0.6f, Sc16Tex.COPPER, WHITE, 0);
         }
-        box(vc, p, CRYO_X - 0.6f, 29.0f, FLASK_Z - 0.6f, WATER_X + 0.6f, 30.2f, FLASK_Z + 0.6f, COPPER, WHITE, light);
-        box(vc, p, 7.4f, 17.0f, 7.4f, 8.6f, 29.0f, 8.6f, COPPER, WHITE, light);
-        box(vc, p, 7.0f, 29.4f, 6.9f, 9.0f, 30.8f, 9.1f, BRASS, 0xFFE8C878, light);
+        box(vc, p, CRYO_X - 0.6f, 29f, FLASK_Z - 0.6f, WATER_X + 0.6f, 30f, FLASK_Z + 0.6f, Sc16Tex.COPPER, WHITE, 0);
+        box(vc, p, 7.4f, 17f, 7.4f, 8.6f, 29f, 8.6f, Sc16Tex.COPPER, WHITE, 0);
+        box(vc, p, 7f, 29f, 7f, 9f, 31f, 9f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
     }
 
     private static void bakeGear(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        box(vc, p, -1.6f, -1.6f, -0.3f, 1.6f, 1.6f, 0.3f, BRASS, 0xFFE8C878, 0);
-        box(vc, p, -0.5f, -0.5f, -0.6f, 0.5f, 0.5f, 0f, BRASS, 0xFF8A6A30, 0);
+        box(vc, p, -1.6f, -1.6f, -0.3f, 1.6f, 1.6f, 0.3f, Sc16Tex.BRASS, WHITE, 0);
+        box(vc, p, -0.5f, -0.5f, -0.6f, 0.5f, 0.5f, 0f, Sc16Tex.IRON, WHITE, 0);
         for (int i = 0; i < 8; i++) {
             float a = i * Mth.TWO_PI / 8f;
             float tx = Mth.cos(a) * 2.1f, ty = Mth.sin(a) * 2.1f;
-            box(vc, p, tx - 0.45f, ty - 0.45f, -0.25f, tx + 0.45f, ty + 0.45f, 0.25f, BRASS, 0xFFD8B880, 0);
+            box(vc, p, tx - 0.45f, ty - 0.45f, -0.25f, tx + 0.45f, ty + 0.45f, 0.25f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
         }
     }
 

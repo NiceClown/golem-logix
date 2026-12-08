@@ -4,6 +4,7 @@ import com.golemlogix.blockentity.OuijaBoardBlockEntity;
 import com.golemlogix.blocks.OuijaBoardBlock;
 import com.golemlogix.client.render.BerBuffers;
 import com.golemlogix.client.render.LegacyBer;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -27,14 +28,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
-import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
@@ -42,18 +39,13 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
 /**
  * Spirit-Fire Ouija Crucible renderer:
  * <ul>
- *   <li>Tabletop pedestal and Ouija board ({@code ouija_board_top.png}, {@code ouija_board_side.png} + pulsing {@code _glow.png}).</li>
- *   <li>Gliding planchette ({@code ouija_planchette.png}) and active input item on the board surface.</li>
+ *   <li>Tabletop pedestal and Ouija board ({@link Sc16Tex#OUIJA_TOP}, {@link Sc16Tex#OUIJA_SIDE} + pulsing glow overlays).</li>
+ *   <li>Gliding planchette ({@link Sc16Tex#OUIJA_PLANCHETTE}) and active input item on the board surface.</li>
  *   <li>2 miniature copper golems ({@link CopperGolemPuppet}) and 1 miniature snow golem ({@link SnowmanPuppet})
  *       around the board guiding the planchette and item as {@code progress / maxProgress} advances.</li>
  * </ul>
  */
 public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
-    private static final Identifier TOP_TEX = modBlock("ouija_board_top");
-    private static final Identifier TOP_GLOW_TEX = modBlock("ouija_board_top_glow");
-    private static final Identifier SIDE_TEX = modBlock("ouija_board_side");
-    private static final Identifier SIDE_GLOW_TEX = modBlock("ouija_board_side_glow");
-    private static final Identifier PLANCHETTE_TEX = modBlock("ouija_planchette");
     private static final Identifier GLOW = mcBlock("white_concrete");
 
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
@@ -71,15 +63,19 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
     private static final Vector3f SNOW_REST_L = new Vector3f(7.5f, 8.0f, 3.5f);
     private static final Vector3f SNOW_REST_R = new Vector3f(-7.5f, 8.0f, 3.5f);
 
-    private record Meshes(TextureAtlasSprite atlasMark, BerBuffers.Baked board) {
+    private record Meshes(int atlasEpoch, BerBuffers.Baked board) {
     }
 
     private static Meshes meshes;
 
+    public static void clearBaked() {
+        meshes = null;
+    }
+
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(TOP_TEX);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark, BerBuffers.bake(OuijaBoardRenderer::bakeBoard));
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch, BerBuffers.bake(OuijaBoardRenderer::bakeBoard));
         }
         return meshes;
     }
@@ -151,7 +147,7 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
             planchetteYaw = Mth.sin(time * 0.03f) * 3f;
         }
 
-        // Planchette on board surface (Y=10.17)
+        // Planchette on board surface (Y=10.12)
         renderPlanchette(vc, pose, px, pz, planchetteYaw, light);
 
         // Active input item seated directly on top of the moving planchette
@@ -176,13 +172,13 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
         int col = working ? scaledRgb(0x64F8FF, pulse) : scaledRgb(0x38A8C8, pulse);
         int glowLight = (working || hasFire) ? LightCoordsUtil.FULL_BRIGHT : light;
 
-        // Top rune glow (1:1 over ouija_board_top)
-        TextureAtlasSprite topGlow = sprite(TOP_GLOW_TEX);
-        Quads.top(vc, p, 0.5f * PIXEL, 0.5f * PIXEL, 15.5f * PIXEL, 15.5f * PIXEL, 10.03f * PIXEL,
+        // Top rune glow (1:1 over sc16_ouija_top)
+        TextureAtlasSprite topGlow = sprite(Sc16Tex.OUIJA_TOP_GLOW);
+        Quads.top(vc, p, 1.0f * PIXEL, 1.0f * PIXEL, 15.0f * PIXEL, 15.0f * PIXEL, 10.03f * PIXEL,
                 topGlow.getU0(), topGlow.getV0(), topGlow.getU1(), topGlow.getV1(), col, glowLight);
 
-        // Plinth rune vents glow (aligned with rows 26..31 of ouija_board_side)
-        TextureAtlasSprite sg = sprite(SIDE_GLOW_TEX);
+        // Plinth rune vents glow
+        TextureAtlasSprite sg = sprite(Sc16Tex.OUIJA_SIDE_GLOW);
         float u0 = sg.getU(1f / 16f), u1 = sg.getU(15f / 16f);
         float v0 = sg.getV(13f / 16f), v1 = sg.getV(1f);
         quad(vc, p, 15f, 0f, 0.96f, 1f, 0f, 0.96f, 1f, 3f, 0.96f, 15f, 3f, 0.96f, u0, v0, u1, v1, col, glowLight, 0, 0, -1);
@@ -190,7 +186,7 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
         quad(vc, p, 0.96f, 0f, 1f, 0.96f, 0f, 15f, 0.96f, 3f, 15f, 0.96f, 3f, 1f, u0, v0, u1, v1, col, glowLight, -1, 0, 0);
         quad(vc, p, 15.04f, 0f, 15f, 15.04f, 0f, 1f, 15.04f, 3f, 1f, 15.04f, 3f, 15f, u0, v0, u1, v1, col, glowLight, 1, 0, 0);
 
-        // Pedestal central plaque glow (aligned with rows 16..25 of ouija_board_side)
+        // Pedestal central plaque glow
         float pu0 = sg.getU(3f / 16f), pu1 = sg.getU(13f / 16f);
         float pv0 = sg.getV(8f / 16f), pv1 = sg.getV(13f / 16f);
         quad(vc, p, 13f, 3f, 2.96f, 3f, 3f, 2.96f, 3f, 8f, 2.96f, 13f, 8f, 2.96f, pu0, pv0, pu1, pv1, col, glowLight, 0, 0, -1);
@@ -206,7 +202,7 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
     }
 
     private static void renderPlanchette(VertexConsumer vc, PoseStack pose, float px, float pz, float yawDeg, int light) {
-        TextureAtlasSprite s = sprite(PLANCHETTE_TEX);
+        TextureAtlasSprite s = sprite(Sc16Tex.OUIJA_PLANCHETTE);
         pose.pushPose();
         pose.translate(px * PIXEL, 10.12f * PIXEL, pz * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(yawDeg));
@@ -321,8 +317,8 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
         box(vc, p, -strapX, strapTop, frontZ - 0.08f, -halfW + 0.05f, strapBot, strapBackZ, glowSprite, leather, light);
         box(vc, p, halfW - 0.05f, strapTop, frontZ - 0.08f, strapX, strapBot, strapBackZ, glowSprite, leather, light);
         box(vc, p, -strapX, strapTop, backZ - 0.05f, strapX, strapBot, strapBackZ, glowSprite, leather, light);
-        box(vc, p, -strapX - 0.08f, strapTop - 0.12f, -0.5f, -strapX + 0.06f, strapBot + 0.12f, 0.5f, BRASS, rimTint, light);
-        box(vc, p, strapX - 0.06f, strapTop - 0.12f, -0.5f, strapX + 0.08f, strapBot + 0.12f, 0.5f, BRASS, rimTint, light);
+        box(vc, p, -strapX - 0.08f, strapTop - 0.12f, -0.5f, -strapX + 0.06f, strapBot + 0.12f, 0.5f, Sc16Tex.BRASS, rimTint, light);
+        box(vc, p, strapX - 0.06f, strapTop - 0.12f, -0.5f, strapX + 0.08f, strapBot + 0.12f, 0.5f, Sc16Tex.BRASS, rimTint, light);
 
         float rimOuterX = halfW - 0.2f;
         float rimInnerX = 0.55f;
@@ -331,12 +327,12 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
         float rimZ0 = frontZ - 0.70f;
         float rimZ1 = frontZ + 0.08f;
 
-        box(vc, p, -rimInnerX, eyeY - 0.35f, rimZ0 + 0.10f, rimInnerX, eyeY + 0.35f, rimZ1, BRASS, rimTint, light);
+        box(vc, p, -rimInnerX, eyeY - 0.35f, rimZ0 + 0.10f, rimInnerX, eyeY + 0.35f, rimZ1, Sc16Tex.BRASS, rimTint, light);
 
         for (int side = -1; side <= 1; side += 2) {
             float x0 = side < 0 ? -rimOuterX : rimInnerX;
             float x1 = side < 0 ? -rimInnerX : rimOuterX;
-            box(vc, p, x0, rimTop, rimZ0, x1, rimBot, rimZ1, BRASS, rimTint, light);
+            box(vc, p, x0, rimTop, rimZ0, x1, rimBot, rimZ1, Sc16Tex.BRASS, rimTint, light);
             box(vc, p, x0 + 0.34f, rimTop + 0.34f, rimZ0 - 0.10f, x1 - 0.34f, rimBot - 0.34f, rimZ0 + 0.05f,
                     glowSprite, lensTint, LightCoordsUtil.FULL_BRIGHT);
         }
@@ -344,38 +340,29 @@ public class OuijaBoardRenderer extends LegacyBer<OuijaBoardBlockEntity> {
 
     private static void bakeBoard(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        TextureAtlasSprite side = sprite(SIDE_TEX);
-        // Plinth base (1..15, Y 0..3 -> v 13..16)
-        sideBox(vc, p, 1.0f, 0.0f, 1.0f, 15.0f, 3.0f, 15.0f, side);
-        // Pedestal core (3..13, Y 3..8 -> v 8..13)
-        sideBox(vc, p, 3.0f, 3.0f, 3.0f, 13.0f, 8.0f, 13.0f, side);
-        // Tabletop slab sides & dark underside (0.5..15.5, Y 8..9.95 -> v 6..8)
-        sideBox(vc, p, 0.5f, 8.0f, 0.5f, 15.5f, 9.95f, 15.5f, side);
-        // Tabletop Ouija board top face (full UV map of ouija_board_top.png at Y 10.0)
-        TextureAtlasSprite topSprite = sprite(TOP_TEX);
-        Quads.top(vc, p, 0.5f * PIXEL, 0.5f * PIXEL, 15.5f * PIXEL, 15.5f * PIXEL, 10.0f * PIXEL,
+        TextureAtlasSprite side = sprite(Sc16Tex.OUIJA_SIDE);
+        TextureAtlasSprite dark = sprite(Sc16Tex.IRON);
+        sideBox(vc, p, 1f, 0f, 1f, 15f, 3f, 15f, side, dark);
+        sideBox(vc, p, 3f, 3f, 3f, 13f, 8f, 13f, side, dark);
+        sideBox(vc, p, 1f, 8f, 1f, 15f, 9.95f, 15f, side, dark);
+        TextureAtlasSprite topSprite = sprite(Sc16Tex.OUIJA_TOP);
+        Quads.top(vc, p, 1f * PIXEL, 1f * PIXEL, 15f * PIXEL, 15f * PIXEL, 10f * PIXEL,
                 topSprite.getU0(), topSprite.getV0(), topSprite.getU1(), topSprite.getV1(), WHITE, 0);
-        // 4 brass corner brackets
-        float[][] corners = {{0.25f, 0.25f}, {13.75f, 0.25f}, {0.25f, 13.75f}, {13.75f, 13.75f}};
-        for (float[] c : corners) {
-            box(vc, p, c[0], 7.75f, c[1], c[0] + 2.0f, 10.25f, c[1] + 2.0f, BRASS, LIGHT_BRASS, 0);
+        for (int[] c : new int[][]{{0, 0}, {14, 0}, {0, 14}, {14, 14}}) {
+            box(vc, p, c[0], 8f, c[1], c[0] + 2f, 10.2f, c[1] + 2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
         }
     }
 
     /** Draws a horizontal tier box whose vertical side UVs match block-model coordinates (1 - y/16). */
     private static void sideBox(VertexConsumer vc, PoseStack.Pose p, float x0, float y0, float z0,
-                                float x1, float y1, float z1, TextureAtlasSprite side) {
+                                float x1, float y1, float z1, TextureAtlasSprite side, TextureAtlasSprite dark) {
         float u0 = side.getU(x0 / 16f), u1 = side.getU(x1 / 16f);
         float uz0 = side.getU(z0 / 16f), uz1 = side.getU(z1 / 16f);
         float v0 = side.getV(1f - y1 / 16f), v1 = side.getV(1f - y0 / 16f);
-        // North (-Z) and South (+Z)
         quad(vc, p, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, u0, v0, u1, v1, WHITE, 0, 0, 0, -1);
         quad(vc, p, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, u0, v0, u1, v1, WHITE, 0, 0, 0, 1);
-        // West (-X) and East (+X)
         quad(vc, p, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, uz0, v0, uz1, v1, WHITE, 0, -1, 0, 0);
         quad(vc, p, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, uz0, v0, uz1, v1, WHITE, 0, 1, 0, 0);
-        // Dark underside and top collar
-        TextureAtlasSprite dark = sprite(DARK);
         float du0 = dark.getU0(), dv0 = dark.getV0(), du1 = dark.getU1(), dv1 = dark.getV1();
         quad(vc, p, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, du0, dv0, du1, dv1, WHITE, 0, 0, 1, 0);
         quad(vc, p, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, du0, dv0, du1, dv1, WHITE, 0, 0, -1, 0);

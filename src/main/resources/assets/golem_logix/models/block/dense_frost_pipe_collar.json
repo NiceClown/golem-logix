@@ -1,0 +1,59 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "golem_logix:block/pipe16_ring",
+    "ring": "golem_logix:block/pipe16_ring"
+  },
+  "elements": [
+    {
+      "from": [1.55, 14, 7],
+      "to": [14.45, 14.45, 9],
+      "faces": {
+        "north": {"uv": [1, 1, 15, 2], "texture": "#ring"},
+        "south": {"uv": [1, 1, 15, 2], "texture": "#ring"},
+        "east": {"uv": [7, 1, 9, 2], "texture": "#ring"},
+        "west": {"uv": [7, 1, 9, 2], "texture": "#ring"},
+        "up": {"uv": [1, 7, 15, 9], "texture": "#ring"},
+        "down": {"uv": [1, 7, 15, 9], "texture": "#ring"}
+      }
+    },
+    {
+      "from": [1.55, 1.55, 7],
+      "to": [14.45, 2, 9],
+      "faces": {
+        "north": {"uv": [1, 14, 15, 15], "texture": "#ring"},
+        "south": {"uv": [1, 14, 15, 15], "texture": "#ring"},
+        "east": {"uv": [7, 14, 9, 15], "texture": "#ring"},
+        "west": {"uv": [7, 14, 9, 15], "texture": "#ring"},
+        "up": {"uv": [1, 7, 15, 9], "texture": "#ring"},
+        "down": {"uv": [1, 7, 15, 9], "texture": "#ring"}
+      }
+    },
+    {
+      "from": [1.55, 2, 7],
+      "to": [2, 14, 9],
+      "faces": {
+        "north": {"uv": [1, 2, 2, 14], "texture": "#ring"},
+        "south": {"uv": [1, 2, 2, 14], "texture": "#ring"},
+        "east": {"uv": [7, 2, 9, 14], "texture": "#ring"},
+        "west": {"uv": [7, 2, 9, 14], "texture": "#ring"},
+        "up": {"uv": [1, 7, 2, 9], "texture": "#ring"},
+        "down": {"uv": [1, 7, 2, 9], "texture": "#ring"}
+      }
+    },
+    {
+      "from": [14, 2, 7],
+      "to": [14.45, 14, 9],
+      "faces": {
+        "north": {"uv": [14, 2, 15, 14], "texture": "#ring"},
+        "south": {"uv": [14, 2, 15, 14], "texture": "#ring"},
+        "east": {"uv": [7, 2, 9, 14], "texture": "#ring"},
+        "west": {"uv": [7, 2, 9, 14], "texture": "#ring"},
+        "up": {"uv": [14, 7, 15, 9], "texture": "#ring"},
+        "down": {"uv": [14, 7, 15, 9], "texture": "#ring"}
+      }
+    }
+  ]
+}

@@ -8,16 +8,12 @@ import com.golemlogix.client.render.LegacyBer;
 import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
@@ -30,36 +26,22 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.BRICK;
-import static com.golemlogix.client.MachineParts.BRICK_TINT;
-import static com.golemlogix.client.MachineParts.COPPER;
 import static com.golemlogix.client.MachineParts.CRYO;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.FRAME;
-import static com.golemlogix.client.MachineParts.GAUGE;
-import static com.golemlogix.client.MachineParts.GLASS;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.fitWall;
-import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * The Cryo-Source Jar, two blocks high, drawn from its lower half: a dark brick plinth with a cyan rune band, brass valves,
- * and gauge; a verdigris-framed glass flask holding icy Cryo-Source; a louvred brass cap under snow with icicles and vent
- * pipe; and a small copper golem on a side bracket turning the valve. Joined multiblocks delegate to {@link JarWholeRenderer}.
+ * Pure 16x16 Cryo-Source Jar renderer, two blocks high, drawn from its lower half: a dark brick plinth with a cyan
+ * sight-tube, brass valves, and gauge; a verdigris-framed glass flask holding icy Cryo-Source; a louvred brass cap
+ * under snow with icicles and vent pipe; and a small copper golem on a side bracket turning the valve. Joined
+ * multiblocks delegate to {@link JarWholeRenderer}.
  * <p>
  * Pixels in the north-facing frame: front is Z 0, viewer's right is -X; Y 0..32 over both halves.
  */
 public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
-    /** Inner flask bounds inset a hair from the frame rings (8.5 and 21.5) to prevent coplanar z-fighting. */
-    private static final float FLASK_BOTTOM = 8.56f, FLASK_TOP = 21.44f;
-    private static final float[] PLINTH_VALVE_X = {10.2f, 12.6f};
-    private static final float[][] FRAME_CORNERS = {{2f, 2f}, {12.8f, 2f}, {2f, 12.8f}, {12.8f, 12.8f}};
-    private static final float[][] CAP_ICICLES = {{2.4f, 1.6f}, {5.2f, 0.9f}, {8.6f, 2.1f}, {11.8f, 1.2f}};
+    private static final float FLASK_BOTTOM = 9.06f, FLASK_TOP = 20.94f;
 
     private static final Vector3f GOLEM_POS = new Vector3f(-1.8f * PIXEL, 11.2f * PIXEL, 2.8f * PIXEL);
     private static final Vector3f FWD_EAST = new Vector3f(1f, 0f, 0f);
@@ -85,10 +67,11 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
             singleMeshes = new SingleMeshes(epoch,
                     BerBuffers.bake(CryoJarRenderer::bakeSingleBody),
                     BerBuffers.bake((vc, p) -> {
-                        box(vc, p.last(), 1.1f, 9f, 2.3f, 2.1f, 20.5f, 3.3f, COPPER, WHITE, 0);
-                        MachineParts.platform(vc, p, -3.4f, 2.0f, 10.6f, 1.2f, 4.4f, 6.8f, 0.8f, 0);
+                        box(vc, p.last(), 1f, 9f, 2f, 2f, 21f, 3f, Sc16Tex.COPPER, WHITE, 0);
+                        box(vc, p.last(), -3f, 10f, 1f, 2f, 11f, 5f, Sc16Tex.IRON, WHITE, 0);
+                        box(vc, p.last(), -3f, 9f, 2f, 1f, 10f, 4f, Sc16Tex.BRONZE, WHITE, 0);
                     }),
-                    BerBuffers.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.1f, 0f, 0)));
+                    BerBuffers.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.0f, 0f, 0)));
         }
         return singleMeshes;
     }
@@ -186,8 +169,8 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
         int rune = MachineParts.cyanRuneColor(time, charged);
         MachineParts.plinthSightTube(vc, p, 1.5f, 1.65f, 14.5f, 3.70f, 1.0f, rune, charged, time, 0f, light, showCrew);
         if (!pipeAbove) {
-            box(vc, p, 6.8f, 29.4f, 6.8f, 9.2f, 31.4f, 9.2f, BRASS, WHITE, light);
-            box(vc, p, 6.6f, 31.4f, 6.6f, 9.4f, 32.4f, 9.4f, ICE, WHITE, light);
+            box(vc, p, 7f, 29f, 7f, 9f, 31f, 9f, Sc16Tex.BRASS, WHITE, light);
+            box(vc, p, 6f, 31f, 6f, 10f, 32f, 10f, Sc16Tex.ICE, WHITE, light);
         }
 
         if (showCrew) {
@@ -209,13 +192,11 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
         }
         baked.bracket().draw(buffers, solid, bp, light, 0);
 
-        // Rotate wheel around its axle on the bracket pose
         SCRATCH_QUAT.rotationX(turn * Mth.DEG_TO_RAD);
         bp.pose().translate(0.6f * PIXEL, 14.2f * PIXEL, 2.8f * PIXEL).rotate(SCRATCH_QUAT);
         bp.normal().rotate(SCRATCH_QUAT);
         baked.wheel().draw(buffers, solid, bp, light, 0);
 
-        // Restore bracket pose on SCRATCH_POSE for CopperGolemPuppet
         bp.set(pose.last());
         if (golemTurn != 0f) {
             SCRATCH_QUAT.rotationY(golemTurn * Mth.DEG_TO_RAD);
@@ -234,36 +215,33 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
             float top = FLASK_BOTTOM + (FLASK_TOP - FLASK_BOTTOM) * Math.min(1f, fill);
             box(tv, p, 3.4f, FLASK_BOTTOM, 3.4f, 12.6f, top, 12.6f, CRYO, 0xE0FFFFFF, LightCoordsUtil.FULL_BRIGHT);
         }
-        box(tv, p, 3.0f, 8.53f, 3.0f, 13.0f, 21.47f, 13.0f, GLASS, 0x90E8F8FF, light);
+        box(tv, p, 3f, 9.02f, 3f, 13f, 20.98f, 13f, Sc16Tex.GLASS, WHITE, light);
     }
 
     private static void bakeSingleBody(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        int light = 0;
-        // brick plinth, valves, and front gauge
-        box(vc, p, 0.6f, 0, 0.6f, 15.4f, 1.4f, 15.4f, DARK, WHITE, light);
-        box(vc, p, 1, 1.4f, 1, 15, 6.4f, 15, BRICK, BRICK_TINT, light);
-        box(vc, p, 0.8f, 6.4f, 0.8f, 15.2f, 7.6f, 15.2f, DARK, WHITE, light);
-        for (float x : PLINTH_VALVE_X) {
-            box(vc, p, x, 4.4f, 0.3f, x + 1.2f, 5.6f, 1f, BRASS, WHITE, light);
-            box(vc, p, x - 0.3f, 5.6f, 0.2f, x + 1.5f, 6.1f, 0.8f, BRASS, 0xFFE8C878, light);
+        // Integer-voxel dark occult-victorian plinth: cast-iron foot, dark brick core, bronze collar
+        box(vc, p, 1f, 0f, 1f, 15f, 1f, 15f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, 1f, 1f, 1f, 15f, 6f, 15f, Sc16Tex.BRICK, WHITE, 0);
+        box(vc, p, 1f, 6f, 1f, 15f, 8f, 15f, Sc16Tex.BRONZE, WHITE, 0);
+        // Front aged-brass valves & pressure gauge
+        box(vc, p, 10f, 4f, 0f, 11f, 6f, 1f, Sc16Tex.BRASS, WHITE, 0);
+        box(vc, p, 13f, 4f, 0f, 14f, 6f, 1f, Sc16Tex.BRASS, WHITE, 0);
+        fitWall(vc, p, 2f, 4f, 6f, 8f, 0.8f, Sc16Tex.GAUGE, WHITE, 0);
+        // 4 integer verdigris/bronze corner posts & flask rings
+        for (int[] c : new int[][]{{2, 2}, {13, 2}, {2, 13}, {13, 13}}) {
+            box(vc, p, c[0], 8f, c[1], c[0] + 1f, 22f, c[1] + 1f, Sc16Tex.FRAME, WHITE, 0);
         }
-        fitWall(vc, p, 2.2f, 4.2f, 5.8f, 7.8f, 0.5f, GAUGE, WHITE, light);
-        box(vc, p, 3.6f, 3.6f, 0.6f, 4.4f, 4.3f, 1f, BRASS, WHITE, light);
-        // verdigris corner posts and flask rings
-        for (float[] c : FRAME_CORNERS) {
-            box(vc, p, c[0], 7.6f, c[1], c[0] + 1.2f, 22.4f, c[1] + 1.2f, FRAME, WHITE, light);
+        box(vc, p, 2f, 8f, 2f, 14f, 9f, 14f, Sc16Tex.BRONZE, WHITE, 0);
+        box(vc, p, 2f, 21f, 2f, 14f, 22f, 14f, Sc16Tex.BRONZE, WHITE, 0);
+        // Louvred aged-brass cap + snow crown + crisp frost icicles
+        box(vc, p, 2f, 22f, 2f, 14f, 28f, 14f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        for (int y = 23; y <= 27; y += 2) {
+            box(vc, p, 1f, y, 1f, 15f, y + 1f, 15f, Sc16Tex.BRASS, WHITE, 0);
         }
-        box(vc, p, 1.8f, 7.6f, 1.8f, 14.2f, 8.5f, 14.2f, FRAME, WHITE, light);
-        box(vc, p, 1.8f, 21.5f, 1.8f, 14.2f, 22.4f, 14.2f, FRAME, WHITE, light);
-        // louvred brass cap under snow with hanging icicles
-        box(vc, p, 2.2f, 22.4f, 2.2f, 13.8f, 28f, 13.8f, BRASS, 0xFFD8B880, light);
-        for (float y = 23.2f; y < 27.5f; y += 1.4f) {
-            box(vc, p, 1.6f, y, 1.6f, 14.4f, y + 0.6f, 14.4f, BRASS, WHITE, light);
-        }
-        box(vc, p, 1.4f, 28f, 1.4f, 14.6f, 29.4f, 14.6f, SNOW, WHITE, light);
-        for (float[] i : CAP_ICICLES) {
-            box(vc, p, i[0], 28f - i[1], 1.2f, i[0] + 0.6f, 28f, 1.8f, ICE, WHITE, light);
+        box(vc, p, 1f, 28f, 1f, 15f, 29f, 15f, Sc16Tex.SNOW, WHITE, 0);
+        for (int[] ic : new int[][]{{2, 2}, {6, 1}, {10, 2}, {13, 1}}) {
+            box(vc, p, ic[0], 28f - ic[1], 1f, ic[0] + 1f, 28f, 2f, Sc16Tex.ICE, WHITE, 0);
         }
     }
 }
