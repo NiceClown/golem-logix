@@ -83,13 +83,25 @@ public class MagneticDiskItem extends Item {
         if (part != null) {
             int filters = part.filterCount();
             if (filters > 0) {
-                tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.partitioned", filters, DiskPartitionData.SLOTS)
-                        .withStyle(ChatFormatting.AQUA));
-                int voids = part.voidCount();
-                if (voids > 0) {
-                    tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.void_overflow", voids)
-                            .withStyle(ChatFormatting.LIGHT_PURPLE));
+                if (part.blacklist()) {
+                    tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.partitioned_blacklist", filters, DiskPartitionData.SLOTS)
+                            .withStyle(ChatFormatting.RED));
+                } else {
+                    tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.partitioned_whitelist", filters, DiskPartitionData.SLOTS)
+                            .withStyle(ChatFormatting.AQUA));
+                    if (part.equal()) {
+                        tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.equal_quotas")
+                                .withStyle(ChatFormatting.GREEN));
+                    }
+                    int voids = part.voidCount();
+                    if (voids > 0) {
+                        tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.void_overflow", voids)
+                                .withStyle(ChatFormatting.LIGHT_PURPLE));
+                    }
                 }
+            } else if (part.blacklist()) {
+                tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.mode_blacklist")
+                        .withStyle(ChatFormatting.RED));
             }
             if (!isFluid && part.fuzzy()) {
                 tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.fuzzy")

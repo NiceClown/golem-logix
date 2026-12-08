@@ -35,7 +35,7 @@ import java.util.Map;
  * per-slot void-overflow toggles, fuzzy toggle, populate-from-disk, toggle-void-all, and clear actions.
  */
 public class CryoVoidValveMenu extends GolemMenu {
-    public static final int IMAGE_WIDTH = 194;
+    public static final int IMAGE_WIDTH = 212;
     public static final int IMAGE_HEIGHT = 246;
 
     public static final int DISK_SLOT = 0;
@@ -43,15 +43,17 @@ public class CryoVoidValveMenu extends GolemMenu {
     public static final int FILTER_COUNT = DiskPartitionData.SLOTS;
     public static final int FILTER_END = FILTER_START + FILTER_COUNT;
 
-    public static final int GRID_X = 16;
+    public static final int GRID_X = 25;
     public static final int GRID_Y = 47;
-    public static final int DISK_X = 16;
+    public static final int DISK_X = 10;
     public static final int DISK_Y = 27;
 
     public static final int BUTTON_FUZZY = 0;
     public static final int BUTTON_FROM_DISK = 1;
     public static final int BUTTON_TOGGLE_VOID_ALL = 2;
     public static final int BUTTON_CLEAR = 3;
+    public static final int BUTTON_MODE = 4;
+    public static final int BUTTON_EQUAL = 5;
 
     public static final int DISK_NONE = 0;
     public static final int DISK_ITEM = 1;
@@ -69,6 +71,8 @@ public class CryoVoidValveMenu extends GolemMenu {
 
     private long voidMask;
     private boolean fuzzy;
+    private boolean equal;
+    private boolean blacklist;
     private boolean syncing;
 
     public static CryoVoidValveMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
@@ -147,7 +151,9 @@ public class CryoVoidValveMenu extends GolemMenu {
         int attached = valve != null && valve.isAttachedToCabinet() ? 1 : 0;
         int fuzzyBit = fuzzy ? 2 : 0;
         int kind = diskKindOf(diskSlot.getItem(0));
-        return attached | fuzzyBit | (kind << 2);
+        int equalBit = (!blacklist && equal) ? 16 : 0;
+        int blacklistBit = blacklist ? 32 : 0;
+        return attached | fuzzyBit | (kind << 2) | equalBit | blacklistBit;
     }
 
     private static int diskKindOf(ItemStack stack) {
@@ -172,6 +178,14 @@ public class CryoVoidValveMenu extends GolemMenu {
         return (data.get(4) >>> 2) & 3;
     }
 
+    public boolean isEqual() {
+        return (data.get(4) & 16) != 0;
+    }
+
+    public boolean isBlacklist() {
+        return (data.get(4) & 32) != 0;
+    }
+
     public boolean hasDisk() {
         return diskKind() != DISK_NONE;
     }
@@ -185,20 +199,20 @@ public class CryoVoidValveMenu extends GolemMenu {
     }
 
     public long voidMask() {
-        return (data.get(0) & 0xFFFFL)
+        return isBlacklist() ? 0L : (data.get(0) & 0xFFFFL)
                 | ((data.get(1) & 0xFFFFL) << 16)
                 | ((data.get(2) & 0xFFFFL) << 32)
                 | ((data.get(3) & 0x3FL) << 48);
     }
 
     public boolean isVoidSlot(int filterIndex) {
-        return filterIndex >= 0 && filterIndex < FILTER_COUNT
+        return !isBlacklist() && filterIndex >= 0 && filterIndex < FILTER_COUNT
                 && (voidMask() & (1L << filterIndex)) != 0L
                 && !filters.getItem(filterIndex).isEmpty();
     }
 
     public boolean allFilledVoid() {
-        return DiskStorage.allFilledVoid(voidMask(), filledMask());
+        return !isBlacklist() && DiskStorage.allFilledVoid(voidMask(), filledMask());
     }
 
     public int filledCount() {
@@ -212,7 +226,7 @@ public class CryoVoidValveMenu extends GolemMenu {
     }
 
     public int voidCount() {
-        return Long.bitCount(voidMask() & filledMask());
+        return isBlacklist() ? 0 : Long.bitCount(voidMask() & filledMask());
     }
 
     private long filledMask() {
@@ -229,7 +243,7 @@ public class CryoVoidValveMenu extends GolemMenu {
         return slotId >= FILTER_START && slotId < FILTER_END;
     }
 
-    /** Server: loads partition filter entries, voidMask, and fuzzy flag from the disk in slot 0. */
+    /** Server: loads partition filter entries, voidMask, fuzzy, equal, and blacklist flags from the disk in slot 0. */
     private void loadFromDisk() {
         if (syncing) {
             return;
@@ -244,19 +258,23 @@ public class CryoVoidValveMenu extends GolemMenu {
                 }
                 voidMask = 0L;
                 fuzzy = false;
+                equal = false;
+                blacklist = false;
             } else {
                 for (int i = 0; i < FILTER_COUNT; i++) {
                     filters.setItem(i, part.filterAt(i).copy());
                 }
                 voidMask = part.voidMask();
                 fuzzy = !DiskStorage.isFluidDisk(disk) && part.fuzzy();
+                blacklist = part.blacklist();
+                equal = !blacklist && part.equal();
             }
         } finally {
             syncing = false;
         }
     }
 
-    /** Server: writes the current filter grid, voidMask, and fuzzy flag back onto the disk in slot 0. */
+    /** Server: writes the current filter grid and partition flags back onto the disk in slot 0. */
     private void saveToDisk() {
         if (syncing || valve == null) {
             return;
@@ -275,15 +293,18 @@ public class CryoVoidValveMenu extends GolemMenu {
                     list.add(ItemStack.EMPTY);
                 } else {
                     list.add(s.copyWithCount(1));
-                    if ((voidMask & (1L << i)) != 0L) {
+                    if (!blacklist && (voidMask & (1L << i)) != 0L) {
                         cleanedMask |= 1L << i;
                     }
                 }
             }
-            voidMask = cleanedMask;
             boolean effectiveFuzzy = !DiskStorage.isFluidDisk(disk) && fuzzy;
+            boolean effectiveEqual = !blacklist && equal;
+            DiskPartitionData next = new DiskPartitionData(list, cleanedMask, effectiveFuzzy, effectiveEqual, blacklist);
+            voidMask = next.voidMask();
             fuzzy = effectiveFuzzy;
-            DiskPartitionData next = new DiskPartitionData(list, cleanedMask, effectiveFuzzy);
+            equal = next.equal();
+            blacklist = next.blacklist();
             DiskStorage.setPartition(disk, next.isDefault() ? null : next);
             diskSlot.setChanged();
         } finally {
@@ -375,6 +396,9 @@ public class CryoVoidValveMenu extends GolemMenu {
                 return true;
             }
             case BUTTON_TOGGLE_VOID_ALL -> {
+                if (blacklist) {
+                    return false;
+                }
                 long filled = filledMask();
                 if (filled == 0L) {
                     return false;
@@ -389,6 +413,25 @@ public class CryoVoidValveMenu extends GolemMenu {
                 }
                 voidMask = 0L;
                 fuzzy = false;
+                equal = false;
+                blacklist = false;
+                saveToDisk();
+                return true;
+            }
+            case BUTTON_MODE -> {
+                blacklist = !blacklist;
+                if (blacklist) {
+                    voidMask = 0L;
+                    equal = false;
+                }
+                saveToDisk();
+                return true;
+            }
+            case BUTTON_EQUAL -> {
+                if (blacklist || filledMask() == 0L) {
+                    return false;
+                }
+                equal = !equal;
                 saveToDisk();
                 return true;
             }
@@ -456,6 +499,10 @@ public class CryoVoidValveMenu extends GolemMenu {
             return;
         }
         if (button == 1) {
+            // Empty-hand right-click toggles Void Overflow on this whitelisted slot (locked off in Blacklist mode)
+            if (blacklist) {
+                return;
+            }
             voidMask ^= 1L << fi;
             saveToDisk();
         } else if (button == 0) {

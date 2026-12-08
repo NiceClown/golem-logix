@@ -81,4 +81,35 @@ class ReelRewinderAndCaliperTest {
         assertEquals(0, Math.min(28, UpgradeSpec.REDSTONE_ONLY.max(UpgradeType.SPEED)));
         assertEquals(1, Math.min(1, UpgradeSpec.REDSTONE_ONLY.max(UpgradeType.REDSTONE)));
     }
+
+    @Test
+    void caliperDialSectorGeometryMapsDeadzoneAndCompassAnglesDeterministically() {
+        // Inside 24px deadzone returns -1
+        assertEquals(-1, CaliperRotations.DialMath.sectorForOffset(0.0, 0.0, 4, 24.0));
+        assertEquals(-1, CaliperRotations.DialMath.sectorForOffset(16.0, 16.0, 4, 24.0)); // hypot ~22.6 < 24
+        assertEquals(-1, CaliperRotations.DialMath.sectorForOffset(40.0, 0.0, 0, 24.0));
+
+        // 4 cardinal sectors clockwise from 12 o'clock: 0=Top(N), 1=Right(E), 2=Bottom(S), 3=Left(W)
+        assertEquals(0, CaliperRotations.DialMath.sectorForOffset(0.0, -50.0, 4, 24.0));
+        assertEquals(1, CaliperRotations.DialMath.sectorForOffset(50.0, 0.0, 4, 24.0));
+        assertEquals(2, CaliperRotations.DialMath.sectorForOffset(0.0, 50.0, 4, 24.0));
+        assertEquals(3, CaliperRotations.DialMath.sectorForOffset(-50.0, 0.0, 4, 24.0));
+
+        // 8 sectors (ROTATION_16 45-degree steps): diagonals map cleanly
+        assertEquals(0, CaliperRotations.DialMath.sectorForOffset(0.0, -50.0, 8, 24.0));
+        assertEquals(1, CaliperRotations.DialMath.sectorForOffset(40.0, -40.0, 8, 24.0));
+        assertEquals(2, CaliperRotations.DialMath.sectorForOffset(50.0, 0.0, 8, 24.0));
+        assertEquals(3, CaliperRotations.DialMath.sectorForOffset(40.0, 40.0, 8, 24.0));
+        assertEquals(4, CaliperRotations.DialMath.sectorForOffset(0.0, 50.0, 8, 24.0));
+        assertEquals(5, CaliperRotations.DialMath.sectorForOffset(-40.0, 40.0, 8, 24.0));
+        assertEquals(6, CaliperRotations.DialMath.sectorForOffset(-50.0, 0.0, 8, 24.0));
+        assertEquals(7, CaliperRotations.DialMath.sectorForOffset(-40.0, -40.0, 8, 24.0));
+
+        // Cyclic scroll wheel stepping wraps cleanly in both directions
+        assertEquals(1, CaliperRotations.DialMath.stepIndex(0, 1, 6));
+        assertEquals(5, CaliperRotations.DialMath.stepIndex(0, -1, 6));
+        assertEquals(0, CaliperRotations.DialMath.stepIndex(5, 1, 6));
+        assertEquals(6, CaliperRotations.DialMath.stepIndex(-1, -1, 7));
+        assertEquals(-1, CaliperRotations.DialMath.stepIndex(0, 1, 0));
+    }
 }
