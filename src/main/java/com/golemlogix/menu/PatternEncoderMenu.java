@@ -51,6 +51,8 @@ public class PatternEncoderMenu extends GolemMenu {
     public static final int BUTTON_CLEAR = 2;
     public static final int BUTTON_LOAD = 3;
     public static final int BUTTON_FUZZY = 4;
+    public static final int BUTTON_MULTIPLY_2 = 5;
+    public static final int BUTTON_DIVIDE_2 = 6;
     public static final int BUTTON_MODE_CRAFTING = 20;
     public static final int BUTTON_MODE_PROCESSING = 21;
     public static final int BUTTON_MODE_STONECUTTING = 22;
@@ -58,7 +60,7 @@ public class PatternEncoderMenu extends GolemMenu {
     public static final int BUTTON_SELECT_STONECUT_BASE = 30;
 
     public static final int SLOT_COUNT = 14;
-    private static final int MAX_ITEM_GHOST = 99;
+    public static final int MAX_ITEM_GHOST = PatternBatchMath.MAX_ITEM_GHOST;
 
     private final Container container;
     private final ContainerData data;
@@ -68,7 +70,19 @@ public class PatternEncoderMenu extends GolemMenu {
     private final ContainerLevelAccess access;
 
     public static PatternEncoderMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
-        return new PatternEncoderMenu(id, inv, new SimpleContainer(SLOT_COUNT), new SimpleContainerData(2),
+        SimpleContainer clientContainer = new SimpleContainer(SLOT_COUNT) {
+            @Override
+            public void setItem(int slot, ItemStack stack) {
+                if (slot >= 0 && slot < CARD_IN) {
+                    getItems().set(slot, stack);
+                    stack.limitSize(MAX_ITEM_GHOST);
+                    setChanged();
+                    return;
+                }
+                super.setItem(slot, stack);
+            }
+        };
+        return new PatternEncoderMenu(id, inv, clientContainer, new SimpleContainerData(2),
                 ContainerLevelAccess.NULL);
     }
 
@@ -90,6 +104,14 @@ public class PatternEncoderMenu extends GolemMenu {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.getItem() instanceof CopperPunchCardItem;
+            }
+
+            @Override
+            public void setByPlayer(ItemStack stack, ItemStack old) {
+                super.setByPlayer(stack, old);
+                if (!level.isClientSide() && CopperPunchCardItem.hasPattern(stack) && !ItemStack.matches(stack, old)) {
+                    loadPattern(stack.get(ModDataComponents.PATTERN.get()));
+                }
             }
         });
         // an already written punch card can be put into the finished card slot: its recipe opens in the grid for editing, "Stamp"
@@ -196,6 +218,114 @@ public class PatternEncoderMenu extends GolemMenu {
         container.setItem(slot, FluidGhostItem.is(s)
                 ? FluidGhostItem.withAmount(s, Math.clamp(amount, 1, MAX_FLUID_GHOST))
                 : s.copyWithCount(Math.clamp(amount, 1, MAX_ITEM_GHOST)));
+        broadcastChanges();
+    }
+
+    /** Whether a single slot quantity can be doubled without exceeding its upper bound. */
+    public static boolean canMultiplyAmount(int current, int max) {
+        return PatternBatchMath.canMultiplyAmount(current, max);
+    }
+
+    /** Whether a single slot quantity can be halved evenly without rounding loss. */
+    public static boolean canDivideAmount(int current) {
+        return PatternBatchMath.canDivideAmount(current);
+    }
+
+    /**
+     * Atomic batch x2 check: true only in Processing mode when at least one input and one output are present
+     * and every non-empty input and output fits within its max bound when doubled.
+     */
+    public boolean canMultiply2() {
+        if (!isProcessingMode()) {
+            return false;
+        }
+        boolean hasInput = false;
+        boolean hasOutput = false;
+        for (int i = GRID_START; i < OUT_START + 3; i++) {
+            ItemStack s = container.getItem(i);
+            if (s.isEmpty()) {
+                continue;
+            }
+            if (i < OUT_START) {
+                hasInput = true;
+            } else {
+                hasOutput = true;
+            }
+            if (FluidGhostItem.is(s)) {
+                if (!canMultiplyAmount(FluidGhostItem.amount(s), MAX_FLUID_GHOST)) {
+                    return false;
+                }
+            } else if (!canMultiplyAmount(s.getCount(), MAX_ITEM_GHOST)) {
+                return false;
+            }
+        }
+        return hasInput && hasOutput;
+    }
+
+    /**
+     * Atomic batch /2 check: true only in Processing mode when at least one input and one output are present
+     * and every non-empty input and output is >= 2 and evenly divisible by 2.
+     */
+    public boolean canDivide2() {
+        if (!isProcessingMode()) {
+            return false;
+        }
+        boolean hasInput = false;
+        boolean hasOutput = false;
+        for (int i = GRID_START; i < OUT_START + 3; i++) {
+            ItemStack s = container.getItem(i);
+            if (s.isEmpty()) {
+                continue;
+            }
+            if (i < OUT_START) {
+                hasInput = true;
+            } else {
+                hasOutput = true;
+            }
+            if (FluidGhostItem.is(s)) {
+                if (!canDivideAmount(FluidGhostItem.amount(s))) {
+                    return false;
+                }
+            } else if (!canDivideAmount(s.getCount())) {
+                return false;
+            }
+        }
+        return hasInput && hasOutput;
+    }
+
+    private void multiply2() {
+        if (!canMultiply2()) {
+            return;
+        }
+        withUpdating(() -> {
+            for (int i = GRID_START; i < OUT_START + 3; i++) {
+                ItemStack s = container.getItem(i);
+                if (s.isEmpty()) {
+                    continue;
+                }
+                container.setItem(i, FluidGhostItem.is(s)
+                        ? FluidGhostItem.withAmount(s, FluidGhostItem.amount(s) * 2)
+                        : s.copyWithCount(s.getCount() * 2));
+            }
+        });
+        broadcastChanges();
+    }
+
+    private void divide2() {
+        if (!canDivide2()) {
+            return;
+        }
+        withUpdating(() -> {
+            for (int i = GRID_START; i < OUT_START + 3; i++) {
+                ItemStack s = container.getItem(i);
+                if (s.isEmpty()) {
+                    continue;
+                }
+                container.setItem(i, FluidGhostItem.is(s)
+                        ? FluidGhostItem.withAmount(s, FluidGhostItem.amount(s) / 2)
+                        : s.copyWithCount(s.getCount() / 2));
+            }
+        });
         broadcastChanges();
     }
 
@@ -482,6 +612,14 @@ public class PatternEncoderMenu extends GolemMenu {
                 encode(player);
                 return true;
             }
+            case BUTTON_MULTIPLY_2 -> {
+                multiply2();
+                return true;
+            }
+            case BUTTON_DIVIDE_2 -> {
+                divide2();
+                return true;
+            }
             default -> {
                 return false;
             }
@@ -761,11 +899,16 @@ public class PatternEncoderMenu extends GolemMenu {
                 return ItemStack.EMPTY;
             }
         } else if (stack.getItem() instanceof CopperPunchCardItem) {
-            // a written card goes to the editing slot (if it is free), a blank one to the blank stock
-            if (CopperPunchCardItem.hasPattern(stack) && container.getItem(CARD_OUT).isEmpty()) {
+            if (CopperPunchCardItem.hasPattern(stack)) {
+                // a written card goes to the editing slot (if free) or input slot (if free); either unpacks its recipe
+                int target = container.getItem(CARD_OUT).isEmpty() ? CARD_OUT
+                        : container.getItem(CARD_IN).isEmpty() ? CARD_IN : -1;
+                if (target < 0) {
+                    return ItemStack.EMPTY;
+                }
                 ItemStack one = stack.split(1);
-                this.slots.get(CARD_OUT).setByPlayer(one, ItemStack.EMPTY);
-            } else if (CopperPunchCardItem.hasPattern(stack) || !this.moveItemStackTo(stack, CARD_IN, CARD_IN + 1, false)) {
+                this.slots.get(target).setByPlayer(one, ItemStack.EMPTY);
+            } else if (!this.moveItemStackTo(stack, CARD_IN, CARD_IN + 1, false)) {
                 return ItemStack.EMPTY;
             }
         } else {

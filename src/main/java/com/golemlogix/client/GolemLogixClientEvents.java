@@ -220,6 +220,7 @@ public class GolemLogixClientEvents {
             PipeRunners.clear();
             SnowPipeRenderer.clearCaches();
             com.golemlogix.client.book.BookModel.invalidate();
+            WorldPingRenderer.clear();
         }
     }
 }

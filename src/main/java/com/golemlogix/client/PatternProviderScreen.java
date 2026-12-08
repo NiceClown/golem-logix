@@ -1,14 +1,17 @@
 package com.golemlogix.client;
 
+import com.golemlogix.blockentity.PatternProviderBlockEntity;
 import com.golemlogix.menu.PatternProviderMenu;
 import com.google.common.base.Suppliers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import javax.annotation.Nullable;
 import java.util.function.Supplier;
 
 public class PatternProviderScreen extends GolemScreen<PatternProviderMenu> {
@@ -16,9 +19,49 @@ public class PatternProviderScreen extends GolemScreen<PatternProviderMenu> {
     private static final Supplier<ItemStack> ICON_HOPPER = Suppliers.memoize(() -> new ItemStack(Items.HOPPER));
     private static final Supplier<ItemStack> ICON_SUNFLOWER = Suppliers.memoize(() -> new ItemStack(Items.SUNFLOWER));
     private static final Supplier<ItemStack> ICON_ARROW = Suppliers.memoize(() -> new ItemStack(Items.SPECTRAL_ARROW));
+    private static final Component DEFAULT_TITLE = Component.translatable("block.golem_logix.pattern_provider");
+    private static final Component TIP_RENAME = Component.translatable("gui.golem_logix.provider.rename");
+
+    private InlineNameEditor nameEditor;
+    @Nullable
+    private String optimisticCustomName;
 
     public PatternProviderScreen(PatternProviderMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, PatternProviderMenu.IMAGE_WIDTH, PatternProviderMenu.IMAGE_HEIGHT);
+    }
+
+    @Nullable
+    private PatternProviderBlockEntity clientProvider() {
+        BlockPos pos = menu.providerPos();
+        if (minecraft == null || minecraft.level == null || pos == null) {
+            return null;
+        }
+        return minecraft.level.getBlockEntity(pos) instanceof PatternProviderBlockEntity be ? be : null;
+    }
+
+    private String currentCustomName() {
+        PatternProviderBlockEntity be = clientProvider();
+        if (be != null) {
+            Component c = be.getCustomName();
+            if (optimisticCustomName != null) {
+                String actual = c != null ? c.getString() : "";
+                if (actual.equals(optimisticCustomName)) {
+                    optimisticCustomName = null;
+                } else {
+                    return optimisticCustomName;
+                }
+            }
+            return c != null ? c.getString() : "";
+        }
+        if (optimisticCustomName != null) {
+            return optimisticCustomName;
+        }
+        return title.equals(DEFAULT_TITLE) ? "" : title.getString();
+    }
+
+    private Component liveTitle() {
+        String custom = currentCustomName();
+        return custom.isEmpty() ? DEFAULT_TITLE : Component.literal(custom);
     }
 
     @Override
@@ -37,6 +80,29 @@ public class PatternProviderScreen extends GolemScreen<PatternProviderMenu> {
                         .append(Component.translatable("gui.golem_logix.provider.output_hint").withStyle(ChatFormatting.GRAY)),
                 () -> true, () -> menu.output() != com.golemlogix.blocks.ProviderOutput.ALL, PatternProviderMenu.BUTTON_OUTPUT);
         addRedstoneButton(menu::redstoneMode);
+
+        nameEditor = new InlineNameEditor(
+                font,
+                menu.containerId,
+                leftPos + imageWidth - 24, topPos + 5, 14, 11,
+                leftPos + 8, topPos + 4, imageWidth - 18, 12,
+                () -> {
+                    String cur = currentCustomName();
+                    return cur.isEmpty() ? TIP_RENAME
+                            : TIP_RENAME.copy().append("\n").append(Component.literal(cur).withStyle(ChatFormatting.AQUA));
+                },
+                () -> true,
+                this::currentCustomName,
+                saved -> optimisticCustomName = saved,
+                this::addRenderableWidget);
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (nameEditor != null) {
+            nameEditor.tick();
+        }
     }
 
     @Override
@@ -44,9 +110,44 @@ public class PatternProviderScreen extends GolemScreen<PatternProviderMenu> {
         GolemGui.inset(g, leftPos + 60, topPos + 18, 56, 56);
         // the return slots: a column on the right (hovering it explains them)
         GolemGui.inset(g, leftPos + PatternProviderMenu.RETURN_X - 2, topPos + PatternProviderMenu.RETURN_Y - 2, 20,
-                18 * com.golemlogix.blockentity.PatternProviderBlockEntity.RETURN_SLOTS + 2);
+                18 * PatternProviderBlockEntity.RETURN_SLOTS + 2);
         Component hint = Component.translatable(menu.isBlocking() ? "gui.golem_logix.provider.hint_blocking" : "gui.golem_logix.provider.hint");
         g.drawWordWrap(font, hint, leftPos + 8, topPos + 78, imageWidth - 16, GolemGui.HINT_TEXT);
+        if (nameEditor != null) {
+            nameEditor.renderBackground(g);
+        }
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+        if (nameEditor == null || !nameEditor.isEditing()) {
+            GolemGui.drawFitted(g, font, liveTitle(), titleLabelX, titleLabelY, imageWidth - titleLabelX - 28, GolemGui.PARCHMENT, false);
+        }
+        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GolemGui.PARCHMENT, false);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (nameEditor != null && nameEditor.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (nameEditor != null && nameEditor.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (nameEditor != null && nameEditor.charTyped(codePoint, modifiers)) {
+            return true;
+        }
+        return super.charTyped(codePoint, modifiers);
     }
 
     @Override
@@ -54,7 +155,7 @@ public class PatternProviderScreen extends GolemScreen<PatternProviderMenu> {
         super.renderTooltip(g, mouseX, mouseY);
         int x = leftPos + PatternProviderMenu.RETURN_X - 1, y = topPos + PatternProviderMenu.RETURN_Y - 1;
         boolean over = mouseX >= x && mouseX < x + 18 && mouseY >= y
-                && mouseY < y + 18 * com.golemlogix.blockentity.PatternProviderBlockEntity.RETURN_SLOTS;
+                && mouseY < y + 18 * PatternProviderBlockEntity.RETURN_SLOTS;
         if (over && (hoveredSlot == null || !hoveredSlot.hasItem()) && menu.getCarried().isEmpty()) {
             g.renderComponentTooltip(font, java.util.List.of(Component.translatable("gui.golem_logix.provider.returns"),
                     Component.translatable("gui.golem_logix.provider.returns_hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);

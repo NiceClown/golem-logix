@@ -82,9 +82,9 @@ public class PatternProviderBlock extends Block implements GolemNode, EntityBloc
         }
         if (level.getBlockEntity(pos) instanceof PatternProviderBlockEntity provider) {
             player.openMenu(new SimpleMenuProvider(
-                    (id, inv, p) -> new PatternProviderMenu(id, inv, provider.getContainer(), provider.getReturns(), provider.getUpgrades(),
-                            provider.menuData()),
-                    Component.translatable("block.golem_logix.pattern_provider")));
+                    (id, inv, p) -> new PatternProviderMenu(id, inv, provider),
+                    provider.getDisplayName()),
+                    buf -> buf.writeBlockPos(pos));
         }
         return InteractionResult.CONSUME;
     }

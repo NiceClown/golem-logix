@@ -2,6 +2,7 @@ package com.golemlogix.network;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.menu.ConcentratorMenu;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -16,7 +17,7 @@ import java.util.List;
 
 /**
  * Server -> client: layout of the Cryo Schematic Concentrator window rows (after a search): category headers and slot rows
- * (icon, label, how many slots in the row). The punch cards themselves come with the usual menu slot sync.
+ * (icon, label, slot count, optional world target position, ping label, and gateway custom name).
  */
 public record ConcentratorLayoutPayload(int containerId, List<ConcentratorMenu.RowInfo> rows) implements CustomPacketPayload {
     public static final Type<ConcentratorLayoutPayload> TYPE =
@@ -35,6 +36,13 @@ public record ConcentratorLayoutPayload(int containerId, List<ConcentratorMenu.R
                     ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, r.icon());
                     ComponentSerialization.STREAM_CODEC.encode(buf, r.title());
                     buf.writeByte(r.count());
+                    boolean hasPos = r.targetPos() != null;
+                    buf.writeBoolean(hasPos);
+                    if (hasPos) {
+                        buf.writeBlockPos(r.targetPos());
+                        ComponentSerialization.STREAM_CODEC.encode(buf, r.pingLabel());
+                    }
+                    buf.writeUtf(r.customName(), 64);
                 }
             },
             buf -> {
@@ -46,7 +54,14 @@ public record ConcentratorLayoutPayload(int containerId, List<ConcentratorMenu.R
                     ItemStack icon = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
                     Component title = ComponentSerialization.STREAM_CODEC.decode(buf);
                     int count = Math.clamp(buf.readByte(), 0, ConcentratorMenu.COLS);
-                    rows.add(new ConcentratorMenu.RowInfo(header, icon, title, count));
+                    BlockPos targetPos = null;
+                    Component pingLabel = Component.empty();
+                    if (buf.readBoolean()) {
+                        targetPos = buf.readBlockPos();
+                        pingLabel = ComponentSerialization.STREAM_CODEC.decode(buf);
+                    }
+                    String customName = buf.readUtf(64);
+                    rows.add(new ConcentratorMenu.RowInfo(header, icon, title, count, targetPos, pingLabel, customName));
                 }
                 return new ConcentratorLayoutPayload(id, rows);
             });
