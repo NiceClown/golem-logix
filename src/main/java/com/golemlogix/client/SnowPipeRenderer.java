@@ -51,7 +51,7 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
 public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
     public static final Identifier PLUG_BASIC = StandaloneModels.PLUG_BASIC;
     public static final Identifier PLUG_DENSE = StandaloneModels.PLUG_DENSE;
-    /** Warehouse dock door: a dead end elected as a warehouse is closed by a roller shutter with a lamp rather than a plug. */
+    /** Warehouse dock door: a dead end elected as a warehouse is closed by a brass iris airlock with a golem emblem lock rather than a plug. */
     public static final Identifier DOCK_BASIC = StandaloneModels.DOCK_BASIC;
     public static final Identifier DOCK_DENSE = StandaloneModels.DOCK_DENSE;
 
@@ -84,7 +84,8 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
 
     /** Pre-baked directional plugs, warehouse docks/interiors, tally boxes (normal &amp; 3-digit wide), lantern cores, and cuckoo snowman parts. */
     private record PipeMeshes(TextureAtlasSprite atlasMark, List<BakedQuad> modelMark,
-                              BerBuffers.Baked[][] plugs, BerBuffers.Baked[][] docks,
+                              BerBuffers.Baked[][] plugs, BerBuffers.Baked[][] plugGlow,
+                              BerBuffers.Baked[][] docks, BerBuffers.Baked[][] dockGlow,
                               BerBuffers.Baked[][] warehouseDecor, BerBuffers.Baked[][] warehouseWarm,
                               BerBuffers.Baked[][] lamps, BerBuffers.Baked[][] lampWarm,
                               BerBuffers.Baked[][] lampsWide, BerBuffers.Baked[][] lampWarmWide,
@@ -98,7 +99,9 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
         List<BakedQuad> modelMark = StandaloneModels.quads(PLUG_BASIC);
         if (pipeMeshes == null || pipeMeshes.atlasMark() != atlasMark || pipeMeshes.modelMark() != modelMark) {
             BerBuffers.Baked[][] plugs = new BerBuffers.Baked[2][6];
+            BerBuffers.Baked[][] plugGlow = new BerBuffers.Baked[2][6];
             BerBuffers.Baked[][] docks = new BerBuffers.Baked[2][6];
+            BerBuffers.Baked[][] dockGlow = new BerBuffers.Baked[2][6];
             BerBuffers.Baked[][] warehouseDecor = new BerBuffers.Baked[2][6];
             BerBuffers.Baked[][] warehouseWarm = new BerBuffers.Baked[2][6];
             BerBuffers.Baked[][] lamps = new BerBuffers.Baked[2][2];
@@ -115,11 +118,19 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
                     Direction dir = DIRS[i];
                     plugs[d][i] = BerBuffers.bake((vc, p) -> {
                         Quads.orient(p, dir);
-                        StandaloneModels.render(p.last(), vc, plugId, 1f, 1f, 1f, 0, OverlayTexture.NO_OVERLAY);
+                        StandaloneModels.renderShaded(p.last(), vc, plugId, 1f, 1f, 1f, 0, OverlayTexture.NO_OVERLAY, false);
+                    });
+                    plugGlow[d][i] = BerBuffers.bake((vc, p) -> {
+                        Quads.orient(p, dir);
+                        StandaloneModels.renderShaded(p.last(), vc, plugId, 1f, 1f, 1f, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true);
                     });
                     docks[d][i] = BerBuffers.bake((vc, p) -> {
                         Quads.orient(p, dir);
-                        StandaloneModels.render(p.last(), vc, dockId, 1f, 1f, 1f, 0, OverlayTexture.NO_OVERLAY);
+                        StandaloneModels.renderShaded(p.last(), vc, dockId, 1f, 1f, 1f, 0, OverlayTexture.NO_OVERLAY, false);
+                    });
+                    dockGlow[d][i] = BerBuffers.bake((vc, p) -> {
+                        Quads.orient(p, dir);
+                        StandaloneModels.renderShaded(p.last(), vc, dockId, 1f, 1f, 1f, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true);
                     });
                     if (dir.getAxis().isHorizontal()) {
                         warehouseDecor[d][i] = BerBuffers.bake((vc, p) -> {
@@ -154,7 +165,7 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
             }
             BerBuffers.Baked snowman = BerBuffers.bake(SnowPipeRenderer::bakeCupolaSnowman);
             BerBuffers.Baked flagArm = BerBuffers.bake(SnowPipeRenderer::bakeSemaphoreArm);
-            pipeMeshes = new PipeMeshes(atlasMark, modelMark, plugs, docks, warehouseDecor, warehouseWarm,
+            pipeMeshes = new PipeMeshes(atlasMark, modelMark, plugs, plugGlow, docks, dockGlow, warehouseDecor, warehouseWarm,
                     lamps, lampWarm, lampsWide, lampWarmWide, snowman, flagArm);
         }
         return pipeMeshes;
@@ -341,12 +352,14 @@ public class SnowPipeRenderer extends LegacyBer<PipeBlockEntity> {
             boolean warehouse = be.getLevel() != null && PipeWarehouseRenderer.isWarehouse(be.getLevel(), pos, d);
             if (warehouse) {
                 meshes.docks()[dIdx][i].draw(buffers, cutout, current, light, 0);
+                meshes.dockGlow()[dIdx][i].draw(buffers, cutout, current, LightCoordsUtil.FULL_BRIGHT, 0);
                 if (nearDecor && meshes.warehouseDecor()[dIdx][i] != null) {
                     meshes.warehouseDecor()[dIdx][i].draw(buffers, cutout, current, light, 0);
                     meshes.warehouseWarm()[dIdx][i].draw(buffers, cutout, current, LightCoordsUtil.FULL_BRIGHT, 0);
                 }
             } else {
                 meshes.plugs()[dIdx][i].draw(buffers, cutout, current, light, 0);
+                meshes.plugGlow()[dIdx][i].draw(buffers, cutout, current, LightCoordsUtil.FULL_BRIGHT, 0);
             }
         }
     }
