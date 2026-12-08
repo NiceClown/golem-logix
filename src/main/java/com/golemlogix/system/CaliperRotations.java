@@ -171,7 +171,7 @@ public final class CaliperRotations {
         Block block = state.getBlock();
         List<RotationCandidate> out = new ArrayList<>();
 
-        // 1. Special Golem Logix: Stamping Gateway (PatternProviderBlock) — All Sides + 6 directions
+        // 1. Special Golem Logix: Stamping Gateway (PatternProviderBlock) - All Sides + 6 directions
         if (block instanceof PatternProviderBlock && state.hasProperty(PatternProviderBlock.OUTPUT)) {
             for (ProviderOutput mode : PROVIDER_MODES) {
                 BlockState cand = state.setValue(PatternProviderBlock.OUTPUT, mode);
@@ -182,7 +182,7 @@ public final class CaliperRotations {
             return finalizeCandidates(out);
         }
 
-        // 2. Special Golem Logix: Cryo-Void Relief Valve — auto-computes ATTACHED & ACTIVE against adjacent CopperDriveBay
+        // 2. Special Golem Logix: Cryo-Void Relief Valve - auto-computes ATTACHED & ACTIVE against adjacent CopperDriveBay
         if (block instanceof CryoVoidValveBlock && state.hasProperty(CryoVoidValveBlock.FACING)) {
             for (Direction dir : HORIZONTAL_WAY) {
                 BlockPos mountPos = pos.relative(dir.getOpposite());
