@@ -1083,6 +1083,8 @@
   "jade.golem_logix.valve.disk_name": "Кассета: %s",
   "config.jade.plugin_golem_logix.pattern_provider": "Golem Logix: табличка Штамповочного шлюза",
   "config.jade.plugin_golem_logix.copper_drive_bay": "Golem Logix: именованные кассеты шкафа",
+  "config.jade.plugin_golem_logix.cryo_void_valve": "Golem Logix: состояние Крио-клапана сброса",
+  "config.jade.plugin_golem_logix.copper_reel_rewinder": "Golem Logix: состояние Медного перемотчика кассет",
   "item.golem_logix.diamond_punch_card": "Перфокарта с алмазным напылением",
   "tooltip.golem_logix.diamond_punch_card.blank": "Чистая алмазная перфокарта (запишите в Перфораторе медных карт; поддерживает выбор стороны подачи для каждого входа)",
   "tooltip.golem_logix.diamond_punch_card.routing": "Стороны подачи:",
