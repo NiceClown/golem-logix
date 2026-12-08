@@ -50,7 +50,7 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
 public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
     public static final ModelResourceLocation PLUG_BASIC = plugModel("basic_snow_pipe_plug");
     public static final ModelResourceLocation PLUG_DENSE = plugModel("dense_frost_pipe_plug");
-    /** Warehouse dock door: a dead end elected as a warehouse is closed by a roller shutter with a lamp rather than a plug. */
+    /** Warehouse dock door: a dead end elected as a warehouse is closed by a brass iris airlock with a golem emblem lock rather than a plug. */
     public static final ModelResourceLocation DOCK_BASIC = plugModel("basic_snow_pipe_dock");
     public static final ModelResourceLocation DOCK_DENSE = plugModel("dense_frost_pipe_dock");
     /** Tally boxes: baked 2-digit and 3-digit wide housings, drawn every sixth block of a straight horizontal pipe. */
@@ -86,7 +86,8 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
 
     /** Pre-baked directional plugs, warehouse docks/interiors, tally boxes (normal &amp; 3-digit wide), lantern cores, and cuckoo snowman parts. */
     private record PipeMeshes(TextureAtlasSprite atlasMark, BakedModel modelMark,
-                              Baked[][] plugs, Baked[][] docks,
+                              Baked[][] plugs, Baked[][] plugGlow,
+                              Baked[][] docks, Baked[][] dockGlow,
                               Baked[][] warehouseDecor, Baked[][] warehouseWarm,
                               Baked[][] lamps, Baked[][] lampWarm,
                               Baked[][] lampsWide, Baked[][] lampWarmWide,
@@ -100,7 +101,9 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
         BakedModel modelMark = Minecraft.getInstance().getModelManager().getModel(PLUG_BASIC);
         if (pipeMeshes == null || pipeMeshes.atlasMark() != atlasMark || pipeMeshes.modelMark() != modelMark) {
             Baked[][] plugs = new Baked[2][6];
+            Baked[][] plugGlow = new Baked[2][6];
             Baked[][] docks = new Baked[2][6];
+            Baked[][] dockGlow = new Baked[2][6];
             Baked[][] warehouseDecor = new Baked[2][6];
             Baked[][] warehouseWarm = new Baked[2][6];
             Baked[][] lamps = new Baked[2][2];
@@ -117,11 +120,19 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
                     Direction dir = DIRS[i];
                     plugs[d][i] = Baked.bake((vc, p) -> {
                         Quads.orient(p, dir);
-                        Baked.drawModel(p.last(), vc, plugId);
+                        Baked.drawModelShaded(p.last(), vc, plugId, 0, false);
+                    });
+                    plugGlow[d][i] = Baked.bake((vc, p) -> {
+                        Quads.orient(p, dir);
+                        Baked.drawModelShaded(p.last(), vc, plugId, LightTexture.FULL_BRIGHT, true);
                     });
                     docks[d][i] = Baked.bake((vc, p) -> {
                         Quads.orient(p, dir);
-                        Baked.drawModel(p.last(), vc, dockId);
+                        Baked.drawModelShaded(p.last(), vc, dockId, 0, false);
+                    });
+                    dockGlow[d][i] = Baked.bake((vc, p) -> {
+                        Quads.orient(p, dir);
+                        Baked.drawModelShaded(p.last(), vc, dockId, LightTexture.FULL_BRIGHT, true);
                     });
                     if (dir.getAxis().isHorizontal()) {
                         warehouseDecor[d][i] = Baked.bake((vc, p) -> {
@@ -156,7 +167,7 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
             }
             Baked snowman = Baked.bake(SnowPipeRenderer::bakeCupolaSnowman);
             Baked flagArm = Baked.bake(SnowPipeRenderer::bakeSemaphoreArm);
-            pipeMeshes = new PipeMeshes(atlasMark, modelMark, plugs, docks, warehouseDecor, warehouseWarm,
+            pipeMeshes = new PipeMeshes(atlasMark, modelMark, plugs, plugGlow, docks, dockGlow, warehouseDecor, warehouseWarm,
                     lamps, lampWarm, lampsWide, lampWarmWide, snowman, flagArm);
         }
         return pipeMeshes;
@@ -350,6 +361,7 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
             boolean warehouse = be.getLevel() != null && PipeWarehouseRenderer.isWarehouse(be.getLevel(), pos, d);
             if (warehouse) {
                 meshes.docks()[dIdx][i].draw(buffers, cutout, current, light, 0);
+                meshes.dockGlow()[dIdx][i].draw(buffers, cutout, current, LightTexture.FULL_BRIGHT, 0);
                 if (nearDecor && meshes.warehouseDecor()[dIdx][i] != null) {
                     meshes.warehouseDecor()[dIdx][i].draw(buffers, cutout, current, light, 0);
                     meshes.warehouseWarm()[dIdx][i].draw(buffers, cutout, current, LightTexture.FULL_BRIGHT, 0);
@@ -357,6 +369,7 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
                 }
             } else {
                 meshes.plugs()[dIdx][i].draw(buffers, cutout, current, light, 0);
+                meshes.plugGlow()[dIdx][i].draw(buffers, cutout, current, LightTexture.FULL_BRIGHT, 0);
             }
         }
     }

@@ -16,6 +16,9 @@
   - Added the **`[R]` Vernier Gimbal Dial** (rebindable keybind) while aiming at a block to rotate directional machines, buses, diodes, `Stamping Gateway` output faces, `Cryo-Void Relief Valves` (with cabinet-mount snapping), and vanilla directional or axis blocks in place with a live 3D preview while preserving all stored items, settings, and upgrades.
 - **JEI, Jade & Guidebook (`Occult Logistics Grimoire`):**
   - Added JEI ingredient info pages and 54-slot ghost drag-and-drop for `Cryo-Void Relief Valve`, Jade tooltips for `Cryo-Void Relief Valve` and `Copper Reel Rewinder`, and complete EN/RU `Occult Logistics Grimoire` entries (including `Equal Quotas`, no-void `Blacklist` mode, and `[R]` Vernier Gimbal Dial rotation) with crafting recipe pages (`BookAudit 0/0`).
+- **Snow Pipe & Dense Frost Pipe Micro-Models:**
+  - Redesigned the pipe warehouse depot gate into a volumetric 3D weathered-copper and brass iris airlock with four glowing cyan clamp gems and a protruding stamped-brass Golem emblem lock medallion over a warm amber depot rim, replacing the old roller shutter.
+  - Replaced the installed `Pipe Plug` with a clean volumetric stepped patinated-copper cap featuring a raised polished-brass `+` cross-rib, glowing cyan center frost-pin, matching 32x32 isometric inventory icon, and proper world-directional face shading with full-bright emissive pass in `SnowPipeRenderer`.
 
 ## 2.5.3 (1.21.1) - Fork-Safe Integration Guards & Startup Crash Fix
 
