@@ -3,10 +3,9 @@ package com.golemlogix.client;
 import com.google.common.base.Suppliers;
 import com.golemlogix.blockentity.CardCatalogBlockEntity;
 import com.golemlogix.blocks.CardCatalogBlock;
-import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.Sprites;
 import com.golemlogix.init.ModItems;
-import com.golemlogix.system.CatalogStructure;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -23,7 +22,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -35,40 +33,90 @@ import org.joml.Vector3f;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static com.golemlogix.client.CatalogCabinetMesh.BRASS;
-import static com.golemlogix.client.CatalogCabinetMesh.RUST;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
-import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
 import static com.golemlogix.client.render.PixelMesh.modBlock;
+import static com.golemlogix.client.render.PixelMesh.quad;
+import static com.golemlogix.client.render.PixelMesh.smoothstep;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Assembled Punch Card Catalog: static rusty-copper cabinet baked in {@link CatalogCabinetMesh}, twenty animated brass
- * card drawers, glowing centre porthole screen with fill bar and levers, rotating roof letter drums and gear, and two
- * side copper golems holding punch cards on oxidation-matched copper pedestals.
- * <p>
- * Coordinates are pixels in the owner's north-facing frame: cabinet X -16..32, Y 0..32, Z 0..32 (front = Z 0), golems in
- * columns X -32..-16 and 32..48 of the front row.
+ * Pure 16x16 Dark Occult-Victorian renderer for the formed {@code 5x2x2} {@code golem_logix:punch_card_catalog}
+ * multiblock ({@code 80 x 32 x 32} integer model pixels):
+ * warm oiled walnut, dark bronze pilasters/cornice, tarnished copper siding, muted aged-brass trim,
+ * 16 chunky 7x6 sliding card drawers, round brass-bezeled glowing cyan porthole lens, 4 rotating parchment
+ * punch-card roof cylinders, and the original {@link CopperGolemPuppet} side guardians holding
+ * {@link ModItems#COPPER_PUNCH_CARD} on vanilla copper pedestals.
  */
 public class CardCatalogRenderer implements BlockEntityRenderer<CardCatalogBlockEntity> {
-    private static final ResourceLocation DRAWER = modBlock("catalog_drawer"), SCREEN = modBlock("catalog_screen"),
-            ICE = modBlock("sat_ice"), CARD = modBlock("encoder_cards");
-    private static final ResourceLocation[] PEDESTAL = {
-            mcBlock("copper_block"), mcBlock("exposed_copper"), mcBlock("weathered_copper"), mcBlock("oxidized_copper")};
-    private static final float[] DRAWER_COL_X = {-13.6f, -5.8f, 14.4f, 22.2f};
+    public static final int DRAWERS = 16;
+
+    static final ResourceLocation CAT16_IRON   = modBlock("cat16_iron");
+    static final ResourceLocation CAT16_BRONZE = modBlock("cm16_cat_bronze");
+    static final ResourceLocation CAT16_BRASS  = modBlock("cat16_brass");
+    static final ResourceLocation CAT16_COPPER = modBlock("cat16_copper");
+    static final ResourceLocation CAT16_WALNUT = modBlock("cat16_walnut");
+    static final ResourceLocation CAT16_DRAWER = modBlock("cat16_drawer");
+    static final ResourceLocation CAT16_CARDS  = modBlock("cat16_cards");
+    static final ResourceLocation CAT16_SCREEN = modBlock("cat16_screen");
+    static final ResourceLocation CAT16_DRUM   = modBlock("cat16_drum");
+    static final ResourceLocation FROST        = modBlock("j16_frost");
+    static final ResourceLocation FROST_GLOW   = modBlock("j16_frost_glow");
+
+    private static final ResourceLocation[] PEDESTAL_TEX = {
+            mcBlock("copper_block"),
+            mcBlock("exposed_copper"),
+            mcBlock("weathered_copper"),
+            mcBlock("oxidized_copper")
+    };
+
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int TRAY_FLOOR_TINT = 0xFFBFA892;
+
+    static final int[] DRAWER_COL_X = {-14, -5, 14, 23};
+    private static final int[] DRAWER_ROW_Y = {3, 10, 17, 24};
+    private static final float[][] ROLLER_X = {{-12.3f, -4.2f}, {-2.3f, 5.8f}, {7.7f, 15.8f}, {17.7f, 25.8f}};
+    private static final float ROLLER_Y = 36f;
+    private static final float ROLLER_Z = 7f;
+
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
     private static final Vector3f FWD_NORTH = new Vector3f(0f, 0f, -1f);
     private static final Vector3f SCRATCH_POS = new Vector3f();
     private static final Supplier<ItemStack> PUNCH_CARD = Suppliers.memoize(() -> new ItemStack(ModItems.COPPER_PUNCH_CARD.get()));
-    public static final int DRAWERS = 20;
+
+    private record Meshes(int atlasEpoch,
+                          Baked cabinet,
+                          Baked[] rollers,
+                          Baked cogwheel) {
+    }
+
+    private static Meshes meshes;
+
+    public static void clearBaked() {
+        meshes = null;
+    }
 
     public CardCatalogRenderer(BlockEntityRendererProvider.Context context) {
     }
 
-    public static void clearBaked() {
-        CatalogCabinetMesh.clearBaked();
+    private static Meshes meshes() {
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            Baked[] rollers = new Baked[ROLLER_X.length];
+            for (int r = 0; r < ROLLER_X.length; r++) {
+                float x0 = ROLLER_X[r][0];
+                float x1 = ROLLER_X[r][1];
+                rollers[r] = Baked.bake((vc, pose) -> CatalogCabinetMesh.bakeParchmentRoller(vc, pose, x0, x1));
+            }
+            meshes = new Meshes(
+                    epoch,
+                    Baked.bake(CatalogCabinetMesh::bakeCabinet),
+                    rollers,
+                    Baked.bake(CatalogCabinetMesh::bakeCogwheel)
+            );
+        }
+        return meshes;
     }
 
     @Override
@@ -109,181 +157,155 @@ public class CardCatalogRenderer implements BlockEntityRenderer<CardCatalogBlock
         return 96;
     }
 
-    /** Left edge and bottom of drawer i (0..19): columns left to right, rows bottom to top. */
-    static float drawerX(int i) {
-        return DRAWER_COL_X[i / 5];
-    }
-
-    static float drawerY(int i) {
-        return 3.6f + (i % 5) * 4.92f;
-    }
-
     @Override
-    public void render(CardCatalogBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+    public void render(CardCatalogBlockEntity be, float partialTick, PoseStack pose,
+                       MultiBufferSource buffers, int packedLight, int packedOverlay) {
         Level level = be.getLevel();
         BlockState state = be.getBlockState();
         if (level == null || !state.hasProperty(CardCatalogBlock.FORMED) || !state.getValue(CardCatalogBlock.FORMED)) {
             return;
         }
+
         Direction facing = state.getValue(CardCatalogBlock.FACING);
         float time = (level.getGameTime() % 72000L) + partialTick;
         int light = LevelRenderer.getLightColor(level, be.getBlockPos().relative(facing));
         light = LightTexture.pack(Math.max(LightTexture.block(light), 6), LightTexture.sky(light));
-        float open = PixelMesh.smoothstep(Mth.lerp(partialTick, be.drawersPrev, be.drawers));
+
+        float open = smoothstep(Mth.lerp(partialTick, be.drawersPrev, be.drawers));
         float drums = Mth.lerp(partialTick, be.drumsPrev, be.drums);
         int cap = Math.max(1, be.clientCapacity());
         float fill = be.clientCapacity() == 0 ? 0f : Math.min(1f, be.clientCards() / (float) cap);
-        CatalogCabinetMesh.Meshes baked = CatalogCabinetMesh.get();
-        RenderType solid = Sprites.blocksCutoutNoCull();
+
+        Meshes baked = meshes();
+        RenderType solid = Sprites.blocksCutout();
 
         pose.pushPose();
         Quads.faceModel(pose, facing);
         PoseStack.Pose p = pose.last();
 
-        // static body, frame, drawer dividers, console backing, roof frame, steaming pipe, coolant pipes, ivy and pedestal trim
         baked.cabinet().draw(buffers, solid, p, light, 0);
 
         VertexConsumer vc = buffers.getBuffer(solid);
-        TextureAtlasSprite brassSprite = sprite(BRASS);
-        renderDrawers(vc, p, be.getBlockPos().asLong(), time, open, light, brassSprite);
-        renderConsoleDynamic(vc, pose, p, time, open, fill, light, brassSprite);
-        renderRoofDrumsAndGear(pose, buffers, solid, baked, drums, time, open, light);
+        renderDrawers(be, vc, p, light, time, open);
+        renderConsole(vc, pose, p, light, time, open, fill);
+        renderRoofRollersAndCog(pose, buffers, solid, baked, light, time, open, drums);
+        renderPedestalsAndGuardians(be, vc, pose, p, buffers, light, time, open);
 
-        // side copper pedestals (per-golem oxidation) before golem puppets so the cutout buffer isn't interleaved
-        vc = buffers.getBuffer(solid);
-        for (int k = 0; k < 2; k++) {
-            boolean right = k == 1;
-            int ox = Math.max(0, Math.min(3, be.golemOxidation(k)));
-            float px0 = right ? 32.02f : -32f, px1 = right ? 48f : -16.02f;
-            box(vc, p, px0, 0.02f, 0.5f, px1, 5.6f, 15.5f, PEDESTAL[ox], 0xFFFFFFFF, light);
-        }
-        for (int k = 0; k < 2; k++) {
-            renderSideGolem(be, pose, buffers, light, time, open, k);
-        }
         pose.popPose();
     }
 
-    private static void renderDrawers(VertexConsumer vc, PoseStack.Pose p, long seed, float time, float open, int light,
-                                      TextureAtlasSprite brassSprite) {
+    private static void renderDrawers(CardCatalogBlockEntity be, VertexConsumer vc, PoseStack.Pose p,
+                                      int light, float time, float open) {
+        TextureAtlasSprite drawerSprite = sprite(CAT16_DRAWER);
+        TextureAtlasSprite walnutSprite = sprite(CAT16_WALNUT);
+        TextureAtlasSprite cardsSprite = sprite(CAT16_CARDS);
+
         int idleDrawer = (int) ((time / 70f) % DRAWERS);
         float idlePhase = (time % 70f) / 70f;
-        TextureAtlasSprite rustSprite = sprite(RUST), cardSprite = sprite(CARD);
+        long seed = be.getBlockPos().asLong();
+
         for (int i = 0; i < DRAWERS; i++) {
-            float wave = 0.5f + 0.5f * Mth.sin(time * 0.07f + i * 2.3f + seed % 7);
-            float out = open * (1.2f + 4.6f * wave * wave);
-            if (i == (idleDrawer * 7 + 3) % DRAWERS && idlePhase < 0.5f) {
-                out = Math.max(out, 3.2f * Mth.sin(idlePhase * 2f * Mth.PI));
+            float x = DRAWER_COL_X[i / 4];
+            float y = DRAWER_ROW_Y[i % 4];
+            float wave = 0.5f + 0.5f * Mth.sin(time * 0.07f + i * 2.1f + (seed & 7L));
+            float out = open * (1.5f + 3.5f * wave * wave);
+            if (i == (idleDrawer * 5 + 3) % DRAWERS && idlePhase < 0.5f) {
+                out = Math.max(out, 3.0f * Mth.sin(idlePhase * 2f * Mth.PI));
             }
-            drawer(vc, p, drawerX(i), drawerY(i), out, i, light, rustSprite, cardSprite, brassSprite);
+            renderDrawer(vc, p, x, y, out, light, drawerSprite, walnutSprite, cardsSprite);
         }
     }
 
-    private static void renderConsoleDynamic(VertexConsumer vc, PoseStack pose, PoseStack.Pose p, float time, float open,
-                                             float fill, int light, TextureAtlasSprite brassSprite) {
-        fitWall(vc, p, 3.4f, 17.1f, 12.6f, 26.9f, -0.5f, SCREEN, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
-        // Rear 8.0 x 8.0 frosted crystal viewport framed inside the octagonal rear brass porthole (+Z face at z = 33.30f)
-        TextureAtlasSprite scr = sprite(SCREEN);
-        PixelMesh.quad(vc, p,
-                2.2f, 18.6f, 33.3f, 10.2f, 18.6f, 33.3f, 10.2f, 26.6f, 33.3f, 2.2f, 26.6f, 33.3f,
-                scr.getU0(), scr.getV0(), scr.getU1(), scr.getV1(), 0xFFFFFFFF, LightTexture.FULL_BRIGHT, 0, 0, 1);
-        renderCryoSightTubeGauge(vc, p, light, fill, brassSprite);
-        for (int k = 0; k < 3; k++) {
-            float lx = 5.4f + k * 2.6f;
-            float tilt = (k == 1 ? 1 : -1) * 28f * (open > 0.5f ? -1 : 1) + 4f * Mth.sin(time * 0.05f + k);
+    private static void renderDrawer(VertexConsumer vc, PoseStack.Pose p, float x, float y, float out, int light,
+                                     TextureAtlasSprite drawerSprite, TextureAtlasSprite walnutSprite,
+                                     TextureAtlasSprite cardsSprite) {
+        float zFront = -out;
+        float zBack = 1f - out;
+        box(vc, p, x, y, zFront, x + 7f, y + 6f, zBack, drawerSprite, WHITE, light);
+
+        if (out > 0.1f) {
+            box(vc, p, x, y, zBack, x + 7f, y + 1f, 2f, walnutSprite, TRAY_FLOOR_TINT, light);
+            box(vc, p, x, y + 1f, zBack, x + 1f, y + 5f, 2f, walnutSprite, WHITE, light);
+            box(vc, p, x + 6f, y + 1f, zBack, x + 7f, y + 5f, 2f, walnutSprite, WHITE, light);
+
+            if (out > 0.3f) {
+                float c1z0 = zBack + 0.25f;
+                box(vc, p, x + 1f, y + 1f, c1z0, x + 6f, y + 5f, c1z0 + 1f, cardsSprite, WHITE, light);
+            }
+            if (out > 1.8f) {
+                float c2z0 = zBack + 1.75f;
+                box(vc, p, x + 1f, y + 1f, c2z0, x + 6f, y + 5f, c2z0 + 1f, cardsSprite, WHITE, light);
+            }
+        }
+    }
+
+    private static void renderConsole(VertexConsumer vc, PoseStack pose, PoseStack.Pose p,
+                                      int light, float time, float open, float fill) {
+        TextureAtlasSprite screenSprite = sprite(CAT16_SCREEN);
+        float u0 = screenSprite.getU0(), v0 = screenSprite.getV0(), u1 = screenSprite.getU1(), v1 = screenSprite.getV1();
+        quad(vc, p, 12.4f, 18.6f, -0.18f, 3.6f, 18.6f, -0.18f, 3.6f, 27.4f, -0.18f, 12.4f, 27.4f, -0.18f,
+                u0, v0, u1, v1, WHITE, LightTexture.FULL_BRIGHT, 0, 0, -1);
+        quad(vc, p, 3.6f, 18.6f, 32.18f, 12.4f, 18.6f, 32.18f, 12.4f, 27.4f, 32.18f, 3.6f, 27.4f, 32.18f,
+                u0, v0, u1, v1, WHITE, LightTexture.FULL_BRIGHT, 0, 0, 1);
+
+        if (fill > 0.01f) {
+            float fx = 5f + Math.max(0.5f, 6f * fill);
+            box(vc, p, 5f, 14f, 0f, fx, 16f, 1f, FROST_GLOW, WHITE, LightTexture.FULL_BRIGHT);
+        }
+
+        TextureAtlasSprite ironSprite = sprite(CAT16_IRON);
+        TextureAtlasSprite brassSprite = sprite(CAT16_BRASS);
+        for (int k = 0; k < 2; k++) {
+            float lx = (k == 0) ? 6f : 10f;
+            float baseTilt = (k == 0 ? 1f : -1f) * (open > 0.5f ? -18f : 18f);
+            float idleSway = 3f * Mth.sin(time * 0.05f + k * 2f);
             pose.pushPose();
-            pose.translate(lx * PIXEL, 8.6f * PIXEL, -0.2f * PIXEL);
-            pose.mulPose(Axis.XP.rotationDegrees(-25f + tilt));
-            box(vc, pose.last(), -0.35f, 0f, -0.35f, 0.35f, 4.6f, 0.35f, brassSprite, 0xFFB0B0B0, light);
-            box(vc, pose.last(), -0.75f, 4.4f, -0.75f, 0.75f, 5.9f, 0.75f, brassSprite, k == 1 ? 0xFFC8432F : 0xFFFFE6A0, light);
+            pose.translate(lx * PIXEL, 8f * PIXEL, 0f);
+            pose.mulPose(Axis.XP.rotationDegrees(-38f + baseTilt + idleSway));
+            PoseStack.Pose lp = pose.last();
+            box(vc, lp, -0.5f, 0f, -0.5f, 0.5f, 3f, 0.5f, ironSprite, WHITE, light);
+            box(vc, lp, -0.5f, 3f, -0.5f, 0.5f, 4f, 0.5f, brassSprite, WHITE, light);
             pose.popPose();
         }
     }
 
-    /** Brass-capped frosted-glass cryo sight-tube fill gauge (all faces separated >= 0.02 px from housing z=-0.40f). */
-    private static void renderCryoSightTubeGauge(VertexConsumer vc, PoseStack.Pose p, int light, float fill,
-                                                 TextureAtlasSprite brassSprite) {
-        TextureAtlasSprite iceSprite = sprite(ICE);
-        // Dark glass trough recessed slightly ahead of the dark gauge slot (z=-0.40f)
-        box(vc, p, 4.72f, 14.48f, -0.46f, 11.28f, 15.32f, -0.38f, CatalogCabinetMesh.DARK, 0xFF14222B, light);
-        // Frosted-glass upper & lower tube rails
-        box(vc, p, 4.74f, 14.36f, -0.56f, 11.26f, 14.46f, -0.42f, iceSprite, 0xFF9ACCE0, light);
-        box(vc, p, 4.74f, 15.34f, -0.56f, 11.26f, 15.44f, -0.42f, iceSprite, 0xFFBCE8F4, light);
-        // Brass end-caps bracketing the sight tube
-        box(vc, p, 4.25f, 14.32f, -0.60f, 4.75f, 15.48f, -0.36f, brassSprite, 0xFFE8D8BC, light);
-        box(vc, p, 11.25f, 14.32f, -0.60f, 11.75f, 15.48f, -0.36f, brassSprite, 0xFFE8D8BC, light);
-        if (fill > 0f) {
-            float fx = 4.77f + 6.46f * fill;
-            box(vc, p, 4.77f, 14.56f, -0.54f, fx, 15.24f, -0.48f, iceSprite, 0xFFC4EEFA, LightTexture.FULL_BRIGHT);
-        }
-    }
-
-    private static void renderRoofDrumsAndGear(PoseStack pose, MultiBufferSource buffers, RenderType solid,
-                                               CatalogCabinetMesh.Meshes baked, float drums, float time, float open, int light) {
-        for (int d = 0; d < 4; d++) {
-            float angle = drums * 45f / (1 + (3 - d) * 0.8f) + d * 17f;
+    private static void renderRoofRollersAndCog(PoseStack pose, MultiBufferSource buffers, RenderType solid,
+                                                Meshes baked, int light, float time, float open, float drums) {
+        for (int r = 0; r < ROLLER_X.length; r++) {
+            float angle = drums * 45f / (1f + (3 - r) * 0.55f) + r * 22.5f;
             pose.pushPose();
-            pose.translate(0f, 36.2f * PIXEL, 5.4f * PIXEL);
+            pose.translate(0f, ROLLER_Y * PIXEL, ROLLER_Z * PIXEL);
             pose.mulPose(Axis.XP.rotationDegrees(angle));
-            baked.drums()[d].draw(buffers, solid, pose.last(), light, 0);
+            baked.rollers()[r].draw(buffers, solid, pose.last(), light, 0);
             pose.popPose();
         }
+
         pose.pushPose();
-        pose.translate(29.6f * PIXEL, 36.2f * PIXEL, 5.4f * PIXEL);
-        pose.mulPose(Axis.XP.rotationDegrees(-drums * 45f * 1.6f - time * (open > 0.1f ? 0f : 0.2f)));
-        baked.gear().draw(buffers, solid, pose.last(), light, 0);
+        pose.translate(28.8f * PIXEL, ROLLER_Y * PIXEL, ROLLER_Z * PIXEL);
+        pose.mulPose(Axis.XP.rotationDegrees(-drums * 60f - time * (open > 0.1f ? 0f : 0.25f)));
+        baked.cogwheel().draw(buffers, solid, pose.last(), light, 0);
         pose.popPose();
     }
 
-    /** Drawer: front with a label and a handle, sides; the pulled-out part shows the punch cards sticking out. */
-    private static void drawer(VertexConsumer vc, PoseStack.Pose p, float x, float y, float out, int i, int light,
-                               TextureAtlasSprite rust, TextureAtlasSprite card, TextureAtlasSprite brass) {
-        float w = 7.4f, h = 4.4f, z = 0.6f - out;
-        if (out > 0.05f) {
-            // hollow drawer body
-            box(vc, p, x + 0.2f, y + 0.2f, z, x + w - 0.2f, y + 0.5f, 0.6f, rust, 0xFF8A6A58, light);
-            box(vc, p, x + 0.2f, y + 0.5f, z, x + 0.65f, y + h - 0.3f, 0.6f, rust, 0xFFB09080, light);
-            box(vc, p, x + w - 0.65f, y + 0.5f, z, x + w - 0.2f, y + h - 0.3f, 0.6f, rust, 0xFFB09080, light);
-
-            // filing folders with protruding tab labels and punch cards
-            if (out > 0.15f) {
-                float startZ = z + 0.45f;
-                float endZ = 0.50f;
-                int folderIdx = 0;
-                for (float cz = startZ; cz < endZ; cz += 0.72f, folderIdx++) {
-                    int folderColor = ((folderIdx + i) % 2 == 0) ? 0xFFE8D6B8 : 0xFFDEC29E;
-                    box(vc, p, x + 0.75f, y + 0.5f, cz, x + w - 0.75f, y + h - 0.45f, cz + 0.12f, card, folderColor, light);
-
-                    int tabPos = (folderIdx + i * 2) % 3;
-                    float tabW = 1.9f;
-                    float tabX = switch (tabPos) {
-                        case 0 -> x + 0.9f;
-                        case 1 -> x + (w - tabW) / 2f;
-                        default -> x + w - 0.9f - tabW;
-                    };
-                    float tabRise = 0.48f;
-                    int tabColor = ((folderIdx + i) % 2 == 0) ? 0xFFCCA265 : 0xFFBF9456;
-                    box(vc, p, tabX, y + h - 0.45f, cz, tabX + tabW, y + h - 0.45f + tabRise, cz + 0.12f, brass, tabColor, light);
-
-                    float sheetZ = cz + 0.18f;
-                    if (sheetZ + 0.36f < endZ) {
-                        float sheetRise = 0.15f + ((folderIdx * 5 + i * 3) % 4) * 0.08f;
-                        box(vc, p, x + 0.90f, y + 0.5f, sheetZ, x + w - 0.90f, y + h - 0.55f + sheetRise, sheetZ + 0.36f, card, 0xFFF5EEDB, light);
-                    }
-                }
-            }
+    private static void renderPedestalsAndGuardians(CardCatalogBlockEntity be, VertexConsumer vc, PoseStack pose,
+                                                    PoseStack.Pose p, MultiBufferSource buffers,
+                                                    int light, float time, float open) {
+        for (int k = 0; k < 2; k++) {
+            boolean right = (k == 1);
+            int ox = Math.max(0, Math.min(3, be.golemOxidation(k)));
+            float px0 = right ? 32.02f : -32f;
+            float px1 = right ? 48f : -16.02f;
+            box(vc, p, px0, 0.02f, 0.5f, px1, 5.8f, 15.5f, PEDESTAL_TEX[ox], WHITE, light);
         }
-        box(vc, p, x, y, z - 0.4f, x + w, y + h, z, rust, 0xFFFFFFFF, light);
-        fitWall(vc, p, x, y, x + w, y + h, z - 0.42f, DRAWER, 0xFFFFFFFF, light);
+        for (int k = 0; k < 2; k++) {
+            renderOriginalSideGolem(be, pose, buffers, light, time, open, k);
+        }
     }
 
-    /**
-     * Side golem (k = 0 left, 1 right): stands on a copper pedestal, near hand holding the roof corner, far hand waving
-     * a punch card while the catalog is open, head glancing toward the drawers.
-     */
-    private static void renderSideGolem(CardCatalogBlockEntity be, PoseStack pose, MultiBufferSource buffers, int light,
-                                        float time, float open, int k) {
+    private static void renderOriginalSideGolem(CardCatalogBlockEntity be, PoseStack pose, MultiBufferSource buffers,
+                                                int light, float time, float open, int k) {
         boolean right = k == 1;
-        int ox = be.golemOxidation(k);
+        int ox = Math.max(0, Math.min(3, be.golemOxidation(k)));
         float cx = right ? 40.5f : -24.5f;
         float cz = 7.5f;
         float breathe = Mth.sin(time * 0.06f + k * 2f) * 0.02f;
@@ -296,18 +318,9 @@ public class CardCatalogRenderer implements BlockEntityRenderer<CardCatalogBlock
             hp.mulPose(Axis.XP.rotationDegrees(90f));
             hp.mulPose(Axis.ZP.rotationDegrees(right ? -15f : 15f));
             hp.translate(0f, 0.15f, 0f);
-            Minecraft.getInstance().getItemRenderer().renderStatic(
-                    PUNCH_CARD.get(),
-                    ItemDisplayContext.FIXED,
-                    light,
-                    OverlayTexture.NO_OVERLAY,
-                    hp,
-                    buffers,
-                    be.getLevel(),
-                    0
-            );
+            Minecraft.getInstance().getItemRenderer().renderStatic(PUNCH_CARD.get(), ItemDisplayContext.FIXED,
+                    light, OverlayTexture.NO_OVERLAY, hp, buffers, be.getLevel(), 0);
         };
-
         CopperGolemPuppet.Arms arms = right
                 ? new CopperGolemPuppet.Arms(-0.65f - wave, 0.10f, -1.30f, -0.05f, look, holdCard, null)
                 : new CopperGolemPuppet.Arms(-1.30f, 0.05f, -0.65f - wave, -0.10f, -look, null, holdCard);

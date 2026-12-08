@@ -21,7 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -30,17 +29,11 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.COPPER;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
-import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.quad;
 import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
@@ -48,19 +41,15 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
 /**
  * Prometheus Cage renderer (1x2x1 tall glass-and-iron containment prison):
  * <ul>
- *   <li>Baked plinth base + glowing rune inlay ({@code prometheus_cage_base.png} + {@code _glow.png}), containment cap
- *       ({@code prometheus_cage_cap.png}), and translucent glass + iron cage walls ({@code prometheus_cage_bars.png}).</li>
+ *   <li>Baked plinth base + glowing rune inlay ({@link Sc16Tex#CAGE_BASE} + {@link Sc16Tex#CAGE_BASE_GLOW}), containment cap
+ *       ({@link Sc16Tex#CAGE_CAP}), and translucent glass + iron cage walls ({@link Sc16Tex#CAGE_BARS}).</li>
  *   <li>4 visually distinct chained spirit models ({@code spirit_foliot.png}..{@code spirit_marid.png}) suspended by
- *       iron chains ({@code spirit_chain.png}).</li>
+ *       iron chains ({@code spirit_chain.png}), or real Occultism entities via {@link OccultismClientCompat}.</li>
  *   <li>2 flanking miniature guard golems ({@link CopperGolemPuppet}) wielding twin lightning rods aimed at the spirit,
  *       with rod-thrust animation, crackling lightning arcs, and cryo sparks when working.</li>
  * </ul>
  */
 public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCageBlockEntity> {
-    private static final ResourceLocation BASE_TEX = modBlock("prometheus_cage_base");
-    private static final ResourceLocation BASE_GLOW_TEX = modBlock("prometheus_cage_base_glow");
-    private static final ResourceLocation BARS_TEX = modBlock("prometheus_cage_bars");
-    private static final ResourceLocation CAP_TEX = modBlock("prometheus_cage_cap");
     private static final ResourceLocation GLOW = mcBlock("white_concrete");
 
     private static final ResourceLocation SPIRIT_CHAIN = ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/spirit_chain.png");
@@ -199,7 +188,7 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         }
 
         // Translucent tinted glass & iron cage bars drawn last
-        renderCageGlassAndBars(pose, buffers, lightMid);
+        drawCageGlassAndBars(buffers.getBuffer(Sprites.blocksTranslucent()), p, lightMid);
 
         pose.popPose();
     }
@@ -225,9 +214,9 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         } else {
             baseTint = 0xFF284850;
         }
-        fitWall(vc, p, 1.0f, 1.0f, 15.0f, 4.5f, 0.45f, BASE_GLOW_TEX, baseTint, targetLight);
-        // Back and side rune strips
-        TextureAtlasSprite glowSprite = sprite(BASE_GLOW_TEX);
+        fitWall(vc, p, 1.0f, 1.0f, 15.0f, 4.5f, 0.45f, Sc16Tex.CAGE_BASE_GLOW, baseTint, targetLight);
+        // Back rune strip
+        TextureAtlasSprite glowSprite = sprite(Sc16Tex.CAGE_BASE_GLOW);
         quad(vc, p, 1.0f, 1.0f, 15.55f, 15.0f, 1.0f, 15.55f, 15.0f, 4.5f, 15.55f, 1.0f, 4.5f, 15.55f,
                 glowSprite.getU0(), glowSprite.getV0(), glowSprite.getU1(), glowSprite.getV1(), baseTint, targetLight, 0, 0, 1);
     }
@@ -240,14 +229,14 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         if (rightClear) {
             baked.sidePedestalRight().draw(buffers, solid, p, light, 0);
         } else {
-            box(vc, p, 0.2f, 0.0f, -4.4f, 4.2f, 3.6f, 0.2f, DARK, WHITE, light);
-            box(vc, p, 0.0f, 3.2f, -4.6f, 4.4f, 3.7f, 0.2f, BRASS, LIGHT_BRASS, light);
+            box(vc, p, 0.2f, 0.0f, -4.4f, 4.2f, 3.6f, 0.2f, Sc16Tex.IRON, WHITE, light);
+            box(vc, p, 0.0f, 3.2f, -4.6f, 4.4f, 3.7f, 0.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
         }
         if (leftClear) {
             baked.sidePedestalLeft().draw(buffers, solid, p, light, 0);
         } else {
-            box(vc, p, 11.8f, 0.0f, -4.4f, 15.8f, 3.6f, 0.2f, DARK, WHITE, light);
-            box(vc, p, 11.6f, 3.2f, -4.6f, 16.0f, 3.7f, 0.2f, BRASS, LIGHT_BRASS, light);
+            box(vc, p, 11.8f, 0.0f, -4.4f, 15.8f, 3.6f, 0.2f, Sc16Tex.IRON, WHITE, light);
+            box(vc, p, 11.6f, 3.2f, -4.6f, 16.0f, 3.7f, 0.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
         }
 
         // Right-side guard (-X)
@@ -304,10 +293,10 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         pose.pushPose();
         pose.mulPose(Axis.XP.rotationDegrees(ROD_TILT_DEG));
         PoseStack.Pose p = pose.last();
-        box(vc, p, -0.52f, -0.52f, -1.2f, 0.52f, 0.52f, 1.4f, DARK, WHITE, light);
-        box(vc, p, -0.42f, -0.42f, -5.4f, 0.42f, 0.42f, -1.2f, COPPER, 0xFFF2BC88, light);
-        box(vc, p, -0.78f, -0.78f, -3.5f, 0.78f, 0.78f, -2.8f, BRASS, LIGHT_BRASS, light);
-        box(vc, p, -0.86f, -0.86f, -5.3f, 0.86f, 0.86f, -4.6f, BRASS, LIGHT_BRASS, light);
+        box(vc, p, -0.52f, -0.52f, -1.2f, 0.52f, 0.52f, 1.4f, Sc16Tex.IRON, WHITE, light);
+        box(vc, p, -0.42f, -0.42f, -5.4f, 0.42f, 0.42f, -1.2f, Sc16Tex.COPPER, 0xFFF2BC88, light);
+        box(vc, p, -0.78f, -0.78f, -3.5f, 0.78f, 0.78f, -2.8f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+        box(vc, p, -0.86f, -0.86f, -5.3f, 0.86f, 0.86f, -4.6f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
         float pulse = working ? (0.72f + 0.28f * Mth.sin(time * 0.65f)) : 0.35f;
         int tipCol = working ? scaledRgb(0x64F8FF, pulse) : 0xFF3A7880;
         box(vc, p, -0.92f, -0.92f, -6.6f, 0.92f, 0.92f, -5.3f, sprite(GLOW), tipCol,
@@ -506,11 +495,11 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         // Regal 3-point crown + counter-rotating dual cryo rings
         VertexConsumer gvc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
         TextureAtlasSprite glowSprite = sprite(GLOW);
-        TextureAtlasSprite brassSprite = sprite(BRASS);
-        box(gvc, p, -2.2f, 7.1f, -2.2f, 2.2f, 7.8f, 2.2f, brassSprite, LIGHT_BRASS, LightTexture.FULL_BRIGHT);
+        TextureAtlasSprite brassSprite = sprite(Sc16Tex.BRASS);
+        box(gvc, p, -2.2f, 7.1f, -2.2f, 2.2f, 7.8f, 2.2f, brassSprite, Sc16Tex.BRASS_HI, LightTexture.FULL_BRIGHT);
         box(gvc, p, -0.5f, 7.8f, -2.3f, 0.5f, 9.0f, -1.5f, glowSprite, 0xFF60F8FF, LightTexture.FULL_BRIGHT);
-        box(gvc, p, -2.2f, 7.8f, -2.2f, -1.3f, 8.7f, -1.4f, brassSprite, LIGHT_BRASS, LightTexture.FULL_BRIGHT);
-        box(gvc, p, 1.3f, 7.8f, -2.2f, 2.2f, 8.7f, -1.4f, brassSprite, LIGHT_BRASS, LightTexture.FULL_BRIGHT);
+        box(gvc, p, -2.2f, 7.8f, -2.2f, -1.3f, 8.7f, -1.4f, brassSprite, Sc16Tex.BRASS_HI, LightTexture.FULL_BRIGHT);
+        box(gvc, p, 1.3f, 7.8f, -2.2f, 2.2f, 8.7f, -1.4f, brassSprite, Sc16Tex.BRASS_HI, LightTexture.FULL_BRIGHT);
 
         float spin = time * (working ? 4.8f : 1.8f) + phase * 22f;
         // Inner icy-cyan ring
@@ -654,10 +643,8 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         box(vc, lp, -t / 2f, -t / 4f, -t / 2f, t / 2f, len + t / 4f, t / 2f, sprite, color, LightTexture.FULL_BRIGHT);
     }
 
-    private static void renderCageGlassAndBars(PoseStack pose, MultiBufferSource buffers, int light) {
-        VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
-        PoseStack.Pose p = pose.last();
-        TextureAtlasSprite s = sprite(BARS_TEX);
+    private static void drawCageGlassAndBars(VertexConsumer tv, PoseStack.Pose p, int light) {
+        TextureAtlasSprite s = sprite(Sc16Tex.CAGE_BARS);
         float u0 = s.getU0(), v0 = s.getV0(), u1 = s.getU1(), v1 = s.getV1();
         float x0 = 2.2f, x1 = 13.8f, z0 = 2.2f, z1 = 13.8f, y0 = 5.5f, y1 = 28.0f;
         int col = 0xFFFFFFFF;
@@ -670,35 +657,30 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
 
     private static void bakeCageFrame(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        // Lower containment plinth (Y 0..5.5)
-        box(vc, p, 0.0f, 0.0f, 0.0f, 16.0f, 1.5f, 16.0f, DARK, WHITE, 0);
-        box(vc, p, 0.5f, 1.5f, 0.5f, 15.5f, 4.5f, 15.5f, BASE_TEX, WHITE, 0);
-        box(vc, p, 1.2f, 4.5f, 1.2f, 14.8f, 5.5f, 14.8f, BRASS, 0xFFE6C270, 0);
-
-        // 4 iron-and-brass corner cage struts (Y 5.5..28.0)
-        float[][] corners = {{1.5f, 1.5f}, {13.3f, 1.5f}, {1.5f, 13.3f}, {13.3f, 13.3f}};
-        for (float[] c : corners) {
-            box(vc, p, c[0], 5.5f, c[1], c[0] + 1.2f, 28.0f, c[1] + 1.2f, DARK, WHITE, 0);
-            box(vc, p, c[0] - 0.1f, 15.6f, c[1] - 0.1f, c[0] + 1.3f, 16.6f, c[1] + 1.3f, BRASS, LIGHT_BRASS, 0);
+        // Integer-voxel dark wrought-iron, bronze & aged-brass containment cage
+        box(vc, p, 0f, 0f, 0f, 16f, 1f, 16f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, 1f, 1f, 1f, 15f, 5f, 15f, Sc16Tex.CAGE_BASE, WHITE, 0);
+        box(vc, p, 1f, 5f, 1f, 15f, 5.5f, 15f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        for (int[] c : new int[][]{{1, 1}, {14, 1}, {1, 14}, {14, 14}}) {
+            box(vc, p, c[0], 5.5f, c[1], c[0] + 1f, 28f, c[1] + 1f, Sc16Tex.IRON, WHITE, 0);
+            box(vc, p, c[0] - 0.1f, 16f, c[1] - 0.1f, c[0] + 1.1f, 17f, c[1] + 1.1f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
         }
-
-        // Upper heavy containment cap (Y 28.0..32.0)
-        box(vc, p, 1.0f, 28.0f, 1.0f, 15.0f, 29.0f, 15.0f, BRASS, 0xFFE6C270, 0);
-        box(vc, p, 0.8f, 29.0f, 0.8f, 15.2f, 31.2f, 15.2f, CAP_TEX, WHITE, 0);
-        box(vc, p, 3.0f, 31.2f, 3.0f, 13.0f, 32.0f, 13.0f, DARK, WHITE, 0);
-        box(vc, p, 6.5f, 31.5f, 6.5f, 9.5f, 32.4f, 9.5f, BRASS, LIGHT_BRASS, 0);
+        box(vc, p, 1f, 28f, 1f, 15f, 29f, 15f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 1f, 29f, 1f, 15f, 31f, 15f, Sc16Tex.CAGE_CAP, WHITE, 0);
+        box(vc, p, 3f, 31f, 3f, 13f, 32f, 13f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, 6f, 31.5f, 6f, 10f, 32.5f, 10f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
     }
 
     private static void bakeSidePedestalRight(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        box(vc, p, -4.8f, 0.0f, 2.2f, 0.0f, 3.6f, 6.6f, DARK, WHITE, 0);
-        box(vc, p, -5.0f, 3.1f, 2.0f, 0.2f, 3.7f, 6.8f, BRASS, LIGHT_BRASS, 0);
+        box(vc, p, -5f, 0f, 2f, 0f, 3f, 7f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, -5f, 3f, 2f, 0f, 3.7f, 7f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
     }
 
     private static void bakeSidePedestalLeft(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        box(vc, p, 16.0f, 0.0f, 2.2f, 20.8f, 3.6f, 6.6f, DARK, WHITE, 0);
-        box(vc, p, 15.8f, 3.1f, 2.0f, 21.0f, 3.7f, 6.8f, BRASS, LIGHT_BRASS, 0);
+        box(vc, p, 16f, 0f, 2f, 21f, 3f, 7f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, 16f, 3f, 2f, 21f, 3.7f, 7f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
     }
 
     /** Overhead brass-and-ice outlet pipes auto-connecting from the cage cap to adjacent Cryo-Source Jars. */
@@ -709,10 +691,10 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
             if (!(s.getBlock() instanceof CryoJarBlock) || s.getValue(CryoJarBlock.HALF) != DoubleBlockHalf.LOWER) {
                 continue;
             }
-            pipeRun(vc, p, d, 6.2f, 8.2f, 0.95f, 29.0f, 34.0f, BRASS, WHITE, light);
-            pipeRun(vc, p, d, 6.2f, 17.4f, 1.0f, 32.2f, 34.0f, BRASS, 0xFFE8C878, light);
-            pipeRun(vc, p, d, 10.6f, 12.2f, 1.3f, 31.9f, 34.3f, ICE, WHITE, light);
-            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 31.4f, 33.8f, BRASS, WHITE, light);
+            pipeRun(vc, p, d, 6.2f, 8.2f, 0.95f, 29.0f, 34.0f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 6.2f, 17.4f, 1.0f, 32.2f, 34.0f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 10.6f, 12.2f, 1.3f, 31.9f, 34.3f, Sc16Tex.ICE, WHITE, light);
+            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 31.4f, 33.8f, Sc16Tex.BRASS, WHITE, light);
         }
     }
 

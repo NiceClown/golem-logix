@@ -41,15 +41,15 @@ import static com.golemlogix.client.render.PixelMesh.smoothstep;
  * Z inward from the front.
  */
 public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlockEntity> {
-    private static final ResourceLocation CASSETTE = entityTex("bay_cassette");
+    private static final ResourceLocation CASSETTE = ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/block/st16_cab_cassette.png");
     private static final ResourceLocation REEL = entityTex("bay_reel");
     private static final ResourceLocation TAPE = entityTex("bay_tape");
     private static final ResourceLocation TAPE_GLOW = entityTex("bay_tape_glow");
     private static final ResourceLocation WHITE = entityTex("bay_white");
     private static final ResourceLocation RUNES = entityTex("bay_runes_glow");
-    private static final ResourceLocation GLASS_DISPLAY = PixelMesh.modBlock("cab_glass_d");
-    private static final ResourceLocation GLASS_GAUGE = PixelMesh.modBlock("cab_glass_g");
-    private static final ResourceLocation SAT_BRASS = PixelMesh.modBlock("sat_brass");
+    private static final ResourceLocation GLASS_DISPLAY = PixelMesh.modBlock("st16_cab_glass_d");
+    private static final ResourceLocation GLASS_GAUGE = PixelMesh.modBlock("st16_cab_glass_g");
+    private static final ResourceLocation BRASS = PixelMesh.modBlock("j16_brass");
 
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
     private static final Vector3f FWD_RIGHT = new Vector3f(-1f, 0f, 0f);
@@ -124,7 +124,7 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
     private static ClosedDoorMeshes closedDoors() {
         int atlasEpoch = Sprites.atlasEpoch();
         if (closedDoors == null || closedDoors.atlasEpoch() != atlasEpoch) {
-            TextureAtlasSprite brassSprite = PixelMesh.sprite(SAT_BRASS);
+            TextureAtlasSprite brassSprite = PixelMesh.sprite(BRASS);
             var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
             TextureAtlasSprite displayGlass = atlas.apply(GLASS_DISPLAY);
             TextureAtlasSprite gaugeGlass = atlas.apply(GLASS_GAUGE);
@@ -224,8 +224,8 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             doors.closedDoorBrass().draw(buffers, Sprites.blocksCutoutNoCull(), p, light, 0);
             doors.closedDoorGlass().draw(buffers, Sprites.blocksTranslucent(), p, light, 0);
         } else {
-            renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, GLASS_DISPLAY, ease * 105f);
-            renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, GLASS_GAUGE, ease * 100f);
+            renderGlassDoor(p, buffers, light, 7.5f, 16f, 1f, BRASS, GLASS_DISPLAY, ease * 105f);
+            renderGlassDoor(p, buffers, light, 29.5f, 4f, -1f, BRASS, GLASS_GAUGE, ease * 100f);
         }
         pose.popPose();
     }
@@ -422,10 +422,10 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
 
     /** Hinged cabinet door: brass frame and handle (cutout), followed by translucent display/gauge glass. */
     private static void renderGlassDoor(PoseStack.Pose p, MultiBufferSource buffers, int light, float hinge, float width, float dir,
-                                        ResourceLocation glassTex, float angle) {
+                                        ResourceLocation brassTex, ResourceLocation glassTex, float angle) {
         var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
         TextureAtlasSprite glass = atlas.apply(glassTex);
-        TextureAtlasSprite brass = atlas.apply(SAT_BRASS);
+        TextureAtlasSprite brass = atlas.apply(brassTex);
         emitGlassDoorBrass(buffers.getBuffer(Sprites.blocksCutoutNoCull()),
                 p, light, hinge, width, dir, brass, angle);
         emitGlassDoorPane(buffers.getBuffer(Sprites.blocksTranslucent()),

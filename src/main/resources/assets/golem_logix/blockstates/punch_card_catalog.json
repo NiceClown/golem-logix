@@ -1,8 +1,12 @@
 {
   "variants": {
-    "facing=north": {"model": "golem_logix:block/punch_card_catalog"},
-    "facing=east": {"model": "golem_logix:block/punch_card_catalog", "y": 90},
-    "facing=south": {"model": "golem_logix:block/punch_card_catalog", "y": 180},
-    "facing=west": {"model": "golem_logix:block/punch_card_catalog", "y": 270}
+    "facing=north,formed=false": {"model": "golem_logix:block/punch_card_catalog"},
+    "facing=east,formed=false":  {"model": "golem_logix:block/punch_card_catalog", "y": 90},
+    "facing=south,formed=false": {"model": "golem_logix:block/punch_card_catalog", "y": 180},
+    "facing=west,formed=false":  {"model": "golem_logix:block/punch_card_catalog", "y": 270},
+    "facing=north,formed=true":  {"model": "golem_logix:block/punch_card_catalog"},
+    "facing=east,formed=true":   {"model": "golem_logix:block/punch_card_catalog", "y": 90},
+    "facing=south,formed=true":  {"model": "golem_logix:block/punch_card_catalog", "y": 180},
+    "facing=west,formed=true":   {"model": "golem_logix:block/punch_card_catalog", "y": 270}
   }
 }

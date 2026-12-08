@@ -1,7 +1,5 @@
 {
   "variants": {
-    "": {
-      "model": "golem_logix:block/overgrown_atlas_core"
-    }
+    "": {"model": "golem_logix:block/overgrown_atlas_core"}
   }
 }

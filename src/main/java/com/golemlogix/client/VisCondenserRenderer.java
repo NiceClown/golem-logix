@@ -4,12 +4,10 @@ import com.golemlogix.blockentity.VisCondenserBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.VisCondenserBlock;
 import com.golemlogix.client.render.Baked;
-import com.golemlogix.client.render.PixelMesh;
 import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -21,7 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -30,21 +27,9 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.BRICK;
-import static com.golemlogix.client.MachineParts.BRICK_TINT;
-import static com.golemlogix.client.MachineParts.COPPER;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.FRAME;
-import static com.golemlogix.client.MachineParts.GLASS;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
-import static com.golemlogix.client.MachineParts.RUNES;
-import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
-import static com.golemlogix.client.render.PixelMesh.fitWall;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
 import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
@@ -59,9 +44,6 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
  */
 public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlockEntity> {
     private static final ResourceLocation GLOW = mcBlock("white_concrete");
-    private static final ResourceLocation OAK = mcBlock("dark_oak_planks");
-    private static final float[][] FRAME_CORNERS = {{1.8f, 1.8f}, {13.0f, 1.8f}, {1.8f, 13.0f}, {13.0f, 13.0f}};
-    private static final float[][] ICICLES = {{2.0f, 1.8f}, {5.2f, 1.1f}, {8.4f, 2.2f}, {11.6f, 1.4f}, {13.6f, 1.9f}};
 
     private static final float DIAL_CX = 8.0f, DIAL_CY = 9.4f, DIAL_Z = -0.05f;
     private static final Vector3f GOLEM_POS = new Vector3f(-3.1f * PIXEL, 17.6f * PIXEL, 6.8f * PIXEL);
@@ -75,11 +57,8 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(int atlasEpoch, Baked plinth, BerRingWrapper rings,
+    private record Meshes(int atlasEpoch, Baked plinth, Baked condenser,
                           Baked outerRing, Baked innerRing, Baked balcony) {
-    }
-
-    private record BerRingWrapper(Baked condenser) {
     }
 
     private static Meshes meshes;
@@ -93,7 +72,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(epoch,
                     Baked.bake(VisCondenserRenderer::bakePlinth),
-                    new BerRingWrapper(Baked.bake(VisCondenserRenderer::bakeCondenser)),
+                    Baked.bake(VisCondenserRenderer::bakeCondenser),
                     Baked.bake((vc, p) -> bakeArmillaryRing(vc, p, 4.1f, 0.72f)),
                     Baked.bake((vc, p) -> bakeArmillaryRing(vc, p, 3.05f, 0.58f)),
                     Baked.bake(VisCondenserRenderer::bakeBalcony));
@@ -145,7 +124,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         boolean floorPaused = status == VisCondenserBlockEntity.STATUS_FLOOR_PAUSED;
 
         Meshes baked = meshes();
-        RenderType solid = Sprites.blocksCutoutNoCull();
+        RenderType solid = Sprites.blocksCutout();
         VertexConsumer vc = buffers.getBuffer(solid);
 
         // World-aligned overhead outlet pipes connecting to adjacent Cryo-Source Jars
@@ -160,11 +139,11 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         PoseStack.Pose p = pose.last();
 
         baked.plinth().draw(buffers, solid, p, light, 0);
-        baked.rings().condenser().draw(buffers, solid, p, lightTop, 0);
+        baked.condenser().draw(buffers, solid, p, lightTop, 0);
 
         // State-colored brass-caged cryo sight-tube on the lower plinth
         renderRunes(vc, p, status, danger, floorPaused, work, time, light, showCrew);
-        // Live brass Aura manometer dial with configured red danger arc, gold floor pip, and animated needle
+        // Live brass Aura manometer dial with red low-Vis danger arc, gold floor pip, and animated needle
         renderManometer(vc, pose, needle, be.clientThreshold, be.clientMode, be.clientBase, be.clientLowVisPercent, danger, light);
         // Rotating top brass armillary rings + glowing Vis focus bead
         renderArmillary(vc, buffers, solid, baked, pose, phase, work, danger, time, lightTop);
@@ -172,32 +151,32 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         renderVortex(vc, pose, phase, work, danger, floorPaused, time);
 
         if (showCrew) {
-            renderBalconyAndGolem(baked, solid, pose, buffers, golemTurn, light, work, phase, time, status, danger, floorPaused);
+            renderBalconyAndGolem(baked, solid, pose, buffers, golemTurn, light, work, phase, time, danger, floorPaused);
         }
 
         // Translucent frosted glass cylinder drawn after interior vortex & golem
         VertexConsumer tv = buffers.getBuffer(Sprites.blocksTranslucent());
-        box(tv, p, 2.8f, 16.04f, 2.8f, 13.2f, 25.56f, 13.2f, GLASS, 0x84E8F2FF, lightTop);
+        box(tv, p, 2.8f, 16.04f, 2.8f, 13.2f, 25.56f, 13.2f, Sc16Tex.GLASS, WHITE, lightTop);
 
         pose.popPose();
     }
 
     /** Picks a clear side for the cantilevered upper balcony: right (-X), left (+X), or back (+Z), avoiding front manometer. */
     private static float balconyTurn(Level level, BlockPos pos, Direction facing) {
-        if (isSideClear(level, pos, facing.getCounterClockWise())) {
+        if (sideClear(level, pos, facing.getCounterClockWise())) {
             return 0f;
         }
-        if (isSideClear(level, pos, facing.getClockWise())) {
+        if (sideClear(level, pos, facing.getClockWise())) {
             return 180f;
         }
-        if (isSideClear(level, pos, facing.getOpposite())) {
+        if (sideClear(level, pos, facing.getOpposite())) {
             return 90f;
         }
         return 0f;
     }
 
-    private static boolean isSideClear(Level level, BlockPos pos, Direction side) {
-        SIDE_PROBE.set(pos.getX() + side.getStepX(), pos.getY() + 1, pos.getZ() + side.getStepZ());
+    private static boolean sideClear(Level level, BlockPos pos, Direction dir) {
+        SIDE_PROBE.set(pos.getX() + dir.getStepX(), pos.getY() + 1, pos.getZ() + dir.getStepZ());
         return level.getBlockState(SIDE_PROBE).getCollisionShape(level, SIDE_PROBE).isEmpty();
     }
 
@@ -227,21 +206,22 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     }
 
     private static void renderManometer(VertexConsumer vc, PoseStack pose, float needleFrac, int threshold, int mode, int base,
-                                        int lowPct, boolean danger, int light) {
+                                        int lowVisPercent, boolean danger, int light) {
         PoseStack.Pose p = pose.last();
         TextureAtlasSprite glowSprite = sprite(GLOW);
         // Cream parchment dial face recessed inside brass bezel
         box(vc, p, DIAL_CX - 2.75f, DIAL_CY - 2.75f, DIAL_Z + 0.02f, DIAL_CX + 2.75f, DIAL_CY + 2.75f, DIAL_Z + 0.35f,
                 glowSprite, 0xFFEFE3C2, light);
 
-        // Red Flux danger arc from -135 deg (0%) to configured low-Vis percent on the viewer's lower-left of the dial
+        // Red low-Vis Flux danger arc from -135 deg (0%) to -135 + 270 * (lowPct / 100) deg
+        int lowPct = Mth.clamp(lowVisPercent, 0, 100);
         if (lowPct > 0) {
-            float span = 270f * Mth.clamp(lowPct / 100f, 0f, 1f);
-            int steps = Math.max(2, (int) Math.ceil(span / 9f) + 1);
             int redCol = danger ? 0xFFFF2424 : 0xFFC82828;
             int redLight = danger ? LightTexture.FULL_BRIGHT : light;
+            float spanDeg = 270f * (lowPct / 100f);
+            int steps = Math.max(2, Math.round(spanDeg / 8f) + 1);
             for (int i = 0; i < steps; i++) {
-                float deg = -135f + span * i / (steps - 1);
+                float deg = -135f + spanDeg * i / (steps - 1);
                 float rad = deg * Mth.DEG_TO_RAD;
                 float sx = DIAL_CX - Mth.sin(rad) * 2.15f;
                 float sy = DIAL_CY + Mth.cos(rad) * 2.15f;
@@ -250,13 +230,13 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
             }
         }
 
-        // Brass graduation ticks around the safe arc
+        // Graduation ticks around the safe arc
         for (int deg = -90; deg <= 135; deg += 45) {
             float rad = deg * Mth.DEG_TO_RAD;
             float sx = DIAL_CX - Mth.sin(rad) * 2.2f;
             float sy = DIAL_CY + Mth.cos(rad) * 2.2f;
             box(vc, p, sx - 0.22f, sy - 0.22f, DIAL_Z - 0.06f, sx + 0.22f, sy + 0.22f, DIAL_Z + 0.02f,
-                    DARK, WHITE, light);
+                    Sc16Tex.IRON, WHITE, light);
         }
 
         // Gold threshold stop-floor marker pip on the rim
@@ -267,7 +247,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         float fx = DIAL_CX - Mth.sin(floorRad) * 2.3f;
         float fy = DIAL_CY + Mth.cos(floorRad) * 2.3f;
         box(vc, p, fx - 0.34f, fy - 0.34f, DIAL_Z - 0.14f, fx + 0.34f, fy + 0.34f, DIAL_Z - 0.01f,
-                BRASS, LIGHT_BRASS, LightTexture.FULL_BRIGHT);
+                Sc16Tex.BRASS, Sc16Tex.BRASS_HI, LightTexture.FULL_BRIGHT);
 
         // Live animated manometer needle (0% = -135 deg lower-left, 50% = 0 deg top, 100% = +135 deg lower-right)
         float angle = -135f + Mth.clamp(needleFrac, 0f, 1f) * 270f;
@@ -275,13 +255,13 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         pose.translate(DIAL_CX * PIXEL, DIAL_CY * PIXEL, (DIAL_Z - 0.18f) * PIXEL);
         pose.mulPose(Axis.ZP.rotationDegrees(angle));
         PoseStack.Pose np = pose.last();
-        box(vc, np, -0.22f, -0.45f, -0.05f, 0.22f, 2.35f, 0.08f, DARK, 0xFF281812, light);
+        box(vc, np, -0.22f, -0.45f, -0.05f, 0.22f, 2.35f, 0.08f, Sc16Tex.IRON, 0xFF281812, light);
         box(vc, np, -0.14f, 1.5f, -0.08f, 0.14f, 2.45f, 0.05f, glowSprite, danger ? 0xFFFF3838 : 0xFFE8B040, LightTexture.FULL_BRIGHT);
         pose.popPose();
 
         // Brass center pivot cap
         box(vc, p, DIAL_CX - 0.45f, DIAL_CY - 0.45f, DIAL_Z - 0.28f, DIAL_CX + 0.45f, DIAL_CY + 0.45f, DIAL_Z - 0.05f,
-                BRASS, LIGHT_BRASS, light);
+                Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
     }
 
     private static void renderArmillary(VertexConsumer vc, MultiBufferSource buffers, RenderType solid, Meshes baked,
@@ -352,7 +332,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
 
     private static void renderBalconyAndGolem(Meshes baked, RenderType solid, PoseStack pose, MultiBufferSource buffers,
                                               float golemTurn, int light, float work, float phase, float time,
-                                              int status, boolean danger, boolean floorPaused) {
+                                              boolean danger, boolean floorPaused) {
         PoseStack.Pose bp = SCRATCH_POSE.last();
         bp.pose().set(pose.last().pose());
         bp.normal().set(pose.last().normal());
@@ -366,6 +346,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
         // Compute pose for the three distinct Vis Condenser states
         float rightX, rightZ, leftX, leftZ, headYaw, bow;
         if (danger) {
+            // Below 10% Flux warning: quick tense wand motion, bracing left arm
             float tense = time * 0.75f;
             rightX = -1.95f + 0.42f * Mth.sin(tense);
             rightZ = 0.35f + 0.32f * Mth.cos(tense * 1.2f);
@@ -374,6 +355,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
             headYaw = 0.32f * Mth.sin(tense * 0.6f);
             bow = 0.14f;
         } else if (work > 0.05f) {
+            // Active Vis harvesting: smooth sweeping arcs guiding luminous Vis wisps into the condenser
             float sweep = phase * 0.9f;
             rightX = -1.85f + 0.34f * Mth.sin(sweep);
             rightZ = 0.30f + 0.28f * Mth.cos(sweep * 0.75f);
@@ -382,6 +364,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
             headYaw = 0.18f * Mth.cos(sweep * 0.75f);
             bow = 0.12f;
         } else if (floorPaused) {
+            // Paused at Aura threshold: wand lowered to rest, turning head toward the front manometer to watch Vis recover
             rightX = -0.42f;
             rightZ = 0.14f;
             leftX = -0.22f;
@@ -389,6 +372,7 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
             headYaw = 0.58f + 0.16f * Mth.sin(time * 0.045f);
             bow = 0.04f;
         } else {
+            // Idle / Redstone / No Jar: calm attentive rest
             rightX = -0.55f;
             rightZ = 0.12f;
             leftX = -0.25f;
@@ -426,23 +410,27 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     /** Brass Thaumometer goggles drawn in CopperGolemPuppet's head frame (+Y down, face at -Z = -5). */
     private static void renderThaumometerGoggles(PoseStack pose, MultiBufferSource buffers, int light,
                                                  boolean danger, boolean floorPaused, float time) {
-        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
         PoseStack.Pose p = pose.last();
-        TextureAtlasSprite brassSprite = sprite(BRASS);
-        TextureAtlasSprite darkSprite = sprite(DARK);
+        TextureAtlasSprite brassSprite = sprite(Sc16Tex.BRASS);
+        TextureAtlasSprite darkSprite = sprite(Sc16Tex.IRON);
         TextureAtlasSprite glowSprite = sprite(GLOW);
 
+        // Strap wrapping cleanly outside head bounds (-4..4, -5..5) with 0.15 px clearance (zero Z-fighting)
         box(vc, p, -4.35f, -3.55f, -5.05f, -4.12f, -2.25f, 5.25f, darkSprite, 0xFF6A482A, light);
         box(vc, p, 4.12f, -3.55f, -5.05f, 4.35f, -2.25f, 5.25f, darkSprite, 0xFF6A482A, light);
         box(vc, p, -4.35f, -3.55f, 5.12f, 4.35f, -2.25f, 5.38f, darkSprite, 0xFF6A482A, light);
-        box(vc, p, -1.1f, -3.35f, -5.65f, 1.1f, -2.45f, -5.12f, brassSprite, LIGHT_BRASS, light);
+        // Brass nose bridge connecting the twin lenses
+        box(vc, p, -1.1f, -3.35f, -5.65f, 1.1f, -2.45f, -5.12f, brassSprite, Sc16Tex.BRASS_HI, light);
 
+        // Left lens bezel (+X in head frame) with glowing cyan Thaumometer lens
         box(vc, p, 0.95f, -4.05f, -6.05f, 3.85f, -1.55f, -5.12f, brassSprite, 0xFFE6C068, light);
         int leftLens = danger ? 0xFFFF4878 : floorPaused ? 0xFFF5B840 : 0xFF5CF6FF;
         box(vc, p, 1.38f, -3.62f, -6.22f, 3.42f, -1.98f, -5.92f, glowSprite, leftLens, LightTexture.FULL_BRIGHT);
 
+        // Right lens bezel (-X in head frame): stepped brass magnifier loupe with warm amber-gold lens
         box(vc, p, -3.85f, -4.05f, -6.05f, -0.95f, -1.55f, -5.12f, brassSprite, 0xFFE6C068, light);
-        box(vc, p, -3.55f, -3.80f, -6.55f, -1.25f, -1.80f, -6.02f, brassSprite, LIGHT_BRASS, light);
+        box(vc, p, -3.55f, -3.80f, -6.55f, -1.25f, -1.80f, -6.02f, brassSprite, Sc16Tex.BRASS_HI, light);
         float flicker = 0.85f + 0.15f * Mth.sin(time * 0.25f);
         int rightLens = danger ? scaledRgb(0xD848FF, flicker) : scaledRgb(0xFFC848, flicker);
         box(vc, p, -3.15f, -3.45f, -6.70f, -1.65f, -2.15f, -6.45f, glowSprite, rightLens, LightTexture.FULL_BRIGHT);
@@ -451,49 +439,19 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
     /** Copper-tipped Vis antenna wand held in the right hand (-Z forward in ModelPart hand frame). */
     private static void renderVisRod(PoseStack pose, MultiBufferSource buffers, int light,
                                      float work, boolean danger, float time) {
-        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
         PoseStack.Pose p = pose.last();
-        box(vc, p, -0.6f, -0.6f, -1.6f, 0.6f, 0.6f, 1.8f, OAK, WHITE, light);
-        box(vc, p, -0.45f, -0.45f, -9.8f, 0.45f, 0.45f, -1.6f, COPPER, 0xFFF0B888, light);
-        box(vc, p, -0.78f, -0.78f, -7.2f, 0.78f, 0.78f, -6.3f, BRASS, LIGHT_BRASS, light);
-        box(vc, p, -0.88f, -0.88f, -9.9f, 0.88f, 0.88f, -9.1f, BRASS, LIGHT_BRASS, light);
+        // Oiled walnut handle
+        box(vc, p, -0.6f, -0.6f, -1.6f, 0.6f, 0.6f, 1.8f, Sc16Tex.WALNUT, WHITE, light);
+        // Copper antenna shaft
+        box(vc, p, -0.45f, -0.45f, -9.8f, 0.45f, 0.45f, -1.6f, Sc16Tex.COPPER, 0xFFF0B888, light);
+        // Twin brass focus rings near the tip
+        box(vc, p, -0.78f, -0.78f, -7.2f, 0.78f, 0.78f, -6.3f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+        box(vc, p, -0.88f, -0.88f, -9.9f, 0.88f, 0.88f, -9.1f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+        // Glowing violet Vis focus crystal tip
         float pulse = 0.72f + 0.28f * Mth.sin(time * (danger ? 0.55f : 0.18f));
         int tipCol = danger ? scaledRgb(0xFF3888, pulse) : scaledRgb(work > 0.05f ? 0xC884FF : 0x8E74B8, pulse);
         box(vc, p, -0.95f, -0.95f, -11.9f, 0.95f, 0.95f, -9.9f, sprite(GLOW), tipCol, LightTexture.FULL_BRIGHT);
-    }
-
-    private static void bakePlinth(VertexConsumer vc, PoseStack pose) {
-        PoseStack.Pose p = pose.last();
-        box(vc, p, 0f, 0f, 0f, 16f, 2.0f, 16f, DARK, WHITE, 0);
-        box(vc, p, 0.6f, 2.0f, 0.6f, 15.4f, 13.4f, 15.4f, BRICK, BRICK_TINT, 0);
-        box(vc, p, 0.2f, 13.4f, 0.2f, 15.8f, 15.0f, 15.8f, DARK, WHITE, 0);
-        for (float[] c : new float[][]{{0.3f, 0.3f}, {14.1f, 0.3f}, {0.3f, 14.1f}, {14.1f, 14.1f}}) {
-            box(vc, p, c[0], 2.0f, c[1], c[0] + 1.6f, 13.4f, c[1] + 1.6f, BRASS, 0xFFD8B878, 0);
-        }
-        box(vc, p, DIAL_CX - 3.35f, DIAL_CY - 3.35f, 0.0f, DIAL_CX + 3.35f, DIAL_CY + 3.35f, 0.7f, BRASS, 0xFFE6C472, 0);
-        box(vc, p, DIAL_CX - 3.05f, DIAL_CY - 3.05f, -0.15f, DIAL_CX + 3.05f, DIAL_CY - 2.72f, 0.1f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, DIAL_CX - 3.05f, DIAL_CY + 2.72f, -0.15f, DIAL_CX + 3.05f, DIAL_CY + 3.05f, 0.1f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, DIAL_CX - 3.05f, DIAL_CY - 2.72f, -0.15f, DIAL_CX - 2.72f, DIAL_CY + 2.72f, 0.1f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, DIAL_CX + 2.72f, DIAL_CY - 2.72f, -0.15f, DIAL_CX + 3.05f, DIAL_CY + 2.72f, 0.1f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, 2.2f, 7.6f, 0.1f, 3.6f, 11.2f, 0.8f, COPPER, WHITE, 0);
-        box(vc, p, 12.4f, 7.6f, 0.1f, 13.8f, 11.2f, 0.8f, COPPER, WHITE, 0);
-    }
-
-    private static void bakeCondenser(VertexConsumer vc, PoseStack pose) {
-        PoseStack.Pose p = pose.last();
-        box(vc, p, 1.4f, 15.0f, 1.4f, 14.6f, 16.0f, 14.6f, FRAME, WHITE, 0);
-        box(vc, p, 1.4f, 25.6f, 1.4f, 14.6f, 26.6f, 14.6f, FRAME, WHITE, 0);
-        for (float[] c : FRAME_CORNERS) {
-            box(vc, p, c[0], 16.0f, c[1], c[0] + 1.2f, 25.6f, c[1] + 1.2f, FRAME, WHITE, 0);
-        }
-        box(vc, p, 1.8f, 26.6f, 1.8f, 14.2f, 27.6f, 14.2f, BRASS, 0xFFE0BC70, 0);
-        box(vc, p, 1.0f, 27.6f, 1.0f, 15.0f, 28.8f, 15.0f, SNOW, WHITE, 0);
-        for (float[] i : ICICLES) {
-            box(vc, p, i[0], 27.6f - i[1], 0.8f, i[0] + 0.65f, 27.6f, 1.45f, ICE, WHITE, 0);
-            box(vc, p, 0.8f, 27.6f - i[1] * 0.8f, i[0], 1.45f, 27.6f, i[0] + 0.65f, ICE, WHITE, 0);
-        }
-        box(vc, p, 6.8f, 28.8f, 6.8f, 9.2f, 29.8f, 9.2f, BRASS, WHITE, 0);
-        box(vc, p, 6.4f, 29.4f, 6.4f, 9.6f, 30.0f, 9.6f, ICE, WHITE, 0);
     }
 
     /** Continuous solid 12-segment brass armillary ring formed with connected brass chords. */
@@ -504,23 +462,58 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
             float a1 = (i + 1) * Mth.TWO_PI / segs;
             float x0 = Mth.cos(a0) * radius, y0 = Mth.sin(a0) * radius;
             float x1 = Mth.cos(a1) * radius, y1 = Mth.sin(a1) * radius;
-            PixelMesh.limb(vc, pose, x0, y0, 0f, x1, y1, 0f, thickness, BRASS, 0);
+            com.golemlogix.client.render.PixelMesh.limb(vc, pose, x0, y0, 0f, x1, y1, 0f, thickness, Sc16Tex.BRASS, 0);
         }
         PoseStack.Pose p = pose.last();
         float r = thickness * 0.72f;
         for (int i = 0; i < 4; i++) {
             float a = i * Mth.HALF_PI;
             float cx = Mth.cos(a) * radius, cy = Mth.sin(a) * radius;
-            box(vc, p, cx - r, cy - r, -r, cx + r, cy + r, r, BRASS, LIGHT_BRASS, 0);
+            box(vc, p, cx - r, cy - r, -r, cx + r, cy + r, r, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
         }
+    }
+
+    private static void bakePlinth(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose p = pose.last();
+        box(vc, p, 0f, 0f, 0f, 16f, 2f, 16f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, 1f, 2f, 1f, 15f, 13f, 15f, Sc16Tex.BRICK, WHITE, 0);
+        box(vc, p, 0f, 13f, 0f, 16f, 15f, 16f, Sc16Tex.IRON, WHITE, 0);
+        for (int[] c : new int[][]{{0, 0}, {14, 0}, {0, 14}, {14, 14}}) {
+            box(vc, p, c[0], 2f, c[1], c[0] + 2f, 13f, c[1] + 2f, Sc16Tex.BRONZE, WHITE, 0);
+        }
+        // Aged-brass manometer bezel framing live dial at (8.0, 9.4)
+        box(vc, p, DIAL_CX - 3.35f, DIAL_CY - 3.35f, 0.0f, DIAL_CX + 3.35f, DIAL_CY + 3.35f, 0.7f, Sc16Tex.BRASS, WHITE, 0);
+        box(vc, p, DIAL_CX - 3.05f, DIAL_CY - 3.05f, -0.15f, DIAL_CX + 3.05f, DIAL_CY - 2.72f, 0.1f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, DIAL_CX - 3.05f, DIAL_CY + 2.72f, -0.15f, DIAL_CX + 3.05f, DIAL_CY + 3.05f, 0.1f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, DIAL_CX - 3.05f, DIAL_CY - 2.72f, -0.15f, DIAL_CX - 2.72f, DIAL_CY + 2.72f, 0.1f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, DIAL_CX + 2.72f, DIAL_CY - 2.72f, -0.15f, DIAL_CX + 3.05f, DIAL_CY + 2.72f, 0.1f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, 2f, 8f, 0.2f, 4f, 11f, 1f, Sc16Tex.COPPER, WHITE, 0);
+        box(vc, p, 12f, 8f, 0.2f, 14f, 11f, 1f, Sc16Tex.COPPER, WHITE, 0);
+    }
+
+    private static void bakeCondenser(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose p = pose.last();
+        box(vc, p, 1f, 15f, 1f, 15f, 16f, 15f, Sc16Tex.BRONZE, WHITE, 0);
+        box(vc, p, 1f, 25.6f, 1f, 15f, 26.6f, 15f, Sc16Tex.BRONZE, WHITE, 0);
+        for (int[] c : new int[][]{{2, 2}, {13, 2}, {2, 13}, {13, 13}}) {
+            box(vc, p, c[0], 16f, c[1], c[0] + 1f, 25.6f, c[1] + 1f, Sc16Tex.FRAME, WHITE, 0);
+        }
+        box(vc, p, 2f, 26.6f, 2f, 14f, 27.6f, 14f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 1f, 27.6f, 1f, 15f, 29f, 15f, Sc16Tex.SNOW, WHITE, 0);
+        for (int[] ic : new int[][]{{2, 2}, {6, 1}, {10, 2}, {13, 2}}) {
+            box(vc, p, ic[0], 27.6f - ic[1], 0.8f, ic[0] + 0.8f, 27.6f, 1.6f, Sc16Tex.ICE, WHITE, 0);
+        }
+        box(vc, p, 7f, 29f, 7f, 9f, 30f, 9f, Sc16Tex.BRASS, WHITE, 0);
     }
 
     private static void bakeBalcony(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
-        MachineParts.platform(vc, pose, -5.2f, 1.4f, 17.6f, 3.6f, 10.2f, 13.8f, 0.4f, 0);
-        box(vc, p, -5.3f, 17.6f, 3.5f, -4.6f, 20.0f, 4.2f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, -5.3f, 17.6f, 9.6f, -4.6f, 20.0f, 10.3f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, -5.2f, 19.5f, 3.6f, -4.7f, 20.0f, 10.2f, BRASS, 0xFFE8C878, 0);
+        box(vc, p, -5f, 16.8f, 4f, 1f, 17.6f, 10f, Sc16Tex.WALNUT, WHITE, 0);
+        box(vc, p, -5.2f, 16.5f, 3.8f, 1.2f, 17.7f, 4.3f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, -5.2f, 16.5f, 9.7f, 1.2f, 17.7f, 10.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, -5.3f, 17.6f, 3.8f, -4.6f, 20f, 4.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, -5.3f, 17.6f, 9.6f, -4.6f, 20f, 10.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, -5.2f, 19.5f, 4f, -4.7f, 20f, 10f, Sc16Tex.BRASS, WHITE, 0);
     }
 
     /** Overhead brass-and-ice outlet pipes auto-connecting from the frost collar to adjacent Cryo-Source Jars. */
@@ -531,11 +524,11 @@ public class VisCondenserRenderer implements BlockEntityRenderer<VisCondenserBlo
             if (!(s.getBlock() instanceof CryoJarBlock) || s.getValue(CryoJarBlock.HALF) != DoubleBlockHalf.LOWER) {
                 continue;
             }
-            pipeRun(vc, p, d, 5.8f, 8.2f, 0.95f, 25.8f, 27.6f, BRASS, WHITE, light);
-            pipeRun(vc, p, d, 6.2f, 8.2f, 0.95f, 25.8f, 34.2f, BRASS, WHITE, light);
-            pipeRun(vc, p, d, 6.2f, 17.4f, 1.0f, 32.4f, 34.2f, BRASS, 0xFFE8C878, light);
-            pipeRun(vc, p, d, 10.6f, 12.2f, 1.3f, 32.1f, 34.5f, ICE, WHITE, light);
-            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 31.4f, 34.0f, BRASS, WHITE, light);
+            pipeRun(vc, p, d, 5.8f, 8.2f, 0.95f, 25.8f, 27.6f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 6.2f, 8.2f, 0.95f, 25.8f, 34.2f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 6.2f, 17.4f, 1.0f, 32.4f, 34.2f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 10.6f, 12.2f, 1.3f, 32.1f, 34.5f, Sc16Tex.ICE, WHITE, light);
+            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 31.4f, 34.0f, Sc16Tex.BRASS, WHITE, light);
         }
     }
 

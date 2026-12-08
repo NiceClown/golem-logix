@@ -4,11 +4,10 @@ import com.golemlogix.blockentity.EssentiaCauldronBlockEntity;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.EssentiaCauldronBlock;
 import com.golemlogix.client.render.Baked;
-import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -20,21 +19,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.COPPER;
 import static com.golemlogix.client.MachineParts.CRYO;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
@@ -53,17 +45,10 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
  * viewer's RIGHT is -X (Gelum, facing.getCounterClockWise()); Y 0..32.
  */
 public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCauldronBlockEntity> {
-    private static final ResourceLocation IRON = mcBlock("iron_block");
-    private static final ResourceLocation BLACK = mcBlock("black_concrete");
     private static final ResourceLocation GLOW = mcBlock("white_concrete");
     private static final ResourceLocation ROBE = mcBlock("purple_wool");
-    private static final ResourceLocation OAK = mcBlock("dark_oak_planks");
     private static final ResourceLocation WATER = mcBlock("water_still");
 
-    private static final int PALE_IRON = 0xFFD6D0C8;
-    private static final int BRIGHT_IRON = 0xFFE6E0D8;
-    private static final int SHADOW_IRON = 0xFFA29C94;
-    private static final int CAVITY_IRON = 0xFF4C505A;
     private static final int ROBE_MAIN = 0xFF6B36B8;
     private static final int ROBE_DARK = 0xFF4A2088;
     private static final int GOLD_TRIM = 0xFFF4D068;
@@ -82,7 +67,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final PoseStack SCRATCH_POSE = new PoseStack();
 
-    private record Meshes(TextureAtlasSprite atlasMark, Baked baseAndHead, Baked frostRing,
+    private record Meshes(int atlasEpoch, Baked baseAndHead, Baked frostRing,
                           Baked platform, Baked wizardHat, Baked archmageRobe) {
     }
 
@@ -93,9 +78,9 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
     }
 
     private static Meshes meshes() {
-        TextureAtlasSprite mark = sprite(BRASS);
-        if (meshes == null || meshes.atlasMark() != mark) {
-            meshes = new Meshes(mark,
+        int epoch = Sprites.atlasEpoch();
+        if (meshes == null || meshes.atlasEpoch() != epoch) {
+            meshes = new Meshes(epoch,
                     Baked.bake(EssentiaCauldronRenderer::bakeBaseAndHead),
                     Baked.bake(EssentiaCauldronRenderer::bakeFrostRing),
                     Baked.bake(EssentiaCauldronRenderer::bakePlatform),
@@ -140,7 +125,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
         boolean brewing = be.clientStatus == EssentiaCauldronBlockEntity.STATUS_WORKING;
 
         Meshes baked = meshes();
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutout();
         VertexConsumer vc = buffers.getBuffer(solid);
 
         // World-aligned overhead outlet pipes to adjacent Cryo-Source Jars
@@ -156,6 +141,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
 
         baked.baseAndHead().draw(buffers, solid, p, light, 0);
 
+        // Ice-cooling frost crystal ring around heat-sink base (or steam wisps when melted)
         if (iceTier > 0) {
             int frostTint = switch (iceTier) {
                 case EssentiaCauldronBlockEntity.ICE_BLUE -> 0xFF7AD2FF;
@@ -167,10 +153,16 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
             renderHeatSteam(vc, p, boilOff, time);
         }
 
+        // Dynamic glowing Essentia nozzle sight-glass: +X (viewer's LEFT) = Auram violet, -X (viewer's RIGHT) = Gelum cyan
         renderNozzleGlasses(vc, p, auram, gelum, boilOff, time);
+
+        // Faint arcane reflection inside the hollow Iron Golem eye sockets
         renderEyeGlints(vc, p, brewing, boilOff, auram, gelum, time);
+
+        // Bubbling cauldron liquid + rising bubbles / Flux fumes inside the hollowed skull
         renderLiquidAndBubbles(vc, p, light, auram, gelum, brewing, boilOff, phase, time);
 
+        // Cantilevered Archmage Platform + Archmage Copper Golem Puppet
         if (showCrew) {
             renderArchmage(baked, solid, pose, buffers, golemTurn, lightTop, brewing, boilOff, work, phase, time);
         }
@@ -180,20 +172,20 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
 
     /** Picks a clear upper-half side for the Archmage platform: right (-X), left (+X), or back (+Z), never blocking front face. */
     private static float platformTurn(Level level, BlockPos pos, Direction facing) {
-        if (isSideClear(level, pos, facing.getCounterClockWise())) {
+        if (sideClear(level, pos, facing.getCounterClockWise())) {
             return 0f;
         }
-        if (isSideClear(level, pos, facing.getClockWise())) {
+        if (sideClear(level, pos, facing.getClockWise())) {
             return 180f;
         }
-        if (isSideClear(level, pos, facing.getOpposite())) {
+        if (sideClear(level, pos, facing.getOpposite())) {
             return 90f;
         }
         return 0f;
     }
 
-    private static boolean isSideClear(Level level, BlockPos pos, Direction side) {
-        SIDE_PROBE.set(pos.getX() + side.getStepX(), pos.getY() + 1, pos.getZ() + side.getStepZ());
+    private static boolean sideClear(Level level, BlockPos pos, Direction dir) {
+        SIDE_PROBE.set(pos.getX() + dir.getStepX(), pos.getY() + 1, pos.getZ() + dir.getStepZ());
         return level.getBlockState(SIDE_PROBE).getCollisionShape(level, SIDE_PROBE).isEmpty();
     }
 
@@ -201,10 +193,12 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
                                             boolean boilOff, float time) {
         TextureAtlasSprite glowSprite = sprite(GLOW);
         float pulse = 0.80f + 0.20f * Mth.sin(time * (boilOff ? 0.45f : 0.14f));
+        // Viewer's LEFT (+X, facing.getClockWise()): AURAM VIOLET sight-ring centered at Y=8, Z=8 (aligned with Thaumaturge tubes)
         float auramBright = auram > 0 ? (0.72f + 0.28f * Math.min(1f, auram / 32f)) * pulse : 0.45f;
         int auramCol = scaledRgb(boilOff ? 0xF038FF : 0xC462FF, auramBright);
         box(vc, p, 14.95f, 6.25f, 6.25f, 15.80f, 9.75f, 9.75f, glowSprite, auramCol, LightTexture.FULL_BRIGHT);
 
+        // Viewer's RIGHT (-X, facing.getCounterClockWise()): GELUM ICY CYAN sight-ring centered at Y=8, Z=8
         float gelumBright = gelum > 0 ? (0.72f + 0.28f * Math.min(1f, gelum / 32f)) * pulse : 0.45f;
         int gelumCol = scaledRgb(0x4EF4FF, gelumBright);
         box(vc, p, 0.20f, 6.25f, 6.25f, 1.05f, 9.75f, 9.75f, glowSprite, gelumCol, LightTexture.FULL_BRIGHT);
@@ -219,6 +213,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
         float pulse = 0.55f + 0.45f * Mth.sin(time * (boilOff ? 0.55f : 0.12f));
         int leftCol = boilOff ? scaledRgb(0xFF28C8, pulse) : scaledRgb(auram > 0 ? 0xA85CFF : 0x3894A8, pulse * 0.65f);
         int rightCol = boilOff ? scaledRgb(0xFF28C8, pulse) : scaledRgb(gelum > 0 ? 0x4CEEFF : 0x7A48B8, pulse * 0.65f);
+        // Subtle recessed glints inside the hollow dark sockets (left eye +X = 10.6..12.0, right eye -X = 4.0..5.4)
         box(vc, p, 10.7f, 9.6f, 1.28f, 11.9f, 10.5f, 1.44f, glowSprite, leftCol, LightTexture.FULL_BRIGHT);
         box(vc, p, 4.1f, 9.6f, 1.28f, 5.3f, 10.5f, 1.44f, glowSprite, rightCol, LightTexture.FULL_BRIGHT);
     }
@@ -242,9 +237,11 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
                                                int auram, int gelum, boolean brewing, boolean boilOff,
                                                float phase, float time) {
         float fill = Mth.clamp((auram + gelum) / (float) (EssentiaCauldronBlockEntity.TANK_CAPACITY * 2), 0f, 1f);
+        // Keep bubbling brew clearly visible near the brass rim whenever the cauldron holds Essentia
         float surfaceY = (auram == 0 && gelum == 0) ? 10.5f : Mth.lerp(fill, 14.4f, 17.15f);
         float wave = (brewing || boilOff) ? (boilOff ? 0.32f : 0.16f) * Mth.sin(time * (boilOff ? 0.55f : 0.22f)) : 0f;
 
+        // Liquid tint: violet Auram + frosty Gelum -> swirling luminous cyan Cryo-Source, or angry violet-magenta on boil-off
         int liquidTint;
         ResourceLocation liquidTex;
         boolean fullBright = true;
@@ -271,11 +268,14 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
             fullBright = false;
         }
 
+        // Solid luminous cauldron surface slab so the brew pops vividly against the shadowed iron cavity
         box(vc, p, 3.65f, 6.25f, 3.65f, 12.35f, surfaceY + wave, 12.35f, liquidTex, liquidTint,
                 fullBright ? LightTexture.FULL_BRIGHT : light);
 
+        // Swirling glowing vortex crest & rising frost/essentia bubbles or purple Flux fumes
         TextureAtlasSprite glowSprite = sprite(GLOW);
         if (brewing || boilOff) {
+            // Orbiting swirl foam specks on the liquid surface
             for (int i = 0; i < 6; i++) {
                 float a = phase * (boilOff ? 2.4f : 1.15f) + i * Mth.TWO_PI / 6f;
                 float r = 1.6f + 1.5f * ((i % 3) / 2f);
@@ -287,6 +287,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
                 box(vc, p, bx - 0.55f, by - 0.15f, bz - 0.55f, bx + 0.55f, by + 0.25f, bz + 0.55f,
                         glowSprite, col, LightTexture.FULL_BRIGHT);
             }
+            // Rising bubbles (or tall churning purple Flux smoke cubes during boil-off!)
             int count = boilOff ? 8 : 5;
             for (int i = 0; i < count; i++) {
                 float u = ((time * (boilOff ? 0.06f : 0.032f) + i / (float) count) % 1.0f);
@@ -319,6 +320,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
 
         float rightX, rightZ, leftX, leftZ, headYaw, bow;
         if (boilOff) {
+            // Flux boil-off panic: frantically waving BOTH arms overhead!
             float panic = time * 0.85f;
             rightX = -2.85f + 0.45f * Mth.sin(panic);
             rightZ = 0.42f + 0.28f * Mth.cos(panic * 1.15f);
@@ -327,6 +329,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
             headYaw = 0.48f * Mth.sin(panic * 0.7f);
             bow = 0.0f;
         } else if (brewing || work > 0.05f) {
+            // Brewing: leaning over the rim, tracing smooth continuous stirring circles through the cauldron liquid!
             float stir = phase * 1.15f;
             rightX = -1.20f + 0.24f * Mth.sin(stir);
             rightZ = 0.24f + 0.28f * Mth.cos(stir);
@@ -335,6 +338,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
             headYaw = 0.16f * Mth.cos(stir);
             bow = 0.28f;
         } else {
+            // Idle / Redstone paused: resting calmly holding the ladle upright beside the cauldron
             rightX = -0.52f;
             rightZ = 0.14f;
             leftX = -0.18f;
@@ -353,6 +357,7 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
                 new CopperGolemPuppet.Anim(time * 0.1f, false, false, bow), 1, null, arms,
                 headPose -> baked.wizardHat().draw(buffers, solid, headPose.last(), light, 0));
 
+        // Archmage Robe & Mantle aligned to the exact torso matrix of CopperGolemPuppet with +0.38 px clearance (ZERO Z-fighting!)
         SCRATCH_POSE.pushPose();
         SCRATCH_POSE.translate(GOLEM_POS.x, GOLEM_POS.y, GOLEM_POS.z);
         SCRATCH_POSE.mulPose(ROT_ARCHMAGE_Y);
@@ -369,128 +374,44 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
                                             boolean brewing, boolean boilOff) {
         pose.pushPose();
         pose.mulPose(LADLE_TILT);
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
         PoseStack.Pose p = pose.last();
-        box(vc, p, -0.52f, -0.52f, -16.0f, 0.52f, 0.52f, 3.2f, BRASS, 0xFFE8C468, light);
-        box(vc, p, -0.80f, -0.80f, -2.6f, 0.80f, 0.80f, -1.2f, ICE, WHITE, light);
+        // Long brass handle extending from pommel (+3.2) down into the cauldron brew (-16.0)
+        box(vc, p, -0.52f, -0.52f, -16.0f, 0.52f, 0.52f, 3.2f, Sc16Tex.BRASS, 0xFFE8C468, light);
+        // Frost/ice grip collar and glowing pommel jewel
+        box(vc, p, -0.80f, -0.80f, -2.6f, 0.80f, 0.80f, -1.2f, Sc16Tex.ICE, WHITE, light);
         box(vc, p, -0.78f, -0.78f, 2.8f, 0.78f, 0.78f, 4.0f, sprite(GLOW),
                 boilOff ? 0xFFFF38D0 : 0xFF72F2FF, LightTexture.FULL_BRIGHT);
-        box(vc, p, -1.75f, -0.75f, -18.8f, 1.75f, 0.95f, -15.8f, BRASS, LIGHT_BRASS, light);
+        // Brass ladle scoop bowl dipping into the liquid at the far tip
+        box(vc, p, -1.75f, -0.75f, -18.8f, 1.75f, 0.95f, -15.8f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+        // Glowing frosty liquid coating inside the ladle scoop
         int scoopCol = boilOff ? 0xFFFF48E8 : brewing ? 0xFF7CF8FF : 0xFFA4D8E8;
         box(vc, p, -1.30f, -1.05f, -18.3f, 1.30f, -0.60f, -16.2f, sprite(GLOW), scoopCol,
                 (brewing || boilOff) ? LightTexture.FULL_BRIGHT : light);
         pose.popPose();
     }
 
-    private static void bakeBaseAndHead(VertexConsumer vc, PoseStack pose) {
-        PoseStack.Pose p = pose.last();
-        TextureAtlasSprite ironSprite = sprite(IRON);
-        TextureAtlasSprite brassSprite = sprite(BRASS);
-        TextureAtlasSprite darkSprite = sprite(DARK);
-
-        box(vc, p, 1.0f, 0.0f, 1.0f, 15.0f, 1.5f, 15.0f, darkSprite, WHITE, 0);
-        box(vc, p, 2.0f, 1.5f, 2.0f, 14.0f, 4.2f, 14.0f, darkSprite, 0xFFD0D4DC, 0);
-        box(vc, p, 1.2f, 1.9f, 1.2f, 14.8f, 2.55f, 14.8f, brassSprite, 0xFFD8B05C, 0);
-        box(vc, p, 1.2f, 3.05f, 1.2f, 14.8f, 3.7f, 14.8f, brassSprite, 0xFFE6C472, 0);
-
-        box(vc, p, 2.0f, 4.2f, 2.0f, 14.0f, 6.2f, 14.0f, darkSprite, 0xFF888C96, 0);
-        box(vc, p, 1.6f, 4.2f, 1.6f, 14.4f, 16.0f, 3.6f, ironSprite, PALE_IRON, 0);
-        box(vc, p, 1.6f, 4.2f, 12.4f, 14.4f, 16.0f, 14.4f, ironSprite, PALE_IRON, 0);
-        box(vc, p, 12.4f, 4.2f, 3.6f, 14.4f, 16.0f, 12.4f, ironSprite, PALE_IRON, 0);
-        box(vc, p, 1.6f, 4.2f, 3.6f, 3.6f, 16.0f, 12.4f, ironSprite, PALE_IRON, 0);
-        box(vc, p, 3.55f, 6.22f, 3.55f, 12.45f, 15.96f, 3.65f, ironSprite, CAVITY_IRON, 0);
-        box(vc, p, 3.55f, 6.22f, 12.35f, 12.45f, 15.96f, 12.45f, ironSprite, CAVITY_IRON, 0);
-        box(vc, p, 12.35f, 6.22f, 3.65f, 12.45f, 15.96f, 12.35f, ironSprite, CAVITY_IRON, 0);
-        box(vc, p, 3.55f, 6.22f, 3.65f, 3.65f, 15.96f, 12.35f, ironSprite, CAVITY_IRON, 0);
-
-        box(vc, p, 1.35f, 11.45f, 0.55f, 14.65f, 13.75f, 1.62f, ironSprite, BRIGHT_IRON, 0);
-        box(vc, p, 1.45f, 11.15f, 0.72f, 14.55f, 11.48f, 1.62f, ironSprite, SHADOW_IRON, 0);
-        box(vc, p, 6.4f, 5.5f, -0.35f, 9.6f, 12.2f, 1.62f, ironSprite, BRIGHT_IRON, 0);
-        box(vc, p, 6.5f, 5.2f, -0.25f, 9.5f, 5.55f, 1.62f, ironSprite, SHADOW_IRON, 0);
-        box(vc, p, 2.7f, 8.9f, 1.32f, 6.0f, 11.15f, 1.65f, BLACK, WHITE, 0);
-        box(vc, p, 10.0f, 8.9f, 1.32f, 13.3f, 11.15f, 1.65f, BLACK, WHITE, 0);
-        box(vc, p, 2.4f, 8.2f, 1.15f, 6.1f, 8.95f, 1.62f, ironSprite, SHADOW_IRON, 0);
-        box(vc, p, 9.9f, 8.2f, 1.15f, 13.6f, 8.95f, 1.62f, ironSprite, SHADOW_IRON, 0);
-        for (float y : new float[]{5.6f, 14.5f}) {
-            box(vc, p, 1.3f, y, 1.3f, 2.1f, y + 0.8f, 2.1f, darkSprite, WHITE, 0);
-            box(vc, p, 13.9f, y, 1.3f, 14.7f, y + 0.8f, 2.1f, darkSprite, WHITE, 0);
-            box(vc, p, 1.3f, y, 13.9f, 2.1f, y + 0.8f, 14.7f, darkSprite, WHITE, 0);
-            box(vc, p, 13.9f, y, 13.9f, 14.7f, y + 0.8f, 14.7f, darkSprite, WHITE, 0);
-        }
-
-        box(vc, p, 1.0f, 16.0f, 1.0f, 15.0f, 18.2f, 3.4f, brassSprite, 0xFFE6C470, 0);
-        box(vc, p, 1.0f, 16.0f, 12.6f, 15.0f, 18.2f, 15.0f, brassSprite, 0xFFE6C470, 0);
-        box(vc, p, 12.6f, 16.0f, 3.4f, 15.0f, 18.2f, 12.6f, brassSprite, 0xFFE6C470, 0);
-        box(vc, p, 1.0f, 16.0f, 3.4f, 3.4f, 18.2f, 12.6f, brassSprite, 0xFFE6C470, 0);
-        for (float t : new float[]{2.4f, 8.0f, 13.6f}) {
-            box(vc, p, t - 0.4f, 16.7f, 0.82f, t + 0.4f, 17.5f, 1.05f, darkSprite, WHITE, 0);
-            box(vc, p, t - 0.4f, 16.7f, 14.95f, t + 0.4f, 17.5f, 15.18f, darkSprite, WHITE, 0);
-            box(vc, p, 0.82f, 16.7f, t - 0.4f, 1.05f, 17.5f, t + 0.4f, darkSprite, WHITE, 0);
-            box(vc, p, 14.95f, 16.7f, t - 0.4f, 15.18f, 17.5f, t + 0.4f, darkSprite, WHITE, 0);
-        }
-
-        box(vc, p, 14.25f, 5.2f, 5.2f, 15.05f, 10.8f, 10.8f, brassSprite, 0xFFD8B05C, 0);
-        box(vc, p, 15.05f, 5.65f, 5.65f, 15.70f, 6.30f, 10.35f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, 15.05f, 9.70f, 5.65f, 15.70f, 10.35f, 10.35f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, 15.05f, 6.30f, 5.65f, 15.70f, 9.70f, 6.30f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, 15.05f, 6.30f, 9.70f, 15.70f, 9.70f, 10.35f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, 15.70f, 5.3f, 5.3f, 16.02f, 10.7f, 10.7f, brassSprite, LIGHT_BRASS, 0);
-
-        box(vc, p, 0.95f, 5.2f, 5.2f, 1.75f, 10.8f, 10.8f, brassSprite, 0xFFD8B05C, 0);
-        box(vc, p, 0.30f, 5.65f, 5.65f, 0.95f, 6.30f, 10.35f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, 0.30f, 9.70f, 5.65f, 0.95f, 10.35f, 10.35f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, 0.30f, 6.30f, 5.65f, 0.95f, 9.70f, 6.30f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, 0.30f, 6.30f, 9.70f, 0.95f, 9.70f, 10.35f, brassSprite, LIGHT_BRASS, 0);
-        box(vc, p, -0.02f, 5.3f, 5.3f, 0.30f, 10.7f, 10.7f, brassSprite, LIGHT_BRASS, 0);
-    }
-
-    private static void bakeFrostRing(VertexConsumer vc, PoseStack pose) {
-        PoseStack.Pose p = pose.last();
-        TextureAtlasSprite iceSprite = sprite(ICE);
-        float[][] shards = {
-                {0.4f, 0.4f, 2.2f, 2.8f}, {13.4f, 0.4f, 2.2f, 3.1f},
-                {0.4f, 13.4f, 2.2f, 2.9f}, {13.4f, 13.4f, 2.2f, 2.6f},
-                {4.2f, 0.3f, 1.8f, 2.1f}, {10.0f, 0.3f, 1.8f, 2.3f},
-                {4.2f, 13.9f, 1.8f, 2.2f}, {10.0f, 13.9f, 1.8f, 1.9f},
-                {0.3f, 4.4f, 1.8f, 2.0f}, {0.3f, 9.8f, 1.8f, 2.4f},
-                {13.9f, 4.4f, 1.8f, 2.3f}, {13.9f, 9.8f, 1.8f, 2.0f}
-        };
-        for (float[] s : shards) {
-            box(vc, p, s[0], 0.0f, s[1], s[0] + s[2], s[3], s[1] + s[2], iceSprite, WHITE, 0);
-        }
-    }
-
-    private static void bakePlatform(VertexConsumer vc, PoseStack pose) {
-        PoseStack.Pose p = pose.last();
-        box(vc, p, -5.0f, 17.0f, 4.8f, 1.0f, 17.7f, 11.2f, OAK, WHITE, 0);
-        box(vc, p, -5.4f, 16.8f, 4.4f, -4.8f, 17.9f, 11.6f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, -5.0f, 16.8f, 4.4f, 1.2f, 17.9f, 4.9f, BRASS, 0xFFE0BC70, 0);
-        box(vc, p, -5.0f, 16.8f, 11.1f, 1.2f, 17.9f, 11.6f, BRASS, 0xFFE0BC70, 0);
-        box(vc, p, 0.9f, 13.4f, 5.0f, 1.6f, 17.8f, 11.0f, BRASS, 0xFFD8B464, 0);
-        PixelMesh.limb(vc, pose, -4.6f, 17.0f, 5.2f, 1.1f, 13.8f, 5.2f, 0.65f, BRASS, 0);
-        PixelMesh.limb(vc, pose, -4.6f, 17.0f, 10.8f, 1.1f, 13.8f, 10.8f, 0.65f, BRASS, 0);
-        box(vc, p, -5.35f, 17.9f, 4.45f, -4.75f, 20.1f, 5.05f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, -5.35f, 17.9f, 10.95f, -4.75f, 20.1f, 11.55f, BRASS, LIGHT_BRASS, 0);
-        box(vc, p, -5.25f, 19.6f, 4.8f, -4.85f, 20.0f, 11.2f, COPPER, 0xFFE8B478, 0);
-    }
-
     /** Pointed Archmage wizard hat in CopperGolemPuppet's head frame (+Y down, face at -Z, lightning rod up to Y = -13). */
     private static void bakeWizardHat(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
         TextureAtlasSprite cloth = sprite(ROBE);
-        TextureAtlasSprite gold = sprite(BRASS);
+        TextureAtlasSprite gold = sprite(Sc16Tex.BRASS);
+        // Wide curved purple brim with gold outer trim sitting above the eyes (y = -5.7..-4.7)
         box(vc, p, -7.4f, -5.65f, -8.2f, 7.4f, -4.85f, 8.2f, cloth, ROBE_MAIN, 0);
         box(vc, p, -7.8f, -5.45f, -8.6f, 7.8f, -5.05f, -8.15f, gold, GOLD_TRIM, 0);
         box(vc, p, -7.8f, -5.45f, 8.15f, 7.8f, -5.05f, 8.6f, gold, GOLD_TRIM, 0);
         box(vc, p, -7.8f, -5.45f, -8.15f, -7.35f, -5.05f, 8.15f, gold, GOLD_TRIM, 0);
         box(vc, p, 7.35f, -5.45f, -8.15f, 7.8f, -5.05f, 8.15f, gold, GOLD_TRIM, 0);
 
+        // Gold hat band & front arcane buckle
         box(vc, p, -4.55f, -7.0f, -4.75f, 4.55f, -5.65f, 4.75f, gold, GOLD_TRIM, 0);
         box(vc, p, -1.2f, -7.25f, -5.15f, 1.2f, -5.55f, -4.65f, gold, 0xFFFFEB98, 0);
 
+        // Tapered angled wizard cone (encloses the copper golem's y=-5..-13 lightning rod completely!)
         box(vc, p, -4.25f, -9.3f, -4.35f, 4.25f, -7.0f, 4.35f, cloth, ROBE_MAIN, 0);
         box(vc, p, -3.45f, -11.5f, -3.35f, 3.45f, -9.3f, 3.85f, cloth, ROBE_DARK, 0);
         box(vc, p, -2.55f, -13.6f, -2.35f, 2.55f, -11.5f, 3.25f, cloth, ROBE_MAIN, 0);
+        // Rakish bent pointed tip with golden tassel bead
         box(vc, p, -1.55f, -15.4f, -0.65f, 1.75f, -13.5f, 3.55f, cloth, ROBE_DARK, 0);
         box(vc, p, -0.75f, -16.1f, 1.85f, 1.35f, -14.6f, 4.95f, cloth, ROBE_MAIN, 0);
         box(vc, p, -0.35f, -15.4f, 4.65f, 0.95f, -14.1f, 5.85f, gold, GOLD_TRIM, 0);
@@ -500,14 +421,90 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
     private static void bakeArchmageRobe(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
         TextureAtlasSprite cloth = sprite(ROBE);
-        TextureAtlasSprite gold = sprite(BRASS);
+        TextureAtlasSprite gold = sprite(Sc16Tex.BRASS);
+        // Main royal purple tunic wrapping torso with generous 0.38 px clearance (ZERO Z-fighting!)
         box(vc, p, -4.38f, -6.25f, -3.40f, 4.38f, 0.45f, 3.40f, cloth, ROBE_MAIN, 0);
+        // Flared lower robe skirt covering upper legs (leaving copper feet peeking out below y = 3.4..5.0)
         box(vc, p, -4.58f, 0.45f, -3.58f, 4.58f, 2.85f, 3.58f, cloth, ROBE_DARK, 0);
+        // Golden lower robe hem
         box(vc, p, -4.68f, 2.85f, -3.68f, 4.68f, 3.55f, 3.68f, gold, GOLD_TRIM, 0);
+        // Royal shoulder mantle / capelet draping over shoulders
         box(vc, p, -4.72f, -6.38f, -3.65f, 4.72f, -3.95f, 3.65f, cloth, ROBE_DARK, 0);
         box(vc, p, -4.82f, -4.25f, -3.72f, 4.82f, -3.75f, 3.72f, gold, GOLD_TRIM, 0);
+        // Front vertical golden arcane stole & glowing chest clasp (strictly proud of mantle & hem)
         box(vc, p, -1.15f, -6.10f, -3.86f, 1.15f, 3.35f, -3.52f, gold, GOLD_TRIM, 0);
         box(vc, p, -1.45f, -5.65f, -4.12f, 1.45f, -4.15f, -3.72f, gold, 0xFFFFEB98, 0);
+    }
+
+    private static void bakeBaseAndHead(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose p = pose.last();
+        TextureAtlasSprite ironSprite = sprite(Sc16Tex.GOLEM_IRON);
+        TextureAtlasSprite brassSprite = sprite(Sc16Tex.BRASS);
+        TextureAtlasSprite darkSprite = sprite(Sc16Tex.IRON);
+        TextureAtlasSprite cavitySprite = sprite(Sc16Tex.GOLEM_CAVITY);
+        TextureAtlasSprite eyeSprite = sprite(Sc16Tex.GOLEM_EYE);
+
+        // 1. Heavy cast-iron & aged-brass cryo heat-sink base (Y 0..4)
+        box(vc, p, 1f, 0f, 1f, 15f, 2f, 15f, darkSprite, WHITE, 0);
+        box(vc, p, 2f, 2f, 2f, 14f, 4f, 14f, darkSprite, Sc16Tex.IRON_TINT, 0);
+        box(vc, p, 1f, 2f, 1f, 15f, 3f, 15f, brassSprite, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 1f, 3.2f, 1f, 15f, 4f, 15f, brassSprite, WHITE, 0);
+
+        // 2. Integer-voxel Hollowed Iron Golem Head Cauldron (Y 4..16, cavity 4..12)
+        box(vc, p, 2f, 4f, 2f, 14f, 6f, 14f, cavitySprite, WHITE, 0);
+        box(vc, p, 2f, 4f, 2f, 14f, 16f, 4f, ironSprite, WHITE, 0);
+        box(vc, p, 2f, 4f, 12f, 14f, 16f, 14f, ironSprite, WHITE, 0);
+        box(vc, p, 12f, 4f, 4f, 14f, 16f, 12f, ironSprite, WHITE, 0);
+        box(vc, p, 2f, 4f, 4f, 4f, 16f, 12f, ironSprite, WHITE, 0);
+        box(vc, p, 3.9f, 6.02f, 3.9f, 12.1f, 15.96f, 4.02f, cavitySprite, WHITE, 0);
+        box(vc, p, 3.9f, 6.02f, 11.98f, 12.1f, 15.96f, 12.1f, cavitySprite, WHITE, 0);
+        box(vc, p, 11.98f, 6.02f, 4.02f, 12.1f, 15.96f, 11.98f, cavitySprite, WHITE, 0);
+        box(vc, p, 3.9f, 6.02f, 4.02f, 4.02f, 15.96f, 11.98f, cavitySprite, WHITE, 0);
+
+        // 3. Embossed Iron Golem Face (-Z)
+        box(vc, p, 1f, 11f, 1f, 15f, 14f, 2f, ironSprite, WHITE, 0);
+        box(vc, p, 6f, 5f, 0f, 10f, 12f, 2f, ironSprite, WHITE, 0);
+        box(vc, p, 3f, 9f, 1.3f, 6f, 11f, 2f, eyeSprite, WHITE, 0);
+        box(vc, p, 10f, 9f, 1.3f, 13f, 11f, 2f, eyeSprite, WHITE, 0);
+        box(vc, p, 2f, 8f, 1.2f, 6f, 9f, 2f, darkSprite, WHITE, 0);
+        box(vc, p, 10f, 8f, 1.2f, 14f, 9f, 2f, darkSprite, WHITE, 0);
+
+        // 4. Riveted aged-brass cauldron crown rim (Y 16..18, open interior 3..13)
+        box(vc, p, 1f, 16f, 1f, 15f, 18f, 3f, brassSprite, WHITE, 0);
+        box(vc, p, 1f, 16f, 13f, 15f, 18f, 15f, brassSprite, WHITE, 0);
+        box(vc, p, 13f, 16f, 3f, 15f, 18f, 13f, brassSprite, WHITE, 0);
+        box(vc, p, 1f, 16f, 3f, 3f, 18f, 13f, brassSprite, WHITE, 0);
+
+        // 5. Left (+X Auram) & Right (-X Gelum) brass Essentia suction nozzles
+        box(vc, p, 14f, 5f, 5f, 15f, 11f, 11f, brassSprite, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 15f, 5.5f, 5.5f, 16f, 10.5f, 10.5f, brassSprite, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, 1f, 5f, 5f, 2f, 11f, 11f, brassSprite, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 0f, 5.5f, 5.5f, 1f, 10.5f, 10.5f, brassSprite, Sc16Tex.BRASS_HI, 0);
+    }
+
+    private static void bakeFrostRing(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose p = pose.last();
+        TextureAtlasSprite iceSprite = sprite(Sc16Tex.ICE);
+        int[][] shards = {{0, 0, 2, 3}, {14, 0, 2, 3}, {0, 14, 2, 3}, {14, 14, 2, 3},
+                {4, 0, 2, 2}, {10, 0, 2, 2}, {4, 14, 2, 2}, {10, 14, 2, 2},
+                {0, 4, 2, 2}, {0, 10, 2, 2}, {14, 4, 2, 2}, {14, 10, 2, 2}};
+        for (int[] s : shards) {
+            box(vc, p, s[0], 0f, s[1], s[0] + s[2], s[3], s[1] + s[2], iceSprite, WHITE, 0);
+        }
+    }
+
+    private static void bakePlatform(VertexConsumer vc, PoseStack pose) {
+        PoseStack.Pose p = pose.last();
+        box(vc, p, -5f, 17f, 5f, 1f, 17.7f, 11f, Sc16Tex.WALNUT, WHITE, 0);
+        box(vc, p, -5.3f, 16.8f, 4.6f, -4.8f, 17.9f, 11.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, -5f, 16.8f, 4.6f, 1.2f, 17.9f, 5f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, -5f, 16.8f, 11f, 1.2f, 17.9f, 11.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 1f, 13.5f, 5f, 1.8f, 17.8f, 11f, Sc16Tex.BRONZE, WHITE, 0);
+        com.golemlogix.client.render.PixelMesh.limb(vc, pose, -4.6f, 17f, 5.2f, 1.1f, 13.8f, 5.2f, 0.65f, Sc16Tex.BRASS, 0);
+        com.golemlogix.client.render.PixelMesh.limb(vc, pose, -4.6f, 17f, 10.8f, 1.1f, 13.8f, 10.8f, 0.65f, Sc16Tex.BRASS, 0);
+        box(vc, p, -5.3f, 17.9f, 4.6f, -4.7f, 20f, 5.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, -5.3f, 17.9f, 10.8f, -4.7f, 20f, 11.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, -5.2f, 19.6f, 5f, -4.8f, 20f, 11f, Sc16Tex.COPPER, WHITE, 0);
     }
 
     /** Overhead brass-and-ice outlet pipes auto-connecting from the cauldron rim to adjacent Cryo-Source Jars. */
@@ -518,11 +515,11 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
             if (!(s.getBlock() instanceof CryoJarBlock) || s.getValue(CryoJarBlock.HALF) != DoubleBlockHalf.LOWER) {
                 continue;
             }
-            pipeRun(vc, p, d, 5.6f, 7.6f, 0.95f, 17.6f, 32.2f, BRASS, WHITE, light);
-            pipeRun(vc, p, d, 5.4f, 7.8f, 1.2f, 24.5f, 25.7f, ICE, WHITE, light);
-            pipeRun(vc, p, d, 5.6f, 17.0f, 1.0f, 32.2f, 34.0f, BRASS, 0xFFE8C878, light);
-            pipeRun(vc, p, d, 10.6f, 12.2f, 1.3f, 31.9f, 34.3f, ICE, WHITE, light);
-            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 31.4f, 33.8f, BRASS, WHITE, light);
+            pipeRun(vc, p, d, 5.6f, 7.6f, 0.95f, 17.6f, 32.2f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 5.4f, 7.8f, 1.2f, 24.5f, 25.7f, Sc16Tex.ICE, WHITE, light);
+            pipeRun(vc, p, d, 5.6f, 17.0f, 1.0f, 32.2f, 34.0f, Sc16Tex.BRASS, WHITE, light);
+            pipeRun(vc, p, d, 10.6f, 12.2f, 1.3f, 31.9f, 34.3f, Sc16Tex.ICE, WHITE, light);
+            pipeRun(vc, p, d, 14.8f, 17.2f, 1.2f, 31.4f, 33.8f, Sc16Tex.BRASS, WHITE, light);
         }
     }
 

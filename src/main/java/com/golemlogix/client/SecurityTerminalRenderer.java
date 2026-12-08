@@ -40,19 +40,19 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
  * </ul>
  */
 public class SecurityTerminalRenderer implements BlockEntityRenderer<SecurityTerminalBlockEntity> {
-    private static final ResourceLocation COPPER = modBlock("sec_copper");
-    private static final ResourceLocation BRASS = modBlock("sec_brass");
-    private static final ResourceLocation IRON = modBlock("sec_iron");
-    private static final ResourceLocation GEM = modBlock("sec_top_gem");
-    private static final ResourceLocation FLAG_RED = modBlock("sec_flag_red");
-    private static final ResourceLocation FLAG_GREEN = modBlock("sec_flag_green");
+    private static final ResourceLocation COPPER = modBlock("j16_copper");
+    private static final ResourceLocation BRASS = modBlock("j16_brass");
+    private static final ResourceLocation IRON = modBlock("j16_iron");
+    private static final ResourceLocation GEM = modBlock("j16_frost_glow");
+    private static final ResourceLocation FLAG_RED = modBlock("st16_sec_flag_red");
+    private static final ResourceLocation FLAG_GREEN = modBlock("st16_sec_flag_green");
 
     private static final int WHITE = 0xFFFFFFFF;
     private static final float PLAYER_TRACK_RANGE = 10.0f;
     private static final float MAX_HEAD_YAW_RAD = 0.65f;
 
     /** Miniature golem watchman inside the upper arched booth (NORTH orientation, pixels). */
-    private static final Vector3f GOLEM_POS = new Vector3f(8.15f * PIXEL, 6.45f * PIXEL, 4.95f * PIXEL);
+    private static final Vector3f GOLEM_POS = new Vector3f(8.0f * PIXEL, 6.05f * PIXEL, 5.15f * PIXEL);
     private static final Vector3f GOLEM_FWD = new Vector3f(0f, 0f, -1f);
     private static final Vector3f UP = new Vector3f(0f, 1f, 0f);
 

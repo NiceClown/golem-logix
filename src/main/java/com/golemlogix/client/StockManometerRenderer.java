@@ -35,9 +35,9 @@ import static com.golemlogix.client.render.PixelMesh.PIXEL;
  */
 public class StockManometerRenderer implements BlockEntityRenderer<StockManometerBlockEntity> {
     private static final ResourceLocation NEEDLE =
-            ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/stock_manometer_needle.png");
+            ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/block/st16_mano_needle.png");
     private static final ResourceLocation COPPER =
-            ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/dev_copper_plain.png");
+            ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/block/j16_copper.png");
     private static final float TINY_SCALE = 0.11f;
     /** Beyond this distance (blocks) the two-pixel golems are skipped while the bridge walkways stay visible. */
     private static final double TINY_SIGHT = 24.0;

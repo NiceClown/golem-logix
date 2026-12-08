@@ -20,7 +20,7 @@ import static com.golemlogix.client.ManaSaturatorRenderer.lz;
 /**
  * Copper carrier golems and input/output deck item stacks for {@link ManaSaturatorRenderer}:
  * the bringer ferries raw blanks from the left rune deck to the anvil and the taker retrieves finished plates to the right deck,
- * following mirrored polylines clear of the Source columns and stepping onto the anvil ledge.
+ * following mirrored polylines clear of the Source columns and hopping smoothly onto the anvil ledge.
  */
 final class SaturatorCarrierRenderer {
     /** Carrier golem (~4.5 px tall) sized to pass between the glass column and the press chamber. */
@@ -28,9 +28,10 @@ final class SaturatorCarrierRenderer {
     /** Ticks at the start of a pickup/dropoff leg during which the carrier bows. */
     private static final float BOW_TICKS = 5f;
 
-    /** Bringer's polyline from left deck to anvil (machine px): past the column, then a step onto the plate. */
+    /** Bringer's polyline from left deck to anvil (machine px): clears column bands, then hops over the gap onto the anvil. */
     private static final float[][] PATH_IN = {
-            {11.4f, 28f, 21.2f}, {14.8f, 28f, 16.0f}, {14.8f, 28f, 9.4f}, {16.5f, 28.9f, 8.3f}, {19.3f, 29.5f, 7.8f}
+            {11.4f, 28f, 21.2f}, {14.7f, 28f, 16.0f}, {14.7f, 28f, 9.4f}, {15.3f, 28f, 8.4f},
+            {16.6f, 30.2f, 8.0f}, {18.0f, 29.5f, 7.9f}, {19.3f, 29.5f, 7.8f}
     };
     /** Taker's polyline: mirror of {@link #PATH_IN} from the right deck. */
     private static final float[][] PATH_OUT = mirror(PATH_IN);
@@ -57,6 +58,36 @@ final class SaturatorCarrierRenderer {
     private static final float[] ALONG_OUT = new float[5];
 
     private SaturatorCarrierRenderer() {
+    }
+
+    /**
+     * Computes a carrier golem's current position in {@link ManaSaturatorRenderer} local pixel coordinates
+     * ({@code out[0]=bx, out[1]=by, out[2]=bz}) plus its Z travel direction ({@code out[3]}: -1 toward front anvil,
+     * +1 toward rear deck, 0 idle) so stage curtains can part and billow accurately around the carrier.
+     */
+    static void carrierState(ManaSaturatorBlockEntity.Carrier c, boolean isBringer, float pt, float[] out) {
+        float[][] path = isBringer ? PATH_IN : PATH_OUT;
+        float walkT = ManaSaturatorBlockEntity.WALK;
+        float left = Math.max(0f, c.timer - pt);
+        float f;
+        float dirZ = 0f;
+        switch (c.phase) {
+            case ManaSaturatorBlockEntity.TO_ANVIL -> {
+                f = 1f - left / walkT;
+                dirZ = left > 0f ? -1f : 0f;
+            }
+            case ManaSaturatorBlockEntity.AT_ANVIL -> f = 1f;
+            case ManaSaturatorBlockEntity.TO_DECK -> {
+                f = left / walkT;
+                dirZ = left > 0f ? 1f : 0f;
+            }
+            default -> f = 0f;
+        }
+        along(path, f, ALONG_OUT);
+        out[0] = 32f - ALONG_OUT[0];
+        out[1] = ALONG_OUT[1] - 32f;
+        out[2] = ALONG_OUT[2];
+        out[3] = dirZ;
     }
 
     /** Renders both carrier golems and the queued blank / output item stacks resting on the side decks. */

@@ -23,8 +23,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
  * gauge on the front post shows how full it is: from the dial's lower left (empty) round to its lower right (full).
  */
 public class CopperTankRenderer implements BlockEntityRenderer<CopperTankBlockEntity> {
-    /** The inside of the tank (pixels): within the glass chamber (2..14), between the base (top at 3.5) and the lid (underside at 12.5). */
-    private static final float IN0 = 2.2f, IN1 = 13.8f, BOTTOM = 3.55f, TOP = 12.45f;
+    /** The inside of the tank (pixels): within the glass chamber (2..14), between the base (top at 3.1) and the lid (underside at 12.9). */
+    private static final float IN0 = 2.2f, IN1 = 13.8f, BOTTOM = 3.10f, TOP = 12.90f;
 
     public CopperTankRenderer(BlockEntityRendererProvider.Context context) {
     }

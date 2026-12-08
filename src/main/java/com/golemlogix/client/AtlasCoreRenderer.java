@@ -5,6 +5,7 @@ import com.golemlogix.blockentity.AtlasCoreBlockEntity;
 import com.golemlogix.client.render.Baked;
 import com.golemlogix.client.render.PixelMesh;
 import com.golemlogix.client.render.Sprites;
+import com.golemlogix.init.ModBlocks;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -51,9 +52,10 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
 
     private static final ResourceLocation GLYPH =
             ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "textures/entity/atlas_glyph.png");
-    private static final ResourceLocation CORE_CRYSTAL = PixelMesh.modBlock("core_crystal");
-    private static final ResourceLocation RIM_BRASS = PixelMesh.modBlock("atlas_rim_wheel");
-    private static final ResourceLocation RIM_IRON = PixelMesh.modBlock("atlas_rim_iron");
+    private static final ResourceLocation CORE_CRYSTAL = PixelMesh.modBlock("ap16_crystal_cyan");
+    private static final ResourceLocation OVERGROWN_CRYSTAL = PixelMesh.modBlock("ap16_overgrown_crystal");
+    private static final ResourceLocation RIM_BRASS = PixelMesh.modBlock("ap16_brass");
+    private static final ResourceLocation RIM_IRON = PixelMesh.modBlock("ap16_iron");
     private static final int WHITE = 0xFFFFFFFF;
     /** Plating cells on side and top faces eligible for drifting purple array glyphs. */
     private static final int[][] SIDE_CELLS = {{-1, 0}, {0, 0}, {1, 0}};
@@ -84,6 +86,7 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
     private static int bakedAtlasEpoch = -1;
     private static Baked cornerBarrelsMesh;
     private static Baked crystalCrownMesh;
+    private static Baked overgrownCrystalCrownMesh;
     private static Baked lanternCageMesh;
 
     public AtlasCoreRenderer(BlockEntityRendererProvider.Context context) {
@@ -94,12 +97,14 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
         bakedAtlasEpoch = -1;
         cornerBarrelsMesh = null;
         crystalCrownMesh = null;
+        overgrownCrystalCrownMesh = null;
         lanternCageMesh = null;
     }
 
     private static void ensureBaked() {
         int epoch = Sprites.atlasEpoch();
-        if (cornerBarrelsMesh == null || crystalCrownMesh == null || lanternCageMesh == null || bakedAtlasEpoch != epoch) {
+        if (cornerBarrelsMesh == null || crystalCrownMesh == null || overgrownCrystalCrownMesh == null
+                || lanternCageMesh == null || bakedAtlasEpoch != epoch) {
             bakedAtlasEpoch = epoch;
             BlockState barrel = Blocks.BARREL.defaultBlockState();
             cornerBarrelsMesh = Baked.bake((vc, p) -> {
@@ -115,38 +120,42 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
                     }
                 }
             });
-            crystalCrownMesh = Baked.bake((vc, p) -> {
-                PoseStack.Pose lp = p.last();
-                TextureAtlasSprite crystal = PixelMesh.sprite(CORE_CRYSTAL);
-                crystalBox(vc, lp, 5.25f, 15.5f, 5.25f, 10.75f, 16.5f, 10.75f, crystal);
-                crystalBox(vc, lp, 4.5f, 16.5f, 4.5f, 11.5f, 22.5f, 11.5f, crystal);
-                crystalBox(vc, lp, 5.25f, 22.5f, 5.25f, 10.75f, 25.0f, 10.75f, crystal);
-                crystalBox(vc, lp, 6.5f, 25.0f, 6.5f, 9.5f, 27.0f, 9.5f, crystal);
-            });
+            crystalCrownMesh = bakeCrystalCrown(CORE_CRYSTAL);
+            overgrownCrystalCrownMesh = bakeCrystalCrown(OVERGROWN_CRYSTAL);
             lanternCageMesh = Baked.bake((vc, p) -> {
                 PoseStack.Pose lp = p.last();
                 TextureAtlasSprite brass = PixelMesh.sprite(RIM_BRASS);
                 TextureAtlasSprite iron = PixelMesh.sprite(RIM_IRON);
-                // Four openwork brass corner posts
-                PixelMesh.box(vc, lp, 3.25f, 11.5f, 3.25f, 4.15f, 21.5f, 4.15f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.25f, 11.5f, 11.85f, 4.15f, 21.5f, 12.75f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.85f, 11.5f, 3.25f, 12.75f, 21.5f, 4.15f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.85f, 11.5f, 11.85f, 12.75f, 21.5f, 12.75f, brass, WHITE, 0);
-                // Top brass frame rails
-                PixelMesh.box(vc, lp, 3.0f, 21.5f, 3.0f, 13.0f, 22.4f, 4.25f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.0f, 21.5f, 11.75f, 13.0f, 22.4f, 13.0f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.0f, 21.5f, 4.25f, 4.25f, 22.4f, 11.75f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.75f, 21.5f, 4.25f, 13.0f, 22.4f, 11.75f, brass, WHITE, 0);
-                // Four iron finials
-                PixelMesh.box(vc, lp, 3.05f, 22.4f, 3.05f, 4.05f, 23.5f, 4.05f, iron, WHITE, 0);
-                PixelMesh.box(vc, lp, 3.05f, 22.4f, 11.95f, 4.05f, 23.5f, 12.95f, iron, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.95f, 22.4f, 3.05f, 12.95f, 23.5f, 4.05f, iron, WHITE, 0);
-                PixelMesh.box(vc, lp, 11.95f, 22.4f, 11.95f, 12.95f, 23.5f, 12.95f, iron, WHITE, 0);
+                // Four 1x10x1 integer-voxel aged-brass corner posts
+                PixelMesh.box(vc, lp, 3f, 12f, 3f, 4f, 22f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 12f, 12f, 4f, 22f, 13f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 12f, 3f, 13f, 22f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 12f, 12f, 13f, 22f, 13f, brass, WHITE, 0);
+                // Top aged-brass frame rails
+                PixelMesh.box(vc, lp, 3f, 21f, 3f, 13f, 22f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 21f, 12f, 13f, 22f, 13f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 21f, 4f, 4f, 22f, 12f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 21f, 4f, 13f, 22f, 12f, brass, WHITE, 0);
+                // Four dark cast-iron finials
+                PixelMesh.box(vc, lp, 3f, 22f, 3f, 4f, 24f, 4f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 22f, 12f, 4f, 24f, 13f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 22f, 3f, 13f, 24f, 4f, iron, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 22f, 12f, 13f, 24f, 13f, iron, WHITE, 0);
             });
         }
     }
 
-    /** Crystal tier with centered symmetric UVs matching the core_crystal diamond facet. */
+    private static Baked bakeCrystalCrown(ResourceLocation crystalId) {
+        return Baked.bake((vc, p) -> {
+            PoseStack.Pose lp = p.last();
+            TextureAtlasSprite crystal = PixelMesh.sprite(crystalId);
+            crystalBox(vc, lp, 5f, 16f, 5f, 11f, 22f, 11f, crystal);
+            crystalBox(vc, lp, 6f, 22f, 6f, 10f, 25f, 10f, crystal);
+            crystalBox(vc, lp, 7f, 25f, 7f, 9f, 27f, 9f, crystal);
+        });
+    }
+
+    /** Crystal tier with centered symmetric UVs matching the 16x16 diamond facet. */
     private static void crystalBox(VertexConsumer vc, PoseStack.Pose p,
                                    float x0, float y0, float z0, float x1, float y1, float z1, TextureAtlasSprite s) {
         float u0 = s.getU(x0 / 16f), u1 = s.getU(x1 / 16f);
@@ -196,7 +205,9 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
         if (openAbove) {
             ensureBaked();
             lanternCageMesh.draw(buffers, Sprites.blocksCutout(), pose.last(), light, 0);
-            crystalCrownMesh.draw(buffers, Sprites.blocksCutout(), pose.last(), LightTexture.FULL_BRIGHT, 0);
+            Baked crown = be.getBlockState().is(ModBlocks.OVERGROWN_ATLAS_CORE.get())
+                    ? overgrownCrystalCrownMesh : crystalCrownMesh;
+            crown.draw(buffers, Sprites.blocksCutout(), pose.last(), LightTexture.FULL_BRIGHT, 0);
         }
         if (!be.isPowered()) {
             return;

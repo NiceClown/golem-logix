@@ -1,0 +1,47 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "golem_logix:block/bi16_cast_iron",
+    "iron": "golem_logix:block/bi16_cast_iron",
+    "brass": "golem_logix:block/bi16_aged_brass",
+    "socket": "golem_logix:block/bi16_pipe_socket",
+    "glass": "golem_logix:block/bi16_pipe_glass"
+  },
+  "elements": [
+    {
+      "from": [5, 5, 0],
+      "to": [11, 11, 1],
+      "faces": {
+        "north": {"uv": [5, 5, 11, 11], "texture": "#socket"},
+        "south": {"uv": [5, 5, 11, 11], "texture": "#iron"},
+        "east": {"uv": [15, 5, 16, 11], "texture": "#iron"},
+        "west": {"uv": [0, 5, 1, 11], "texture": "#iron"},
+        "up": {"uv": [5, 0, 11, 1], "texture": "#iron"},
+        "down": {"uv": [5, 15, 11, 16], "texture": "#iron"}
+      }
+    },
+    {
+      "from": [6, 6, 1],
+      "to": [10, 10, 6],
+      "faces": {
+        "east": {"uv": [10, 6, 15, 10], "texture": "#glass"},
+        "west": {"uv": [1, 6, 6, 10], "texture": "#glass"},
+        "up": {"uv": [6, 1, 10, 6], "texture": "#glass"},
+        "down": {"uv": [6, 10, 10, 15], "texture": "#glass"}
+      }
+    },
+    {
+      "from": [5, 5, 6],
+      "to": [11, 11, 7],
+      "faces": {
+        "north": {"uv": [5, 5, 11, 11], "texture": "#brass"},
+        "east": {"uv": [9, 5, 10, 11], "texture": "#brass"},
+        "west": {"uv": [6, 5, 7, 11], "texture": "#brass"},
+        "up": {"uv": [5, 6, 11, 7], "texture": "#brass"},
+        "down": {"uv": [5, 9, 11, 10], "texture": "#brass"}
+      }
+    }
+  ]
+}

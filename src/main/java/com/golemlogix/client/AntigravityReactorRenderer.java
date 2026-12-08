@@ -1,5 +1,6 @@
 package com.golemlogix.client;
 
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -11,7 +12,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -20,38 +20,28 @@ import static com.golemlogix.client.JarWholeRenderer.FWD_EAST;
 import static com.golemlogix.client.JarWholeRenderer.FWD_WEST;
 import static com.golemlogix.client.JarWholeRenderer.REACTOR_TOP;
 import static com.golemlogix.client.JarWholeRenderer.UP;
-import static com.golemlogix.client.MachineParts.BRASS;
-import static com.golemlogix.client.MachineParts.BRICK;
-import static com.golemlogix.client.MachineParts.BRICK_TINT;
-import static com.golemlogix.client.MachineParts.COPPER;
 import static com.golemlogix.client.MachineParts.CRYO;
-import static com.golemlogix.client.MachineParts.DARK;
-import static com.golemlogix.client.MachineParts.DIM_BRASS;
-import static com.golemlogix.client.MachineParts.GAUGE;
-import static com.golemlogix.client.MachineParts.ICE;
-import static com.golemlogix.client.MachineParts.LIGHT_BRASS;
-import static com.golemlogix.client.MachineParts.RUNES;
-import static com.golemlogix.client.MachineParts.RUNES_WIDE;
-import static com.golemlogix.client.MachineParts.SNOW;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.fitWall;
-import static com.golemlogix.client.render.PixelMesh.mcBlock;
+import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.quad;
+import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
 /**
- * Static mesh baking and animated rendering of the 3x3 Antigravity Reactor ({@link JarWholeRenderer}): a heavy rune-carved
- * brick base, counter-rotating toothed collars and levitating gimbal rings, a floating Cryo-Source sphere with rising icy
- * shards, and a crew of kneeling iron golems, wheel-turning copper golems, and snowball-tossing snow golems. When a
- * Thaumaturge Infusion Altar sits centered above a charged reactor, the core adapts to the shaft height and two upside-down
- * copper golems brace the levitating sphere away from the altar with wooden-copper poles.
+ * Pure 16x16 static mesh baking and animated rendering of the 3x3 Antigravity Reactor ({@link JarWholeRenderer}):
+ * warm roasted umber-brown {@code sc16_reactor_brick} base, recessed 1px crosshair monitor panels
+ * ({@code sc16_reactor_monitor}), counter-rotating toothed collars and levitating gimbal rings, a floating Cryo-Source
+ * sphere with rising icy shards, and a crew of kneeling iron golems, wheel-turning copper golems, snowball-tossing
+ * snow golems, and Thaumaturge Infusion Altar bracing copper golems.
  */
 final class AntigravityReactorRenderer {
-    private static final ResourceLocation IRON_GOLEM_TEX =
-            ResourceLocation.withDefaultNamespace("textures/entity/iron_golem/iron_golem.png");
-    private static final ResourceLocation POLE_WOOD = mcBlock("spruce_planks");
+    private static final ResourceLocation IRON_GOLEM_TEX = ResourceLocation.withDefaultNamespace("textures/entity/iron_golem/iron_golem.png");
+    private static final ResourceLocation REACTOR16_BRICK = modBlock("sc16_reactor_brick");
+    private static final ResourceLocation REACTOR16_MONITOR = modBlock("sc16_reactor_monitor");
+    private static final ResourceLocation REACTOR16_GAUGE = modBlock("sc16_reactor_gauge");
     private static final float CENTER_X = 24f, CENTER_Z = 24f, SPHERE_Y = 60f;
     private static final float GOLEM_SCALE = 0.36f;
     private static final float SNOWMAN_SCALE = 0.42f;
@@ -75,47 +65,46 @@ final class AntigravityReactorRenderer {
     private AntigravityReactorRenderer() {
     }
 
-    /** Bakes the static 3x3 brick base, recessed side panels, gauges, piping, wheel stands, and vent snowdrifts. */
+    /** Bakes the static 16x16 3x3 roasted umber-brown brick base, recessed monitor frames, gauges, piping, and snow vents. */
     static void bakeStatic(VertexConsumer vc, PoseStack pose, boolean detail) {
         PoseStack.Pose p = pose.last();
         int light = 0;
         float top = REACTOR_TOP;
-        // base: dark foot, brick core, upper rim
-        box(vc, p, 0.3f, 0, 0.3f, 47.7f, 1.8f, 47.7f, DARK, WHITE, light);
-        box(vc, p, 0.8f, 1.8f, 0.8f, 47.2f, 29.6f, 47.2f, BRICK, BRICK_TINT, light);
-        box(vc, p, 0.4f, 29.6f, 0.4f, 47.6f, top, 47.6f, BRICK, 0xFFE0B8A8, light);
+        box(vc, p, 0f, 0f, 0f, 48f, 2f, 48f, Sc16Tex.IRON, WHITE, light);
+        box(vc, p, 1f, 2f, 1f, 47f, 30f, 47f, REACTOR16_BRICK, WHITE, light);
+        box(vc, p, 0f, 30f, 0f, 48f, top, 48f, REACTOR16_BRICK, WHITE, light);
         bakeSides(vc, pose, detail, light);
         JarWholeRenderer.cornerSnow(vc, p, 48f, top, detail, light);
-        box(vc, p, 11f, top, 11f, 37f, top + 0.3f, 37f, DARK, WHITE, light);
+        box(vc, p, 11f, top, 11f, 37f, top + 0.3f, 37f, Sc16Tex.IRON, WHITE, light);
         if (!detail) {
             return;
         }
         for (float[] i : BASE_ICICLES) {
-            box(vc, p, i[0], 29.6f - i[1], 0.2f, i[0] + 0.7f, 29.6f, 0.9f, ICE, WHITE, light);
+            box(vc, p, i[0], 29.6f - i[1], 0.2f, i[0] + 0.7f, 29.6f, 0.9f, Sc16Tex.ICE, WHITE, light);
         }
         // hand-wheel stands on three sides of the top deck
-        box(vc, p, 22f, top, 4.4f, 26f, top + 0.6f, 8f, BRASS, DIM_BRASS, light);
-        box(vc, p, 23.4f, top, 5.6f, 24.6f, top + 5f, 6.8f, COPPER, WHITE, light);
-        box(vc, p, 40f, top, 22f, 43.6f, top + 0.6f, 26f, BRASS, DIM_BRASS, light);
-        box(vc, p, 41.2f, top, 23.4f, 42.4f, top + 5f, 24.6f, COPPER, WHITE, light);
-        box(vc, p, 4.4f, top, 22f, 8f, top + 0.6f, 26f, BRASS, DIM_BRASS, light);
-        box(vc, p, 5.6f, top, 23.4f, 6.8f, top + 5f, 24.6f, COPPER, WHITE, light);
+        box(vc, p, 22f, top, 4.4f, 26f, top + 0.6f, 8f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
+        box(vc, p, 23.4f, top, 5.6f, 24.6f, top + 5f, 6.8f, Sc16Tex.COPPER, WHITE, light);
+        box(vc, p, 40f, top, 22f, 43.6f, top + 0.6f, 26f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
+        box(vc, p, 41.2f, top, 23.4f, 42.4f, top + 5f, 24.6f, Sc16Tex.COPPER, WHITE, light);
+        box(vc, p, 4.4f, top, 22f, 8f, top + 0.6f, 26f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
+        box(vc, p, 5.6f, top, 23.4f, 6.8f, top + 5f, 24.6f, Sc16Tex.COPPER, WHITE, light);
         // snowdrifts where the two snow golems stand
         for (float[] v : SNOW_VENTS) {
-            box(vc, p, v[0] - 3f, top, v[1] - 2.6f, v[0] + 3f, top + 0.5f, v[1] + 2.6f, SNOW, WHITE, light);
-            box(vc, p, v[0] - 1.6f, top + 0.5f, v[1] - 3f, v[0] + 1.6f, top + 0.9f, v[1] + 3f, SNOW, WHITE, light);
+            box(vc, p, v[0] - 3f, top, v[1] - 2.6f, v[0] + 3f, top + 0.5f, v[1] + 2.6f, Sc16Tex.SNOW, WHITE, light);
+            box(vc, p, v[0] - 1.6f, top + 0.5f, v[1] - 3f, v[0] + 1.6f, top + 0.9f, v[1] + 3f, Sc16Tex.SNOW, WHITE, light);
         }
     }
 
-    /** Bakes the four recessed side rune panels and the glowing rune floor of the central well. */
+    /** Bakes the four recessed 1px crosshair monitor panels and the glowing cyan rune floor of the central well. */
     static void bakeRunes(VertexConsumer vc, PoseStack pose) {
         for (int side = 0; side < 4; side++) {
             pose.pushPose();
             pose.rotateAround(Axis.YP.rotationDegrees(side * 90f), 1.5f, 0f, 1.5f);
-            fitWall(vc, pose.last(), 13.4f, 15f, 34.6f, 25.6f, 0.25f, RUNES_WIDE, WHITE, 0);
+            fitWall(vc, pose.last(), 12.0f, 13.4f, 36.0f, 27.0f, 0.25f, REACTOR16_MONITOR, WHITE, 0);
             pose.popPose();
         }
-        TextureAtlasSprite s = sprite(RUNES);
+        TextureAtlasSprite s = sprite(Sc16Tex.RUNE_CYAN);
         float wy = REACTOR_TOP + 0.50f;
         quad(vc, pose.last(),
                 13f, wy, 35f,
@@ -125,15 +114,17 @@ final class AntigravityReactorRenderer {
                 s.getU0(), s.getV0(), s.getU1(), s.getV1(), WHITE, 0, 0f, 1f, 0f);
     }
 
-    /** Renders the reactor: base, runes, rotating rings/gimbal, hand wheels, crew/snowballs, floating sphere, and shards. */
+    /** Renders the reactor: base, monitors/runes, rotating rings/gimbal, hand wheels, crew/snowballs, floating sphere, and shards. */
     static void render(PoseStack pose, MultiBufferSource buffers, JarWholeRenderer.Meshes meshes,
                        CryoJarRenderer.IronGolemParts ironGolem, int light, int bracerLight, float time, float fill,
                        boolean on, boolean crew, boolean detail, int altarDy) {
-        RenderType solid = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+        RenderType solid = Sprites.blocksCutout();
         int runeLight = on ? LightTexture.FULL_BRIGHT : light;
         int rune = MachineParts.cyanRuneColor(time, on);
+        float monitorPulse = 0.86f + 0.14f * Mth.sin(time * 0.08f);
+        int monitorTint = on ? scaledRgb(0xC8FAFA, monitorPulse) : 0xFF4C96A0;
         (detail ? meshes.reactorNear() : meshes.reactorFar()).draw(buffers, solid, pose.last(), light, 0);
-        meshes.reactorRunes().draw(buffers, solid, pose.last(), runeLight, rune);
+        meshes.reactorRunes().draw(buffers, solid, pose.last(), runeLight, monitorTint);
 
         float baseSphereY = sphereBaseY(altarDy);
         float gimbalScale = gimbalScale(altarDy);
@@ -195,21 +186,22 @@ final class AntigravityReactorRenderer {
             pose.pushPose();
             pose.rotateAround(Axis.YP.rotationDegrees(side * 90f), 1.5f, 0f, 1.5f);
             PoseStack.Pose p = pose.last();
-            box(vc, p, 12f, 13.6f, 0.5f, 36f, 27f, 0.82f, DARK, WHITE, light);
-            box(vc, p, 11.4f, 13f, 0.3f, 36.6f, 13.6f, 0.82f, BRASS, DIM_BRASS, light);
-            box(vc, p, 11.4f, 27f, 0.3f, 36.6f, 27.6f, 0.82f, BRASS, DIM_BRASS, light);
-            box(vc, p, 11.4f, 13.6f, 0.3f, 12.2f, 27f, 0.82f, BRASS, DIM_BRASS, light);
-            box(vc, p, 35.8f, 13.6f, 0.3f, 36.6f, 27f, 0.82f, BRASS, DIM_BRASS, light);
-            for (float[] b : new float[][]{{11.55f, 13.15f}, {35.95f, 13.15f}, {11.55f, 27.05f}, {35.95f, 27.05f}}) {
-                box(vc, p, b[0], b[1], 0.16f, b[0] + 0.5f, b[1] + 0.5f, 0.32f, BRASS, LIGHT_BRASS, light);
+            box(vc, p, 11.4f, 12.8f, 0.5f, 36.6f, 27.6f, 0.82f, Sc16Tex.IRON, WHITE, light);
+            box(vc, p, 10.8f, 12.2f, 0.3f, 37.2f, 12.9f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
+            box(vc, p, 10.8f, 27.5f, 0.3f, 37.2f, 28.2f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
+            box(vc, p, 10.8f, 12.9f, 0.3f, 11.6f, 27.5f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
+            box(vc, p, 36.4f, 12.9f, 0.3f, 37.2f, 27.5f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
+            for (float[] b : new float[][]{{10.95f, 12.35f}, {36.55f, 12.35f}, {10.95f, 27.55f}, {36.55f, 27.55f}}) {
+                box(vc, p, b[0], b[1], 0.16f, b[0] + 0.55f, b[1] + 0.55f, 0.32f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
             }
             if (detail) {
-                fitWall(vc, p, 3f, 18f, 9f, 24f, 0.45f, GAUGE, WHITE, light);
-                box(vc, p, 4f, 2.4f, 0.2f, 44f, 4.6f, 0.8f, COPPER, WHITE, light);
+                box(vc, p, 2.0f, 16.4f, 0.42f, 9.8f, 24.2f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+                fitWall(vc, p, 2.4f, 16.8f, 9.4f, 23.8f, 0.36f, REACTOR16_GAUGE, WHITE, light);
+                box(vc, p, 3.6f, 2.0f, 0.15f, 44.4f, 5.0f, 0.85f, Sc16Tex.COPPER, WHITE, light);
                 for (float x : SIDE_PIPE_BRACKETS_X) {
-                    box(vc, p, x - 0.8f, 1.8f, 0f, x + 0.8f, 5.2f, 0.9f, BRASS, DIM_BRASS, light);
+                    box(vc, p, x - 0.9f, 1.5f, 0f, x + 0.9f, 5.5f, 0.95f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
                 }
-                box(vc, p, 40.4f, 4.6f, 0.2f, 42.6f, 12f, 0.8f, COPPER, WHITE, light);
+                box(vc, p, 40.0f, 5.0f, 0.15f, 43.0f, 12.6f, 0.85f, Sc16Tex.COPPER, WHITE, light);
             }
             pose.popPose();
         }
@@ -220,7 +212,6 @@ final class AntigravityReactorRenderer {
                                              boolean detail, float baseSphereY, float gimbalScale) {
         float spin = on ? time : 0f;
         if (detail) {
-            // toothed collar round the well
             pose.pushPose();
             pose.translate(CENTER_X * PIXEL, (REACTOR_TOP + 0.9f) * PIXEL, CENTER_Z * PIXEL);
             pose.mulPose(Axis.YP.rotationDegrees(-spin * 0.25f));
@@ -228,7 +219,6 @@ final class AntigravityReactorRenderer {
             meshes.collar().draw(buffers, solid, pose.last(), light, 0);
             pose.popPose();
         }
-        // toothed ring low over the well, held up by the two kneeling iron golems
         pose.pushPose();
         pose.translate(CENTER_X * PIXEL, 39f * PIXEL, CENTER_Z * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(spin * 0.5f));
@@ -236,7 +226,6 @@ final class AntigravityReactorRenderer {
         meshes.lowRing().draw(buffers, solid, pose.last(), light, 0);
         pose.popPose();
 
-        // levitating three-axis gimbal: vertical outer ring, horizontal brass ring, tumbling inner copper ring
         pose.pushPose();
         pose.translate(CENTER_X * PIXEL, baseSphereY * PIXEL, CENTER_Z * PIXEL);
         if (gimbalScale != 1f) {
@@ -267,7 +256,6 @@ final class AntigravityReactorRenderer {
     private static void renderSphereAndShards(PoseStack pose, MultiBufferSource buffers, JarWholeRenderer.Meshes meshes,
                                               RenderType solid, int light, float time, boolean on,
                                               int altarDy, float sphereY, float radius, float gimbalScale) {
-        // levitating Source sphere (grows with fill, freezes to ice when empty)
         pose.pushPose();
         pose.translate(CENTER_X * PIXEL, sphereY * PIXEL, CENTER_Z * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(time * 0.6f));
@@ -278,7 +266,6 @@ final class AntigravityReactorRenderer {
         if (!on) {
             return;
         }
-        // drifting icy droplets rising spirally around the sphere (bounded cleanly under any Infusion Altar)
         float shardMinY = altarDy == 4 ? 49.0f : (altarDy >= 5 ? REACTOR_TOP + 3f : REACTOR_TOP + 6f);
         float shardSpanY = altarDy == 4 ? 13.0f : (altarDy >= 5 ? Math.max(8f, (altarDy - 2) * 16f - 2.5f - shardMinY) : 52f);
         float radialScale = altarDy == 4 ? 0.55f : gimbalScale;
@@ -290,7 +277,7 @@ final class AntigravityReactorRenderer {
             float r = (9f + 8f * ((i * 0.37f) % 1f)) * radialScale;
             float size = 0.35f + 0.25f * (i % 3);
             float x = CENTER_X + r * Mth.cos(a), z = CENTER_Z + r * Mth.sin(a), y = shardMinY + k * shardSpanY;
-            ResourceLocation drop = i % 2 == 0 ? CRYO : ICE;
+            ResourceLocation drop = i % 2 == 0 ? CRYO : Sc16Tex.ICE;
             box(tv, t, x - size, y - size, z - size, x + size, y + size, z + size, drop, 0xE0FFFFFF, LightTexture.FULL_BRIGHT);
             box(tv, t, x - size / 2f, y + size, z - size / 2f, x + size / 2f, y + size * 2f, z + size / 2f, drop, 0xE0FFFFFF, LightTexture.FULL_BRIGHT);
         }
@@ -298,13 +285,11 @@ final class AntigravityReactorRenderer {
 
     private static void renderCrew(PoseStack pose, MultiBufferSource buffers, CryoJarRenderer.IronGolemParts golem,
                                    int light, float time, float turn, boolean on) {
-        // two kneeling iron golems supporting the toothed ring on their shoulders
         for (int i = 0; i < 2; i++) {
             float x = i == 0 ? 11.2f : 36.8f, z = i == 0 ? 11.2f : 36.8f;
             float yaw = (float) Math.toDegrees(Math.atan2(x - CENTER_X, z - CENTER_Z));
             renderIronGolem(pose, buffers, golem, x, REACTOR_TOP, z, yaw, GOLEM_SCALE, time + i * 17f, on, light);
         }
-        // three copper golems working the top hand wheels
         float reach = on ? -1.15f + 0.12f * Mth.sin(turn * Mth.DEG_TO_RAD) : -0.9f;
         CopperGolemPuppet.Arms arms = new CopperGolemPuppet.Arms(reach, 0.2f, reach, -0.2f, 0.15f * Mth.sin(time * 0.017f));
         SCRATCH_POS.set(18.4f * PIXEL, REACTOR_TOP * PIXEL, 6.2f * PIXEL);
@@ -316,7 +301,6 @@ final class AntigravityReactorRenderer {
         SCRATCH_POS.set(11.8f * PIXEL, REACTOR_TOP * PIXEL, 24f * PIXEL);
         CopperGolemPuppet.render(pose, buffers, light, SCRATCH_POS, FWD_WEST, UP,
                 GOLEM_SCALE, new CopperGolemPuppet.Anim(time * 0.11f, false, false, 0.08f), 2, null, arms);
-        // two snow golems on opposite corners tossing frost at the sphere
         for (int i = 0; i < 2; i++) {
             float x = SNOW_VENTS[i][0], z = SNOW_VENTS[i][1];
             float yaw = (float) Math.toDegrees(Math.atan2(CENTER_X - x, CENTER_Z - z));
@@ -328,13 +312,11 @@ final class AntigravityReactorRenderer {
         }
     }
 
-    /** 0..1: how far a snow golem's throwing arm is extended at this moment. */
     private static float throwPhase(float time, int who) {
         float c = (time * 0.012f + who * 0.5f) % 1f;
         return c < 0.15f ? Mth.sin(c / 0.15f * Mth.PI) : 0f;
     }
 
-    /** Snowballs arcing from the snow golems' hands into the floating sphere. */
     private static void renderFrostSnowballs(VertexConsumer vc, PoseStack.Pose p, float time, boolean on, int light,
                                              float targetY, int altarDy) {
         if (!on) {
@@ -352,14 +334,10 @@ final class AntigravityReactorRenderer {
             float bx = Mth.lerp(k, x, CENTER_X);
             float bz = Mth.lerp(k, z, CENTER_Z);
             float by = Math.min(ceiling, Mth.lerp(k, REACTOR_TOP + 8f, targetY) + arc * Mth.sin(k * Mth.PI));
-            box(vc, p, bx - 0.7f, by - 0.7f, bz - 0.7f, bx + 0.7f, by + 0.7f, bz + 0.7f, SNOW, WHITE, light);
+            box(vc, p, bx - 0.7f, by - 0.7f, bz - 0.7f, bx + 0.7f, by + 0.7f, bz + 0.7f, Sc16Tex.SNOW, WHITE, light);
         }
     }
 
-    /**
-     * Two upside-down copper golems braced against the underside of a Thaumaturge Infusion Altar on the NE/SW diagonal,
-     * holding sturdy wooden-copper poles ("дрыны") straight down against the bobbing Cryo-Source sphere to hold it steady.
-     */
     private static void renderAltarBracers(PoseStack pose, MultiBufferSource buffers, RenderType solid, int light,
                                            float time, int altarDy, float sphereY, float sphereRadius, float bobWave) {
         boolean flush = altarDy == 4;
@@ -370,36 +348,32 @@ final class AntigravityReactorRenderer {
         float shaftHalf = flush ? 0.48f : 0.68f;
         float gripArmZ = flush ? 0.18f : 0.24f;
 
-        TextureAtlasSprite wood = sprite(POLE_WOOD);
-        TextureAtlasSprite brass = sprite(BRASS);
-        TextureAtlasSprite copper = sprite(COPPER);
-        TextureAtlasSprite ice = sprite(ICE);
+        TextureAtlasSprite wood = sprite(Sc16Tex.WALNUT);
+        TextureAtlasSprite brass = sprite(Sc16Tex.BRASS);
+        TextureAtlasSprite copper = sprite(Sc16Tex.COPPER);
+        TextureAtlasSprite ice = sprite(Sc16Tex.ICE);
 
         for (int i = 0; i < 2; i++) {
-            float sign = i == 0 ? 1f : -1f; // i=0: NE (+X, -Z), i=1: SW (-X, +Z)
+            float sign = i == 0 ? 1f : -1f;
             float gx = CENTER_X + sign * diag;
             float gz = CENTER_Z - sign * diag;
-            // Unit horizontal forward vector toward reactor center and upside-down right axis (DOWN x forward)
             float fx = -sign * INV_SQRT2;
             float fz = sign * INV_SQRT2;
             float xx = -fz;
             float xz = fx;
 
-            // Spring-brace lean: when the sphere bobs upward (+1), the golem eases back and flexes arms to absorb the push
             float strain = 0.03f * Mth.sin(time * 0.14f + i * 2.1f);
             float bow = Mth.clamp(0.24f - 0.10f * bobWave + strain, 0.06f, 0.42f);
             float bodyX = bow * 0.35f;
             float cosB = Mth.cos(bodyX), sinB = Mth.sin(bodyX);
 
-            // Shoulder midpoint matching CopperGolemPuppet kinematics (body pivot y=-5, shoulder offset y=-6)
             float shY = altarY - (5f + 6f * cosB) * scale;
             float shZBase = 6f * sinB * scale;
             float shX = gx + fx * shZBase;
             float shZ = gz + fz * shZBase;
 
-            // Direction from shoulder midpoint to bobbing sphere center in the vertical diagonal plane
             float df = (CENTER_X - shX) * fx + (CENTER_Z - shZ) * fz;
-            float du = shY - sphereY; // positive downward along DOWN = (0, -1, 0)
+            float du = shY - sphereY;
             float dist = Mth.sqrt(df * df + du * du);
             if (dist <= sphereRadius + 0.5f) {
                 continue;
@@ -408,7 +382,6 @@ final class AntigravityReactorRenderer {
             float dirU = du / dist;
             float pitch = (float) Math.atan2(du, df);
 
-            // Exact sphere surface contact point facing directly toward this golem
             float tx = CENTER_X - fx * dirF * sphereRadius;
             float ty = sphereY + dirU * sphereRadius;
             float tz = CENTER_Z - fz * dirF * sphereRadius;
@@ -417,7 +390,6 @@ final class AntigravityReactorRenderer {
             float armX = -Mth.HALF_PI - pitch - bodyX + armFlex;
             float headYaw = 0.12f * Mth.sin(time * 0.045f + i * 2.5f);
 
-            // Exact hand grip midpoint H matching CopperGolemPuppet (arm pivots (±4,-6,0), hand grip (±1.5,8.5,0))
             float y1 = 8.5f * Mth.cos(armX);
             float z1 = 8.5f * Mth.sin(armX);
             float cosZ = Mth.cos(gripArmZ), sinZ = Mth.sin(gripArmZ);
@@ -441,7 +413,6 @@ final class AntigravityReactorRenderer {
         }
     }
 
-    /** Wooden-copper bracing stave from exact hand midpoint {@code (hx,hy,hz)} to sphere contact {@code (tx,ty,tz)}. */
     private static void renderBracePole(VertexConsumer vc, PoseStack pose, int light,
                                         float hx, float hy, float hz, float tx, float ty, float tz,
                                         float xx, float xz, float halfGrip, float shaftHalf, float padHalf,
@@ -454,7 +425,6 @@ final class AntigravityReactorRenderer {
         }
         float inv = 1f / len;
         float yx = dx * inv, yy = dy * inv, yz = dz * inv;
-        // Orthonormal frame: local +X = golem left-right (xx,0,xz), +Y = pole axis (yx,yy,yz), +Z = X x Y
         float zx = -xz * yy;
         float zy = xz * yx - xx * yz;
         float zz = xx * yy;
@@ -468,46 +438,41 @@ final class AntigravityReactorRenderer {
 
         SCRATCH_QUAT.setFromNormalized(SCRATCH_MAT.set(xx, 0f, xz, yx, yy, yz, zx, zy, zz));
         PoseStack.Pose p = SCRATCH_POSE.last();
-        PoseStack.Pose caller = pose.last();
-        p.pose().set(caller.pose()).translate(hx * PIXEL, hy * PIXEL, hz * PIXEL).rotate(SCRATCH_QUAT);
-        p.normal().set(caller.normal()).rotate(SCRATCH_QUAT);
+        p.pose().set(pose.last().pose()).translate(hx * PIXEL, hy * PIXEL, hz * PIXEL).rotate(SCRATCH_QUAT);
+        p.normal().set(pose.last().normal()).rotate(SCRATCH_QUAT);
 
-        // Brass T-crossbar handle running dead-center through both copper golem palms
         float gripBar = halfGrip + 0.55f;
         float gripR = shaftHalf * 0.68f;
-        box(vc, p, -gripBar, -gripR, -gripR, gripBar, gripR, gripR, brass, 0xFFE8C878, light);
+        box(vc, p, -gripBar, -gripR, -gripR, gripBar, gripR, gripR, brass, Sc16Tex.BRASS_HI, light);
         float capR = gripR + 0.16f;
         box(vc, p, -gripBar - 0.35f, -capR, -capR, -gripBar + 0.05f, capR, capR, copper, WHITE, light);
         box(vc, p, gripBar - 0.05f, -capR, -capR, gripBar + 0.35f, capR, capR, copper, WHITE, light);
         float sleeve = shaftHalf + 0.24f;
-        box(vc, p, -sleeve, -0.75f, -sleeve, sleeve, 0.75f, sleeve, brass, LIGHT_BRASS, light);
+        box(vc, p, -sleeve, -0.75f, -sleeve, sleeve, 0.75f, sleeve, brass, Sc16Tex.BRASS_HI, light);
 
-        // Continuous wooden stave (butt tail through hands to bumper neck) + copper pommel & ferrule bands
         float tail = Math.min(2.2f, len * 0.28f);
         float bumperNeck = Math.max(0.8f, len - 1.35f);
         box(vc, p, -shaftHalf, -tail, -shaftHalf, shaftHalf, bumperNeck, shaftHalf, wood, WHITE, light);
-        box(vc, p, -sleeve, -tail - 0.45f, -sleeve, sleeve, -tail + 0.25f, sleeve, copper, 0xFFE8A880, light);
+        box(vc, p, -sleeve, -tail - 0.45f, -sleeve, sleeve, -tail + 0.25f, sleeve, copper, WHITE, light);
         float bandR = shaftHalf + 0.18f;
         if (len > 7.5f) {
             float b1 = len * 0.34f, b2 = len * 0.66f;
             box(vc, p, -bandR, b1 - 0.48f, -bandR, bandR, b1 + 0.48f, bandR, copper, WHITE, light);
-            box(vc, p, -bandR, b2 - 0.48f, -bandR, bandR, b2 + 0.48f, bandR, brass, LIGHT_BRASS, light);
+            box(vc, p, -bandR, b2 - 0.48f, -bandR, bandR, b2 + 0.48f, bandR, brass, Sc16Tex.BRASS_HI, light);
         } else if (len > 3.2f) {
             float bm = len * 0.48f;
             box(vc, p, -bandR, bm - 0.42f, -bandR, bandR, bm + 0.42f, bandR, copper, WHITE, light);
         }
 
-        // Wide flared copper-and-brass bumper pad + glowing frost contact cushion pressing flush against the sphere
         float neckR = shaftHalf + 0.36f;
-        box(vc, p, -neckR, len - 1.45f, -neckR, neckR, len - 0.65f, neckR, brass, DIM_BRASS, light);
+        box(vc, p, -neckR, len - 1.45f, -neckR, neckR, len - 0.65f, neckR, brass, Sc16Tex.BRASS_DIM, light);
         box(vc, p, -padHalf, len - 0.70f, -padHalf, padHalf, len - 0.04f, padHalf, copper, WHITE, light);
         float rimR = padHalf + 0.22f;
-        box(vc, p, -rimR, len - 0.52f, -rimR, rimR, len - 0.16f, rimR, brass, LIGHT_BRASS, light);
+        box(vc, p, -rimR, len - 0.52f, -rimR, rimR, len - 0.16f, rimR, brass, Sc16Tex.BRASS_HI, light);
         float frostR = padHalf * 0.72f;
         box(vc, p, -frostR, len - 0.06f, -frostR, frostR, len + 0.22f, frostR, ice, 0xFFE8FAFF, LightTexture.FULL_BRIGHT);
     }
 
-    /** Kneeling iron golem with arms braced upwards against the toothed ring. */
     private static void renderIronGolem(PoseStack pose, MultiBufferSource buffers, CryoJarRenderer.IronGolemParts golem,
                                         float x, float y, float z, float yaw, float scale, float time, boolean on, int light) {
         float strain = on ? 0.05f * Mth.sin(time * 0.05f) : 0f;
@@ -526,7 +491,6 @@ final class AntigravityReactorRenderer {
         pose.popPose();
     }
 
-    /** Rotates an iron golem's arm around its own shoulder {@code (boxX, 0, 0)} and anchors that shoulder at {@code (sx, sy, sz)}. */
     private static void poseArm(ModelPart arm, float boxX, float sx, float sy, float sz, float xRot, float yRot, float zRot) {
         arm.xRot = xRot;
         arm.yRot = yRot;

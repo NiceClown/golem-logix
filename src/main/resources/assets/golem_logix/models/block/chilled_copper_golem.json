@@ -15,8 +15,8 @@
     "oxidized": "minecraft:block/oxidized_copper",
     "weathered": "minecraft:block/weathered_copper",
     "ice": "minecraft:block/packed_ice",
-    "dark": "golem_logix:block/sat_dark",
-    "eye": "golem_logix:block/conduit_ice"
+    "dark": "golem_logix:block/j16_iron",
+    "eye": "golem_logix:block/ap16_conduit_ice"
   },
   "elements": [
     {

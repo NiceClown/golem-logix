@@ -33,9 +33,9 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
  * directional bus renderers.
  */
 final class MachineParts {
-    static final ResourceLocation BRICK = mcBlock("nether_bricks"), DARK = modBlock("sat_dark"), BRASS = modBlock("sat_brass"),
-            ICE = modBlock("sat_ice"), GLASS = modBlock("sat_glass"), RUNES = modBlock("cryo_panel_matrix"),
-            RUNES_WIDE = modBlock("cryo_panel_wide"), GAUGE = modBlock("monitor_gauge"),
+    static final ResourceLocation BRICK = mcBlock("nether_bricks"), DARK = modBlock("j16_iron"), BRASS = modBlock("j16_brass"),
+            ICE = modBlock("j16_frost"), GLASS = modBlock("sat16_glass"), RUNES = modBlock("sc16_reactor_monitor"),
+            RUNES_WIDE = modBlock("st16_tele_runes"), GAUGE = modBlock("st16_tele_dial"),
             FRAME = mcBlock("weathered_copper"), SNOW = mcBlock("snow"),
             CRYO = modBlock("cryo_source_still"), COPPER = mcBlock("copper_block");
     static final int BRICK_TINT = 0xFFC89A8A, WHITE = 0xFFFFFFFF, LIGHT_BRASS = 0xFFF5E2B8, DIM_BRASS = 0xFFDCC49A;

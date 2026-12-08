@@ -1,8 +1,12 @@
 {
   "variants": {
-    "facing=north": {"model": "golem_logix:block/cryo_mainframe"},
-    "facing=east": {"model": "golem_logix:block/cryo_mainframe", "y": 90},
-    "facing=south": {"model": "golem_logix:block/cryo_mainframe", "y": 180},
-    "facing=west": {"model": "golem_logix:block/cryo_mainframe", "y": 270}
+    "facing=north,formed=false": {"model": "golem_logix:block/cryo_mainframe"},
+    "facing=east,formed=false":  {"model": "golem_logix:block/cryo_mainframe", "y": 90},
+    "facing=south,formed=false": {"model": "golem_logix:block/cryo_mainframe", "y": 180},
+    "facing=west,formed=false":  {"model": "golem_logix:block/cryo_mainframe", "y": 270},
+    "facing=north,formed=true":  {"model": "golem_logix:block/cryo_mainframe"},
+    "facing=east,formed=true":   {"model": "golem_logix:block/cryo_mainframe", "y": 90},
+    "facing=south,formed=true":  {"model": "golem_logix:block/cryo_mainframe", "y": 180},
+    "facing=west,formed=true":   {"model": "golem_logix:block/cryo_mainframe", "y": 270}
   }
 }

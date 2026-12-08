@@ -2,8 +2,11 @@ package com.golemlogix.client;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.EternalFrostResonatorBlockEntity;
+import com.golemlogix.client.render.PixelMesh;
+import com.golemlogix.client.render.Sprites;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -15,13 +18,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The snow vortex of the Eternal Frost Resonator: three glowing teal ribbons spiral up from the rune pad at the
- * bottom of the glass chamber, narrow in the exhaust pipe and spread above the roof; a flickering pillar in the middle. While a network
- * is nearby the vortex spins faster and brighter. The ribbons glow by themselves (unlit) and do not hide the chamber glass.
+ * The snow vortex of the Eternal Frost Resonator (native 16x16): three glowing teal ribbons spiral up from the rune pad at the
+ * bottom of the glass chamber, narrow in the exhaust pipe and spread above the roof; a flickering pillar and spinning 16x16
+ * Cryo-Cyan crystal levitate in the middle. While a network is nearby the vortex and crystal spin faster and brighter.
  */
 public class EternalFrostResonatorRenderer implements BlockEntityRenderer<EternalFrostResonatorBlockEntity> {
     private static final ResourceLocation VORTEX = ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID,
             "textures/entity/resonator_vortex.png");
+    private static final ResourceLocation CRYSTAL = PixelMesh.modBlock("st16_res_crystal");
     private static final int SEGMENTS = 28;
     private static final float Y0 = 9.3f, Y1 = 24f;
     private static final float[] SEG_Y = new float[SEGMENTS + 1];
@@ -112,6 +116,17 @@ public class EternalFrostResonatorRenderer implements BlockEntityRenderer<Eterna
             column(vc, p, 8f - dx, 8f - dz, 8f + dx, 8f + dz, Y0, 21f, scroll * 1.5f, colColor);
             column(vc, p, 8f + dx, 8f + dz, 8f - dx, 8f - dz, Y0, 21f, scroll * 1.5f, colColor);
         }
+        // Crisp 16x16 levitating & spinning Cryo-Cyan crystal inside the vortex glass chamber
+        VertexConsumer cv = buffers.getBuffer(Sprites.blocksCutout());
+        float bob = Mth.sin(time * 0.12f) * 0.45f;
+        pose.pushPose();
+        pose.translate(0.5f, (12.0f + bob) / 16f, 0.5f);
+        pose.mulPose(Axis.YP.rotationDegrees(time * (be.clientLinked ? 2.8f : 1.1f)));
+        pose.mulPose(Axis.XP.rotationDegrees(18f * Mth.sin(time * 0.06f)));
+        PoseStack.Pose cp = pose.last();
+        PixelMesh.box(cv, cp, -1.2f, -1.8f, -1.2f, 1.2f, 1.8f, 1.2f, CRYSTAL, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
+        PixelMesh.box(cv, cp, -0.7f, -2.6f, -0.7f, 0.7f, 2.6f, 0.7f, CRYSTAL, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
+        pose.popPose();
     }
 
     /** Vertex colour: teal-white with brightness a ("eyes" add colours and ignore transparency, so the colour itself is dimmed). */
