@@ -372,7 +372,8 @@ public final class CryoPumpGameTests {
         helper.runAfterDelay(40, () -> {
             helper.assertTrue(!helper.getBlockState(pos).is(ModBlocks.CHILLED_COPPER_GOLEM.get()),
                     "falling anvil must crush and remove Chilled Copper Golem block");
-            helper.assertBlockPresent(Blocks.ANVIL, pos);
+            helper.assertTrue(helper.getBlockState(pos).is(net.minecraft.tags.BlockTags.ANVIL),
+                    "falling anvil must land on crushed statue pos, got " + helper.getBlockState(pos).getBlock());
             helper.assertItemEntityPresent(ModItems.FLATTENED_COPPER_MATRIX.get(), pos, 5.0);
             helper.succeed();
         });

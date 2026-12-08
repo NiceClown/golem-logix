@@ -1,0 +1,83 @@
+package com.golemlogix.integration.jade;
+
+import com.golemlogix.GolemLogixMod;
+import com.golemlogix.blockentity.ReelRewinderBlockEntity;
+import com.golemlogix.system.DiskStorage;
+import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import snownee.jade.api.BlockAccessor;
+import snownee.jade.api.IBlockComponentProvider;
+import snownee.jade.api.IServerDataProvider;
+import snownee.jade.api.ITooltip;
+import snownee.jade.api.config.IPluginConfig;
+
+/** Jade overlay lines for the Copper Reel Rewinder: direction, accelerator count, active cassette, and status. */
+public enum ReelRewinderProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+    INSTANCE;
+
+    private static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "copper_reel_rewinder");
+    private static final String TAG = "golem_logix_reel_rewinder";
+
+    @Override
+    public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+        if (!(accessor.getBlockEntity() instanceof ReelRewinderBlockEntity be)) {
+            return;
+        }
+        CompoundTag t = new CompoundTag();
+        t.putInt("dir", be.directionMode());
+        t.putInt("speed", be.speedCount());
+        t.putInt("status", be.menuData().get(3));
+        ItemStack disk = be.getActive().getItem(0);
+        if (DiskStorage.isDisk(disk)) {
+            t.putBoolean("hasDisk", true);
+            t.putBoolean("fluid", DiskStorage.isFluidDisk(disk));
+            t.putLong("stored", DiskStorage.storedItems(disk));
+            t.putInt("cap", DiskStorage.capacity(disk));
+        }
+        data.put(TAG, t);
+    }
+
+    @Override
+    public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+        if (!accessor.getServerData().contains(TAG)) {
+            return;
+        }
+        CompoundTag t = accessor.getServerData().getCompound(TAG);
+        int dir = t.contains("dir") ? t.getInt("dir") : ReelRewinderBlockEntity.REEL_TO_NETWORK;
+        int speed = t.getInt("speed");
+        int status = t.contains("status") ? t.getInt("status") : ReelRewinderBlockEntity.STATUS_NO_DISK;
+
+        String dirKey = dir == ReelRewinderBlockEntity.REEL_TO_NETWORK
+                ? "gui.golem_logix.rewinder.dir.reel_to_net"
+                : "gui.golem_logix.rewinder.dir.net_to_reel";
+        tooltip.add(Component.translatable("jade.golem_logix.rewinder.dir", Component.translatable(dirKey))
+                .withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("jade.golem_logix.rewinder.accelerators", speed, 28)
+                .withStyle(ChatFormatting.GRAY));
+
+        if (t.getBoolean("hasDisk")) {
+            boolean fluid = t.getBoolean("fluid");
+            long stored = t.getLong("stored");
+            int cap = t.getInt("cap");
+            String key = fluid ? "jade.golem_logix.rewinder.cassette_fluid" : "jade.golem_logix.rewinder.cassette_item";
+            tooltip.add(Component.translatable(key, stored, cap).withStyle(ChatFormatting.GOLD));
+        } else {
+            tooltip.add(Component.translatable("jade.golem_logix.rewinder.no_cassette").withStyle(ChatFormatting.DARK_GRAY));
+        }
+
+        ChatFormatting statusColor = switch (status) {
+            case ReelRewinderBlockEntity.STATUS_WORKING -> ChatFormatting.GREEN;
+            case ReelRewinderBlockEntity.STATUS_OFFLINE, ReelRewinderBlockEntity.STATUS_NO_SOURCE -> ChatFormatting.RED;
+            default -> ChatFormatting.GOLD;
+        };
+        tooltip.add(Component.translatable("gui.golem_logix.rewinder.status." + status).withStyle(statusColor));
+    }
+
+    @Override
+    public ResourceLocation getUid() {
+        return UID;
+    }
+}

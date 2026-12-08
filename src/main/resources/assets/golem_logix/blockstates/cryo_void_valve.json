@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,attached=false,active=false": {
+      "model": "golem_logix:block/cryo_void_valve"
+    },
+    "facing=north,attached=false,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_active"
+    },
+    "facing=north,attached=true,active=false": {
+      "model": "golem_logix:block/cryo_void_valve_attached"
+    },
+    "facing=north,attached=true,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_attached_active"
+    },
+    "facing=east,attached=false,active=false": {
+      "model": "golem_logix:block/cryo_void_valve",
+      "y": 90
+    },
+    "facing=east,attached=false,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_active",
+      "y": 90
+    },
+    "facing=east,attached=true,active=false": {
+      "model": "golem_logix:block/cryo_void_valve_attached",
+      "y": 90
+    },
+    "facing=east,attached=true,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_attached_active",
+      "y": 90
+    },
+    "facing=south,attached=false,active=false": {
+      "model": "golem_logix:block/cryo_void_valve",
+      "y": 180
+    },
+    "facing=south,attached=false,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_active",
+      "y": 180
+    },
+    "facing=south,attached=true,active=false": {
+      "model": "golem_logix:block/cryo_void_valve_attached",
+      "y": 180
+    },
+    "facing=south,attached=true,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_attached_active",
+      "y": 180
+    },
+    "facing=west,attached=false,active=false": {
+      "model": "golem_logix:block/cryo_void_valve",
+      "y": 270
+    },
+    "facing=west,attached=false,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_active",
+      "y": 270
+    },
+    "facing=west,attached=true,active=false": {
+      "model": "golem_logix:block/cryo_void_valve_attached",
+      "y": 270
+    },
+    "facing=west,attached=true,active=true": {
+      "model": "golem_logix:block/cryo_void_valve_attached_active",
+      "y": 270
+    }
+  }
+}

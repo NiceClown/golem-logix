@@ -52,6 +52,7 @@ public class GolemLogixClientEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.SECURITY_TERMINAL.get(), SecurityTerminalRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PATTERN_ENCODER.get(), PatternEncoderRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.LOGICAL_MANA_RECEIVER.get(), LogicalManaReceiverRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.REEL_REWINDER.get(), ReelRewinderRenderer::new);
     }
 
     @SubscribeEvent
@@ -91,6 +92,7 @@ public class GolemLogixClientEvents {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.TERMINAL.get(), TerminalScreen::new);
         event.register(ModMenus.DRIVE_BAY.get(), DriveBayScreen::new);
+        event.register(ModMenus.CRYO_VOID_VALVE.get(), CryoVoidValveScreen::new);
         event.register(ModMenus.BUS.get(), BusScreen::new);
         event.register(ModMenus.ANNIHILATION_BUS.get(), AnnihilationBusScreen::new);
         event.register(ModMenus.PATTERN_ENCODER.get(), PatternEncoderScreen::new);
@@ -113,6 +115,7 @@ public class GolemLogixClientEvents {
         event.register(ModMenus.PROMETHEUS_CAGE.get(), PrometheusCageScreen::new);
         event.register(ModMenus.OUIJA_BOARD.get(), OuijaBoardScreen::new);
         event.register(ModMenus.LOGICAL_MANA_RECEIVER.get(), LogicalManaReceiverScreen::new);
+        event.register(ModMenus.REEL_REWINDER.get(), ReelRewinderScreen::new);
     }
 
     @SubscribeEvent
@@ -193,6 +196,7 @@ public class GolemLogixClientEvents {
             CryoCalculatorRenderer.clearBaked();
             PatternEncoderRenderer.clearBaked();
             LogicalManaReceiverRenderer.clearBaked();
+            ReelRewinderRenderer.clearBaked();
             com.golemlogix.client.book.BookModel.invalidate();
         });
     }

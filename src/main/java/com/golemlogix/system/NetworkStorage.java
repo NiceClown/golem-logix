@@ -1,6 +1,7 @@
 package com.golemlogix.system;
 
 import com.golemlogix.blockentity.CopperDriveBayBlockEntity;
+import com.golemlogix.blockentity.CryoVoidValveBlockEntity;
 import com.golemlogix.blockentity.PeriscopeBlockEntity;
 import com.golemlogix.blocks.CryoMixerBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
@@ -58,15 +59,17 @@ final class NetworkStorage {
         final ItemStack disk;
         final int capacity;
         final int orderIndex;
+        final boolean partitioned;
         int tierIndexHigh;
         @Nullable
         final DiskStore.Disk data;
 
-        DiskEntry(CopperDriveBayBlockEntity bay, ItemStack disk, int capacity, int orderIndex, @Nullable DiskStore.Disk data) {
+        DiskEntry(CopperDriveBayBlockEntity bay, ItemStack disk, int capacity, int orderIndex, boolean partitioned, @Nullable DiskStore.Disk data) {
             this.bay = bay;
             this.disk = disk;
             this.capacity = capacity;
             this.orderIndex = orderIndex;
+            this.partitioned = partitioned;
             this.data = data;
         }
     }
@@ -78,6 +81,8 @@ final class NetworkStorage {
         final List<DiskEntry> itemDisks;
         final List<DiskEntry> fluidDisks;
         final List<GolemNetwork.External> exts;
+        final boolean hasPartitionedItemDisks;
+        final boolean hasPartitionedFluidDisks;
 
         Tier(int priority, int indexHigh, List<DiskEntry> itemDisks, List<DiskEntry> fluidDisks, List<GolemNetwork.External> exts) {
             this.priority = priority;
@@ -85,6 +90,17 @@ final class NetworkStorage {
             this.itemDisks = itemDisks;
             this.fluidDisks = fluidDisks;
             this.exts = exts;
+            this.hasPartitionedItemDisks = anyPartitioned(itemDisks);
+            this.hasPartitionedFluidDisks = anyPartitioned(fluidDisks);
+        }
+
+        private static boolean anyPartitioned(List<DiskEntry> disks) {
+            for (int i = 0, n = disks.size(); i < n; i++) {
+                if (disks.get(i).partitioned) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 
@@ -121,6 +137,7 @@ final class NetworkStorage {
         long diskAllocEpoch;
         long bayMutationEpoch;
         long extMutationEpoch;
+        final long partitionMutationEpoch;
         final long localBayEpochSum;
         final long localExtEpochSum;
         final boolean hasUnallocatedDisk;
@@ -131,6 +148,8 @@ final class NetworkStorage {
         final List<Tier> tiersLow;
         final long itemCapacity;
         final long fluidCapacity;
+        final boolean hasPartitionedItemDisks;
+        final boolean hasPartitionedFluidDisks;
 
         /** Lazily built ItemKey -> DiskEntry (single disk) or List<DiskEntry> (sorted by tierIndexHigh ASC, orderIndex ASC). */
         @Nullable
@@ -149,14 +168,17 @@ final class NetworkStorage {
         long cachedFluidsStoredEpoch = -1;
 
         DiskIndex(@Nullable DiskStore store, long diskAllocEpoch, long bayMutationEpoch, long extMutationEpoch,
+                  long partitionMutationEpoch,
                   long localBayEpochSum, long localExtEpochSum, boolean hasUnallocatedDisk,
                   List<DiskEntry> itemDisks, List<DiskEntry> fluidDisks,
                   List<Tier> tiersHigh, List<Tier> tiersLow,
-                  long itemCapacity, long fluidCapacity) {
+                  long itemCapacity, long fluidCapacity,
+                  boolean hasPartitionedItemDisks, boolean hasPartitionedFluidDisks) {
             this.store = store;
             this.diskAllocEpoch = diskAllocEpoch;
             this.bayMutationEpoch = bayMutationEpoch;
             this.extMutationEpoch = extMutationEpoch;
+            this.partitionMutationEpoch = partitionMutationEpoch;
             this.localBayEpochSum = localBayEpochSum;
             this.localExtEpochSum = localExtEpochSum;
             this.hasUnallocatedDisk = hasUnallocatedDisk;
@@ -166,10 +188,12 @@ final class NetworkStorage {
             this.tiersLow = tiersLow;
             this.itemCapacity = itemCapacity;
             this.fluidCapacity = fluidCapacity;
+            this.hasPartitionedItemDisks = hasPartitionedItemDisks;
+            this.hasPartitionedFluidDisks = hasPartitionedFluidDisks;
         }
 
         boolean isValid(GolemNetwork net, @Nullable DiskStore st) {
-            if (store != st) {
+            if (store != st || partitionMutationEpoch != DiskStorage.partitionMutationEpoch()) {
                 return false;
             }
             long gAlloc = DiskStorage.diskAllocEpoch();
@@ -446,6 +470,7 @@ final class NetworkStorage {
         long allocEpoch = DiskStorage.diskAllocEpoch();
         long bayEpoch = CopperDriveBayBlockEntity.bayMutationEpoch();
         long extEpoch = PeriscopeBlockEntity.extMutationEpoch();
+        long partEpoch = DiskStorage.partitionMutationEpoch();
         int bayCount = net.bays.size();
         int extCount = net.externals.size();
 
@@ -453,6 +478,8 @@ final class NetworkStorage {
         List<DiskEntry> fluidDisks = new ArrayList<>();
         long itemCap = 0;
         long fluidCap = 0;
+        boolean hasPartitionedItems = false;
+        boolean hasPartitionedFluids = false;
 
         // Deduplicate mounted disk UUIDs in network walk order (matching copiedDisks semantics)
         UUID firstItemId = null;
@@ -510,8 +537,10 @@ final class NetworkStorage {
                         }
                     }
                     int cap = DiskStorage.capacity(disk);
+                    boolean part = DiskStorage.isPartitioned(disk);
+                    hasPartitionedItems |= part;
                     DiskStore.Disk data = st == null || id == null ? null : st.getOrNull(id);
-                    itemDisks.add(new DiskEntry(bay, disk, cap, orderIndex++, data));
+                    itemDisks.add(new DiskEntry(bay, disk, cap, orderIndex++, part, data));
                     itemCap += cap;
                 } else {
                     if (id != null) {
@@ -530,8 +559,10 @@ final class NetworkStorage {
                         }
                     }
                     int cap = DiskStorage.capacity(disk);
+                    boolean part = DiskStorage.isPartitioned(disk);
+                    hasPartitionedFluids |= part;
                     DiskStore.Disk data = st == null || id == null ? null : st.getOrNull(id);
-                    fluidDisks.add(new DiskEntry(bay, disk, cap, orderIndex++, data));
+                    fluidDisks.add(new DiskEntry(bay, disk, cap, orderIndex++, part, data));
                     fluidCap += cap;
                 }
             }
@@ -596,9 +627,10 @@ final class NetworkStorage {
             }
         }
 
-        return new DiskIndex(st, allocEpoch, bayEpoch, extEpoch,
+        return new DiskIndex(st, allocEpoch, bayEpoch, extEpoch, partEpoch,
                 DiskIndex.sumBayEpochs(net.bays), DiskIndex.sumExtEpochs(net.externals), hasUnallocatedDisk,
-                itemDisks, fluidDisks, tiersHigh, tiersLow, itemCap, fluidCap);
+                itemDisks, fluidDisks, tiersHigh, tiersLow, itemCap, fluidCap,
+                hasPartitionedItems, hasPartitionedFluids);
     }
 
     private static final class TempTier {
@@ -1129,45 +1161,121 @@ final class NetworkStorage {
         ItemKey itemKey = ItemKey.of(remaining);
         Map<ItemKey, Object> locations = idx.itemDisks.isEmpty() ? null : idx.itemLocations();
         Set<CopperDriveBayBlockEntity> touched = null;
+        boolean storedAny = false;
         for (Tier tier : idx.tiersHigh) {
             if (!tier.itemDisks.isEmpty()) {
-                // Pass 0: disks in this tier that already hold this item (O(1) lookup via itemLocations)
+                if (tier.hasPartitionedItemDisks) {
+                    // Partitioned disks in this tier fill first so whitelisted items stay on their dedicated cassettes
+                    for (int i = 0; i < tier.itemDisks.size() && !remaining.isEmpty(); i++) {
+                        DiskEntry d = tier.itemDisks.get(i);
+                        if (!d.partitioned || !DiskStorage.allowsItem(d.disk, itemKey)) {
+                            continue;
+                        }
+                        if (d.data != null && d.data.storedItems + cost > d.capacity
+                                && !(cost > 1 && d.capacity <= Gear.COST && d.data.gearItems == 0)) {
+                            continue;
+                        }
+                        int before = remaining.getCount();
+                        touched = insertIntoDisk(st, idx, d, itemKey, cost, remaining, touched);
+                        if (remaining.getCount() < before) {
+                            storedAny = true;
+                        }
+                    }
+                    // Strict whitelist-only void overflow: if a full partitioned disk here marks itemKey for voiding
+                    // AND its cabinet has a side-attached Cryo-Void Relief Valve, vent excess before lower/unpartitioned storage.
+                    if (!remaining.isEmpty()) {
+                        CryoVoidValveBlockEntity valve = findItemVoidValve(tier.itemDisks, itemKey);
+                        if (valve != null) {
+                            valve.onVoided(remaining.getCount());
+                            remaining = ItemStack.EMPTY;
+                            break;
+                        }
+                    }
+                }
+                // Pass 0: unpartitioned disks in this tier that already hold this item (O(1) lookup via itemLocations)
                 Object loc = locations == null ? null : locations.get(itemKey);
                 if (loc instanceof DiskEntry d) {
-                    if (d.tierIndexHigh == tier.indexHigh) {
+                    if (d.tierIndexHigh == tier.indexHigh && !d.partitioned) {
+                        int before = remaining.getCount();
                         touched = insertIntoDisk(st, idx, d, itemKey, cost, remaining, touched);
+                        if (remaining.getCount() < before) {
+                            storedAny = true;
+                        }
                     }
                 } else if (loc instanceof List<?> raw) {
                     List<DiskEntry> holders = (List<DiskEntry>) raw;
                     for (int i = 0; i < holders.size() && !remaining.isEmpty(); i++) {
                         DiskEntry d = holders.get(i);
-                        if (d.tierIndexHigh == tier.indexHigh) {
+                        if (d.tierIndexHigh == tier.indexHigh && !d.partitioned) {
+                            int before = remaining.getCount();
                             touched = insertIntoDisk(st, idx, d, itemKey, cost, remaining, touched);
+                            if (remaining.getCount() < before) {
+                                storedAny = true;
+                            }
                         }
                     }
                 }
-                // Pass 1: any disk in this tier with room
+                // Pass 1: any unpartitioned disk in this tier with room
                 for (int i = 0; i < tier.itemDisks.size() && !remaining.isEmpty(); i++) {
                     DiskEntry d = tier.itemDisks.get(i);
+                    if (d.partitioned) {
+                        continue;
+                    }
                     if (d.data != null && d.data.storedItems + cost > d.capacity
                             && !(cost > 1 && d.capacity <= Gear.COST && d.data.gearItems == 0)) {
                         continue;
                     }
+                    int before = remaining.getCount();
                     touched = insertIntoDisk(st, idx, d, itemKey, cost, remaining, touched);
+                    if (remaining.getCount() < before) {
+                        storedAny = true;
+                    }
                 }
             }
             if (!remaining.isEmpty()) {
+                int before = remaining.getCount();
                 remaining = insertIntoExternals(net, tier, remaining, false, skipTarget, null, null);
+                if (remaining.getCount() < before) {
+                    storedAny = true;
+                }
             }
             if (remaining.isEmpty()) {
                 break;
             }
         }
         markBaysChanged(touched);
-        if (remaining.getCount() != input.getCount()) {
+        if (storedAny) {
             net.recordItemInserted(input.getItem());
         }
         return remaining;
+    }
+
+    @Nullable
+    private static CryoVoidValveBlockEntity findItemVoidValve(List<DiskEntry> disks, ItemKey key) {
+        for (int i = 0, n = disks.size(); i < n; i++) {
+            DiskEntry d = disks.get(i);
+            if (d.partitioned && DiskStorage.voidsOverflowItem(d.disk, key)) {
+                CryoVoidValveBlockEntity valve = d.bay.attachedVoidValve();
+                if (valve != null) {
+                    return valve;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static CryoVoidValveBlockEntity findFluidVoidValve(List<DiskEntry> disks, FluidStack fluid) {
+        for (int i = 0, n = disks.size(); i < n; i++) {
+            DiskEntry d = disks.get(i);
+            if (d.partitioned && DiskStorage.voidsOverflowFluid(d.disk, fluid)) {
+                CryoVoidValveBlockEntity valve = d.bay.attachedVoidValve();
+                if (valve != null) {
+                    return valve;
+                }
+            }
+        }
+        return null;
     }
 
     @Nullable
@@ -1201,37 +1309,76 @@ final class NetworkStorage {
 
     private static ItemStack simulateInsertItem(GolemNetwork net, @Nullable DiskStore st, DiskIndex idx,
                                                 ItemStack remaining, int cost, @Nullable BlockPos skipTarget) {
-        if (st != null && !idx.itemDisks.isEmpty()) {
-            if (cost > 1) {
-                // Equipment takes more of a disk, and small disks have a rule of their own: each disk answers for itself
-                for (DiskEntry d : idx.itemDisks) {
-                    int n = DiskStorage.insertItemDirect(st, d.disk, d.data, d.capacity, null, cost, remaining.getCount(), true);
-                    remaining.shrink(n);
-                    if (remaining.isEmpty()) {
-                        return ItemStack.EMPTY;
+        if (!idx.hasPartitionedItemDisks) {
+            if (st != null && !idx.itemDisks.isEmpty()) {
+                if (cost > 1) {
+                    // Equipment takes more of a disk, and small disks have a rule of their own: each disk answers for itself
+                    for (DiskEntry d : idx.itemDisks) {
+                        int n = DiskStorage.insertItemDirect(st, d.disk, d.data, d.capacity, null, cost, remaining.getCount(), true);
+                        remaining.shrink(n);
+                        if (remaining.isEmpty()) {
+                            return ItemStack.EMPTY;
+                        }
                     }
-                }
-            } else {
-                int need = remaining.getCount();
-                long free = 0;
-                for (DiskEntry d : idx.itemDisks) {
-                    long stored = d.data == null ? 0L : d.data.storedItems;
-                    free += Math.max(0L, d.capacity - stored);
-                    if (free >= need) {
-                        return ItemStack.EMPTY;
+                } else {
+                    int need = remaining.getCount();
+                    long free = 0;
+                    for (DiskEntry d : idx.itemDisks) {
+                        long stored = d.data == null ? 0L : d.data.storedItems;
+                        free += Math.max(0L, d.capacity - stored);
+                        if (free >= need) {
+                            return ItemStack.EMPTY;
+                        }
                     }
+                    remaining.shrink((int) free);
                 }
-                remaining.shrink((int) free);
             }
+            // Disks are already counted above; check external containers one by one (deduplicating shared slots)
+            Set<GlobalPos> shared = sharedStorageKeys(net.externals);
+            Set<Object> simInsertedSlots = shared != null ? new HashSet<>() : null;
+            for (Tier tier : idx.tiersHigh) {
+                if (remaining.isEmpty()) {
+                    break;
+                }
+                remaining = insertIntoExternals(net, tier, remaining, true, skipTarget, shared, simInsertedSlots);
+            }
+            return remaining;
         }
-        // Disks are already counted above; check external containers one by one (deduplicating shared slots)
-        Set<GlobalPos> shared = sharedStorageKeys(net.externals);
+
+        // Partitioned path: evaluate tier by tier matching live routing (partitioned -> void valve -> unpartitioned -> externals).
+        ItemKey itemKey = ItemKey.of(remaining);
+        Set<GlobalPos> shared = net.externals.isEmpty() ? null : sharedStorageKeys(net.externals);
         Set<Object> simInsertedSlots = shared != null ? new HashSet<>() : null;
         for (Tier tier : idx.tiersHigh) {
             if (remaining.isEmpty()) {
                 break;
             }
-            remaining = insertIntoExternals(net, tier, remaining, true, skipTarget, shared, simInsertedSlots);
+            if (st != null && !tier.itemDisks.isEmpty()) {
+                if (tier.hasPartitionedItemDisks) {
+                    for (int i = 0; i < tier.itemDisks.size() && !remaining.isEmpty(); i++) {
+                        DiskEntry d = tier.itemDisks.get(i);
+                        if (!d.partitioned) {
+                            continue;
+                        }
+                        int n = DiskStorage.insertItemDirect(st, d.disk, d.data, d.capacity, itemKey, cost, remaining.getCount(), true);
+                        remaining.shrink(n);
+                    }
+                    if (!remaining.isEmpty() && findItemVoidValve(tier.itemDisks, itemKey) != null) {
+                        return ItemStack.EMPTY;
+                    }
+                }
+                for (int i = 0; i < tier.itemDisks.size() && !remaining.isEmpty(); i++) {
+                    DiskEntry d = tier.itemDisks.get(i);
+                    if (d.partitioned) {
+                        continue;
+                    }
+                    int n = DiskStorage.insertItemDirect(st, d.disk, d.data, d.capacity, itemKey, cost, remaining.getCount(), true);
+                    remaining.shrink(n);
+                }
+            }
+            if (!remaining.isEmpty() && !tier.exts.isEmpty()) {
+                remaining = insertIntoExternals(net, tier, remaining, true, skipTarget, shared, simInsertedSlots);
+            }
         }
         return remaining;
     }
@@ -1582,7 +1729,8 @@ final class NetworkStorage {
         DiskStore st = DiskStorage.store();
         DiskIndex idx = index(net, st);
         int left = input.getAmount();
-        if (simulate) {
+        boolean fastSimUnpartitioned = simulate && !idx.hasPartitionedFluidDisks;
+        if (fastSimUnpartitioned) {
             if (st != null) {
                 long free = 0;
                 for (DiskEntry d : idx.fluidDisks) {
@@ -1596,6 +1744,7 @@ final class NetworkStorage {
             }
         }
         Set<CopperDriveBayBlockEntity> touched = null;
+        boolean storedAny = false;
         Set<GlobalPos> shared = simulate ? sharedStorageKeys(net.externals) : null;
         Set<IFluidHandler> simFilledHandlers = shared != null ? Collections.newSetFromMap(new IdentityHashMap<>()) : null;
         IFluidHandler.FluidAction action = simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE;
@@ -1603,22 +1752,86 @@ final class NetworkStorage {
             if (left <= 0) {
                 break;
             }
-            if (!simulate && !tier.fluidDisks.isEmpty()) {
-                for (int pass = 0; pass < 2 && left > 0; pass++) {
+            if (!fastSimUnpartitioned && st != null && !tier.fluidDisks.isEmpty()) {
+                if (tier.hasPartitionedFluidDisks) {
+                    if (simulate) {
+                        for (DiskEntry d : tier.fluidDisks) {
+                            if (left <= 0) {
+                                break;
+                            }
+                            if (!d.partitioned) {
+                                continue;
+                            }
+                            int n = DiskStorage.insertFluidDirect(st, d.disk, d.data, d.capacity, input, left, true);
+                            left -= n;
+                        }
+                    } else {
+                        for (int pass = 0; pass < 2 && left > 0; pass++) {
+                            for (DiskEntry d : tier.fluidDisks) {
+                                if (left <= 0) {
+                                    break;
+                                }
+                                if (!d.partitioned) {
+                                    continue;
+                                }
+                                if (pass == 0 && !DiskStorage.containsFluidDirect(d.data, input)) {
+                                    continue;
+                                }
+                                int n = DiskStorage.insertFluidDirect(st, d.disk, d.data, d.capacity, input, left, false);
+                                if (n > 0) {
+                                    left -= n;
+                                    storedAny = true;
+                                    if (touched == null) {
+                                        touched = new HashSet<>();
+                                    }
+                                    touched.add(d.bay);
+                                }
+                            }
+                        }
+                    }
+                    if (left > 0) {
+                        CryoVoidValveBlockEntity valve = findFluidVoidValve(tier.fluidDisks, input);
+                        if (valve != null) {
+                            if (!simulate) {
+                                valve.onVoided(left);
+                            }
+                            left = 0;
+                            break;
+                        }
+                    }
+                }
+                if (simulate) {
                     for (DiskEntry d : tier.fluidDisks) {
                         if (left <= 0) {
                             break;
                         }
-                        if (pass == 0 && !DiskStorage.containsFluidDirect(d.data, input)) {
+                        if (d.partitioned) {
                             continue;
                         }
-                        int n = DiskStorage.insertFluidDirect(st, d.disk, d.data, d.capacity, input, left, false);
-                        if (n > 0) {
-                            left -= n;
-                            if (touched == null) {
-                                touched = new HashSet<>();
+                        int n = DiskStorage.insertFluidDirect(st, d.disk, d.data, d.capacity, input, left, true);
+                        left -= n;
+                    }
+                } else {
+                    for (int pass = 0; pass < 2 && left > 0; pass++) {
+                        for (DiskEntry d : tier.fluidDisks) {
+                            if (left <= 0) {
+                                break;
                             }
-                            touched.add(d.bay);
+                            if (d.partitioned) {
+                                continue;
+                            }
+                            if (pass == 0 && !DiskStorage.containsFluidDirect(d.data, input)) {
+                                continue;
+                            }
+                            int n = DiskStorage.insertFluidDirect(st, d.disk, d.data, d.capacity, input, left, false);
+                            if (n > 0) {
+                                left -= n;
+                                storedAny = true;
+                                if (touched == null) {
+                                    touched = new HashSet<>();
+                                }
+                                touched.add(d.bay);
+                            }
                         }
                     }
                 }
@@ -1639,7 +1852,10 @@ final class NetworkStorage {
                     continue;
                 }
                 int filled = h.fill(input.copyWithAmount(left), action);
-                left -= filled;
+                if (filled > 0) {
+                    left -= filled;
+                    storedAny = true;
+                }
                 if (checkDedup && filled > 0) {
                     simFilledHandlers.add(h);
                 }
@@ -1647,7 +1863,7 @@ final class NetworkStorage {
         }
         if (!simulate) {
             markBaysChanged(touched);
-            if (left != input.getAmount()) {
+            if (storedAny) {
                 net.recordFluidInserted(input.getFluid());
             }
         }

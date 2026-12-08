@@ -56,6 +56,14 @@ public class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("copper_drive_bay", () ->
                     BlockEntityType.Builder.of(CopperDriveBayBlockEntity::new, ModBlocks.COPPER_DRIVE_BAY.get()).build(null));
 
+    public static final Supplier<BlockEntityType<CryoVoidValveBlockEntity>> CRYO_VOID_VALVE =
+            BLOCK_ENTITY_TYPES.register("cryo_void_valve", () ->
+                    BlockEntityType.Builder.of(CryoVoidValveBlockEntity::new, ModBlocks.CRYO_VOID_VALVE.get()).build(null));
+
+    public static final Supplier<BlockEntityType<ReelRewinderBlockEntity>> REEL_REWINDER =
+            BLOCK_ENTITY_TYPES.register("copper_reel_rewinder", () ->
+                    BlockEntityType.Builder.of(ReelRewinderBlockEntity::new, ModBlocks.COPPER_REEL_REWINDER.get()).build(null));
+
     public static final Supplier<BlockEntityType<PatternProviderBlockEntity>> PATTERN_PROVIDER =
             BLOCK_ENTITY_TYPES.register("pattern_provider", () ->
                     BlockEntityType.Builder.of(PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get()).build(null));

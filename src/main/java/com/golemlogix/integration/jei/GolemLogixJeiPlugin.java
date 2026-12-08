@@ -7,6 +7,7 @@ import com.golemlogix.client.BusScreen;
 import com.golemlogix.client.ClientHooks;
 import com.golemlogix.client.ClientSecrets;
 import com.golemlogix.client.CryoMixerScreen;
+import com.golemlogix.client.CryoVoidValveScreen;
 import com.golemlogix.client.GolemScreen;
 import com.golemlogix.client.InterfaceScreen;
 import com.golemlogix.client.OuijaBoardScreen;
@@ -404,6 +405,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addGhostIngredientHandler(PatternEncoderScreen.class, new GhostTargets<>());
         registration.addGhostIngredientHandler(StockRequesterScreen.class, new GhostTargets<>());
         registration.addGhostIngredientHandler(StockManometerScreen.class, new GhostTargets<>());
+        registration.addGhostIngredientHandler(CryoVoidValveScreen.class, new GhostTargets<>());
         // the upgrade column on the right and the settings buttons on the left of machine windows
         registration.addGenericGuiContainerHandler(GolemScreen.class, new IGuiContainerHandler<GolemScreen<?>>() {
             @Override
@@ -515,6 +517,12 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                         Component.translatable("jei.golem_logix.info.spirit_gems"));
             }
         }
+        registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_VOID_VALVE.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.cryo_void_valve"));
+        registration.addIngredientInfo(new ItemStack(ModBlocks.COPPER_REEL_REWINDER.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.copper_reel_rewinder"));
+        registration.addIngredientInfo(new ItemStack(ModItems.BRASS_SETTING_CALIPER.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.brass_setting_caliper"));
     }
 
     private static void registerOuijaRecipes(IRecipeRegistration registration, @Nullable Level level) {

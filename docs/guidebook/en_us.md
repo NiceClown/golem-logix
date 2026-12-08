@@ -1397,6 +1397,52 @@ When powered, **copper archivist golems** carry crates through miniature saloon 
 
 - Shift-click inserts or removes disks fast; breaking the cabinet drops every disk intact with all items inside.
 
+### Cryo-Void Relief Valve
+<!-- {"id": "st_void_valve", "icon": "golem_logix:cryo_void_valve", "x": 1, "y": 1, "parents": ["st_bay"]} -->
+
+<!-- {"type": "crafting", "recipe": "golem_logix:cryo_void_valve"} -->
+
+A brass-and-obsidian relief valve that doubles as a **54-slot cassette partitioning bench** and a strict whitelist-only overflow vent. Uses **0 channels**.
+
+#### Partitioning cassettes
+
+Insert any item or fluid magnetic disk into the bench slot to open its **9x6 whitelist grid** (54 filter slots). Click with items or fluid containers, or drag ingredients directly from JEI.
+
+- **From Disk** copies everything already stored on the cassette into empty filter slots.
+
+- **Fuzzy** ignores item components on item disks; middle-clicking a filter slot cycles through its item tags.
+
+- **Clear** wipes every filter slot, void mark, and fuzzy flag so the disk accepts all items again.
+
+#### Overflow voiding
+
+Right-click any filled whitelist slot with an empty hand to mark it for **Void Overflow** (or use **Void: All**). Marked slots glow with a violet-cyan border.
+
+Mount the valve flush against any horizontal side wall of a **Copper Reel Cabinet** to arm overflow venting. When a partitioned cassette inside that cabinet fills completely, incoming excess of **marked whitelisted types only** is safely vented instead of stalling farms.
+
+Unmarked slots, unpartitioned disks, and detached benches never void anything.
+
+### Copper Reel Rewinder
+<!-- {"id": "st_rewinder", "icon": "golem_logix:copper_reel_rewinder", "x": 0, "y": -1, "parents": ["st_disks"]} -->
+
+<!-- {"type": "crafting", "recipe": "golem_logix:copper_reel_rewinder"} -->
+
+An open-deck copper tape machine for bulk cassette migration across your storage network. Uses **1 channel** and never mounts its loaded cassettes as live network storage.
+
+#### Directions & policies
+
+- **Cassette -> Network** drains the active disk into the network's Drive Bays and Storage Buses.
+
+- **Network -> Cassette** writes matching network stock onto the disk, honoring any **Cryo-Void Relief Valve** partition without voiding overflow.
+
+- **When Done** ejects when 100% empty or full; **When Idle** also ejects once a pass moves nothing.
+
+#### Speed & automation
+
+Insert up to **28 Compressed Cryo-Accelerators** to scale throughput from a gentle trickle up to **65 536 items or 256 000 mB per tick**, plus an optional **Redstone Module**.
+
+Pipes and hoppers automatically feed queued cassettes into the **3 input slots** and pull finished reels from the **4 output slots**. A protruding cassette slides out of the front bezel whenever an output waits to be collected.
+
 ### Mine Hoist Storage Access
 <!-- {"id": "st_terminal", "icon": "golem_logix:analog_terminal", "x": 2, "y": 0, "parents": ["st_bay"]} -->
 
@@ -1922,6 +1968,27 @@ Fluids piped or poured in from outside feed straight into network fluid storage.
 Holds up to four **Compressed Cryo-Accelerators**, an **Autocraft Module** (queues crafting for missing stock), and a **Redstone Module**. Speed upgrades only accelerate restocking; incoming items and fluids enter storage instantly regardless.
 
 While active, side turbines spin and brass metronomes tick in time, beating faster with speed upgrades.
+
+### Brass Setting Caliper
+<!-- {"id": "bus_caliper", "icon": "golem_logix:brass_setting_caliper", "x": 0, "y": 1, "parents": ["bus_intro"]} -->
+
+<!-- {"type": "crafting", "recipe": "golem_logix:brass_setting_caliper"} -->
+
+A precision brass vernier tool with a rolled punch-tape drum that **copies and pastes machine configurations** across your base in one click.
+
+#### Usage
+
+- **Shift + Right-Click** any supported device to record its settings, modes, directions, filters, priorities, and installed upgrades onto the punch tape.
+
+- **Right-Click** another compatible device to apply every recorded setting immediately.
+
+- **Shift + Right-Click air** to wipe the tape clean before starting a fresh copy.
+
+#### Supported devices & upgrades
+
+Works across **Import, Export, Formation, Annihilation, and Periscope Storage Buses**, **Golem Interfaces**, **Stamping Gateways** (preserving output face and blocking mode), **Copper Reel Rewinders**, **Brass Stock Manometers**, **Copper Order Ledgers**, **Copper Reel Cabinets**, **Cryo-Source Telegraphs**, and **Cryo-Pumps**.
+
+In Survival mode, pasting automatically **pulls required upgrades** (including full 28-stack accelerators and Redstone Modules) from your inventory and **returns surplus upgrades** removed from the target machine.
 
 ## Autocrafting
 <!-- {"id": "autocraft", "icon": "golem_logix:cryo_calculator", "color": "5ec8ff"} -->

@@ -75,6 +75,14 @@ public class ModBlocks {
             "tooltip.golem_logix.copper_drive_bay",
             () -> new CopperDriveBayBlock(BlockBehaviour.Properties.of()));
 
+    public static final DeferredBlock<CryoVoidValveBlock> CRYO_VOID_VALVE = registerBlock("cryo_void_valve",
+            "tooltip.golem_logix.cryo_void_valve",
+            () -> new CryoVoidValveBlock(BlockBehaviour.Properties.of()));
+
+    public static final DeferredBlock<ReelRewinderBlock> COPPER_REEL_REWINDER = registerBlock("copper_reel_rewinder",
+            "tooltip.golem_logix.copper_reel_rewinder",
+            () -> new ReelRewinderBlock(BlockBehaviour.Properties.of()));
+
     // Terminals & Pattern Encoders
     public static final DeferredBlock<AnalogTerminalBlock> ANALOG_TERMINAL = registerBlock("analog_terminal",
             "tooltip.golem_logix.analog_terminal",

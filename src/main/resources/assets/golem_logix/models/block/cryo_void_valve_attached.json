@@ -1,0 +1,1705 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "golem_logix:block/rewinder_copper",
+    "copper": "golem_logix:block/rewinder_copper",
+    "brass": "golem_logix:block/rewinder_brass",
+    "obsidian": "golem_logix:block/void_valve_obsidian",
+    "flange": "golem_logix:block/void_valve_flange",
+    "glass": "golem_logix:block/void_valve_glass",
+    "crystal": "golem_logix:block/void_valve_crystal",
+    "crystal_idle": "golem_logix:block/void_valve_crystal_idle",
+    "arcs": "golem_logix:block/void_valve_arcs",
+    "chimney": "golem_logix:block/void_valve_chimney",
+    "chimney_active": "golem_logix:block/void_valve_chimney_active",
+    "gem": "golem_logix:block/void_valve_gem",
+    "gem_idle": "golem_logix:block/void_valve_gem_idle"
+  },
+  "elements": [
+    {
+      "name": "flange_plate",
+      "from": [
+        3.5,
+        4.0,
+        15.0
+      ],
+      "to": [
+        12.5,
+        12.6,
+        16.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ]
+        },
+        "down": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange_bolt_tl",
+      "from": [
+        4.1,
+        11.2,
+        14.5
+      ],
+      "to": [
+        5.1,
+        12.2,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "flange_bolt_tr",
+      "from": [
+        10.9,
+        11.2,
+        14.5
+      ],
+      "to": [
+        11.9,
+        12.2,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "flange_bolt_bl",
+      "from": [
+        4.1,
+        4.5,
+        14.5
+      ],
+      "to": [
+        5.1,
+        5.5,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "flange_bolt_br",
+      "from": [
+        10.9,
+        4.5,
+        14.5
+      ],
+      "to": [
+        11.9,
+        5.5,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "collar_outer",
+      "from": [
+        5.2,
+        5.8,
+        12.6
+      ],
+      "to": [
+        10.8,
+        11.0,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      }
+    },
+    {
+      "name": "collar_brass_ring",
+      "from": [
+        5.6,
+        6.2,
+        11.4
+      ],
+      "to": [
+        10.4,
+        10.6,
+        12.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "bottom_sensor_cap",
+      "from": [
+        6.6,
+        0.5,
+        6.0
+      ],
+      "to": [
+        9.4,
+        2.0,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#gem_idle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#gem_idle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#gem_idle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "lower_cradle_plate",
+      "from": [
+        4.2,
+        2.0,
+        4.0
+      ],
+      "to": [
+        11.8,
+        3.2,
+        11.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "cradle_rivet_fl",
+      "from": [
+        3.9,
+        2.2,
+        3.7
+      ],
+      "to": [
+        4.9,
+        3.0,
+        4.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "cradle_rivet_fr",
+      "from": [
+        11.1,
+        2.2,
+        3.7
+      ],
+      "to": [
+        12.1,
+        3.0,
+        4.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "cradle_rivet_bl",
+      "from": [
+        3.9,
+        2.2,
+        10.5
+      ],
+      "to": [
+        4.9,
+        3.0,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "cradle_rivet_br",
+      "from": [
+        11.1,
+        2.2,
+        10.5
+      ],
+      "to": [
+        12.1,
+        3.0,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "strut_west",
+      "from": [
+        4.4,
+        3.2,
+        6.2
+      ],
+      "to": [
+        5.5,
+        6.4,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      }
+    },
+    {
+      "name": "strut_east",
+      "from": [
+        10.5,
+        3.2,
+        6.2
+      ],
+      "to": [
+        11.6,
+        6.4,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      }
+    },
+    {
+      "name": "piston_rod",
+      "from": [
+        7.1,
+        3.2,
+        6.7
+      ],
+      "to": [
+        8.9,
+        6.4,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "spring_coil_1",
+      "from": [
+        5.9,
+        3.6,
+        5.5
+      ],
+      "to": [
+        10.1,
+        4.2,
+        9.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "spring_coil_2",
+      "from": [
+        5.9,
+        4.5,
+        5.5
+      ],
+      "to": [
+        10.1,
+        5.1,
+        9.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "spring_coil_3",
+      "from": [
+        5.9,
+        5.4,
+        5.5
+      ],
+      "to": [
+        10.1,
+        6.0,
+        9.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "chamber_base_brass",
+      "from": [
+        4.2,
+        6.1,
+        3.8
+      ],
+      "to": [
+        11.8,
+        6.7,
+        11.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "chamber_base_obs",
+      "from": [
+        4.0,
+        6.7,
+        3.6
+      ],
+      "to": [
+        12.0,
+        7.3,
+        11.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#obsidian"
+        },
+        "south": {
+          "texture": "#obsidian"
+        },
+        "east": {
+          "texture": "#obsidian"
+        },
+        "west": {
+          "texture": "#obsidian"
+        },
+        "up": {
+          "texture": "#obsidian"
+        },
+        "down": {
+          "texture": "#obsidian"
+        }
+      }
+    },
+    {
+      "name": "chamber_top_obs",
+      "from": [
+        4.0,
+        11.8,
+        3.6
+      ],
+      "to": [
+        12.0,
+        12.5,
+        11.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#obsidian"
+        },
+        "south": {
+          "texture": "#obsidian"
+        },
+        "east": {
+          "texture": "#obsidian"
+        },
+        "west": {
+          "texture": "#obsidian"
+        },
+        "up": {
+          "texture": "#obsidian"
+        },
+        "down": {
+          "texture": "#obsidian"
+        }
+      }
+    },
+    {
+      "name": "post_nw",
+      "from": [
+        4.1,
+        7.3,
+        3.7
+      ],
+      "to": [
+        4.9,
+        11.8,
+        4.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#obsidian"
+        },
+        "south": {
+          "texture": "#obsidian"
+        },
+        "east": {
+          "texture": "#obsidian"
+        },
+        "west": {
+          "texture": "#obsidian"
+        },
+        "up": {
+          "texture": "#obsidian"
+        },
+        "down": {
+          "texture": "#obsidian"
+        }
+      }
+    },
+    {
+      "name": "post_ne",
+      "from": [
+        11.1,
+        7.3,
+        3.7
+      ],
+      "to": [
+        11.9,
+        11.8,
+        4.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#obsidian"
+        },
+        "south": {
+          "texture": "#obsidian"
+        },
+        "east": {
+          "texture": "#obsidian"
+        },
+        "west": {
+          "texture": "#obsidian"
+        },
+        "up": {
+          "texture": "#obsidian"
+        },
+        "down": {
+          "texture": "#obsidian"
+        }
+      }
+    },
+    {
+      "name": "post_sw",
+      "from": [
+        4.1,
+        7.3,
+        10.7
+      ],
+      "to": [
+        4.9,
+        11.8,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#obsidian"
+        },
+        "south": {
+          "texture": "#obsidian"
+        },
+        "east": {
+          "texture": "#obsidian"
+        },
+        "west": {
+          "texture": "#obsidian"
+        },
+        "up": {
+          "texture": "#obsidian"
+        },
+        "down": {
+          "texture": "#obsidian"
+        }
+      }
+    },
+    {
+      "name": "post_se",
+      "from": [
+        11.1,
+        7.3,
+        10.7
+      ],
+      "to": [
+        11.9,
+        11.8,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#obsidian"
+        },
+        "south": {
+          "texture": "#obsidian"
+        },
+        "east": {
+          "texture": "#obsidian"
+        },
+        "west": {
+          "texture": "#obsidian"
+        },
+        "up": {
+          "texture": "#obsidian"
+        },
+        "down": {
+          "texture": "#obsidian"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_nw_b",
+      "from": [
+        3.85,
+        6.65,
+        3.45
+      ],
+      "to": [
+        4.85,
+        7.4,
+        4.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_ne_b",
+      "from": [
+        11.15,
+        6.65,
+        3.45
+      ],
+      "to": [
+        12.15,
+        7.4,
+        4.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_sw_b",
+      "from": [
+        3.85,
+        6.65,
+        10.75
+      ],
+      "to": [
+        4.85,
+        7.4,
+        11.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_se_b",
+      "from": [
+        11.15,
+        6.65,
+        10.75
+      ],
+      "to": [
+        12.15,
+        7.4,
+        11.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_nw_t",
+      "from": [
+        3.85,
+        11.75,
+        3.45
+      ],
+      "to": [
+        4.85,
+        12.55,
+        4.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_ne_t",
+      "from": [
+        11.15,
+        11.75,
+        3.45
+      ],
+      "to": [
+        12.15,
+        12.55,
+        4.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_sw_t",
+      "from": [
+        3.85,
+        11.75,
+        10.75
+      ],
+      "to": [
+        4.85,
+        12.55,
+        11.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "ch_rivet_se_t",
+      "from": [
+        11.15,
+        11.75,
+        10.75
+      ],
+      "to": [
+        12.15,
+        12.55,
+        11.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "chamber_glass",
+      "from": [
+        4.5,
+        7.3,
+        4.1
+      ],
+      "to": [
+        11.5,
+        11.8,
+        11.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#glass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#glass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#glass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "crystal_core",
+      "from": [
+        7.0,
+        7.2,
+        6.6
+      ],
+      "to": [
+        9.0,
+        11.3,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crystal_idle"
+        },
+        "south": {
+          "texture": "#crystal_idle"
+        },
+        "east": {
+          "texture": "#crystal_idle"
+        },
+        "west": {
+          "texture": "#crystal_idle"
+        },
+        "up": {
+          "texture": "#crystal_idle"
+        },
+        "down": {
+          "texture": "#crystal_idle"
+        }
+      }
+    },
+    {
+      "name": "crystal_shard_nw",
+      "from": [
+        5.6,
+        7.2,
+        5.5
+      ],
+      "to": [
+        7.2,
+        10.2,
+        7.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crystal_idle"
+        },
+        "south": {
+          "texture": "#crystal_idle"
+        },
+        "east": {
+          "texture": "#crystal_idle"
+        },
+        "west": {
+          "texture": "#crystal_idle"
+        },
+        "up": {
+          "texture": "#crystal_idle"
+        },
+        "down": {
+          "texture": "#crystal_idle"
+        }
+      },
+      "rotation": {
+        "origin": [
+          7.2,
+          7.2,
+          7.0
+        ],
+        "axis": "z",
+        "angle": 22.5
+      }
+    },
+    {
+      "name": "crystal_shard_ne",
+      "from": [
+        8.8,
+        7.2,
+        5.5
+      ],
+      "to": [
+        10.4,
+        10.0,
+        7.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crystal_idle"
+        },
+        "south": {
+          "texture": "#crystal_idle"
+        },
+        "east": {
+          "texture": "#crystal_idle"
+        },
+        "west": {
+          "texture": "#crystal_idle"
+        },
+        "up": {
+          "texture": "#crystal_idle"
+        },
+        "down": {
+          "texture": "#crystal_idle"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.8,
+          7.2,
+          7.0
+        ],
+        "axis": "z",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "crystal_shard_front",
+      "from": [
+        7.1,
+        7.2,
+        5.2
+      ],
+      "to": [
+        8.7,
+        9.7,
+        6.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crystal_idle"
+        },
+        "south": {
+          "texture": "#crystal_idle"
+        },
+        "east": {
+          "texture": "#crystal_idle"
+        },
+        "west": {
+          "texture": "#crystal_idle"
+        },
+        "up": {
+          "texture": "#crystal_idle"
+        },
+        "down": {
+          "texture": "#crystal_idle"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.0,
+          7.2,
+          6.8
+        ],
+        "axis": "x",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "crystal_shard_back",
+      "from": [
+        7.2,
+        7.2,
+        8.3
+      ],
+      "to": [
+        8.9,
+        9.9,
+        9.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crystal_idle"
+        },
+        "south": {
+          "texture": "#crystal_idle"
+        },
+        "east": {
+          "texture": "#crystal_idle"
+        },
+        "west": {
+          "texture": "#crystal_idle"
+        },
+        "up": {
+          "texture": "#crystal_idle"
+        },
+        "down": {
+          "texture": "#crystal_idle"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.0,
+          7.2,
+          8.2
+        ],
+        "axis": "x",
+        "angle": 22.5
+      }
+    },
+    {
+      "name": "upper_copper_cap",
+      "from": [
+        4.6,
+        12.5,
+        4.2
+      ],
+      "to": [
+        11.4,
+        14.0,
+        11.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      }
+    },
+    {
+      "name": "upper_gem_housing",
+      "from": [
+        6.7,
+        12.7,
+        3.6
+      ],
+      "to": [
+        9.3,
+        14.5,
+        4.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#gem_idle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            4,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            4,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "down": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "name": "chimney_neck",
+      "from": [
+        6.8,
+        14.0,
+        6.4
+      ],
+      "to": [
+        9.2,
+        14.6,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "down": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "chimney_crown",
+      "from": [
+        5.9,
+        14.6,
+        5.5
+      ],
+      "to": [
+        10.1,
+        16.0,
+        9.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#chimney",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#chimney",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#chimney",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#chimney",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "chimney_vent_top",
+      "from": [
+        6.9,
+        15.9,
+        6.5
+      ],
+      "to": [
+        9.1,
+        16.05,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#obsidian"
+        },
+        "south": {
+          "texture": "#obsidian"
+        },
+        "east": {
+          "texture": "#obsidian"
+        },
+        "west": {
+          "texture": "#obsidian"
+        },
+        "up": {
+          "texture": "#obsidian"
+        },
+        "down": {
+          "texture": "#obsidian"
+        }
+      }
+    }
+  ]
+}
