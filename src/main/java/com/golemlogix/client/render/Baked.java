@@ -6,16 +6,21 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
@@ -26,6 +31,8 @@ import java.util.function.BiConsumer;
 public final class Baked {
     /** Sentinel light value for {@link #draw}: preserves each vertex's baked light coordinate instead of overriding it. */
     public static final int KEEP_LIGHT = -1;
+    private static final Direction[] DIRS = Direction.values();
+    private static final Vector3f SCRATCH_NORMAL = new Vector3f();
 
     private final Recorder recorder;
 
@@ -55,6 +62,86 @@ public final class Baked {
         BakedModel model = mc.getModelManager().getModel(id);
         mc.getBlockRenderer().getModelRenderer().renderModel(pose, vc, null, model, 1f, 1f, 1f, 0,
                 OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+    }
+
+    /**
+     * Emits a standalone model's quads with vanilla directional face shading ({@code UP=1.0}, {@code NORTH/SOUTH=0.8},
+     * {@code EAST/WEST=0.6}, {@code DOWN=0.5}) computed from each quad's pose-transformed normal, split by emission pass.
+     * Required when baking models onto {@code DefaultVertexFormat.BLOCK} buffers where dynamic GPU normal lighting is inactive.
+     *
+     * @param emissiveOnly {@code true} to emit only emissive ({@code !shade} or baked-light) quads unshaded; {@code false} for lit quads.
+     */
+    public static void drawModelShaded(PoseStack.Pose pose, VertexConsumer vc, ModelResourceLocation id,
+                                       int light, boolean emissiveOnly) {
+        BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
+        RandomSource random = RandomSource.create();
+        for (Direction side : DIRS) {
+            random.setSeed(42L);
+            emitShadedQuads(pose, vc, model.getQuads(null, side, random, ModelData.EMPTY, null), light, emissiveOnly);
+        }
+        random.setSeed(42L);
+        emitShadedQuads(pose, vc, model.getQuads(null, null, random, ModelData.EMPTY, null), light, emissiveOnly);
+    }
+
+    private static void emitShadedQuads(PoseStack.Pose pose, VertexConsumer vc, List<BakedQuad> quads,
+                                        int light, boolean emissiveOnly) {
+        for (BakedQuad quad : quads) {
+            boolean emissive = !quad.isShade() || hasBakedLight(quad);
+            if (emissive != emissiveOnly) {
+                continue;
+            }
+            float shade = (!emissive && quad.isShade()) ? faceShade(pose, quad) : 1f;
+            vc.putBulkData(pose, quad, shade, shade, shade, 1f, light, OverlayTexture.NO_OVERLAY);
+        }
+    }
+
+    /** Checks NeoForge vertex stride word 6 for baked block/sky light (from {@code neoforge_data}). */
+    private static boolean hasBakedLight(BakedQuad quad) {
+        int[] v = quad.getVertices();
+        for (int i = 6; i < v.length; i += 8) {
+            if (v[i] != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Computes vanilla directional block-face shade from a quad's world-transformed geometric normal (supports rotated chamfers). */
+    private static float faceShade(PoseStack.Pose pose, BakedQuad quad) {
+        int[] v = quad.getVertices();
+        if (v.length < 32) {
+            return 1f;
+        }
+        float x0 = Float.intBitsToFloat(v[0]), y0 = Float.intBitsToFloat(v[1]), z0 = Float.intBitsToFloat(v[2]);
+        float x1 = Float.intBitsToFloat(v[8]), y1 = Float.intBitsToFloat(v[9]), z1 = Float.intBitsToFloat(v[10]);
+        float x2 = Float.intBitsToFloat(v[16]), y2 = Float.intBitsToFloat(v[17]), z2 = Float.intBitsToFloat(v[18]);
+        float x3 = Float.intBitsToFloat(v[24]), y3 = Float.intBitsToFloat(v[25]), z3 = Float.intBitsToFloat(v[26]);
+        float ax = x2 - x0, ay = y2 - y0, az = z2 - z0;
+        float bx = x3 - x1, by = y3 - y1, bz = z3 - z1;
+        float nx = ay * bz - az * by;
+        float ny = az * bx - ax * bz;
+        float nz = ax * by - ay * bx;
+        Direction dir = quad.getDirection();
+        float dx = dir.getStepX(), dy = dir.getStepY(), dz = dir.getStepZ();
+        float lenSq = nx * nx + ny * ny + nz * nz;
+        if (lenSq < 1e-10f) {
+            nx = dx;
+            ny = dy;
+            nz = dz;
+        } else if (nx * dx + ny * dy + nz * dz < 0f) {
+            nx = -nx;
+            ny = -ny;
+            nz = -nz;
+        }
+        SCRATCH_NORMAL.set(nx, ny, nz);
+        pose.transformNormal(SCRATCH_NORMAL, SCRATCH_NORMAL);
+        float tLenSq = SCRATCH_NORMAL.lengthSquared();
+        if (tLenSq > 1e-10f) {
+            SCRATCH_NORMAL.mul(org.joml.Math.invsqrt(tLenSq));
+        }
+        float tx = SCRATCH_NORMAL.x, ty = SCRATCH_NORMAL.y, tz = SCRATCH_NORMAL.z;
+        float shadeY = ty >= 0f ? 1.0f : 0.5f;
+        return tx * tx * 0.6f + ty * ty * shadeY + tz * tz * 0.8f;
     }
 
     /** Draws it where the pose stands now. tint: replaces the colour it was built with, 0 keeps that. */
