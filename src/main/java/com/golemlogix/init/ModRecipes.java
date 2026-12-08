@@ -3,6 +3,7 @@ package com.golemlogix.init;
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.recipe.AnvilCrushingRecipe;
 import com.golemlogix.recipe.ChronometerUpgradeRecipe;
+import com.golemlogix.recipe.DiamondCardUpgradeRecipe;
 import com.golemlogix.recipe.SaturatorRecipe;
 import com.golemlogix.recipe.SourceProviderCondition;
 import com.mojang.serialization.MapCodec;
@@ -32,6 +33,9 @@ public class ModRecipes {
 
     public static final Supplier<RecipeSerializer<com.golemlogix.recipe.CopperTankJoinRecipe>> COPPER_TANK_JOIN =
             SERIALIZERS.register("copper_tank_join", () -> com.golemlogix.recipe.CopperTankJoinRecipe.SERIALIZER);
+
+    public static final Supplier<RecipeSerializer<DiamondCardUpgradeRecipe>> DIAMOND_CARD_UPGRADE =
+            SERIALIZERS.register("diamond_card_upgrade", () -> DiamondCardUpgradeRecipe.SERIALIZER);
 
     // the rituals, from data packs (modpacks can change and add them)
     public static final Supplier<RecipeType<SaturatorRecipe>> SATURATOR_TYPE = TYPES.register("saturator", () -> type("saturator"));

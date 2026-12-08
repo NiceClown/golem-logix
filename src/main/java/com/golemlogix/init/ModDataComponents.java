@@ -108,4 +108,14 @@ public class ModDataComponents {
     public static final Supplier<DataComponentType<com.golemlogix.data.CaliperSettingsData>> CALIPER_SETTINGS = COMPONENTS.registerComponentType(
             "caliper_settings", b -> b.persistent(com.golemlogix.data.CaliperSettingsData.CODEC)
                     .networkSynchronized(com.golemlogix.data.CaliperSettingsData.STREAM_CODEC));
+
+    /** Filter, radius, power, and spectral golem visualization settings stored on an Aetherial Aspirator module. */
+    public static final Supplier<DataComponentType<com.golemlogix.data.AspiratorConfigData>> ASPIRATOR_CONFIG = COMPONENTS.registerComponentType(
+            "aspirator_config", b -> b.persistent(com.golemlogix.data.AspiratorConfigData.CODEC)
+                    .networkSynchronized(com.golemlogix.data.AspiratorConfigData.STREAM_CODEC));
+
+    /** Installed Aetherial Aspirator module stored inside a Portable Chronometer. */
+    public static final Supplier<DataComponentType<com.golemlogix.data.AspiratorSlotData>> CHRONO_ASPIRATOR = COMPONENTS.registerComponentType(
+            "chrono_aspirator", b -> b.persistent(com.golemlogix.data.AspiratorSlotData.CODEC)
+                    .networkSynchronized(com.golemlogix.data.AspiratorSlotData.STREAM_CODEC));
 }

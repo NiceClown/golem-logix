@@ -89,4 +89,10 @@ public class ModMenus {
 
     public static final Supplier<MenuType<ReelRewinderMenu>> REEL_REWINDER =
             MENUS.register("copper_reel_rewinder", () -> IMenuTypeExtension.create(ReelRewinderMenu::fromNetwork));
+
+    public static final Supplier<MenuType<DiamondCardMenu>> DIAMOND_CARD =
+            MENUS.register("diamond_punch_card", () -> IMenuTypeExtension.create(DiamondCardMenu::fromNetwork));
+
+    public static final Supplier<MenuType<AetherialAspiratorMenu>> AETHERIAL_ASPIRATOR =
+            MENUS.register("aetherial_aspirator", () -> IMenuTypeExtension.create(AetherialAspiratorMenu::fromNetwork));
 }

@@ -357,7 +357,12 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
         return !(block instanceof GolemNode) || block instanceof SaturatorPartBlock;
     }
 
-    /** Whether a valid target machine stands on a configured output side. */
+    private boolean hasCapabilityOn(BlockPos target, Direction face) {
+        return level.getCapability(Capabilities.Item.BLOCK, target, face) != null
+                || level.getCapability(Capabilities.Fluid.BLOCK, target, face) != null;
+    }
+
+    /** Whether a valid target machine stands on a configured output side (considering per-input face overrides). */
     public boolean hasMachine() {
         if (level == null) {
             return false;
@@ -367,9 +372,18 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
             if (!level.isLoaded(target) || !isMachineBlock(level.getBlockState(target).getBlock())) {
                 continue;
             }
-            if (level.getCapability(Capabilities.Item.BLOCK, target, dir.getOpposite()) != null
-                    || level.getCapability(Capabilities.Fluid.BLOCK, target, dir.getOpposite()) != null) {
+            if (hasCapabilityOn(target, dir.getOpposite())) {
                 return true;
+            }
+            for (PatternData p : getPatterns()) {
+                if (p.mode() == PatternData.Mode.PROCESSING && p.hasInputFaces()) {
+                    for (int i = 0; i < p.inputs().size(); i++) {
+                        Direction face = p.inputFace(i);
+                        if (face != null && hasCapabilityOn(target, face)) {
+                            return true;
+                        }
+                    }
+                }
             }
         }
         return false;
@@ -387,20 +401,41 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
 
     /** Single-pass push returning tri-state outcome (eliminates separate {@link #hasMachine()} capability lookups). */
     public PushOutcome tryPushDetailed(PatternData pattern, List<ItemStack> stacks) {
+        return tryPushDetailed(pattern, stacks, null);
+    }
+
+    private record RoutedItem(ItemStack stack, @Nullable Direction face) {
+    }
+
+    private record RoutedFluid(FluidStack fluid, @Nullable Direction face) {
+    }
+
+    /**
+     * Single-pass atomic push supporting optional per-input machine face overrides (Diamond-Dusted Punch Card).
+     * When {@code stackFaces} is non-null, it maps 1:1 to {@code stacks}; otherwise face overrides are derived from {@code pattern}.
+     */
+    public PushOutcome tryPushDetailed(PatternData pattern, List<ItemStack> stacks, @Nullable List<Direction> stackFaces) {
         if (level == null || level.isClientSide()) {
             return PushOutcome.NO_MACHINE;
         }
-        List<ItemStack> inputs = new ArrayList<>();
-        List<FluidStack> fluids = new ArrayList<>();
-        for (ItemStack s : stacks) {
+        List<Direction> resolvedFaces = resolveStackFaces(pattern, stacks, stackFaces);
+        List<RoutedItem> inputs = new ArrayList<>();
+        List<RoutedFluid> fluids = new ArrayList<>();
+        boolean hasFaceOverrides = false;
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack s = stacks.get(i);
             if (s.isEmpty()) {
                 continue;
             }
+            Direction face = (resolvedFaces != null && i < resolvedFaces.size()) ? resolvedFaces.get(i) : null;
+            if (face != null) {
+                hasFaceOverrides = true;
+            }
             FluidStack f = FluidGhostItem.fluid(s);
             if (f.isEmpty()) {
-                inputs.add(s);
+                inputs.add(new RoutedItem(s, face));
             } else {
-                mergeFluid(fluids, f);
+                mergeFluid(fluids, f, face);
             }
         }
 
@@ -412,26 +447,102 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
             if (!level.isLoaded(target) || !isMachineBlock(level.getBlockState(target).getBlock())) {
                 continue;
             }
-            ResourceHandler<ItemResource> handler = level.getCapability(Capabilities.Item.BLOCK, target, dir.getOpposite());
-            ResourceHandler<FluidResource> tanks = (handler == null || !fluids.isEmpty())
-                    ? level.getCapability(Capabilities.Fluid.BLOCK, target, dir.getOpposite()) : null;
-            if (handler != null || tanks != null) {
+            Direction defaultSide = dir.getOpposite();
+            if (!hasFaceOverrides) {
+                ResourceHandler<ItemResource> handler = level.getCapability(Capabilities.Item.BLOCK, target, defaultSide);
+                ResourceHandler<FluidResource> tanks = (handler == null || !fluids.isEmpty())
+                        ? level.getCapability(Capabilities.Fluid.BLOCK, target, defaultSide) : null;
+                if (handler != null || tanks != null) {
+                    sawMachine = true;
+                }
+                if ((!inputs.isEmpty() && handler == null) || (!fluids.isEmpty() && tanks == null)) {
+                    continue;
+                }
+                try (Transaction tx = Transaction.openRoot()) {
+                    boolean ok = true;
+                    for (RoutedItem in : inputs) {
+                        if (handler.insert(ItemResource.of(in.stack()), in.stack().getCount(), tx) < in.stack().getCount()) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok) {
+                        for (RoutedFluid rf : fluids) {
+                            if (tanks.insert(FluidResource.of(rf.fluid()), rf.fluid().getAmount(), tx) < rf.fluid().getAmount()) {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (ok) {
+                        tx.commit();
+                        lastDirection = (lastDirection + 1 + k) % dirs.length;
+                        return PushOutcome.PUSHED;
+                    }
+                }
+                continue;
+            }
+
+            // Per-input sided routing: cache capability lookups per face for this candidate machine
+            @SuppressWarnings("unchecked")
+            ResourceHandler<ItemResource>[] itemCaps = new ResourceHandler[6];
+            boolean[] itemQueried = new boolean[6];
+            @SuppressWarnings("unchecked")
+            ResourceHandler<FluidResource>[] fluidCaps = new ResourceHandler[6];
+            boolean[] fluidQueried = new boolean[6];
+
+            boolean missingCap = false;
+            boolean candidateHasAnyCap = false;
+            for (RoutedItem in : inputs) {
+                Direction face = in.face() != null ? in.face() : defaultSide;
+                int idx = face.ordinal();
+                if (!itemQueried[idx]) {
+                    itemQueried[idx] = true;
+                    itemCaps[idx] = level.getCapability(Capabilities.Item.BLOCK, target, face);
+                }
+                if (itemCaps[idx] != null) {
+                    candidateHasAnyCap = true;
+                } else {
+                    missingCap = true;
+                }
+            }
+            for (RoutedFluid rf : fluids) {
+                Direction face = rf.face() != null ? rf.face() : defaultSide;
+                int idx = face.ordinal();
+                if (!fluidQueried[idx]) {
+                    fluidQueried[idx] = true;
+                    fluidCaps[idx] = level.getCapability(Capabilities.Fluid.BLOCK, target, face);
+                }
+                if (fluidCaps[idx] != null) {
+                    candidateHasAnyCap = true;
+                } else {
+                    missingCap = true;
+                }
+            }
+            if (!candidateHasAnyCap && hasCapabilityOn(target, defaultSide)) {
+                candidateHasAnyCap = true;
+            }
+            if (candidateHasAnyCap) {
                 sawMachine = true;
             }
-            if ((!inputs.isEmpty() && handler == null) || (!fluids.isEmpty() && tanks == null)) {
+            if (missingCap) {
                 continue;
             }
             try (Transaction tx = Transaction.openRoot()) {
                 boolean ok = true;
-                for (ItemStack in : inputs) {
-                    if (handler.insert(ItemResource.of(in), in.getCount(), tx) < in.getCount()) {
+                for (RoutedItem in : inputs) {
+                    Direction face = in.face() != null ? in.face() : defaultSide;
+                    ResourceHandler<ItemResource> handler = itemCaps[face.ordinal()];
+                    if (handler.insert(ItemResource.of(in.stack()), in.stack().getCount(), tx) < in.stack().getCount()) {
                         ok = false;
                         break;
                     }
                 }
                 if (ok) {
-                    for (FluidStack f : fluids) {
-                        if (tanks.insert(FluidResource.of(f), f.getAmount(), tx) < f.getAmount()) {
+                    for (RoutedFluid rf : fluids) {
+                        Direction face = rf.face() != null ? rf.face() : defaultSide;
+                        ResourceHandler<FluidResource> tanks = fluidCaps[face.ordinal()];
+                        if (tanks.insert(FluidResource.of(rf.fluid()), rf.fluid().getAmount(), tx) < rf.fluid().getAmount()) {
                             ok = false;
                             break;
                         }
@@ -447,14 +558,42 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
         return sawMachine ? PushOutcome.BUSY : PushOutcome.NO_MACHINE;
     }
 
-    private static void mergeFluid(List<FluidStack> list, FluidStack f) {
+    @Nullable
+    private static List<Direction> resolveStackFaces(PatternData pattern, List<ItemStack> stacks,
+                                                     @Nullable List<Direction> explicit) {
+        if (explicit != null) {
+            return explicit;
+        }
+        if (pattern.mode() != PatternData.Mode.PROCESSING || !pattern.hasInputFaces()) {
+            return null;
+        }
+        List<ItemStack> patInputs = pattern.inputs();
+        if (stacks.size() == patInputs.size()) {
+            List<Direction> out = new ArrayList<>(stacks.size());
+            for (int i = 0; i < stacks.size(); i++) {
+                out.add(pattern.inputFace(i));
+            }
+            return out;
+        }
+        // Fallback when caller stripped empty slots from pattern.inputs()
+        List<Direction> nonEmptyFaces = new ArrayList<>();
+        for (int i = 0; i < patInputs.size(); i++) {
+            if (!patInputs.get(i).isEmpty()) {
+                nonEmptyFaces.add(pattern.inputFace(i));
+            }
+        }
+        return nonEmptyFaces.size() == stacks.size() ? nonEmptyFaces : null;
+    }
+
+    private static void mergeFluid(List<RoutedFluid> list, FluidStack f, @Nullable Direction face) {
         for (int i = 0; i < list.size(); i++) {
-            if (FluidStack.isSameFluidSameComponents(list.get(i), f)) {
-                list.set(i, list.get(i).copyWithAmount(list.get(i).getAmount() + f.getAmount()));
+            RoutedFluid ex = list.get(i);
+            if (ex.face() == face && FluidStack.isSameFluidSameComponents(ex.fluid(), f)) {
+                list.set(i, new RoutedFluid(ex.fluid().copyWithAmount(ex.fluid().getAmount() + f.getAmount()), face));
                 return;
             }
         }
-        list.add(f.copy());
+        list.add(new RoutedFluid(f.copy(), face));
     }
 
     protected void saveTag(CompoundTag tag, HolderLookup.Provider registries) {

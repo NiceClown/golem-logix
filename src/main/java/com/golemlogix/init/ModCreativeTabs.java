@@ -110,10 +110,12 @@ public class ModCreativeTabs {
                         // Base chronometer only (upgraded tiers are crafted via ChronometerUpgradeRecipe;
                         // emitting multiple stacks of the same item causes JEI's ItemStackListFactory to warn about duplicates)
                         output.accept(ModItems.PORTABLE_CHRONOMETER.get());
+                        output.accept(ModItems.AETHERIAL_ASPIRATOR.get());
 
                         // Autocrafting
                         output.accept(ModBlocks.PATTERN_ENCODER.get());
                         output.accept(ModItems.COPPER_PUNCH_CARD.get());
+                        output.accept(ModItems.DIAMOND_PUNCH_CARD.get());
                         output.accept(ModBlocks.PATTERN_PROVIDER.get());
                         output.accept(ModBlocks.CARD_CATALOG.get());
                         output.accept(ModBlocks.SCHEMATIC_CONCENTRATOR.get());
