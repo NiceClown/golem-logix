@@ -90,6 +90,8 @@ public class ModCreativeTabs {
 
                         // Storage & Disks
                         output.accept(ModBlocks.COPPER_DRIVE_BAY.get());
+                        output.accept(ModBlocks.CRYO_VOID_VALVE.get());
+                        output.accept(ModBlocks.COPPER_REEL_REWINDER.get());
                         output.accept(ModItems.COPPER_DISK_1K.get());
                         output.accept(ModItems.COPPER_DISK_4K.get());
                         output.accept(ModItems.COPPER_DISK_16K.get());
@@ -135,6 +137,7 @@ public class ModCreativeTabs {
                         output.accept(ModBlocks.PERISCOPE_STORAGE_BUS.get());
                         output.accept(ModBlocks.GOLEM_INTERFACE.get());
                         output.accept(ModItems.PIPE_PLUG.get());
+                        output.accept(ModItems.BRASS_SETTING_CALIPER.get());
 
                         // Upgrades
                         output.accept(ModItems.COMPRESSED_COPROCESSOR.get());

@@ -1,6 +1,8 @@
 package com.golemlogix.init;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.data.CaliperSettingsData;
+import com.golemlogix.data.DiskPartitionData;
 import com.golemlogix.data.PatternData;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.GlobalPos;
@@ -98,4 +100,12 @@ public class ModDataComponents {
     /** Permissions bitmask of an Identity Punch Card (1: insert, 2: extract, 4: craft, 8: build). */
     public static final Supplier<DataComponentType<Integer>> IDENTITY_PERMISSIONS = COMPONENTS.registerComponentType(
             "identity_permissions", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** Whitelist partition and per-slot overflow-void mask configured on a Magnetic Disk via the Cryo-Void Relief Valve. */
+    public static final Supplier<DataComponentType<DiskPartitionData>> DISK_PARTITION = COMPONENTS.registerComponentType(
+            "disk_partition", b -> b.persistent(DiskPartitionData.CODEC).networkSynchronized(DiskPartitionData.STREAM_CODEC));
+
+    /** Recorded machine configuration snapshot stored on a Brass Setting Caliper. */
+    public static final Supplier<DataComponentType<CaliperSettingsData>> CALIPER_SETTINGS = COMPONENTS.registerComponentType(
+            "caliper_settings", b -> b.persistent(CaliperSettingsData.CODEC).networkSynchronized(CaliperSettingsData.STREAM_CODEC));
 }

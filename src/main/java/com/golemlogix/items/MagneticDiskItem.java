@@ -1,5 +1,6 @@
 package com.golemlogix.items;
 
+import com.golemlogix.data.DiskPartitionData;
 import com.golemlogix.init.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -76,6 +77,24 @@ public class MagneticDiskItem extends Item {
                     .withStyle(ChatFormatting.GOLD));
             tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.no_type_limit")
                     .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        }
+
+        DiskPartitionData part = stack.get(ModDataComponents.DISK_PARTITION.get());
+        if (part != null) {
+            int filters = part.filterCount();
+            if (filters > 0) {
+                tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.partitioned", filters, DiskPartitionData.SLOTS)
+                        .withStyle(ChatFormatting.AQUA));
+                int voids = part.voidCount();
+                if (voids > 0) {
+                    tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.void_overflow", voids)
+                            .withStyle(ChatFormatting.LIGHT_PURPLE));
+                }
+            }
+            if (!isFluid && part.fuzzy()) {
+                tooltipComponents.add(Component.translatable("tooltip.golem_logix.disk.fuzzy")
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
         }
 
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);

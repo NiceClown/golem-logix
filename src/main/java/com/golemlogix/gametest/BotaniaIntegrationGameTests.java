@@ -79,7 +79,7 @@ public final class BotaniaIntegrationGameTests {
      * - With Botania: Pure Daisy + Runic Altar recipes loaded, Overgrown Atlas Core has zero BE & zero channels,
      *   and toggling [source_providers].botania = false disables capabilities and enters STATUS_DISABLED_BY_CONFIG.
      */
-    @GameTest(template = T, timeoutTicks = 120)
+    @GameTest(template = T, batch = "botania_config", timeoutTicks = 120)
     public static void botania_recipesAndDormancy(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();

@@ -2,6 +2,7 @@ package com.golemlogix.integration.jei;
 
 import com.golemlogix.client.GolemScreen;
 import com.golemlogix.items.FluidGhostItem;
+import com.golemlogix.menu.CryoVoidValveMenu;
 import com.golemlogix.menu.GolemMenu;
 import com.golemlogix.menu.PatternEncoderMenu;
 import com.golemlogix.network.GhostSetPayload;
@@ -26,10 +27,24 @@ import java.util.List;
 public final class GhostTargets<T extends GolemScreen<?>> implements IGhostIngredientHandler<T> {
     @Override
     public <I> List<Target<I>> getTargetsTyped(T screen, ITypedIngredient<I> ingredient, boolean doStart) {
-        ItemStack stack = toStack(ingredient.getIngredient(), screen.getMenu() instanceof PatternEncoderMenu);
+        boolean fluidAsGhost = screen.getMenu() instanceof PatternEncoderMenu
+                || screen.getMenu() instanceof CryoVoidValveMenu;
+        ItemStack raw = toStack(ingredient.getIngredient(), fluidAsGhost);
         List<Target<I>> out = new ArrayList<>();
-        if (stack.isEmpty() || !(screen.getMenu() instanceof GolemMenu menu)) {
+        if (raw.isEmpty() || !(screen.getMenu() instanceof GolemMenu menu)) {
             return out;
+        }
+        final ItemStack stack;
+        if (menu instanceof CryoVoidValveMenu valve) {
+            if (!valve.hasDisk()) {
+                return out;
+            }
+            stack = CryoVoidValveMenu.normalizeFilterForDisk(raw, valve.isFluidDisk());
+            if (stack.isEmpty()) {
+                return out;
+            }
+        } else {
+            stack = raw;
         }
         PatternEncoderMenu enc = menu instanceof PatternEncoderMenu e ? e : null;
         boolean encoderInternal = enc != null && !enc.isProcessingMode();
