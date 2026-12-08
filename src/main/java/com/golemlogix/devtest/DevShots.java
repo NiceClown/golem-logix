@@ -1053,6 +1053,20 @@ public final class DevShots {
                     return inner.run(mc);
                 };
             }
+            case "caliperdial": {
+                // caliperdial x y z : opens the Brass Setting Caliper Vernier Gimbal Dial for a block
+                int x = Integer.parseInt(t[1]), y = Integer.parseInt(t[2]), z = Integer.parseInt(t[3]);
+                return mc -> {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    var candidates = com.golemlogix.system.CaliperRotations.candidates(mc.level, pos);
+                    if (candidates.size() < 2) {
+                        throw new IllegalStateException("caliperdial: block at " + pos + " has " + candidates.size() + " candidates");
+                    }
+                    keepScreen = true;
+                    mc.setScreen(new com.golemlogix.client.CaliperRotateScreen(pos, candidates));
+                    return true;
+                };
+            }
             case "bookaudit": {
                 // bookaudit : layout of all book entries in the current language (widow lines, no room for text)
                 return mc -> {

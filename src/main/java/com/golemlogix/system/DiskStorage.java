@@ -84,6 +84,25 @@ public final class DiskStorage {
         return rawVoidMask & filledMask & PARTITION_MASK;
     }
 
+    /** Restricts a void bitmask with Blacklist safety enforcement (always 0L in Blacklist mode). */
+    public static long cleanVoidMask(long rawVoidMask, long filledMask, boolean blacklist) {
+        return blacklist ? 0L : cleanVoidMask(rawVoidMask, filledMask);
+    }
+
+    /** Equal flag safety invariant: always false in Blacklist mode or when no filter slots are filled. */
+    public static boolean cleanEqualFlag(boolean requestedEqual, long filledMask, boolean blacklist) {
+        return requestedEqual && !blacklist && (filledMask & PARTITION_MASK) != 0L;
+    }
+
+    /** Per-resource capacity quota in Equal Distribution mode: {@code min(cap, matchingSlots * max(1, cap / filterCount))}. */
+    public static long equalSlotQuota(int cap, int filterCount, int matchingSlots) {
+        if (cap <= 0 || filterCount <= 0 || matchingSlots <= 0) {
+            return 0L;
+        }
+        long baseShare = Math.max(1L, (long) cap / filterCount);
+        return Math.min((long) cap, (long) matchingSlots * baseShare);
+    }
+
     /** True when at least one slot is filled and every filled slot has its void bit set. */
     public static boolean allFilledVoid(long voidMask, long filledMask) {
         long filled = filledMask & PARTITION_MASK;
@@ -105,10 +124,22 @@ public final class DiskStorage {
         return isDisk(disk) ? disk.get(ModDataComponents.DISK_PARTITION.get()) : null;
     }
 
-    /** True when the disk has at least one whitelist partition entry configured. */
+    /** True when the disk has at least one partition entry configured (either Whitelist or Blacklist). */
     public static boolean isPartitioned(ItemStack disk) {
         DiskPartitionData data = partition(disk);
         return data != null && !data.isEmpty();
+    }
+
+    /** True when the disk has at least one Whitelist partition entry configured. */
+    public static boolean isWhitelistPartitioned(ItemStack disk) {
+        DiskPartitionData data = partition(disk);
+        return data != null && !data.isEmpty() && !data.blacklist();
+    }
+
+    /** True when the disk has at least one Blacklist partition entry configured. */
+    public static boolean isBlacklistPartitioned(ItemStack disk) {
+        DiskPartitionData data = partition(disk);
+        return data != null && !data.isEmpty() && data.blacklist();
     }
 
     /** Writes (or clears if default/null) the disk's partition component. */
@@ -124,40 +155,57 @@ public final class DiskStorage {
         partitionMutationEpoch++;
     }
 
-    /** True when an item disk accepts {@code key}: unpartitioned disks accept all items; partitioned disks accept only whitelisted items. */
+    /** True when an item disk accepts {@code key} (unpartitioned: all; whitelist: matches; blacklist: does not match). */
     public static boolean allowsItem(ItemStack disk, ItemKey key) {
         if (!isItemDisk(disk) || key == null || key.stack().isEmpty() || FluidGhostItem.is(key.stack())) {
             return false;
         }
         DiskPartitionData data = partition(disk);
-        return data == null || data.isEmpty() || data.matchesItem(key.stack());
+        if (data == null || data.isEmpty()) {
+            return true;
+        }
+        return data.blacklist() ? !data.matchesItem(key.stack()) : data.matchesItem(key.stack());
     }
 
-    /** True ONLY when an item disk has an explicit partition entry matching {@code key} whose void-overflow bit is set. */
+    private static boolean allowsItemWithPartition(ItemStack disk, DiskPartitionData data, ItemKey key) {
+        if (!isItemDisk(disk) || key.stack().isEmpty() || FluidGhostItem.is(key.stack())) {
+            return false;
+        }
+        return data.blacklist() ? !data.matchesItem(key.stack()) : data.matchesItem(key.stack());
+    }
+
+    /** True ONLY when an item disk has an explicit Whitelist entry matching {@code key} whose void-overflow bit is set. */
     public static boolean voidsOverflowItem(ItemStack disk, ItemKey key) {
         if (!isItemDisk(disk) || key == null || key.stack().isEmpty() || FluidGhostItem.is(key.stack())) {
             return false;
         }
         DiskPartitionData data = partition(disk);
-        return data != null && !data.isEmpty() && data.voidsItem(key.stack());
+        return data != null && !data.isEmpty() && !data.blacklist() && data.voidsItem(key.stack());
     }
 
-    /** True when a fluid disk accepts {@code fluid}: unpartitioned disks accept all fluids; partitioned disks accept only whitelisted fluids. */
+    /** True when a fluid disk accepts {@code fluid} (unpartitioned: all; whitelist: matches; blacklist: does not match). */
     public static boolean allowsFluid(ItemStack disk, FluidStack fluid) {
         if (!isFluidDisk(disk) || fluid.isEmpty()) {
             return false;
         }
         DiskPartitionData data = partition(disk);
-        return data == null || data.isEmpty() || data.matchesFluid(fluid);
+        if (data == null || data.isEmpty()) {
+            return true;
+        }
+        return data.blacklist() ? !data.matchesFluid(fluid) : data.matchesFluid(fluid);
     }
 
-    /** True ONLY when a fluid disk has an explicit partition entry matching {@code fluid} whose void-overflow bit is set. */
+    private static boolean allowsFluidWithPartition(DiskPartitionData data, FluidStack fluid) {
+        return data.blacklist() ? !data.matchesFluid(fluid) : data.matchesFluid(fluid);
+    }
+
+    /** True ONLY when a fluid disk has an explicit Whitelist entry matching {@code fluid} whose void-overflow bit is set. */
     public static boolean voidsOverflowFluid(ItemStack disk, FluidStack fluid) {
         if (!isFluidDisk(disk) || fluid.isEmpty()) {
             return false;
         }
         DiskPartitionData data = partition(disk);
-        return data != null && !data.isEmpty() && data.voidsFluid(fluid);
+        return data != null && !data.isEmpty() && !data.blacklist() && data.voidsFluid(fluid);
     }
 
     public static int capacity(ItemStack disk) {
@@ -300,14 +348,32 @@ public final class DiskStorage {
         if (st == null || count <= 0) {
             return 0;
         }
-        if (isPartitioned(disk) && (key == null || !allowsItem(disk, key))) {
+        DiskPartitionData part = partition(disk);
+        boolean hasPartition = part != null && !part.isEmpty();
+        if (hasPartition && (key == null || !allowsItemWithPartition(disk, part, key))) {
             return 0;
         }
         long stored = d == null ? 0 : d.storedItems;
-        int n = (int) Math.min((cap - stored) / cost, count);
-        // A disk too small for even one by the sum, or partly filled, still takes one piece of equipment if it has none
-        if (n <= 0 && cost > 1 && cap <= Gear.COST && !holdsGear(d)) {
-            n = 1;
+        int n;
+        if (hasPartition && part.equal() && !part.blacklist()) {
+            long matchingMask = part.matchingItemSlots(key.stack());
+            int matchingSlots = Long.bitCount(matchingMask);
+            if (matchingSlots <= 0) {
+                return 0;
+            }
+            long slotQuota = equalSlotQuota(cap, part.filterCount(), matchingSlots);
+            long slotStored = equalItemSlotStored(d, part, key, cost, matchingMask);
+            long availCap = Math.min(Math.max(0L, cap - stored), Math.max(0L, slotQuota - slotStored));
+            n = (int) Math.min(availCap / cost, count);
+            if (n <= 0 && cost > 1 && slotStored == 0 && slotQuota < cost && cap <= Gear.COST && !holdsGear(d)) {
+                n = 1;
+            }
+        } else {
+            n = (int) Math.min((cap - stored) / cost, count);
+            // A disk too small for even one by the sum, or partly filled, still takes one piece of equipment if it has none
+            if (n <= 0 && cost > 1 && cap <= Gear.COST && !holdsGear(d)) {
+                n = 1;
+            }
         }
         if (n <= 0 || simulate) {
             return Math.max(n, 0);
@@ -325,6 +391,28 @@ public final class DiskStorage {
         d.itemEpoch++;
         itemMutationEpoch++;
         return n;
+    }
+
+    private static long equalItemSlotStored(@Nullable DiskStore.Disk d, DiskPartitionData part,
+                                            ItemKey key, int cost, long matchingMask) {
+        if (d == null || d.items.isEmpty()) {
+            return 0L;
+        }
+        if (!part.fuzzy() && !part.anySlotHasFuzzyTag(matchingMask)) {
+            return (long) d.items.getOrDefault(key, 0) * cost;
+        }
+        long sum = 0L;
+        for (Map.Entry<ItemKey, Integer> entry : d.items.entrySet()) {
+            int qty = entry.getValue();
+            if (qty <= 0) {
+                continue;
+            }
+            int firstSlot = part.firstMatchingItemSlot(entry.getKey().stack());
+            if (firstSlot >= 0 && (matchingMask & (1L << firstSlot)) != 0L) {
+                sum += (long) qty * Gear.cost(entry.getKey().stack());
+            }
+        }
+        return sum;
     }
 
     private static boolean holdsGear(@Nullable DiskStore.Disk d) {
@@ -422,11 +510,28 @@ public final class DiskStorage {
 
     static int insertFluidDirect(@Nullable DiskStore st, ItemStack disk, @Nullable DiskStore.Disk d, int cap,
                                  FluidStack fluid, int amount, boolean simulate) {
-        if (st == null || amount <= 0 || !allowsFluid(disk, fluid)) {
+        if (st == null || amount <= 0 || !isFluidDisk(disk) || fluid.isEmpty()) {
+            return 0;
+        }
+        DiskPartitionData part = partition(disk);
+        boolean hasPartition = part != null && !part.isEmpty();
+        if (hasPartition && !allowsFluidWithPartition(part, fluid)) {
             return 0;
         }
         long stored = d == null ? 0 : d.storedFluids;
-        int n = (int) Math.min(cap - stored, amount);
+        long availCap;
+        if (hasPartition && part.equal() && !part.blacklist()) {
+            int matchingSlots = part.matchingFluidSlotCount(fluid);
+            if (matchingSlots <= 0) {
+                return 0;
+            }
+            long slotQuota = equalSlotQuota(cap, part.filterCount(), matchingSlots);
+            long slotStored = fluidCountDirect(d, fluid);
+            availCap = Math.min(Math.max(0L, cap - stored), Math.max(0L, slotQuota - slotStored));
+        } else {
+            availCap = Math.max(0L, cap - stored);
+        }
+        int n = (int) Math.min(availCap, amount);
         if (n <= 0 || simulate) {
             return Math.max(n, 0);
         }

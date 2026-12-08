@@ -35,6 +35,18 @@ public class GolemButton extends Button {
         this(x, y, w, h, () -> label, null, () -> false, onPress);
     }
 
+    protected int highlightColor() {
+        return GolemGui.CYAN;
+    }
+
+    protected int idleEdgeColor() {
+        return GolemGui.BRASS;
+    }
+
+    protected int fillTint() {
+        return 0;
+    }
+
     @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
         setMessage(label.get());
@@ -52,16 +64,21 @@ public class GolemButton extends Button {
             }
         }
         boolean hover = hoveredOrFocused && active;
-        int edge = !active ? GolemGui.BRASS_DARK : hover ? GolemGui.CYAN : GolemGui.BRASS;
+        int accent = highlightColor();
+        int edge = !active ? GolemGui.BRASS_DARK : hover ? accent : idleEdgeColor();
         int fill = !active ? GolemGui.WOOD_DISABLED : hover ? GolemGui.WOOD_LIGHT : GolemGui.WOOD;
         g.fill(getX(), getY(), getX() + width, getY() + height, GolemGui.WOOD_DARK);
         g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, edge);
         g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, fill);
+        int tint = active ? fillTint() : 0;
+        if (tint != 0) {
+            g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, tint);
+        }
         if (highlighted.get() && active) {
-            g.fill(getX() + 2, getY() + height - 4, getX() + width - 2, getY() + height - 2, GolemGui.CYAN);
+            g.fill(getX() + 2, getY() + height - 4, getX() + width - 2, getY() + height - 2, accent);
         }
         var font = Minecraft.getInstance().font;
-        int color = !active ? 0xFF6B5C4A : hover ? GolemGui.CYAN : GolemGui.PARCHMENT;
+        int color = !active ? 0xFF6B5C4A : hover ? accent : GolemGui.PARCHMENT;
         // a long label is scaled down so it does not stick out of the button frame
         int textWidth = font.width(getMessage());
         float fit = Math.min(1f, (width - 6f) / Math.max(1, textWidth));

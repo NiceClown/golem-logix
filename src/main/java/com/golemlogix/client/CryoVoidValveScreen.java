@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Large walnut-and-brass GUI for the Cryo-Void Relief Valve &amp; Cassette Partition Workbench (194x246).
+ * Large walnut-and-brass GUI for the Cryo-Void Relief Valve &amp; Cassette Partition Workbench (212x246).
  */
 public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
     private static final int VOID_BORDER = 0xFFB44CFF;
@@ -21,27 +21,43 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
     private static final int AMBER = 0xFFE6A84C;
     private static final int AMBER_SPEC = 0xFFFFE09A;
     private static final int GREEN_SPEC = 0xFFB8FFD0;
+    private static final int DENY_ACCENT = 0xFFE06A44;
+    private static final int DENY_BRIGHT = 0xFFFF8860;
+    private static final int DENY_TINT = 0x48D84E3A;
 
     private static final Component STATUS_ATTACHED = Component.translatable("gui.golem_logix.valve.status.attached");
     private static final Component STATUS_STANDALONE = Component.translatable("gui.golem_logix.valve.status.standalone");
+    private static final Component BTN_ALLOW = Component.translatable("gui.golem_logix.valve.btn.allow");
+    private static final Component BTN_DENY = Component.translatable("gui.golem_logix.valve.btn.deny");
+    private static final Component BTN_EQUAL = Component.translatable("gui.golem_logix.valve.btn.equal");
     private static final Component BTN_FUZZY = Component.translatable("gui.golem_logix.valve.btn.fuzzy");
     private static final Component BTN_FROM_DISK = Component.translatable("gui.golem_logix.valve.btn.from_disk");
     private static final Component BTN_VOID_ALL = Component.translatable("gui.golem_logix.valve.btn.void_all");
     private static final Component BTN_CLEAR = Component.translatable("gui.golem_logix.valve.btn.clear");
 
+    private static final Component TIP_MODE_ALLOW = Component.translatable("gui.golem_logix.valve.tip.mode_allow");
+    private static final Component TIP_MODE_DENY = Component.translatable("gui.golem_logix.valve.tip.mode_deny");
+    private static final Component TIP_EQUAL = Component.translatable("gui.golem_logix.valve.tip.equal");
+    private static final Component TIP_EQUAL_LOCKED = Component.translatable("gui.golem_logix.valve.tip.equal_locked");
     private static final Component TIP_FUZZY = Component.translatable("gui.golem_logix.valve.tip.fuzzy");
     private static final Component TIP_FROM_DISK = Component.translatable("gui.golem_logix.valve.tip.from_disk");
     private static final Component TIP_VOID_ALL = Component.translatable("gui.golem_logix.valve.tip.void_all");
+    private static final Component TIP_VOID_LOCKED = Component.translatable("gui.golem_logix.valve.tip.void_locked");
     private static final Component TIP_CLEAR = Component.translatable("gui.golem_logix.valve.tip.clear");
 
     private static final Component TIP_DISK_SLOT = Component.translatable("gui.golem_logix.valve.tip.disk_slot");
     private static final Component TIP_EMPTY_ITEM = Component.translatable("gui.golem_logix.valve.tip.empty_item");
     private static final Component TIP_EMPTY_FLUID = Component.translatable("gui.golem_logix.valve.tip.empty_fluid");
+    private static final Component TIP_EMPTY_ITEM_DENY = Component.translatable("gui.golem_logix.valve.tip.empty_item_deny");
+    private static final Component TIP_EMPTY_FLUID_DENY = Component.translatable("gui.golem_logix.valve.tip.empty_fluid_deny");
     private static final Component TIP_VOID_ON = Component.translatable("gui.golem_logix.valve.tip.void_on").withStyle(ChatFormatting.LIGHT_PURPLE);
     private static final Component TIP_VOID_OFF = Component.translatable("gui.golem_logix.valve.tip.void_off").withStyle(ChatFormatting.GRAY);
     private static final Component TIP_TOGGLE_VOID = Component.translatable("gui.golem_logix.valve.tip.toggle_void").withStyle(ChatFormatting.DARK_GRAY);
+    private static final Component TIP_BLACKLIST_LOCKED = Component.translatable("gui.golem_logix.valve.tip.blacklist_locked").withStyle(ChatFormatting.GOLD);
     private static final Component TIP_CLEAR_SLOT = Component.translatable("gui.golem_logix.valve.tip.clear_slot").withStyle(ChatFormatting.DARK_GRAY);
 
+    private GolemButton modeButton;
+    private GolemButton equalButton;
     private GolemButton fuzzyButton;
     private GolemButton fromDiskButton;
     private GolemButton voidAllButton;
@@ -60,40 +76,74 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
         this.inventoryLabelY = 156;
 
         int by = topPos + 27;
+        modeButton = addRenderableWidget(new GolemButton(
+                leftPos + 29, by, 29, 16,
+                () -> menu.isBlacklist() ? BTN_DENY : BTN_ALLOW,
+                () -> menu.isBlacklist() ? TIP_MODE_DENY : TIP_MODE_ALLOW,
+                menu::hasDisk,
+                b -> { menuButton(CryoVoidValveMenu.BUTTON_MODE); setFocused(null); }) {
+            @Override
+            protected int highlightColor() {
+                return menu.isBlacklist() ? DENY_BRIGHT : GolemGui.CYAN;
+            }
+
+            @Override
+            protected int idleEdgeColor() {
+                return menu.isBlacklist() ? DENY_ACCENT : GolemGui.BRASS;
+            }
+
+            @Override
+            protected int fillTint() {
+                return menu.isBlacklist() ? DENY_TINT : 0;
+            }
+        });
+
+        equalButton = addRenderableWidget(new GolemButton(
+                leftPos + 59, by, 28, 16,
+                () -> BTN_EQUAL,
+                () -> menu.isBlacklist() ? TIP_EQUAL_LOCKED : TIP_EQUAL,
+                () -> !menu.isBlacklist() && menu.isEqual(),
+                b -> { menuButton(CryoVoidValveMenu.BUTTON_EQUAL); setFocused(null); }));
+
         fuzzyButton = addRenderableWidget(new GolemButton(
-                leftPos + 37, by, 35, 16,
+                leftPos + 88, by, 28, 16,
                 () -> BTN_FUZZY, () -> TIP_FUZZY,
                 () -> menu.isItemDisk() && menu.isFuzzy(),
-                b -> menuButton(CryoVoidValveMenu.BUTTON_FUZZY)));
+                b -> { menuButton(CryoVoidValveMenu.BUTTON_FUZZY); setFocused(null); }));
 
         fromDiskButton = addRenderableWidget(new GolemButton(
-                leftPos + 74, by, 42, 16,
+                leftPos + 117, by, 33, 16,
                 () -> BTN_FROM_DISK, () -> TIP_FROM_DISK,
                 () -> false,
-                b -> menuButton(CryoVoidValveMenu.BUTTON_FROM_DISK)));
+                b -> { menuButton(CryoVoidValveMenu.BUTTON_FROM_DISK); setFocused(null); }));
 
         voidAllButton = addRenderableWidget(new GolemButton(
-                leftPos + 118, by, 38, 16,
-                () -> BTN_VOID_ALL, () -> TIP_VOID_ALL,
+                leftPos + 151, by, 26, 16,
+                () -> BTN_VOID_ALL,
+                () -> menu.isBlacklist() ? TIP_VOID_LOCKED : TIP_VOID_ALL,
                 menu::allFilledVoid,
-                b -> menuButton(CryoVoidValveMenu.BUTTON_TOGGLE_VOID_ALL)));
+                b -> { menuButton(CryoVoidValveMenu.BUTTON_TOGGLE_VOID_ALL); setFocused(null); }));
 
         clearButton = addRenderableWidget(new GolemButton(
-                leftPos + 158, by, 26, 16,
+                leftPos + 178, by, 24, 16,
                 () -> BTN_CLEAR, () -> TIP_CLEAR,
                 () -> false,
-                b -> menuButton(CryoVoidValveMenu.BUTTON_CLEAR)));
+                b -> { menuButton(CryoVoidValveMenu.BUTTON_CLEAR); setFocused(null); }));
 
         updateButtons();
     }
 
     private void updateButtons() {
         boolean hasDisk = menu.hasDisk();
-        if (fuzzyButton != null) {
+        boolean blacklist = menu.isBlacklist();
+        boolean hasFilters = menu.filledCount() > 0;
+        if (modeButton != null) {
+            modeButton.active = hasDisk;
+            equalButton.active = hasDisk && !blacklist && hasFilters;
             fuzzyButton.active = menu.isItemDisk();
             fromDiskButton.active = hasDisk;
-            voidAllButton.active = hasDisk && menu.filledCount() > 0;
-            clearButton.active = hasDisk && (menu.filledCount() > 0 || menu.isFuzzy());
+            voidAllButton.active = hasDisk && !blacklist && hasFilters;
+            clearButton.active = hasDisk && (hasFilters || menu.isFuzzy() || menu.isEqual() || blacklist);
         }
     }
 
@@ -135,8 +185,9 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
             g.fill(dx + 9, dy + 7, dx + 12, dy + 10, GolemGui.CYAN_DARK);
         }
 
+        // Purple-cyan glowing border under items for every slot marked Void Overflow (Whitelist mode only)
         long mask = menu.voidMask();
-        if (mask != 0L) {
+        if (!menu.isBlacklist() && mask != 0L) {
             for (int i = 0; i < CryoVoidValveMenu.FILTER_COUNT; i++) {
                 if ((mask & (1L << i)) == 0L) {
                     continue;
@@ -185,8 +236,12 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
         if (hoveredSlot != null && menu.isFilterSlot(hoveredSlot.index) && hoveredSlot.getItem() == stack) {
             int fi = hoveredSlot.index - CryoVoidValveMenu.FILTER_START;
             lines = new ArrayList<>(lines);
-            lines.add(menu.isVoidSlot(fi) ? TIP_VOID_ON : TIP_VOID_OFF);
-            lines.add(TIP_TOGGLE_VOID);
+            if (menu.isBlacklist()) {
+                lines.add(TIP_BLACKLIST_LOCKED);
+            } else {
+                lines.add(menu.isVoidSlot(fi) ? TIP_VOID_ON : TIP_VOID_OFF);
+                lines.add(TIP_TOGGLE_VOID);
+            }
             lines.add(TIP_CLEAR_SLOT);
         }
         return lines;
@@ -200,7 +255,10 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
             if (hoveredSlot.index == CryoVoidValveMenu.DISK_SLOT) {
                 g.renderTooltip(font, TIP_DISK_SLOT, mouseX, mouseY);
             } else if (menu.isFilterSlot(hoveredSlot.index) && menu.hasDisk()) {
-                g.renderTooltip(font, menu.isFluidDisk() ? TIP_EMPTY_FLUID : TIP_EMPTY_ITEM, mouseX, mouseY);
+                Component tip = menu.isBlacklist()
+                        ? (menu.isFluidDisk() ? TIP_EMPTY_FLUID_DENY : TIP_EMPTY_ITEM_DENY)
+                        : (menu.isFluidDisk() ? TIP_EMPTY_FLUID : TIP_EMPTY_ITEM);
+                g.renderTooltip(font, tip, mouseX, mouseY);
             }
         }
     }

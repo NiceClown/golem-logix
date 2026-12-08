@@ -56,5 +56,7 @@ public class ModNetwork {
                 com.golemlogix.network.ManometerConfigPayload::handle);
         registrar.playToServer(com.golemlogix.network.SecurityTogglePayload.TYPE, com.golemlogix.network.SecurityTogglePayload.STREAM_CODEC,
                 com.golemlogix.network.SecurityTogglePayload::handle);
+        registrar.playToServer(com.golemlogix.network.CaliperRotatePayload.TYPE, com.golemlogix.network.CaliperRotatePayload.STREAM_CODEC,
+                com.golemlogix.network.CaliperRotatePayload::handle);
     }
 }

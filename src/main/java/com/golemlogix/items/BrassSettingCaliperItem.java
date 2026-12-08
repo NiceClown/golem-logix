@@ -35,6 +35,10 @@ import java.util.Map;
  * while automatically installing or returning upgrades against the player's inventory.
  */
 public class BrassSettingCaliperItem extends ModItemWithTooltip {
+    /** Overridden on the client to format the Caliper rotate key cleanly across bilingual OS keyboard layouts. */
+    public static java.util.function.Supplier<Component> rotateKeyDisplay =
+            () -> Component.keybind("key.golem_logix.caliper_rotate");
+
     public BrassSettingCaliperItem(Properties properties) {
         super("tooltip.golem_logix.brass_setting_caliper", properties.stacksTo(1));
     }
@@ -135,6 +139,8 @@ public class BrassSettingCaliperItem extends ModItemWithTooltip {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, lines, tooltipFlag);
+        lines.add(Component.translatable("tooltip.golem_logix.caliper.rotate_hint",
+                rotateKeyDisplay.get()).withStyle(ChatFormatting.AQUA));
         CaliperSettingsData saved = stack.get(ModDataComponents.CALIPER_SETTINGS.get());
         if (saved == null) {
             lines.add(Component.translatable("tooltip.golem_logix.caliper.empty_hint").withStyle(ChatFormatting.GRAY));

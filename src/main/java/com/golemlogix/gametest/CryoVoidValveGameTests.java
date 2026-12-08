@@ -331,4 +331,271 @@ public final class CryoVoidValveGameTests {
         menu.removed(player);
         helper.succeed();
     }
+
+    /**
+     * Equal Distribution quotas on 1k item disk & 4k fluid disk (2 items/fluids, both Void ON):
+     * flooding resource 1 caps at 50% capacity, vents excess via valve (zero spill), and leaves full 50% quota for resource 2.
+     */
+    @GameTest(template = T, timeoutTicks = 80)
+    public static void cryoValveEqualQuotasItemAndFluid(GameTestHelper helper) {
+        BlockPos bushing = buildCoreAndBushing(helper);
+        BlockPos bayPos = new BlockPos(5, 2, 4);
+        CopperDriveBayBlock.place(helper.getLevel(), helper.absolutePos(bayPos), Direction.SOUTH);
+        BlockPos valvePos = new BlockPos(7, 2, 4);
+        placeAttachedValve(helper, valvePos, Direction.EAST);
+
+        CopperDriveBayBlockEntity bay = helper.getBlockEntity(bayPos);
+        // Slot 0: 1k item disk, Cobble + Iron, Void ON on both (mask 0b11 = 3L), Equal ON
+        ItemStack eqItemDisk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        DiskStorage.setPartition(eqItemDisk, new DiskPartitionData(
+                List.of(new ItemStack(Items.COBBLESTONE), new ItemStack(Items.IRON_INGOT)),
+                0b11L, false, true, false));
+        // Slot 1: 1k unpartitioned general item disk (must receive ZERO overflow from Cobble/Iron!)
+        ItemStack generalItemDisk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        // Slot 2: 4k fluid disk, Water + Lava, Void ON on both, Equal ON
+        ItemStack eqFluidDisk = new ItemStack(ModItems.FLUID_DISK_4K.get());
+        DiskStorage.setPartition(eqFluidDisk, new DiskPartitionData(
+                List.of(FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000)),
+                        FluidGhostItem.of(new FluidStack(Fluids.LAVA, 1000))),
+                0b11L, false, true, false));
+        // Slot 3: 4k unpartitioned general fluid disk (must receive ZERO overflow from Water/Lava!)
+        ItemStack generalFluidDisk = new ItemStack(ModItems.FLUID_DISK_4K.get());
+
+        bay.getContainer().setItem(0, eqItemDisk);
+        bay.getContainer().setItem(1, generalItemDisk);
+        bay.getContainer().setItem(2, eqFluidDisk);
+        bay.getContainer().setItem(3, generalFluidDisk);
+
+        // Standalone direct DiskStorage simulate vs live test without void valve (Void OFF)
+        ItemStack directEqDisk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        DiskStorage.setPartition(directEqDisk, new DiskPartitionData(
+                List.of(new ItemStack(Items.COBBLESTONE), new ItemStack(Items.IRON_INGOT)),
+                0L, false, true, false));
+        helper.assertTrue(DiskStorage.insertItem(directEqDisk, new ItemStack(Items.COBBLESTONE, 800), true) == 500,
+                "direct simulate insert must cap Cobblestone at 500 (50% of 1k)");
+        helper.assertTrue(DiskStorage.insertItem(directEqDisk, new ItemStack(Items.COBBLESTONE, 800), false) == 500,
+                "direct live insert must cap Cobblestone at 500");
+        helper.assertTrue(DiskStorage.insertItem(directEqDisk, new ItemStack(Items.COBBLESTONE, 64), true) == 0,
+                "direct simulate after hitting 50% quota must return 0");
+        helper.assertTrue(DiskStorage.insertItem(directEqDisk, new ItemStack(Items.IRON_INGOT, 600), true) == 500,
+                "direct simulate for Iron must still offer full 500 quota");
+        helper.assertTrue(DiskStorage.insertItem(directEqDisk, new ItemStack(Items.IRON_INGOT, 600), false) == 500,
+                "direct live insert for Iron must accept full 500 quota");
+
+        helper.runAfterDelay(5, () -> {
+            GolemNetwork net = GolemNetwork.get(helper.getLevel(), helper.absolutePos(bushing));
+            ItemKey cobbleKey = ItemKey.of(new ItemStack(Items.COBBLESTONE));
+            ItemKey ironKey = ItemKey.of(new ItemStack(Items.IRON_INGOT));
+
+            // Flood 900 Cobblestone -> 500 stored on eqItemDisk, 400 vented through valve, 0 on generalItemDisk
+            helper.assertTrue(net.insertItem(new ItemStack(Items.COBBLESTONE, 900), true).isEmpty(),
+                    "simulated Cobble flood with Equal+Void+Valve must accept all");
+            ItemStack cobbleRest = net.insertItem(new ItemStack(Items.COBBLESTONE, 900), false);
+            helper.assertTrue(cobbleRest.isEmpty(), "live Cobble flood must store 500 and vent 400");
+            helper.assertTrue(DiskStorage.itemCount(eqItemDisk, cobbleKey) == 500,
+                    "Cobble must be capped at 500 (50%), got " + DiskStorage.itemCount(eqItemDisk, cobbleKey));
+            helper.assertTrue(DiskStorage.storedItems(generalItemDisk) == 0,
+                    "generalItemDisk must receive 0 Cobble overflow, got " + DiskStorage.storedItems(generalItemDisk));
+            helper.assertTrue(helper.getBlockState(valvePos).getValue(GolemProperties.ACTIVE),
+                    "valve must glow ACTIVE after venting Cobble quota overflow");
+
+            // Insert 700 Iron Ingot -> 500 stored on eqItemDisk (full 50% quota!), 200 vented, 0 on generalItemDisk
+            ItemStack ironRest = net.insertItem(new ItemStack(Items.IRON_INGOT, 700), false);
+            helper.assertTrue(ironRest.isEmpty(), "live Iron flood must store 500 and vent 200");
+            helper.assertTrue(DiskStorage.itemCount(eqItemDisk, ironKey) == 500,
+                    "Iron must receive its full 500 quota, got " + DiskStorage.itemCount(eqItemDisk, ironKey));
+            helper.assertTrue(DiskStorage.storedItems(generalItemDisk) == 0,
+                    "generalItemDisk must receive 0 Iron overflow");
+
+            // Fluid Equal quotas on 4k disk: 2000 mB Water + 2000 mB Lava
+            helper.assertTrue(net.insertFluid(new FluidStack(Fluids.WATER, 3200), true) == 3200,
+                    "simulated Water flood with Equal+Void+Valve must accept all 3200 mB");
+            int movedWater = net.insertFluid(new FluidStack(Fluids.WATER, 3200), false);
+            helper.assertTrue(movedWater == 3200, "live Water flood must store 2000 mB and vent 1200 mB, got " + movedWater);
+            helper.assertTrue(DiskStorage.fluidCount(eqFluidDisk, new FluidStack(Fluids.WATER, 1)) == 2000L,
+                    "Water must be capped at 2000 mB (50% of 4k)");
+            helper.assertTrue(DiskStorage.storedItems(generalFluidDisk) == 0L,
+                    "generalFluidDisk must receive 0 mB Water overflow");
+
+            int movedLava = net.insertFluid(new FluidStack(Fluids.LAVA, 2500), false);
+            helper.assertTrue(movedLava == 2500, "live Lava flood must store 2000 mB and vent 500 mB, got " + movedLava);
+            helper.assertTrue(DiskStorage.fluidCount(eqFluidDisk, new FluidStack(Fluids.LAVA, 1)) == 2000L,
+                    "Lava must receive its full 2000 mB quota");
+            helper.assertTrue(DiskStorage.storedItems(generalFluidDisk) == 0L,
+                    "generalFluidDisk must receive 0 mB Lava overflow");
+
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Equal + Fuzzy / #tag slot quota accounting: variants matching the same fuzzy/tag slot share that single
+     * 1/k quota rather than starving other slots.
+     */
+    @GameTest(template = T, timeoutTicks = 60)
+    public static void cryoValveEqualFuzzyTagQuotas(GameTestHelper helper) {
+        ItemStack disk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        // Slot 0 = #minecraft:planks (fuzzy tag), Slot 1 = Cobblestone (fuzzy component match) -> 500 quota each
+        ItemStack planksFilter = Fuzzy.withTag(new ItemStack(Items.OAK_PLANKS), ItemTags.PLANKS);
+        DiskStorage.setPartition(disk, new DiskPartitionData(
+                List.of(planksFilter, new ItemStack(Items.COBBLESTONE)),
+                0L, true, true, false));
+
+        // Oak Planks + Birch Planks + Spruce Planks all match slot 0 and share its 500 quota
+        helper.assertTrue(DiskStorage.insertItem(disk, new ItemStack(Items.OAK_PLANKS, 300), false) == 300,
+                "300 Oak Planks must fit in slot 0 quota");
+        helper.assertTrue(DiskStorage.insertItem(disk, new ItemStack(Items.BIRCH_PLANKS, 300), true) == 200,
+                "simulate Birch Planks must see only 200 remaining in shared #planks slot quota");
+        helper.assertTrue(DiskStorage.insertItem(disk, new ItemStack(Items.BIRCH_PLANKS, 300), false) == 200,
+                "live Birch Planks must cap at 200 (300 Oak + 200 Birch = 500)");
+        helper.assertTrue(DiskStorage.insertItem(disk, new ItemStack(Items.SPRUCE_PLANKS, 100), false) == 0,
+                "Spruce Planks must be blocked once #planks slot reaches 500");
+
+        // Cobblestone + Renamed Cobblestone both match slot 1 (fuzzy=true) and share its 500 quota
+        helper.assertTrue(DiskStorage.insertItem(disk, new ItemStack(Items.COBBLESTONE, 350), false) == 350,
+                "350 plain Cobblestone must fit in slot 1 quota");
+        ItemStack renamedCobble = new ItemStack(Items.COBBLESTONE, 250);
+        renamedCobble.set(DataComponents.CUSTOM_NAME, Component.literal("Tagged Cobble"));
+        helper.assertTrue(DiskStorage.insertItem(disk, renamedCobble, true) == 150,
+                "simulate renamed Cobblestone must see 150 remaining in slot 1 quota");
+        helper.assertTrue(DiskStorage.insertItem(disk, renamedCobble, false) == 150,
+                "live renamed Cobblestone must cap at 150 (350 + 150 = 500)");
+        helper.assertTrue(DiskStorage.storedItems(disk) == 1000L,
+                "disk must be completely full at 1000 (500 planks + 500 cobble)");
+
+        helper.succeed();
+    }
+
+    /**
+     * Blacklist mode: data-level safety invariant, rejects blacklisted items/fluids (including fuzzy+tag),
+     * accepts unlisted resources, NEVER voids overflow even with attached valve, same-cabinet Whitelist+Void
+     * + Blacklist synergy, and workbench menu Blacklist lock behavior.
+     */
+    @GameTest(template = T, timeoutTicks = 80)
+    public static void cryoValveBlacklistNoVoidAndSynergy(GameTestHelper helper) {
+        // 1. Data-level safety invariant: attempting to construct Blacklist or empty filters with voidMask & equal forces both off
+        DiskPartitionData forcedSafe = new DiskPartitionData(
+                List.of(new ItemStack(Items.DIRT)), 1L, false, true, true);
+        helper.assertTrue(forcedSafe.blacklist(), "blacklist flag must be true");
+        helper.assertTrue(forcedSafe.voidMask() == 0L, "blacklist MUST force voidMask=0L");
+        helper.assertTrue(!forcedSafe.equal(), "blacklist MUST force equal=false");
+        helper.assertTrue(!forcedSafe.voidsItem(new ItemStack(Items.DIRT)), "voidsItem must return false in blacklist mode");
+        helper.assertTrue(!forcedSafe.voidsFluid(new FluidStack(Fluids.WATER, 1000)), "voidsFluid must return false in blacklist mode");
+        DiskPartitionData emptyForced = new DiskPartitionData(List.of(), ~0L, false, true, false);
+        helper.assertTrue(emptyForced.isEmpty() && emptyForced.voidMask() == 0L && !emptyForced.equal() && emptyForced.isDefault(),
+                "empty filters MUST force voidMask=0L and equal=false");
+        DiskPartitionData emptyBl = new DiskPartitionData(List.of(), ~0L, false, true, true);
+        helper.assertTrue(emptyBl.isEmpty() && emptyBl.voidMask() == 0L && !emptyBl.equal() && emptyBl.blacklist() && !emptyBl.isDefault(),
+                "empty blacklist MUST preserve blacklist=true while forcing voidMask=0L and equal=false");
+
+        // 2. Same-cabinet Whitelist+Void + Blacklist synergy & Blacklist no-void guarantee
+        BlockPos bushing = buildCoreAndBushing(helper);
+        BlockPos bayPos = new BlockPos(5, 2, 4);
+        CopperDriveBayBlock.place(helper.getLevel(), helper.absolutePos(bayPos), Direction.SOUTH);
+        BlockPos valvePos = new BlockPos(7, 2, 4);
+        placeAttachedValve(helper, valvePos, Direction.EAST);
+
+        CopperDriveBayBlockEntity bay = helper.getBlockEntity(bayPos);
+        // Slot 0: 1k Whitelist+Void disk for Cobblestone
+        ItemStack wlCobbleDisk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        DiskStorage.setPartition(wlCobbleDisk, new DiskPartitionData(
+                List.of(new ItemStack(Items.COBBLESTONE)), 1L, false, false, false));
+        // Slot 1: 1k Blacklist item disk denying Dirt & #minecraft:planks (fuzzy=true)
+        ItemStack blItemDisk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        DiskStorage.setPartition(blItemDisk, new DiskPartitionData(
+                List.of(new ItemStack(Items.DIRT), Fuzzy.withTag(new ItemStack(Items.OAK_PLANKS), ItemTags.PLANKS)),
+                0b11L, true, true, true)); // intentionally pass dirty voidMask & equal to confirm stripped!
+        // Slot 2: 1k Blacklist fluid disk denying Lava
+        ItemStack blFluidDisk = new ItemStack(ModItems.FLUID_DISK_1K.get());
+        DiskStorage.setPartition(blFluidDisk, new DiskPartitionData(
+                List.of(FluidGhostItem.of(new FluidStack(Fluids.LAVA, 1000))),
+                1L, false, true, true));
+
+        bay.getContainer().setItem(0, wlCobbleDisk);
+        bay.getContainer().setItem(1, blItemDisk);
+        bay.getContainer().setItem(2, blFluidDisk);
+
+        // 3. Menu Blacklist safety & Equal toggles on the valve bench
+        CryoVoidValveBlockEntity valveBe = helper.getBlockEntity(valvePos);
+        ItemStack benchDisk = new ItemStack(ModItems.COPPER_DISK_1K.get());
+        DiskStorage.setPartition(benchDisk, new DiskPartitionData(
+                List.of(new ItemStack(Items.COBBLESTONE), new ItemStack(Items.IRON_INGOT)),
+                0b11L, false, true, false));
+        valveBe.getDiskSlot().setItem(0, benchDisk);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        CryoVoidValveMenu menu = new CryoVoidValveMenu(2, player.getInventory(), valveBe);
+        helper.assertTrue(menu.isEqual() && menu.voidCount() == 2 && !menu.isBlacklist(),
+                "bench menu must load equal=true, voidCount=2, blacklist=false");
+
+        // Switch to Blacklist -> immediately clears voidMask & equal on menu AND disk component
+        helper.assertTrue(menu.clickMenuButton(player, CryoVoidValveMenu.BUTTON_MODE), "Mode toggle must succeed");
+        helper.assertTrue(menu.isBlacklist() && !menu.isEqual() && menu.voidCount() == 0,
+                "switching to Blacklist must immediately clear equal and voidMask in menu");
+        DiskPartitionData savedBl = DiskStorage.partition(valveBe.getDiskSlot().getItem(0));
+        helper.assertTrue(savedBl != null && savedBl.blacklist() && !savedBl.equal() && savedBl.voidMask() == 0L,
+                "switching to Blacklist must persist blacklist=true, equal=false, voidMask=0L");
+
+        // Void All, Equal, and right-click void toggle must all be blocked in Blacklist mode
+        helper.assertTrue(!menu.clickMenuButton(player, CryoVoidValveMenu.BUTTON_TOGGLE_VOID_ALL),
+                "Void All must be blocked in Blacklist mode");
+        helper.assertTrue(!menu.clickMenuButton(player, CryoVoidValveMenu.BUTTON_EQUAL),
+                "Equal toggle must be blocked in Blacklist mode");
+        menu.clicked(CryoVoidValveMenu.FILTER_START, 1, ClickType.PICKUP, player);
+        helper.assertTrue(!menu.isVoidSlot(0) && menu.voidCount() == 0,
+                "right-click void toggle must be blocked in Blacklist mode");
+
+        // Clear resets blacklist too and removes component
+        menu.clickMenuButton(player, CryoVoidValveMenu.BUTTON_CLEAR);
+        helper.assertTrue(!menu.isBlacklist() && !menu.isEqual() && menu.filledCount() == 0,
+                "Clear must reset blacklist, equal, and filters");
+        helper.assertTrue(valveBe.getDiskSlot().getItem(0).get(ModDataComponents.DISK_PARTITION.get()) == null,
+                "Clear must remove DISK_PARTITION component");
+        menu.removed(player);
+
+        helper.runAfterDelay(5, () -> {
+            GolemNetwork net = GolemNetwork.get(helper.getLevel(), helper.absolutePos(bushing));
+
+            // Synergy: Whitelist+Void Cobblestone disk vents overflow BEFORE spilling onto same-cabinet Blacklist disk!
+            ItemStack cobbleRest = net.insertItem(new ItemStack(Items.COBBLESTONE, 1400), false);
+            helper.assertTrue(cobbleRest.isEmpty(), "Whitelist+Void Cobble must store 1000 and vent 400");
+            helper.assertTrue(DiskStorage.itemCount(wlCobbleDisk, ItemKey.of(new ItemStack(Items.COBBLESTONE))) == 1000,
+                    "wlCobbleDisk must hold 1000 Cobble");
+            helper.assertTrue(DiskStorage.storedItems(blItemDisk) == 0L,
+                    "same-cabinet Blacklist disk must receive 0 Cobble overflow, got " + DiskStorage.storedItems(blItemDisk));
+
+            // Blacklist rejects Dirt and Birch Planks (#minecraft:planks with fuzzy=true) in BOTH simulate and live!
+            helper.assertTrue(net.insertItem(new ItemStack(Items.DIRT, 32), true).getCount() == 32,
+                    "simulate Dirt on Blacklist disk must reject all 32");
+            helper.assertTrue(net.insertItem(new ItemStack(Items.DIRT, 32), false).getCount() == 32,
+                    "live Dirt on Blacklist disk must reject all 32 (never voided!)");
+            helper.assertTrue(net.insertItem(new ItemStack(Items.BIRCH_PLANKS, 16), true).getCount() == 16,
+                    "simulate Birch Planks must be rejected via fuzzy #planks blacklist");
+            helper.assertTrue(net.insertItem(new ItemStack(Items.BIRCH_PLANKS, 16), false).getCount() == 16,
+                    "live Birch Planks must be rejected via fuzzy #planks blacklist");
+
+            // Blacklist accepts unlisted Diamonds up to 1000 and NEVER voids excess even with valve attached!
+            helper.assertTrue(net.insertItem(new ItemStack(Items.DIAMOND, 1050), true).getCount() == 50,
+                    "simulate 1050 Diamonds on 1k Blacklist disk must report 50 leftover (never voided)");
+            ItemStack diamondRest = net.insertItem(new ItemStack(Items.DIAMOND, 1050), false);
+            helper.assertTrue(diamondRest.getCount() == 50,
+                    "live 1050 Diamonds on 1k Blacklist disk must store 1000 and return 50 (never voided), got " + diamondRest.getCount());
+            helper.assertTrue(DiskStorage.itemCount(blItemDisk, ItemKey.of(new ItemStack(Items.DIAMOND))) == 1000,
+                    "blItemDisk must hold 1000 Diamonds");
+
+            // Fluid Blacklist rejects Lava (simulate & live), accepts Water up to 1000 mB, NEVER voids excess Water!
+            helper.assertTrue(net.insertFluid(new FluidStack(Fluids.LAVA, 500), true) == 0,
+                    "simulate Lava on Lava-blacklisted fluid disk must return 0");
+            helper.assertTrue(net.insertFluid(new FluidStack(Fluids.LAVA, 500), false) == 0,
+                    "live Lava on Lava-blacklisted fluid disk must return 0 (never voided)");
+            helper.assertTrue(net.insertFluid(new FluidStack(Fluids.WATER, 1300), true) == 1000,
+                    "simulate 1300 mB Water on 1k Blacklist fluid disk must accept only 1000 mB (never void)");
+            int movedWater = net.insertFluid(new FluidStack(Fluids.WATER, 1300), false);
+            helper.assertTrue(movedWater == 1000,
+                    "live 1300 mB Water on 1k Blacklist fluid disk must accept 1000 mB and never void 300 mB, got " + movedWater);
+            helper.assertTrue(DiskStorage.fluidCount(blFluidDisk, new FluidStack(Fluids.WATER, 1)) == 1000L,
+                    "blFluidDisk must hold 1000 mB Water");
+
+            helper.succeed();
+        });
+    }
 }

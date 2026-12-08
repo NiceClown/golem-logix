@@ -152,6 +152,8 @@ public class GolemLogixClientEvents {
         event.register(com.golemlogix.client.ghost.GolemKeys.GHOST_CONFIRM);
         event.register(com.golemlogix.client.ghost.GolemKeys.GHOST_CANCEL);
         event.register(com.golemlogix.client.ghost.GolemKeys.OPEN_CHRONOMETER);
+        event.register(com.golemlogix.client.ghost.GolemKeys.CALIPER_ROTATE);
+        com.golemlogix.items.BrassSettingCaliperItem.rotateKeyDisplay = com.golemlogix.client.ghost.GolemKeys::caliperKeyDisplayName;
     }
 
     @SubscribeEvent
