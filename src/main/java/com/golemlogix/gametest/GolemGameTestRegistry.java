@@ -380,7 +380,10 @@ public final class GolemGameTestRegistry {
             new Test("caliperrotaterefusesunsafeblocks", RewinderAndCaliperGameTests::caliperRotateRefusesUnsafeBlocks, 60, 0),
             // Cross-feature v2.6.0 integration synergies
             new Test("v260rewinderpartitionhonorandnovoid", CrossFeatureV260GameTests::rewinderPartitionHonorAndNoVoid, 80, 0),
-            new Test("v260caliperrewinderandprovidersynergy", CrossFeatureV260GameTests::caliperRewinderAndProviderSynergy, 60, 0)
+            new Test("v260caliperrewinderandprovidersynergy", CrossFeatureV260GameTests::caliperRewinderAndProviderSynergy, 60, 0),
+            // Inline Brass Nameplate Rename & 15s World Ping
+            new Test("renameproviderandcassettepersistenceandsearch", RenameAndPingGameTests::renameProviderAndCassettePersistenceAndSearch, 100, 0),
+            new Test("concentratorandrecipemonitorpingtargets", RenameAndPingGameTests::concentratorAndRecipeMonitorPingTargets, 120, 0)
     );
 
     private GolemGameTestRegistry() {

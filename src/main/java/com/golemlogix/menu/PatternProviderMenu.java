@@ -6,7 +6,9 @@ import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.init.ModMenus;
 import com.golemlogix.upgrade.RedstoneMode;
 import com.golemlogix.upgrade.UpgradeSpec;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -15,6 +17,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Pattern provider menu: 9 slots for encoded punch cards, a column of return slots on the right (what is put there goes into
@@ -31,17 +34,34 @@ public class PatternProviderMenu extends GolemMenu {
 
     private final Container container;
     private final ContainerData data;
+    @Nullable
+    private final PatternProviderBlockEntity provider;
+    @Nullable
+    private final BlockPos providerPos;
 
     public static PatternProviderMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
+        BlockPos pos = buf.readableBytes() > 0 ? buf.readBlockPos() : null;
         return new PatternProviderMenu(id, inv, new SimpleContainer(PatternProviderBlockEntity.SLOTS),
                 new SimpleContainer(PatternProviderBlockEntity.RETURN_SLOTS), new SimpleContainer(UpgradeSpec.REDSTONE_ONLY.slots()),
-                new SimpleContainerData(3));
+                new SimpleContainerData(3), null, pos);
+    }
+
+    public PatternProviderMenu(int id, Inventory inv, PatternProviderBlockEntity provider) {
+        this(id, inv, provider.getContainer(), provider.getReturns(), provider.getUpgrades(), provider.menuData(),
+                provider, provider.getBlockPos());
     }
 
     public PatternProviderMenu(int id, Inventory inv, Container container, Container returns, Container upgrades, ContainerData data) {
+        this(id, inv, container, returns, upgrades, data, null, null);
+    }
+
+    private PatternProviderMenu(int id, Inventory inv, Container container, Container returns, Container upgrades,
+                                ContainerData data, @Nullable PatternProviderBlockEntity provider, @Nullable BlockPos providerPos) {
         super(ModMenus.PATTERN_PROVIDER.get(), id);
         this.container = container;
         this.data = data;
+        this.provider = provider;
+        this.providerPos = providerPos == null ? null : providerPos.immutable();
         container.startOpen(inv.player);
         for (int i = 0; i < PatternProviderBlockEntity.SLOTS; i++) {
             this.addSlot(new Slot(container, i, 62 + (i % 3) * 18, 20 + (i / 3) * 18) {
@@ -111,9 +131,26 @@ public class PatternProviderMenu extends GolemMenu {
         return false;
     }
 
+    @Nullable
+    public BlockPos providerPos() {
+        return providerPos;
+    }
+
+    @Override
+    public void renameTarget(Player player, String rawName) {
+        if (provider == null || provider.isRemoved() || !stillValid(player)) {
+            return;
+        }
+        String cleaned = sanitizeCustomName(rawName);
+        provider.setCustomName(cleaned.isEmpty() ? null : Component.literal(cleaned));
+    }
+
     @Override
     public boolean stillValid(Player player) {
-        return container.stillValid(player);
+        if (!container.stillValid(player)) {
+            return false;
+        }
+        return provider == null || hasBuildPermission(player, provider.getLevel(), provider.getBlockPos());
     }
 
     @Override

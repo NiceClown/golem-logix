@@ -973,6 +973,17 @@ public final class DevShots {
                     return true;
                 };
             }
+            case "pingblock": {
+                // pingblock x y z <label...> : triggers WorldPingRenderer directly for through-wall beacon verification
+                int x = Integer.parseInt(t[1]), y = Integer.parseInt(t[2]), z = Integer.parseInt(t[3]);
+                String label = t.length > 4 ? String.join(" ", java.util.Arrays.copyOfRange(t, 4, t.length)) : "Stamping Gateway";
+                return mc -> {
+                    com.golemlogix.client.WorldPingRenderer.pingBlock(
+                            new BlockPos(x, y, z), net.minecraft.network.chat.Component.literal(label), true);
+                    log("OK pingblock " + x + " " + y + " " + z + " label=" + label);
+                    return true;
+                };
+            }
             case "jeioverlay": {
                 // jeioverlay on|off : JEI's item list beside windows (by reflection: JEI is only in the -PtestMods runs)
                 boolean on = t[1].equalsIgnoreCase("on");

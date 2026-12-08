@@ -395,6 +395,17 @@ public abstract class GolemMenu extends AbstractContainerMenu {
 
     /** Upper bound on fluid ghost amounts (1 000 buckets in mB) to prevent overflow in crafting calculations. */
     public static final int MAX_FLUID_GHOST = 1_000_000;
+    /** Maximum length of inline custom names for Stamping Gateways and Magnetic Cassettes. */
+    public static final int MAX_CUSTOM_NAME = com.golemlogix.system.NameSanitizer.MAX_LENGTH;
+
+    /** Strips control characters, trims whitespace, and caps custom names at {@link #MAX_CUSTOM_NAME} chars. */
+    public static String sanitizeCustomName(@Nullable String raw) {
+        return com.golemlogix.system.NameSanitizer.sanitize(raw);
+    }
+
+    /** Server: handles an inline nameplate rename packet ({@link com.golemlogix.network.RenameMenuTargetPayload}). */
+    public void renameTarget(Player player, String rawName) {
+    }
 
     /** A "ghost" slot: keeps a copy of an item for a filter/pattern without consuming anything. */
     public static class GhostSlot extends Slot {

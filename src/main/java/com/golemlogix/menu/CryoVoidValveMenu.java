@@ -11,7 +11,9 @@ import com.golemlogix.system.Fuzzy;
 import com.golemlogix.system.ItemKey;
 import com.golemlogix.system.Transfers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -196,6 +198,34 @@ public class CryoVoidValveMenu extends GolemMenu {
 
     public boolean isFluidDisk() {
         return diskKind() == DISK_FLUID;
+    }
+
+    /** Custom name currently stored on the inserted cassette in slot 0, or empty string if unnamed/absent. */
+    public String currentDiskCustomName() {
+        ItemStack disk = this.slots.get(DISK_SLOT).getItem();
+        if (!DiskStorage.isDisk(disk)) {
+            return "";
+        }
+        Component custom = disk.get(DataComponents.CUSTOM_NAME);
+        return custom != null ? custom.getString() : "";
+    }
+
+    @Override
+    public void renameTarget(Player player, String rawName) {
+        if (valve == null || valve.isRemoved() || !stillValid(player)) {
+            return;
+        }
+        ItemStack disk = diskSlot.getItem(0);
+        if (!DiskStorage.isDisk(disk)) {
+            return;
+        }
+        String cleaned = sanitizeCustomName(rawName);
+        if (cleaned.isEmpty()) {
+            disk.remove(DataComponents.CUSTOM_NAME);
+        } else {
+            disk.set(DataComponents.CUSTOM_NAME, Component.literal(cleaned));
+        }
+        diskSlot.setChanged();
     }
 
     public long voidMask() {

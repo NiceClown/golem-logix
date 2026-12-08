@@ -20,8 +20,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.Clearable;
+import net.minecraft.world.Nameable;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -49,7 +58,7 @@ import java.util.List;
  * Pattern Provider: holds up to 9 encoded punch cards, dispatches ingredients atomically into adjacent machines,
  * and accepts machine item/fluid returns straight back into the network.
  */
-public class PatternProviderBlockEntity extends BlockEntity implements Clearable {
+public class PatternProviderBlockEntity extends BlockEntity implements Clearable, Nameable {
     public static final int SLOTS = 9;
     public static final int RETURN_SLOTS = 3;
     public static final int RETURN_TANKS = 3, RETURN_TANK_MB = 16_000;
@@ -124,6 +133,8 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
     private List<PatternData> patterns;
     private int lastDirection = 0;
     private boolean blocking = false;
+    @Nullable
+    private Component customName;
 
     public PatternProviderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PATTERN_PROVIDER.get(), pos, state);
@@ -165,6 +176,31 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
     public void setBlocking(boolean blocking) {
         this.blocking = blocking;
         setChanged();
+    }
+
+    public void setCustomName(@Nullable Component name) {
+        this.customName = name;
+        setChanged();
+        BlockEntities.sendUpdate(this);
+        if (level == null || !level.isClientSide()) {
+            GolemNetwork.patternsChanged();
+        }
+    }
+
+    @Override
+    @Nullable
+    public Component getCustomName() {
+        return customName;
+    }
+
+    @Override
+    public Component getName() {
+        return customName != null ? customName : Component.translatable("block.golem_logix.pattern_provider");
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return getName();
     }
 
     public ProviderOutput output() {
@@ -447,12 +483,57 @@ public class PatternProviderBlockEntity extends BlockEntity implements Clearable
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         BlockEntities.save(this, output, this::saveTag);
+        output.storeNullable("CustomName", ComponentSerialization.CODEC, customName);
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         BlockEntities.load(input, this::loadTag);
+        customName = parseCustomNameSafe(input, "CustomName");
+    }
+
+    @Override
+    protected void applyImplicitComponents(DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        customName = components.get(DataComponents.CUSTOM_NAME);
+    }
+
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        components.set(DataComponents.CUSTOM_NAME, customName);
+    }
+
+    @Override
+    public void removeComponentsFromTag(ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard("CustomName");
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        if (customName != null) {
+            ComponentSerialization.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), customName)
+                    .result().ifPresent(nbt -> tag.put("CustomName", nbt));
+        }
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        customName = parseCustomNameSafe(input, "CustomName");
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ValueInput input) {
+        handleUpdateTag(input);
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
