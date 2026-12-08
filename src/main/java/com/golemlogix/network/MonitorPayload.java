@@ -4,11 +4,14 @@ import com.golemlogix.GolemLogixMod;
 import com.golemlogix.menu.RecipeMonitorMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,16 +25,25 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
     public static final Type<MonitorPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "monitor"));
 
-    /** One job step: what comes out and how much is left to make. */
-    public record Step(ItemStack item, long left) {
+    /** One job step: what comes out, how much is left, and optional Stamping Gateway target for Locate/Ping. */
+    public record Step(ItemStack item, long left, @Nullable BlockPos providerPos, Component providerLabel) {
+        public Step(ItemStack item, long left) {
+            this(item, left, null, Component.empty());
+        }
     }
 
     /**
      * A calculator (or a mainframe core: core 1.., 0 for a standalone calculator). state -1 = idle, otherwise the ordinal of CraftingJob.Status.
      * targets = ordered items (count = ordered), steps = remaining steps, waiting = what is expected from machines.
+     * focusPos/focusLabel identify the waiting or blocked Stamping Gateway in the monitor's dimension (when any).
      */
     public record Cpu(BlockPos pos, int core, int state, int coprocessors, long done, long total, ItemStack current,
-                      List<Step> targets, List<Step> steps, List<Step> waiting) {
+                      List<Step> targets, List<Step> steps, List<Step> waiting,
+                      @Nullable BlockPos focusPos, Component focusLabel, boolean cpuInDim) {
+        public Cpu(BlockPos pos, int core, int state, int coprocessors, long done, long total, ItemStack current,
+                   List<Step> targets, List<Step> steps, List<Step> waiting) {
+            this(pos, core, state, coprocessors, done, total, current, targets, steps, waiting, null, Component.empty(), true);
+        }
     }
 
     public static final int MAX_STEPS = 64, MAX_CPUS = 256;
@@ -43,6 +55,12 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
             Step s = list.get(i);
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, s.item().copyWithCount(1));
             buf.writeVarLong(s.left());
+            boolean hasPos = s.providerPos() != null;
+            buf.writeBoolean(hasPos);
+            if (hasPos) {
+                buf.writeBlockPos(s.providerPos());
+                ComponentSerialization.STREAM_CODEC.encode(buf, s.providerLabel());
+            }
         }
     }
 
@@ -50,7 +68,15 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
         int n = PayloadCodecs.readCount(buf, MAX_STEPS);
         List<Step> out = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            out.add(new Step(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), buf.readVarLong()));
+            ItemStack item = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+            long left = buf.readVarLong();
+            BlockPos pos = null;
+            Component label = Component.empty();
+            if (buf.readBoolean()) {
+                pos = buf.readBlockPos();
+                label = ComponentSerialization.STREAM_CODEC.decode(buf);
+            }
+            out.add(new Step(item, left, pos, label));
         }
         return out;
     }
@@ -73,6 +99,13 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
                     writeSteps(buf, c.targets());
                     writeSteps(buf, c.steps());
                     writeSteps(buf, c.waiting());
+                    boolean hasFocus = c.focusPos() != null;
+                    buf.writeBoolean(hasFocus);
+                    if (hasFocus) {
+                        buf.writeBlockPos(c.focusPos());
+                        ComponentSerialization.STREAM_CODEC.encode(buf, c.focusLabel());
+                    }
+                    buf.writeBoolean(c.cpuInDim());
                 }
             },
             buf -> {
@@ -88,7 +121,17 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
                     long done = buf.readVarLong();
                     long total = buf.readVarLong();
                     ItemStack current = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
-                    cpus.add(new Cpu(pos, core, state, cop, done, total, current, readSteps(buf), readSteps(buf), readSteps(buf)));
+                    List<Step> targets = readSteps(buf);
+                    List<Step> steps = readSteps(buf);
+                    List<Step> waiting = readSteps(buf);
+                    BlockPos focusPos = null;
+                    Component focusLabel = Component.empty();
+                    if (buf.readBoolean()) {
+                        focusPos = buf.readBlockPos();
+                        focusLabel = ComponentSerialization.STREAM_CODEC.decode(buf);
+                    }
+                    boolean cpuInDim = buf.readBoolean();
+                    cpus.add(new Cpu(pos, core, state, cop, done, total, current, targets, steps, waiting, focusPos, focusLabel, cpuInDim));
                 }
                 return new MonitorPayload(id, error, cpus);
             });

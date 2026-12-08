@@ -18,7 +18,19 @@ import net.minecraft.world.level.block.state.BlockState;
  * Before, everything lived in the window and went back to the player on close, so the stack of blank cards had to be carried around.
  */
 public class PatternEncoderBlockEntity extends BlockEntity implements Clearable {
-    private final OwnedContainer items = new OwnedContainer(PatternEncoderMenu.SLOT_COUNT, this, s -> true);
+    private final OwnedContainer items = new OwnedContainer(PatternEncoderMenu.SLOT_COUNT, this, s -> true) {
+        @Override
+        public void setItem(int slot, net.minecraft.world.item.ItemStack stack) {
+            // Ghost recipe cells hold processing counts up to MAX_ITEM_GHOST (99) regardless of the item's normal stack size.
+            if (slot >= 0 && slot < PatternEncoderMenu.CARD_IN) {
+                getItems().set(slot, stack);
+                stack.limitSize(PatternEncoderMenu.MAX_ITEM_GHOST);
+                setChanged();
+                return;
+            }
+            super.setItem(slot, stack);
+        }
+    };
     private int mode;
     /** Fuzzy mode of the entered recipe (0 off, 1 on). */
     private int fuzzy;
