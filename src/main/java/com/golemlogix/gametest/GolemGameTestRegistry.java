@@ -360,7 +360,21 @@ public final class GolemGameTestRegistry {
             new Test("terminalsyncandcatalogchurn", PerfStressGameTests::terminalSyncAndCatalogChurn, 100, 0),
             new Test("diskstoredirtyautosave", PerfStressGameTests::diskStoreDirtyAutosave, 100, 0),
             new Test("disksavecacheendtoend", PerfStressGameTests::diskSaveCacheEndToEnd, 140, 0),
-            new Test("clientbercullingandepoch", PerfStressGameTests::clientBerCullingAndEpoch, 40, 0)
+            new Test("clientbercullingandepoch", PerfStressGameTests::clientBerCullingAndEpoch, 40, 0),
+            // Feature 1: Cryo-Void Relief Valve & Cassette Partitioning
+            new Test("cryovalveitemandfluidpartition54slots", CryoVoidValveGameTests::itemAndFluidPartition54Slots, 60, 0),
+            new Test("cryovalvestrictvoidoverflownospill", CryoVoidValveGameTests::strictVoidOverflowNoSpill, 80, 0),
+            new Test("cryovalvedetachstopsvoidingandunmarkednevervoids", CryoVoidValveGameTests::detachStopsVoidingAndUnmarkedNeverVoids, 80, 0),
+            new Test("cryovalvemenuactionsandstandalonebench", CryoVoidValveGameTests::valveMenuActionsAndStandaloneBench, 60, 0),
+            // Feature 2 & 3: Copper Reel Rewinder and Brass Setting Caliper
+            new Test("rewinderitemandfluidbothdirections", RewinderAndCaliperGameTests::rewinderItemAndFluidBothDirections, 120, 0),
+            new Test("rewinderspeedscaling0vs28", RewinderAndCaliperGameTests::rewinderSpeedScaling0Vs28, 60, 0),
+            new Test("rewinderpolicyredstoneandcapabilities", RewinderAndCaliperGameTests::rewinderPolicyRedstoneAndCapabilities, 100, 0),
+            new Test("caliperinterfaceandsurvivalupgrades", RewinderAndCaliperGameTests::caliperInterfaceAndSurvivalUpgrades, 60, 0),
+            new Test("caliperproviderbusesandrewinder", RewinderAndCaliperGameTests::caliperProviderBusesAndRewinder, 60, 0),
+            // Cross-feature v2.6.0 integration synergies
+            new Test("v260rewinderpartitionhonorandnovoid", CrossFeatureV260GameTests::rewinderPartitionHonorAndNoVoid, 80, 0),
+            new Test("v260caliperrewinderandprovidersynergy", CrossFeatureV260GameTests::caliperRewinderAndProviderSynergy, 60, 0)
     );
 
     private GolemGameTestRegistry() {

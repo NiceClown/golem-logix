@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "E": "minecraft:ender_pearl",
+    "M": "golem_logix:flattened_copper_matrix",
+    "O": "minecraft:obsidian",
+    "S": "golem_logix:flattened_cryo_substrate"
+  },
+  "pattern": [
+    "OMO",
+    "AEA",
+    "OSO"
+  ],
+  "result": {
+    "count": 1,
+    "id": "golem_logix:cryo_void_valve"
+  }
+}

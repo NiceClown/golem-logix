@@ -49,6 +49,8 @@
     "golem_logix:prometheus_cage",
     "golem_logix:ouija_board",
     "golem_logix:overgrown_atlas_core",
-    "golem_logix:logical_mana_receiver"
+    "golem_logix:logical_mana_receiver",
+    "golem_logix:copper_reel_rewinder",
+    "golem_logix:cryo_void_valve"
   ]
 }

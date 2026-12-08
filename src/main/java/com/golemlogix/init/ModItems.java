@@ -92,6 +92,10 @@ public class ModItems {
     public static final DeferredItem<PipePlugItem> PIPE_PLUG = item("pipe_plug",
             () -> new PipePlugItem(props().stacksTo(64)));
 
+    /** Brass Setting Caliper: copies and pastes machine settings, modes, filters, and upgrades. */
+    public static final DeferredItem<BrassSettingCaliperItem> BRASS_SETTING_CALIPER = item("brass_setting_caliper",
+            () -> new BrassSettingCaliperItem(props()));
+
     /** Forge Hammer: forges plates on the anvil (an unassembled Saturator); charged with Source from a jar. */
     public static final DeferredItem<ForgeHammerItem> FORGE_HAMMER = item("forge_hammer",
             () -> new ForgeHammerItem(props()));

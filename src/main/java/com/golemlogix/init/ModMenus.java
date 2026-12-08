@@ -15,6 +15,9 @@ public class ModMenus {
     public static final Supplier<MenuType<DriveBayMenu>> DRIVE_BAY =
             MENUS.register("drive_bay", () -> IMenuTypeExtension.create(DriveBayMenu::fromNetwork));
 
+    public static final Supplier<MenuType<CryoVoidValveMenu>> CRYO_VOID_VALVE =
+            MENUS.register("cryo_void_valve", () -> IMenuTypeExtension.create(CryoVoidValveMenu::fromNetwork));
+
     public static final Supplier<MenuType<TerminalMenu>> TERMINAL =
             MENUS.register("terminal", () -> IMenuTypeExtension.create(TerminalMenu::fromNetwork));
 
@@ -83,4 +86,7 @@ public class ModMenus {
 
     public static final Supplier<MenuType<SecurityTerminalMenu>> SECURITY_TERMINAL =
             MENUS.register("security_terminal", () -> IMenuTypeExtension.create(SecurityTerminalMenu::fromNetwork));
+
+    public static final Supplier<MenuType<ReelRewinderMenu>> REEL_REWINDER =
+            MENUS.register("copper_reel_rewinder", () -> IMenuTypeExtension.create(ReelRewinderMenu::fromNetwork));
 }

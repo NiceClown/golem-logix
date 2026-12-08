@@ -1,6 +1,8 @@
 package com.golemlogix.system;
 
+import com.golemlogix.data.DiskPartitionData;
 import com.golemlogix.init.ModDataComponents;
+import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.items.MagneticDiskItem;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +28,8 @@ public final class DiskStorage {
     private static long fluidMutationEpoch;
     /** Bumped whenever a brand-new UUID or DiskStore.Disk entry is allocated (server). */
     private static long diskAllocEpoch;
+    /** Bumped whenever a disk's partition component is mutated via {@link #setPartition}. */
+    private static long partitionMutationEpoch;
 
     private DiskStorage() {
     }
@@ -46,6 +50,10 @@ public final class DiskStorage {
         return diskAllocEpoch;
     }
 
+    static long partitionMutationEpoch() {
+        return partitionMutationEpoch;
+    }
+
     static void markItemsMutated() {
         itemMutationEpoch++;
     }
@@ -64,6 +72,92 @@ public final class DiskStorage {
 
     public static boolean isDisk(ItemStack stack) {
         return !stack.isEmpty() && stack.getItem() instanceof MagneticDiskItem;
+    }
+
+    /** Maximum number of whitelist filter slots on a partitioned cassette (9x6). */
+    public static final int PARTITION_SLOTS = 54;
+    /** Bitmask covering all 54 valid partition slots (bits 0..53). */
+    public static final long PARTITION_MASK = (1L << PARTITION_SLOTS) - 1L;
+
+    /** Restricts a void bitmask to valid 54-slot indices that currently hold a filter entry. */
+    public static long cleanVoidMask(long rawVoidMask, long filledMask) {
+        return rawVoidMask & filledMask & PARTITION_MASK;
+    }
+
+    /** True when at least one slot is filled and every filled slot has its void bit set. */
+    public static boolean allFilledVoid(long voidMask, long filledMask) {
+        long filled = filledMask & PARTITION_MASK;
+        return filled != 0L && (voidMask & filled) == filled;
+    }
+
+    /** Toggles void on all filled slots: clears all if all filled slots are already void, else marks every filled slot. */
+    public static long toggleVoidAll(long currentVoidMask, long filledMask) {
+        long filled = filledMask & PARTITION_MASK;
+        if (filled == 0L) {
+            return 0L;
+        }
+        return (currentVoidMask & filled) == filled ? 0L : filled;
+    }
+
+    /** Partition configuration stored on the disk, or null if none is set. */
+    @Nullable
+    public static DiskPartitionData partition(ItemStack disk) {
+        return isDisk(disk) ? disk.get(ModDataComponents.DISK_PARTITION.get()) : null;
+    }
+
+    /** True when the disk has at least one whitelist partition entry configured. */
+    public static boolean isPartitioned(ItemStack disk) {
+        DiskPartitionData data = partition(disk);
+        return data != null && !data.isEmpty();
+    }
+
+    /** Writes (or clears if default/null) the disk's partition component. */
+    public static void setPartition(ItemStack disk, @Nullable DiskPartitionData data) {
+        if (!isDisk(disk)) {
+            return;
+        }
+        if (data == null || data.isDefault()) {
+            disk.remove(ModDataComponents.DISK_PARTITION.get());
+        } else {
+            disk.set(ModDataComponents.DISK_PARTITION.get(), data);
+        }
+        partitionMutationEpoch++;
+    }
+
+    /** True when an item disk accepts {@code key}: unpartitioned disks accept all items; partitioned disks accept only whitelisted items. */
+    public static boolean allowsItem(ItemStack disk, ItemKey key) {
+        if (!isItemDisk(disk) || key == null || key.stack().isEmpty() || FluidGhostItem.is(key.stack())) {
+            return false;
+        }
+        DiskPartitionData data = partition(disk);
+        return data == null || data.isEmpty() || data.matchesItem(key.stack());
+    }
+
+    /** True ONLY when an item disk has an explicit partition entry matching {@code key} whose void-overflow bit is set. */
+    public static boolean voidsOverflowItem(ItemStack disk, ItemKey key) {
+        if (!isItemDisk(disk) || key == null || key.stack().isEmpty() || FluidGhostItem.is(key.stack())) {
+            return false;
+        }
+        DiskPartitionData data = partition(disk);
+        return data != null && !data.isEmpty() && data.voidsItem(key.stack());
+    }
+
+    /** True when a fluid disk accepts {@code fluid}: unpartitioned disks accept all fluids; partitioned disks accept only whitelisted fluids. */
+    public static boolean allowsFluid(ItemStack disk, FluidStack fluid) {
+        if (!isFluidDisk(disk) || fluid.isEmpty()) {
+            return false;
+        }
+        DiskPartitionData data = partition(disk);
+        return data == null || data.isEmpty() || data.matchesFluid(fluid);
+    }
+
+    /** True ONLY when a fluid disk has an explicit partition entry matching {@code fluid} whose void-overflow bit is set. */
+    public static boolean voidsOverflowFluid(ItemStack disk, FluidStack fluid) {
+        if (!isFluidDisk(disk) || fluid.isEmpty()) {
+            return false;
+        }
+        DiskPartitionData data = partition(disk);
+        return data != null && !data.isEmpty() && data.voidsFluid(fluid);
     }
 
     public static int capacity(ItemStack disk) {
@@ -196,7 +290,7 @@ public final class DiskStorage {
         DiskStore.Disk d = read(st, disk);
         int cap = capacity(disk);
         int cost = Gear.cost(stack);
-        ItemKey key = simulate ? null : ItemKey.of(stack);
+        ItemKey key = (!simulate || isPartitioned(disk)) ? ItemKey.of(stack) : null;
         return insertItemDirect(st, disk, d, cap, key, cost, stack.getCount(), simulate);
     }
 
@@ -204,6 +298,9 @@ public final class DiskStorage {
     static int insertItemDirect(@Nullable DiskStore st, ItemStack disk, @Nullable DiskStore.Disk d, int cap,
                                 @Nullable ItemKey key, int cost, int count, boolean simulate) {
         if (st == null || count <= 0) {
+            return 0;
+        }
+        if (isPartitioned(disk) && (key == null || !allowsItem(disk, key))) {
             return 0;
         }
         long stored = d == null ? 0 : d.storedItems;
@@ -325,7 +422,7 @@ public final class DiskStorage {
 
     static int insertFluidDirect(@Nullable DiskStore st, ItemStack disk, @Nullable DiskStore.Disk d, int cap,
                                  FluidStack fluid, int amount, boolean simulate) {
-        if (st == null || amount <= 0) {
+        if (st == null || amount <= 0 || !allowsFluid(disk, fluid)) {
             return 0;
         }
         long stored = d == null ? 0 : d.storedFluids;

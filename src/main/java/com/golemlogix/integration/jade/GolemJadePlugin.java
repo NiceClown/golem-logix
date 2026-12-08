@@ -7,6 +7,7 @@ import com.golemlogix.blocks.ChannelCounterBlock;
 import com.golemlogix.blocks.CryoJarBlock;
 import com.golemlogix.blocks.CryoMainframeBlock;
 import com.golemlogix.blocks.CryoPumpBlock;
+import com.golemlogix.blocks.CryoVoidValveBlock;
 import com.golemlogix.blocks.DistillationTowerBlock;
 import com.golemlogix.blocks.EssentiaCauldronBlock;
 import com.golemlogix.blocks.LogicalManaReceiverBlock;
@@ -14,6 +15,7 @@ import com.golemlogix.blocks.MainframePartBlock;
 import com.golemlogix.blocks.ManaSaturatorBlock;
 import com.golemlogix.blocks.OuijaBoardBlock;
 import com.golemlogix.blocks.PrometheusCageBlock;
+import com.golemlogix.blocks.ReelRewinderBlock;
 import com.golemlogix.blocks.SaturatorPartBlock;
 import com.golemlogix.blocks.VisCondenserBlock;
 import com.golemlogix.integration.ModCompatGuard;
@@ -44,6 +46,8 @@ public class GolemJadePlugin implements IWailaPlugin {
             registration.registerBlockDataProvider(OuijaBoardProvider.Server.INSTANCE, OuijaBoardBlock.class);
             registration.registerBlockDataProvider(LogicalManaReceiverProvider.Server.INSTANCE, LogicalManaReceiverBlock.class);
             registration.registerBlockDataProvider(ChannelCounterProvider.Server.INSTANCE, ChannelCounterBlock.class);
+            registration.registerBlockDataProvider(CryoVoidValveProvider.Server.INSTANCE, CryoVoidValveBlock.class);
+            registration.registerBlockDataProvider(ReelRewinderProvider.Server.INSTANCE, ReelRewinderBlock.class);
         });
     }
 
@@ -60,6 +64,8 @@ public class GolemJadePlugin implements IWailaPlugin {
             registration.registerBlockComponent(OuijaBoardProvider.INSTANCE, OuijaBoardBlock.class);
             registration.registerBlockComponent(LogicalManaReceiverProvider.INSTANCE, LogicalManaReceiverBlock.class);
             registration.registerBlockComponent(ChannelCounterProvider.INSTANCE, ChannelCounterBlock.class);
+            registration.registerBlockComponent(CryoVoidValveProvider.INSTANCE, CryoVoidValveBlock.class);
+            registration.registerBlockComponent(ReelRewinderProvider.INSTANCE, ReelRewinderBlock.class);
             registration.registerBlockComponent(SaturatorProvider.INSTANCE, ManaSaturatorBlock.class);
             registration.registerBlockComponent(SaturatorProvider.INSTANCE, SaturatorPartBlock.class);
             registration.registerBlockComponent(MainframeProvider.INSTANCE, CryoMainframeBlock.class);
