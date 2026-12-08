@@ -3,8 +3,11 @@ package com.golemlogix.gametest;
 import com.golemlogix.blockentity.CopperDriveBayBlockEntity;
 import com.golemlogix.blockentity.PatternProviderBlockEntity;
 import com.golemlogix.blockentity.ReelRewinderBlockEntity;
+import com.golemlogix.blockentity.StockManometerBlockEntity;
 import com.golemlogix.blocks.CryoVoidValveBlock;
 import com.golemlogix.blocks.ProviderOutput;
+import com.golemlogix.blocks.ReelRewinderBlock;
+import com.golemlogix.blocks.StockManometerBlock;
 import com.golemlogix.data.DiskPartitionData;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModItems;
@@ -149,11 +152,13 @@ public final class CrossFeatureV260GameTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack caliper = new ItemStack(ModItems.BRASS_SETTING_CALIPER.get());
 
-        // 1. Copy -> Paste across two Copper Reel Rewinders
+        // 1. Copy -> Paste across two Copper Reel Rewinders (with different cosmetic facings: NORTH -> EAST)
         BlockPos rewSrcPos = new BlockPos(2, 1, 2);
         BlockPos rewDstPos = new BlockPos(4, 1, 2);
-        helper.setBlock(rewSrcPos, ModBlocks.COPPER_REEL_REWINDER.get());
-        helper.setBlock(rewDstPos, ModBlocks.COPPER_REEL_REWINDER.get());
+        helper.setBlock(rewSrcPos, ModBlocks.COPPER_REEL_REWINDER.get().defaultBlockState()
+                .setValue(ReelRewinderBlock.FACING, Direction.NORTH));
+        helper.setBlock(rewDstPos, ModBlocks.COPPER_REEL_REWINDER.get().defaultBlockState()
+                .setValue(ReelRewinderBlock.FACING, Direction.EAST));
 
         ReelRewinderBlockEntity rewSrc = helper.getBlockEntity(rewSrcPos, ReelRewinderBlockEntity.class);
         rewSrc.setDirectionMode(ReelRewinderBlockEntity.NETWORK_TO_REEL);
@@ -169,6 +174,8 @@ public final class CrossFeatureV260GameTests {
         useCaliperOn(helper, player, caliper, rewDstPos, false);
 
         ReelRewinderBlockEntity rewDst = helper.getBlockEntity(rewDstPos, ReelRewinderBlockEntity.class);
+        helper.assertTrue(helper.getBlockState(rewDstPos).getValue(ReelRewinderBlock.FACING) == Direction.EAST,
+                "Rewinder cosmetic block FACING must NOT be spun when pasting settings");
         helper.assertTrue(rewDst.directionMode() == ReelRewinderBlockEntity.NETWORK_TO_REEL,
                 "Rewinder direction NETWORK_TO_REEL must be preserved");
         helper.assertTrue(rewDst.completionPolicy() == ReelRewinderBlockEntity.WHEN_IDLE,
@@ -210,6 +217,30 @@ public final class CrossFeatureV260GameTests {
                 "Stamping Gateway Redstone Module must be pulled from Survival inventory");
         helper.assertTrue(countItem(player, ModItems.REDSTONE_MODULE.get()) == 0,
                 "Survival player should have 0 Redstone Modules remaining");
+
+        // 3. Copy -> Paste across two wall-mounted Stock Manometers (keeps wall facing, copies threshold/mode/filter)
+        BlockPos manoSrcPos = new BlockPos(2, 1, 7);
+        BlockPos manoDstPos = new BlockPos(4, 1, 7);
+        helper.setBlock(manoSrcPos, ModBlocks.STOCK_MANOMETER.get().defaultBlockState()
+                .setValue(StockManometerBlock.FACING, Direction.NORTH));
+        helper.setBlock(manoDstPos, ModBlocks.STOCK_MANOMETER.get().defaultBlockState()
+                .setValue(StockManometerBlock.FACING, Direction.EAST));
+        StockManometerBlockEntity manoSrc = helper.getBlockEntity(manoSrcPos, StockManometerBlockEntity.class);
+        manoSrc.getFilter().setItem(0, new ItemStack(Items.IRON_INGOT));
+        manoSrc.setMode(StockManometerBlockEntity.MODE_BELOW);
+        manoSrc.setThreshold(256);
+        manoSrc.setHysteresis(16);
+
+        useCaliperOn(helper, player, caliper, manoSrcPos, true);
+        useCaliperOn(helper, player, caliper, manoDstPos, false);
+
+        StockManometerBlockEntity manoDst = helper.getBlockEntity(manoDstPos, StockManometerBlockEntity.class);
+        helper.assertTrue(helper.getBlockState(manoDstPos).getValue(StockManometerBlock.FACING) == Direction.EAST,
+                "Stock Manometer wall FACING must stay EAST on paste");
+        helper.assertTrue(manoDst.getFilter().getItem(0).is(Items.IRON_INGOT),
+                "Stock Manometer filter copied");
+        helper.assertTrue(manoDst.getMode() == StockManometerBlockEntity.MODE_BELOW && manoDst.getThreshold() == 256
+                && manoDst.getHysteresis() == 16, "Stock Manometer mode/threshold/hysteresis copied");
 
         helper.succeed();
     }

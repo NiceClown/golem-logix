@@ -24,7 +24,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DirectionalBlock;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -744,14 +743,8 @@ public final class CaliperTransfers {
         if (b instanceof CryoDiodeBlock) {
             return state.getValue(DirectionalBlock.FACING);
         }
-        if (b instanceof ReelRewinderBlock || b instanceof StockManometerBlock || b instanceof StockRequesterBlock) {
-            return state.getValue(HorizontalDirectionalBlock.FACING);
-        }
         if (b instanceof CryoPumpBlock) {
             return state.getValue(CryoPumpBlock.FACING);
-        }
-        if (b instanceof OuijaBoardBlock && state.hasProperty(HorizontalDirectionalBlock.FACING)) {
-            return state.getValue(HorizontalDirectionalBlock.FACING);
         }
         return null;
     }
@@ -769,22 +762,9 @@ public final class CaliperTransfers {
         if (!targetFacing.getAxis().isHorizontal()) {
             return false;
         }
-        if ((b instanceof ReelRewinderBlock || b instanceof StockManometerBlock || b instanceof StockRequesterBlock)
-                && state.hasProperty(HorizontalDirectionalBlock.FACING)) {
-            if (state.getValue(HorizontalDirectionalBlock.FACING) != targetFacing) {
-                level.setBlock(pos, state.setValue(HorizontalDirectionalBlock.FACING, targetFacing), Block.UPDATE_ALL);
-            }
-            return true;
-        }
         if (b instanceof CryoPumpBlock) {
             if (state.getValue(CryoPumpBlock.FACING) != targetFacing) {
                 level.setBlock(pos, state.setValue(CryoPumpBlock.FACING, targetFacing), Block.UPDATE_ALL);
-            }
-            return true;
-        }
-        if (b instanceof OuijaBoardBlock && state.hasProperty(HorizontalDirectionalBlock.FACING)) {
-            if (state.getValue(HorizontalDirectionalBlock.FACING) != targetFacing) {
-                level.setBlock(pos, state.setValue(HorizontalDirectionalBlock.FACING, targetFacing), Block.UPDATE_ALL);
             }
             return true;
         }
