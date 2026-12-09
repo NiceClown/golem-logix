@@ -8,6 +8,7 @@ import com.golemlogix.blocks.SecurityTerminalBlock;
 import com.golemlogix.config.GolemConfig;
 import com.golemlogix.init.*;
 import com.golemlogix.security.SecurityPermission;
+import com.golemlogix.system.AspiratorTicker;
 import com.golemlogix.system.AtlasPart;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
@@ -18,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +34,8 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.slf4j.Logger;
@@ -49,7 +53,7 @@ public class GolemLogixMod {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public GolemLogixMod(IEventBus modEventBus, ModContainer modContainer) {
-        LOGGER.info("Awakening Golem Logix — Cold, Occult & Analog Logistics...");
+        LOGGER.info("Awakening Golem Logix - Cold, Occult & Analog Logistics...");
 
         // Register Deferred Registers
         ModDataComponents.COMPONENTS.register(modEventBus);
@@ -153,6 +157,20 @@ public class GolemLogixMod {
             }
         }
 
+        @SubscribeEvent
+        public static void onChunkUnload(ChunkEvent.Unload event) {
+            if (event.getLevel() instanceof ServerLevel serverLevel) {
+                AspiratorTicker.onChunkUnload(serverLevel, event.getChunk().getPos());
+            }
+        }
+
+        @SubscribeEvent
+        public static void onLevelUnload(LevelEvent.Unload event) {
+            if (event.getLevel() instanceof ServerLevel serverLevel) {
+                AspiratorTicker.onLevelUnload(serverLevel);
+            }
+        }
+
         /**
          * A Security Terminal guards every block of its network in one place: a right-click on a network block (its window, a
          * disk put into a drive bay, a card into a gateway...) needs the BUILD right; a terminal any of INSERT, EXTRACT or CRAFT
@@ -214,18 +232,27 @@ public class GolemLogixMod {
                 if (nb instanceof GolemNode) {
                     if (placementDenied(GolemNetwork.get(level, neighbor), pos, player, isSecurityTerminal)) {
                         event.setCanceled(true);
-                        GolemNetwork.clearCache();
+                        invalidateCanceledPlace(level, pos, event);
                         notifySecurityDenied(player);
                         return;
                     }
                 } else if (isAtlas && nb instanceof AtlasPart
                         && atlasSecurityDenied(level, neighbor, player, pos, isSecurityTerminal)) {
                     event.setCanceled(true);
-                    GolemNetwork.clearCache();
+                    invalidateCanceledPlace(level, pos, event);
                     notifySecurityDenied(player);
                     return;
                 }
             }
+        }
+
+        private static void invalidateCanceledPlace(Level level, BlockPos pos, BlockEvent.EntityPlaceEvent event) {
+            var snap = event.getBlockSnapshot();
+            if (snap != null) {
+                GolemNetwork.onBlockChanged(level, pos, snap.getState());
+            }
+            GolemNetwork.nodesChanged(level, pos);
+            GolemNetwork.clearCache();
         }
 
         @SubscribeEvent

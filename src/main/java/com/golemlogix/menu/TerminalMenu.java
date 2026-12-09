@@ -249,10 +249,12 @@ public class TerminalMenu extends GolemMenu {
             }
             this.containerSlotCount = 10;
         }
-        addPlayerSlots(inv, LIST_X, invY(crafting, rows));
-        lockChronometerSlot(inv);
         if (wireless) {
             initAspiratorSlot();
+        }
+        addPlayerSlots(inv, LIST_X, invY(crafting, rows));
+        if (wireless) {
+            lockChronometerSlot(inv);
         }
     }
 

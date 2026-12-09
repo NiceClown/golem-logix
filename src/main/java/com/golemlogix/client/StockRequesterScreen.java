@@ -64,10 +64,10 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
             boolean fluid = FluidGhostItem.is(stack)
                     || FluidUtil.getFluidContained(stack).filter(f -> !f.isEmpty()).isPresent();
             if (keep > 0) {
-                String text = fluid ? InterfaceSlotScreen.bucketText(keep) : keep >= 10_000 ? keep / 1000 + "k" : Integer.toString(keep);
-                g.renderItemDecorations(font, stack, slot.x, slot.y, text);
+                String text = fluid ? InterfaceSlotScreen.bucketText(keep) : keep >= 1000 ? GolemGui.formatCount(keep) : Integer.toString(keep);
+                drawKeepCount(g, text, slot.x, slot.y);
             } else if (FluidGhostItem.is(stack)) {
-                g.renderItemDecorations(font, stack, slot.x, slot.y, FluidIcons.label(FluidGhostItem.amount(stack)));
+                drawKeepCount(g, FluidIcons.label(FluidGhostItem.amount(stack)), slot.x, slot.y);
             }
             int st = menu.getSlotStatus(slot.index);
             int color = switch (st) {
@@ -82,6 +82,19 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
             g.fill(slot.x + 1, slot.y + 1, slot.x + 4, slot.y + 4, color);
             g.pose().popPose();
         }
+    }
+
+    /** Right-aligned compact keep-amount label scaled cleanly inside the 16x16 slot cell. */
+    private void drawKeepCount(GuiGraphics g, String text, int x, int y) {
+        int tw = font.width(text);
+        float scale = tw > 12 ? Math.min(0.68f, 15f / tw) : 1.0f;
+        g.pose().pushPose();
+        g.pose().translate(x + 16f - tw * scale, y + 16f - 8f * scale, 200f);
+        if (scale < 1.0f) {
+            g.pose().scale(scale, scale, 1.0f);
+        }
+        g.drawString(font, text, 0, 0, 0xFFFFFFFF, true);
+        g.pose().popPose();
     }
 
     @Override

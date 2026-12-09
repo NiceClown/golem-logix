@@ -215,8 +215,16 @@ public class GolemLogixClientEvents {
             PipeRunners.clear();
             SnowPipeRenderer.clearCaches();
             com.golemlogix.client.book.BookModel.invalidate();
+            com.golemlogix.integration.occultism.OccultismClientCompat.clearCache();
             WorldPingRenderer.clear();
             PhantomAspiratorGolemRenderer.clear();
+        }
+
+        @SubscribeEvent
+        public static void onClientLevelUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+            if (event.getLevel().isClientSide()) {
+                com.golemlogix.integration.occultism.OccultismClientCompat.clearCache();
+            }
         }
     }
 }

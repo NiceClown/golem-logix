@@ -160,7 +160,7 @@ public class ManaSaturatorRenderer implements BlockEntityRenderer<ManaSaturatorB
         BlockState state = entity.getBlockState();
         if (!state.hasProperty(ManaSaturatorBlock.FORMED) || !state.getValue(ManaSaturatorBlock.FORMED)
                 || !state.hasProperty(ManaSaturatorBlock.FACING)) {
-            return new AABB(pos);
+            return new AABB(pos).expandTowards(0, 0.7, 0);
         }
         AABB box = new AABB(pos);
         for (BlockPos p : SaturatorStructure.cells(pos, state.getValue(ManaSaturatorBlock.FACING))) {
@@ -172,6 +172,11 @@ public class ManaSaturatorRenderer implements BlockEntityRenderer<ManaSaturatorB
     @Override
     public int getViewDistance() {
         return 96;
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(ManaSaturatorBlockEntity entity) {
+        return true;
     }
 
     @Override

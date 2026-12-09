@@ -157,6 +157,7 @@ public final class JarMerge {
         for (BlockPos cell : cells(corner, form.width())) {
             if (!cell.equals(removed) && level.isLoaded(cell)
                     && level.getBlockEntity(cell) instanceof CryoJarBlockEntity jar
+                    && !jar.isRemoved() && jar.isLower()
                     && (cell.equals(corner) || corner.equals(jar.controller()))) {
                 stay.add(cell);
             }
@@ -343,10 +344,10 @@ public final class JarMerge {
 
     /** Only the state changes: its neighbours have nothing to learn from it. */
     private static void setForm(ServerLevel level, BlockPos lower, JarForm form) {
-        if (!level.isLoaded(lower)) {
-            return;
-        }
         for (BlockPos p : new BlockPos[]{lower, lower.above()}) {
+            if (!level.isLoaded(p)) {
+                continue;
+            }
             BlockState s = level.getBlockState(p);
             if (s.getBlock() instanceof CryoJarBlock && s.getValue(CryoJarBlock.FORM) != form) {
                 level.setBlock(p, s.setValue(CryoJarBlock.FORM, form), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);

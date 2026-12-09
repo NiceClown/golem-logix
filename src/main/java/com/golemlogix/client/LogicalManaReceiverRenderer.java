@@ -118,6 +118,11 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
     }
 
     @Override
+    public boolean shouldRenderOffScreen(LogicalManaReceiverBlockEntity be) {
+        return true;
+    }
+
+    @Override
     public void render(LogicalManaReceiverBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int packedLight, int packedOverlay) {
         Level level = be.getLevel();

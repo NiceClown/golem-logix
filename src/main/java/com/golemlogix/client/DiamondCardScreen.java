@@ -82,6 +82,12 @@ public class DiamondCardScreen extends GolemScreen<DiamondCardMenu> {
     }
 
     @Override
+    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+        GolemGui.drawFitted(g, font, title, titleLabelX, titleLabelY, imageWidth - titleLabelX - 18, GolemGui.PARCHMENT, false);
+        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GolemGui.PARCHMENT, false);
+    }
+
+    @Override
     protected void renderOverlay(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         updateButtons();
         List<ItemStack> inputs = menu.inputs();

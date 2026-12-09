@@ -41,6 +41,7 @@ final class BookLayout {
     static final int INK_DIM = 0xFF7A6446;
     /** What the book's "&l" marks: a deep copper ink in place of Minecraft's bold, which smears dense (Cyrillic) letters together. */
     static final int INK_EMPHASIS = 0xFF8E2F12;
+    static final int INK_CODE = 0xFF284E5A;
     static final int INK_LINK = 0xFF106878;
 
     enum Kind {TEXT, CRAFTING, IMAGE, RITUAL, BLUEPRINT, TABLE, SPOTLIGHT, CHECKLIST, TASKS, LINKS}
@@ -137,25 +138,34 @@ final class BookLayout {
     private static Style appendFormatted(MutableComponent out, String s, Style startStyle, Style resetStyle) {
         Style style = startStyle;
         StringBuilder seg = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '§' && i + 1 < s.length()) {
-                if (seg.length() > 0) {
-                    out.append(Component.literal(seg.toString()).withStyle(style));
-                    seg.setLength(0);
-                }
-                ChatFormatting f = ChatFormatting.getByCode(Character.toLowerCase(s.charAt(++i)));
-                if (f == ChatFormatting.BOLD) {
-                    style = style.withColor(INK_EMPHASIS);
-                } else if (f != null) {
-                    style = f == ChatFormatting.RESET ? resetStyle : style.applyLegacyFormat(f);
-                }
+        for (BookColumnLayout.InlineCodeSpan part : BookColumnLayout.splitInlineCode(s)) {
+            if (part.code()) {
+                Style codeStyle = style.getInsertion() != null ? style : style.withColor(INK_CODE);
+                out.append(Component.literal(part.text()).withStyle(codeStyle));
                 continue;
             }
-            seg.append(c);
-        }
-        if (seg.length() > 0) {
-            out.append(Component.literal(seg.toString()).withStyle(style));
+            String text = part.text();
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                if (c == '§' && i + 1 < text.length()) {
+                    if (seg.length() > 0) {
+                        out.append(Component.literal(seg.toString()).withStyle(style));
+                        seg.setLength(0);
+                    }
+                    ChatFormatting f = ChatFormatting.getByCode(Character.toLowerCase(text.charAt(++i)));
+                    if (f == ChatFormatting.BOLD) {
+                        style = style.withColor(INK_EMPHASIS);
+                    } else if (f != null) {
+                        style = f == ChatFormatting.RESET ? resetStyle : style.applyLegacyFormat(f);
+                    }
+                    continue;
+                }
+                seg.append(c);
+            }
+            if (seg.length() > 0) {
+                out.append(Component.literal(seg.toString()).withStyle(style));
+                seg.setLength(0);
+            }
         }
         return style;
     }
@@ -181,6 +191,12 @@ final class BookLayout {
                 lead = "•";
             }
             List<FormattedCharSequence> wrapped = font.split(styled(para), PAGE_W - 12 - indent);
+            if (BookColumnLayout.shouldBreakBeforeParagraph(wrapped.size(), y, limit, LINE_H)) {
+                chunks.add(cur);
+                cur = new ArrayList<>();
+                y = 8;
+                limit = limitY;
+            }
             for (int i = 0; i < wrapped.size(); i++) {
                 if (y + LINE_H > limit) {
                     chunks.add(cur);
@@ -528,8 +544,13 @@ final class BookLayout {
                         if (continuation && v.lines().size() <= 2) {
                             out.add(e.id + " page " + (i + 1) + " " + which + ": only " + v.lines().size() + " line(s) carried over");
                         }
-                        // the array's material list takes a whole page, its text deliberately goes to the next one
-                        if (!continuation && v.kind() != Kind.CHECKLIST && v.lines().isEmpty() && !BookModel.strings(v.data(), "text").isEmpty()) {
+                        // the array's material list takes a whole page, and tall images with < 2 lines of room move multi-line captions cleanly to the next page
+                        int imageTextStart = v.kind() == Kind.IMAGE ? textStartY(v.kind(), v.hh(), v.extra()) : 0;
+                        boolean fullImageCaptionMoved = v.kind() == Kind.IMAGE
+                                && imageTextStart <= PAGE_H - 14
+                                && imageTextStart + 2 * LINE_H > PAGE_H - 14;
+                        if (!continuation && v.kind() != Kind.CHECKLIST && !fullImageCaptionMoved
+                                && v.lines().isEmpty() && !BookModel.strings(v.data(), "text").isEmpty()) {
                             out.add(e.id + " page " + (i + 1) + " " + which + ": no room for text after the picture");
                         }
                     }

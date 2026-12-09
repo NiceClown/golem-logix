@@ -390,6 +390,9 @@ public final class CaliperRotations {
         if (!level.isLoaded(pos) || !player.canInteractWithBlock(pos, 1.0)) {
             return false;
         }
+        if (!player.mayBuild() || !level.mayInteract(player, pos)) {
+            return false;
+        }
         BlockState currentState = level.getBlockState(pos);
         if (!hasRotationPermission(player, level, pos, currentState)) {
             denySecurity(player);

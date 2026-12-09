@@ -438,17 +438,19 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
         float f = Math.min(0.7f, width * 0.15f);
         for (int side = -1; side <= 1; side += 2) {
             float t = side * 0.12f;
-            doorStrip(vc, p, hinge, dir, c, s, 0f, width, GLASS_Y1 - f, GLASS_Y1, t, brass, light);
-            doorStrip(vc, p, hinge, dir, c, s, 0f, width, GLASS_Y0, GLASS_Y0 + f, t, brass, light);
-            doorStrip(vc, p, hinge, dir, c, s, 0f, f, GLASS_Y0, GLASS_Y1, t, brass, light);
-            doorStrip(vc, p, hinge, dir, c, s, width - f, width, GLASS_Y0, GLASS_Y1, t, brass, light);
-            doorStrip(vc, p, hinge, dir, c, s, f, width - f, 15.7f, 16.3f, t, brass, light);
+            boolean front = side < 0;
+            doorStrip(vc, p, hinge, dir, c, s, 0f, width, GLASS_Y1 - f, GLASS_Y1, t, front, brass, light);
+            doorStrip(vc, p, hinge, dir, c, s, 0f, width, GLASS_Y0, GLASS_Y0 + f, t, front, brass, light);
+            doorStrip(vc, p, hinge, dir, c, s, 0f, f, GLASS_Y0, GLASS_Y1, t, front, brass, light);
+            doorStrip(vc, p, hinge, dir, c, s, width - f, width, GLASS_Y0, GLASS_Y1, t, front, brass, light);
+            doorStrip(vc, p, hinge, dir, c, s, f, width - f, 15.7f, 16.3f, t, front, brass, light);
         }
-        // handle bracket at the free edge
+        // handle bracket at the free edge (both outer and inner faces so it stays solid when swung open)
         float h0 = width - Math.min(2.2f, width * 0.45f), h1 = h0 + 0.7f;
-        doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 18f, -0.9f, brass, light);
-        doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 18f, -0.5f, brass, light);
-        doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 14.5f, -0.7f, brass, light);
+        doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 18f, -0.9f, true, brass, light);
+        doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 18f, -0.5f, false, brass, light);
+        doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 14.5f, -0.75f, true, brass, light);
+        doorStrip(vc, p, hinge, dir, c, s, h0, h1, 14f, 14.5f, -0.65f, false, brass, light);
     }
 
     private static void emitGlassDoorPane(VertexConsumer gv, PoseStack.Pose p, int light, float hinge, float width, float dir,
@@ -456,8 +458,6 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
         float c = Mth.cos(angle * Mth.DEG_TO_RAD), s = Mth.sin(angle * Mth.DEG_TO_RAD);
         float f = Math.min(0.7f, width * 0.15f);
         float d1 = width - f;
-        float ax = hinge + dir * (f * c), az = GLASS_Z - f * s;
-        float bx = hinge + dir * (d1 * c), bz = GLASS_Z - d1 * s;
         float u0 = glass.getU(f / width), u1 = glass.getU(1f - f / width);
         float v0 = glass.getV(f / (GLASS_Y1 - GLASS_Y0)), v1 = glass.getV(1f - f / (GLASS_Y1 - GLASS_Y0));
         if (dir < 0) {
@@ -465,22 +465,44 @@ public class DriveBayRenderer implements BlockEntityRenderer<CopperDriveBayBlock
             u0 = u1;
             u1 = tmp;
         }
-        vertex(gv, p, ax, GLASS_Y1 - f, az, u0, v0, 0xFFFFFFFF, light, 0, 0, -1);
-        vertex(gv, p, bx, GLASS_Y1 - f, bz, u1, v0, 0xFFFFFFFF, light, 0, 0, -1);
-        vertex(gv, p, bx, GLASS_Y0 + f, bz, u1, v1, 0xFFFFFFFF, light, 0, 0, -1);
-        vertex(gv, p, ax, GLASS_Y0 + f, az, u0, v1, 0xFFFFFFFF, light, 0, 0, -1);
+        for (int side = -1; side <= 1; side += 2) {
+            float t = side * 0.04f;
+            float ax = hinge + dir * (f * c + t * s), az = GLASS_Z - f * s + t * c;
+            float bx = hinge + dir * (d1 * c + t * s), bz = GLASS_Z - d1 * s + t * c;
+            doorQuad(gv, p, ax, az, bx, bz, GLASS_Y0 + f, GLASS_Y1 - f, u0, v0, u1, v1, dir, c, s, side < 0, light);
+        }
     }
 
     private static void doorStrip(VertexConsumer vc, PoseStack.Pose p, float hinge, float dir, float c, float s,
-                                  float d0, float d1, float y0, float y1, float t, TextureAtlasSprite sprite, int light) {
+                                  float d0, float d1, float y0, float y1, float t, boolean front, TextureAtlasSprite sprite, int light) {
         float ax = hinge + dir * (d0 * c + t * s), az = GLASS_Z - d0 * s + t * c;
         float bx = hinge + dir * (d1 * c + t * s), bz = GLASS_Z - d1 * s + t * c;
         float u0 = sprite.getU(0f), u1 = sprite.getU(Math.min(1f, (d1 - d0) * PIXEL));
         float v0 = sprite.getV(0f), v1 = sprite.getV(Math.min(1f, (y1 - y0) * PIXEL));
-        vertex(vc, p, ax, y1, az, u0, v0, 0xFFFFFFFF, light, 0, 0, -1);
-        vertex(vc, p, bx, y1, bz, u1, v0, 0xFFFFFFFF, light, 0, 0, -1);
-        vertex(vc, p, bx, y0, bz, u1, v1, 0xFFFFFFFF, light, 0, 0, -1);
-        vertex(vc, p, ax, y0, az, u0, v1, 0xFFFFFFFF, light, 0, 0, -1);
+        doorQuad(vc, p, ax, az, bx, bz, y0, y1, u0, v0, u1, v1, dir, c, s, front, light);
+    }
+
+    /**
+     * Emits one face of a hinged door quad with outward CCW winding and rotated outward normal in local space,
+     * accounting for door direction ({@code dir > 0} left door, {@code dir < 0} right door) and side ({@code front} vs back).
+     */
+    private static void doorQuad(VertexConsumer vc, PoseStack.Pose p,
+                                 float ax, float az, float bx, float bz,
+                                 float y0, float y1, float u0, float v0, float u1, float v1,
+                                 float dir, float c, float s, boolean front, int light) {
+        float nx = (front ? 1f : -1f) * dir * s;
+        float nz = (front ? -1f : 1f) * c;
+        if ((dir > 0f) == front) {
+            vertex(vc, p, ax, y0, az, u0, v1, 0xFFFFFFFF, light, nx, 0f, nz);
+            vertex(vc, p, bx, y0, bz, u1, v1, 0xFFFFFFFF, light, nx, 0f, nz);
+            vertex(vc, p, bx, y1, bz, u1, v0, 0xFFFFFFFF, light, nx, 0f, nz);
+            vertex(vc, p, ax, y1, az, u0, v0, 0xFFFFFFFF, light, nx, 0f, nz);
+        } else {
+            vertex(vc, p, bx, y0, bz, u1, v1, 0xFFFFFFFF, light, nx, 0f, nz);
+            vertex(vc, p, ax, y0, az, u0, v1, 0xFFFFFFFF, light, nx, 0f, nz);
+            vertex(vc, p, ax, y1, az, u0, v0, 0xFFFFFFFF, light, nx, 0f, nz);
+            vertex(vc, p, bx, y1, bz, u1, v0, 0xFFFFFFFF, light, nx, 0f, nz);
+        }
     }
 
     // ------------------------------------------------------------------------ primitives in cabinet coordinates

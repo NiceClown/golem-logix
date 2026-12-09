@@ -375,21 +375,18 @@ public class SourceHelper {
             if (!arsNouveauConfigEnabled() || be.isRemoved() || amount <= 0) {
                 return 0;
             }
+            int take = Math.min(amount, available());
+            if (take <= 0) {
+                return 0;
+            }
             try {
-                if (!(boolean) canProvideMethod.invoke(be)) {
-                    return 0;
-                }
                 if (overridesRemoveSource(be.getClass())) {
-                    return Math.max(0, (int) removeSourceMethod.invoke(be, amount, false));
+                    return Math.max(0, Math.min(take, (int) removeSourceMethod.invoke(be, take, false)));
                 }
                 int before = (int) getSourceMethod.invoke(be);
-                int take = Math.min(amount, before);
-                if (take <= 0) {
-                    return 0;
-                }
                 removeSourceMethod.invoke(be, take, false);
                 int after = (int) getSourceMethod.invoke(be);
-                return Math.max(0, before - after);
+                return Math.max(0, Math.min(take, before - after));
             } catch (Throwable t) {
                 return 0;
             }
@@ -496,7 +493,7 @@ public class SourceHelper {
             return 0;
         }
         initArsNouveau();
-        if (be == null || sourceTileClass == null || !sourceTileClass.isInstance(be)) {
+        if (be == null || be.isRemoved() || sourceTileClass == null || !sourceTileClass.isInstance(be)) {
             return 0;
         }
         try {
@@ -504,7 +501,7 @@ public class SourceHelper {
                 return 0;
             }
             if (overridesAddSource(be.getClass())) {
-                return Math.max(0, (int) addSourceMethod.invoke(be, amount, simulate));
+                return Math.max(0, Math.min(amount, (int) addSourceMethod.invoke(be, amount, simulate)));
             }
             int max = (int) getMaxSourceMethod.invoke(be);
             int before = (int) getSourceMethod.invoke(be);
@@ -514,7 +511,7 @@ public class SourceHelper {
             }
             addSourceMethod.invoke(be, add, false);
             int after = (int) getSourceMethod.invoke(be);
-            return Math.max(0, after - before);
+            return Math.max(0, Math.min(add, after - before));
         } catch (Throwable ignored) {
             return 0;
         }
