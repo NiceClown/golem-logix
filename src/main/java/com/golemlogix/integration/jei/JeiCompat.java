@@ -22,7 +22,7 @@ public final class JeiCompat {
     }
 
     public static void applySecrets() {
-        GUARD.run(GolemLogixJeiPlugin::applySecrets);
+        GUARD.run(() -> GolemLogixJeiPlugin.applySecrets());
     }
 
     public static boolean setFilter(String text) {

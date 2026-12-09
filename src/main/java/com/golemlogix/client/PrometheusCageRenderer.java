@@ -133,6 +133,11 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
     }
 
     @Override
+    public boolean shouldRenderOffScreen(PrometheusCageBlockEntity be) {
+        return true;
+    }
+
+    @Override
     public void render(PrometheusCageBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int packedLight, int packedOverlay) {
         Level level = be.getLevel();

@@ -29,9 +29,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 /**
  * Common base of the mod's menus: player slots, the usual shift-click and "ghost" filter slots.
@@ -223,62 +220,39 @@ public abstract class GolemMenu extends AbstractContainerMenu {
     }
 
     /**
-     * The game's merge pass tops up any slot holding the same item without asking mayPlace, so a shift-click poured real items into
-     * a ghost filter showing that item (an upgrade shift-clicked into a bus with a ghost of it: what did not fit the upgrade slot was
-     * gone). Ghost slots are left out of the move, the rest is the game's own.
+     * Vanilla's merge pass tops up any matching slot without checking mayPlace or isActive, which can pour real items
+     * into ghost filters, hidden slots, or take-only output slots (such as OuijaBoardMenu SLOT_OUTPUT). Both merge and
+     * empty-slot passes therefore enforce !(slot instanceof GhostSlot), slot.isActive(), and slot.mayPlace(stack).
      */
     @Override
     protected boolean moveItemStackTo(ItemStack stack, int startSlot, int endSlot, boolean backwards) {
         int from = Math.max(0, startSlot);
         int to = Math.min(endSlot, this.slots.size());
-        if (from >= to) {
+        if (from >= to || stack.isEmpty()) {
             return false;
         }
-        boolean ghosts = false;
-        for (int i = from; i < to; i++) {
-            if (this.slots.get(i) instanceof GhostSlot) {
-                ghosts = true;
-                break;
-            }
-        }
-        if (!ghosts) {
-            return super.moveItemStackTo(stack, from, to, backwards);
-        }
-        // runs of real slots between the ghosts, in the same order the game walks them
-        boolean changed = false;
-        List<int[]> runs = new ArrayList<>();
-        int runStart = -1;
-        for (int i = from; i <= to; i++) {
-            boolean real = i < to && !(this.slots.get(i) instanceof GhostSlot);
-            if (real && runStart < 0) {
-                runStart = i;
-            } else if (!real && runStart >= 0) {
-                runs.add(new int[]{runStart, i});
-                runStart = -1;
-            }
-        }
-        if (backwards) {
-            Collections.reverse(runs);
-        }
-        // first top up stacks in every run, then fill empty slots (as the game does over the whole range)
-        for (int[] r : runs) {
-            if (stack.isEmpty()) {
-                break;
-            }
-            changed |= mergeOnly(stack, r[0], r[1], backwards);
-        }
-        for (int[] r : runs) {
-            if (stack.isEmpty()) {
-                break;
-            }
-            if (super.moveItemStackTo(stack, r[0], r[1], backwards)) {
-                changed = true;
+        boolean changed = mergeOnly(stack, from, to, backwards);
+        if (!stack.isEmpty()) {
+            for (int k = 0; k < to - from && !stack.isEmpty(); k++) {
+                Slot slot = this.slots.get(backwards ? to - 1 - k : from + k);
+                if (slot instanceof GhostSlot || !slot.isActive() || !slot.mayPlace(stack)) {
+                    continue;
+                }
+                if (slot.getItem().isEmpty()) {
+                    int max = slot.getMaxStackSize(stack);
+                    if (max > 0) {
+                        slot.setByPlayer(stack.split(Math.min(stack.getCount(), max)));
+                        slot.setChanged();
+                        changed = true;
+                        break;
+                    }
+                }
             }
         }
         return changed;
     }
 
-    /** The game's merge pass alone, over real slots only. */
+    /** Merge pass alone, over active, real slots that allow placing the stack. */
     private boolean mergeOnly(ItemStack stack, int start, int end, boolean backwards) {
         if (!stack.isStackable()) {
             return false;
@@ -286,8 +260,11 @@ public abstract class GolemMenu extends AbstractContainerMenu {
         boolean changed = false;
         for (int k = 0; k < end - start && !stack.isEmpty(); k++) {
             Slot slot = this.slots.get(backwards ? end - 1 - k : start + k);
+            if (slot instanceof GhostSlot || !slot.isActive() || !slot.mayPlace(stack)) {
+                continue;
+            }
             ItemStack target = slot.getItem();
-            if (!target.isEmpty() && slot.mayPlace(stack) && ItemStack.isSameItemSameComponents(stack, target)) {
+            if (!target.isEmpty() && ItemStack.isSameItemSameComponents(stack, target)) {
                 int max = Math.min(slot.getMaxStackSize(target), target.getMaxStackSize());
                 int move = Math.min(stack.getCount(), max - target.getCount());
                 if (move > 0) {
@@ -321,7 +298,7 @@ public abstract class GolemMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         Slot slot = this.slots.get(index);
-        if (slot == null || !slot.hasItem() || slot instanceof GhostSlot) {
+        if (slot == null || !slot.isActive() || !slot.hasItem() || slot instanceof GhostSlot) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
@@ -342,11 +319,17 @@ public abstract class GolemMenu extends AbstractContainerMenu {
 
     @Override
     public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        if (!slot.isActive()) {
+            return false;
+        }
         return !(slot instanceof GhostSlot) && super.canTakeItemForPickAll(stack, slot);
     }
 
     @Override
     public boolean canDragTo(Slot slot) {
+        if (!slot.isActive()) {
+            return false;
+        }
         return !(slot instanceof GhostSlot) && super.canDragTo(slot);
     }
 
@@ -450,6 +433,9 @@ public abstract class GolemMenu extends AbstractContainerMenu {
             return;
         }
         Slot slot = this.slots.get(slotId);
+        if (!slot.isActive()) {
+            return;
+        }
         if (stack.isEmpty()) {
             slot.set(ItemStack.EMPTY);
             return;

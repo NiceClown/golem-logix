@@ -408,22 +408,73 @@ final class NetworkCache {
         }
         Set<BlockPos> changed = null;
         for (GolemNetwork net : nets) {
-            if (net.isInvalidated()) {
-                continue;
+            boolean wasInvalid = net.isInvalidated();
+            if (!wasInvalid) {
+                net.invalidate();
             }
-            net.invalidate();
-            // Queue one surviving node outside the unloading chunk so channels/lights update at end of tick
+            if (chunkKey(net.start) == ck) {
+                CacheEntry cur = cache.byPos.get(net.start);
+                if (cur != null && (cur.network == net || cur.network.isInvalidated())) {
+                    cache.byPos.remove(net.start);
+                }
+            }
+            boolean queuedSurvivor = wasInvalid;
             for (GolemNetwork.Node n : net.nodeList) {
-                if (n.level() == level && chunkKey(n.pos()) != ck && level.isLoaded(n.pos())) {
+                if (n.level() != level) {
+                    continue;
+                }
+                BlockPos np = n.pos();
+                pruneBorderNeighborsForNode(cache, np);
+                if (chunkKey(np) == ck) {
+                    CacheEntry cur = cache.byPos.get(np);
+                    if (cur != null && (cur.network == net || cur.network.isInvalidated())) {
+                        cache.byPos.remove(np);
+                    }
+                } else if (!queuedSurvivor && level.isLoaded(np)) {
+                    // Queue one surviving node outside the unloading chunk so channels/lights update at end of tick
                     if (changed == null) {
                         changed = CHANGED.computeIfAbsent(level, l -> new HashSet<>());
                     }
-                    changed.add(n.pos());
-                    break;
+                    changed.add(np);
+                    queuedSurvivor = true;
                 }
             }
         }
+        pruneChunkBucket(cache.borderNeighbors, ck);
         powerOrTopologyEpoch++;
+    }
+
+    private static void pruneBorderNeighborsForNode(LevelCache cache, BlockPos pos) {
+        if (cache.borderNeighbors.isEmpty()) {
+            return;
+        }
+        int lx = pos.getX() & 15;
+        int lz = pos.getZ() & 15;
+        if (lx != 0 && lx != 15 && lz != 0 && lz != 15) {
+            return;
+        }
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        if (lx == 0) {
+            pruneChunkBucket(cache.borderNeighbors, chunkKey(cx - 1, cz));
+        } else if (lx == 15) {
+            pruneChunkBucket(cache.borderNeighbors, chunkKey(cx + 1, cz));
+        }
+        if (lz == 0) {
+            pruneChunkBucket(cache.borderNeighbors, chunkKey(cx, cz - 1));
+        } else if (lz == 15) {
+            pruneChunkBucket(cache.borderNeighbors, chunkKey(cx, cz + 1));
+        }
+    }
+
+    private static void pruneChunkBucket(Long2ObjectOpenHashMap<Set<GolemNetwork>> map, long ck) {
+        Set<GolemNetwork> set = map.get(ck);
+        if (set != null) {
+            set.removeIf(GolemNetwork::isInvalidated);
+            if (set.isEmpty()) {
+                map.remove(ck);
+            }
+        }
     }
 
     /** O(1) empty-chunk skip; immediately invalidates networks touching or bordering a newly loaded chunk. */
@@ -490,14 +541,15 @@ final class NetworkCache {
         }
         // Keep what really stands there now: without it a block of the same kind put back where its kind stood before
         // (a jar taken out and set again, a pipe rebuilt) looks like no change at all and the networks stay stale for seconds
+        invalidateAround(level, pos);
         if (cache != null) {
             if (now == null) {
                 cache.known.remove(pos);
+                cache.byPos.remove(pos);
             } else {
                 cache.known.put(pos.immutable(), now);
             }
         }
-        invalidateAround(level, pos);
         CHANGED.computeIfAbsent(level, l -> new HashSet<>()).add(pos.immutable());
     }
 

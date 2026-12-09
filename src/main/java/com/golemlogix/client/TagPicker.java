@@ -130,8 +130,12 @@ final class TagPicker {
             Component name = k == 0 ? TAG_ANY : tagNames[k - 1];
             String n = k == 0 ? "" : tagSizeLabels[k - 1];
             int nw = font.width(n);
-            g.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(font.substrByWidth(name, Math.max(0, rowW - 10 - nw))), x + 3, ry + 2,
-                    chosen ? GolemGui.CYAN : GolemGui.PARCHMENT, false);
+            int maxNameW = Math.max(0, rowW - 12 - nw);
+            String label = name.getString();
+            if (font.width(label) > maxNameW) {
+                label = font.plainSubstrByWidth(label, Math.max(0, maxNameW - font.width("\u2026"))) + "\u2026";
+            }
+            g.drawString(font, label, x + 3, ry + 2, chosen ? GolemGui.CYAN : GolemGui.PARCHMENT, false);
             g.drawString(font, n, right - 3 - nw, ry + 2, 0xFF8A7A66, false);
         }
         int total = tags.size() + 1;

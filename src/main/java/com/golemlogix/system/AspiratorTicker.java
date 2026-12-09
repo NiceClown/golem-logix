@@ -31,9 +31,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -54,6 +56,7 @@ public final class AspiratorTicker {
     public static final double ARRIVAL_RADIUS_SQ = ARRIVAL_RADIUS * ARRIVAL_RADIUS;
     public static final int MAX_PULL_TICKS = 10;
     private static final int MAX_ENTITIES_PER_TICK = 32;
+    private static final int MAX_INSPECTED_PER_TICK = 128;
     private static final int PRESENCE_HEARTBEAT_TICKS = 15;
     private static final long PULL_STALE_TICKS = 40L;
 
@@ -148,6 +151,31 @@ public final class AspiratorTicker {
         lastPruneTick = -1L;
     }
 
+    /** Prunes cached stationary block presence and in-flight pull states inside an unloaded chunk. */
+    public static void onChunkUnload(ServerLevel level, ChunkPos chunkPos) {
+        if (BLOCK_PRESENCE.isEmpty() && PULLS.isEmpty()) {
+            return;
+        }
+        var dim = level.dimension();
+        int cx = chunkPos.getMinBlockX() >> 4;
+        int cz = chunkPos.getMinBlockZ() >> 4;
+        BLOCK_PRESENCE.keySet().removeIf(gp -> gp.dimension().equals(dim)
+                && (gp.pos().getX() >> 4) == cx && (gp.pos().getZ() >> 4) == cz);
+        PULLS.values().removeIf(ps -> ps.ownerId instanceof GlobalPos gp
+                && gp.dimension().equals(dim)
+                && (gp.pos().getX() >> 4) == cx && (gp.pos().getZ() >> 4) == cz);
+    }
+
+    /** Prunes cached stationary block presence and in-flight pull states for an unloaded level. */
+    public static void onLevelUnload(ServerLevel level) {
+        if (BLOCK_PRESENCE.isEmpty() && PULLS.isEmpty()) {
+            return;
+        }
+        var dim = level.dimension();
+        BLOCK_PRESENCE.keySet().removeIf(gp -> gp.dimension().equals(dim));
+        PULLS.values().removeIf(ps -> ps.ownerId instanceof GlobalPos gp && gp.dimension().equals(dim));
+    }
+
     /** Whether a stationary Magnet-Collector block currently broadcasts a visible 3D Phantom Vacuum Golem. */
     public static boolean hasVisibleBlockPresence(@Nullable Level level, BlockPos pos) {
         if (level == null) {
@@ -198,18 +226,29 @@ public final class AspiratorTicker {
         AABB scanBox = new AABB(pos).inflate(cfg.radius());
         List<ItemEntity> nearby = level.getEntitiesOfClass(ItemEntity.class, scanBox, AspiratorTicker::isEligibleItemEntity);
         List<ItemEntity> candidates = new ArrayList<>();
+        Set<ItemKey> rejected = null;
+        int inspected = 0;
         double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
         for (ItemEntity item : nearby) {
-            if (candidates.size() >= MAX_ENTITIES_PER_TICK) {
+            if (candidates.size() >= MAX_ENTITIES_PER_TICK || inspected >= MAX_INSPECTED_PER_TICK) {
                 break;
             }
+            inspected++;
             ItemStack stack = item.getItem();
             if (!cfg.allows(stack)) {
+                continue;
+            }
+            ItemKey key = ItemKey.of(stack);
+            if (rejected != null && rejected.contains(key)) {
                 continue;
             }
             boolean canAccept = net.machineWants(stack) > 0
                     || net.insertItem(stack, true).getCount() < stack.getCount();
             if (!canAccept) {
+                if (rejected == null) {
+                    rejected = new HashSet<>();
+                }
+                rejected.add(key);
                 continue;
             }
             candidates.add(item);
@@ -394,17 +433,28 @@ public final class AspiratorTicker {
         AABB scanBox = sp.getBoundingBox().inflate(cfg.radius());
         List<ItemEntity> nearby = sp.level().getEntitiesOfClass(ItemEntity.class, scanBox, AspiratorTicker::isEligibleItemEntity);
         List<ItemEntity> candidates = new ArrayList<>();
+        Set<ItemKey> rejected = null;
+        int inspected = 0;
         double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
         for (ItemEntity item : nearby) {
-            if (candidates.size() >= MAX_ENTITIES_PER_TICK) {
+            if (candidates.size() >= MAX_ENTITIES_PER_TICK || inspected >= MAX_INSPECTED_PER_TICK) {
                 break;
             }
+            inspected++;
             ItemStack stack = item.getItem();
             if (!cfg.allows(stack)) {
                 continue;
             }
+            ItemKey key = ItemKey.of(stack);
+            if (rejected != null && rejected.contains(key)) {
+                continue;
+            }
             ItemStack simRem = net.insertItem(stack, true);
             if (simRem.getCount() >= stack.getCount()) {
+                if (rejected == null) {
+                    rejected = new HashSet<>();
+                }
+                rejected.add(key);
                 continue;
             }
             candidates.add(item);

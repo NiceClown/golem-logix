@@ -21,7 +21,6 @@ public final class GolemConfig {
     public static final ModConfigSpec.DoubleValue CHANNEL_SOURCE_PER_SECOND;
     public static final ModConfigSpec.IntValue CRYO_SOURCE_COST;
     public static final ModConfigSpec.IntValue TELEGRAPH_SOURCE_PER_SECOND;
-    public static final ModConfigSpec.BooleanValue VERIFY_DISK_SAVE_CACHE;
     public static final ModConfigSpec.IntValue LINE_CHANNELS;
     public static final ModConfigSpec.IntValue EXPANDER_BONUS;
     public static final ModConfigSpec.IntValue QUANTUM_BONUS;
@@ -93,6 +92,7 @@ public final class GolemConfig {
     public static final ModConfigSpec.IntValue BOTANIA_RECEIVER_MANA_BUFFER;
     public static final ModConfigSpec.IntValue BOTANIA_RECEIVER_BASE_SOURCE_PER_SEC;
     public static final ModConfigSpec.IntValue BOTANIA_RECEIVER_COPROCESSOR_BONUS_PER_SEC;
+    public static final ModConfigSpec.BooleanValue VERIFY_DISK_SAVE_CACHE;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -115,9 +115,6 @@ public final class GolemConfig {
                 .defineInRange("cryoSourceCost", 1, 0, 1000);
         TELEGRAPH_SOURCE_PER_SECOND = b.comment("Source the Atlas Core spends every second on each working Cryo-Source Telegraph link.")
                 .defineInRange("telegraphSourcePerSecond", 2, 0, 100000);
-        VERIFY_DISK_SAVE_CACHE = b.comment(
-                        "Diagnostic safeguard: when true, DiskStore.save() re-encodes clean cached disks and verifies byte-for-byte NBT equality against the cache.")
-                .define("verifyDiskSaveCache", false);
         b.pop();
 
         b.push("source_providers");
@@ -319,6 +316,12 @@ public final class GolemConfig {
                 .defineInRange("receiverBaseSourcePerSecond", 30, 1, 10000);
         BOTANIA_RECEIVER_COPROCESSOR_BONUS_PER_SEC = b.comment("Extra Cryo-Source per second per Compressed Co-Processor in the Logical Mana Receiver (up to 4).")
                 .defineInRange("receiverCoprocessorBonusPerSecond", 30, 0, 10000);
+        b.pop();
+
+        b.push("debug");
+        VERIFY_DISK_SAVE_CACHE = b.comment(
+                        "When true, DiskStore.save() re-encodes cached clean disks to verify byte-for-byte NBT equality and logs any mismatch (emitting the fresh encode so data is never lost).")
+                .define("verifyDiskSaveCache", false);
         b.pop();
 
         SPEC = b.build();

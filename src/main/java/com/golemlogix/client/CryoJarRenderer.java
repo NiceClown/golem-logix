@@ -106,6 +106,11 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
     }
 
     @Override
+    public boolean shouldRenderOffScreen(CryoJarBlockEntity be) {
+        return true;
+    }
+
+    @Override
     public boolean shouldRender(CryoJarBlockEntity be, Vec3 cameraPos) {
         BlockState state = be.getBlockState();
         boolean valid = state.hasProperty(CryoJarBlock.FACING) && state.hasProperty(CryoJarBlock.HALF);

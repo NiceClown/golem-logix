@@ -113,6 +113,11 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
     }
 
     @Override
+    public boolean shouldRenderOffScreen(DistillationTowerBlockEntity be) {
+        return true;
+    }
+
+    @Override
     public void render(DistillationTowerBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight,
                        int packedOverlay) {
         Level level = be.getLevel();

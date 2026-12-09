@@ -105,6 +105,11 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
     }
 
     @Override
+    public boolean shouldRenderOffScreen(EssentiaCauldronBlockEntity be) {
+        return true;
+    }
+
+    @Override
     public void render(EssentiaCauldronBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int packedLight, int packedOverlay) {
         Level level = be.getLevel();
