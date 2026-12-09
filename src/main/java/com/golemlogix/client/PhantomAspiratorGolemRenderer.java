@@ -1,6 +1,7 @@
 package com.golemlogix.client;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.client.render.Sprites;
 import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.items.AetherialAspiratorItem;
@@ -125,12 +126,14 @@ public final class PhantomAspiratorGolemRenderer {
     }
 
     private static final Map<Integer, CompanionState> STATES = new HashMap<>();
+    private static final Map<BlockPos, CompanionState> BLOCK_STATES = new HashMap<>();
 
     private PhantomAspiratorGolemRenderer() {
     }
 
     public static void clear() {
         STATES.clear();
+        BLOCK_STATES.clear();
     }
 
     public static void updatePresence(int playerEntityId, boolean visible, boolean hasTarget, float tx, float ty, float tz) {
@@ -144,8 +147,27 @@ public final class PhantomAspiratorGolemRenderer {
             return;
         }
         CompanionState st = STATES.computeIfAbsent(playerEntityId, k -> new CompanionState());
+        applyPresence(st, level.getGameTime(), hasTarget, tx, ty, tz);
+    }
+
+    public static void updateBlockPresence(BlockPos pos, boolean visible, boolean hasTarget, float tx, float ty, float tz) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || pos == null) {
+            return;
+        }
+        BlockPos key = pos.immutable();
+        if (!visible) {
+            BLOCK_STATES.remove(key);
+            return;
+        }
+        CompanionState st = BLOCK_STATES.computeIfAbsent(key, k -> new CompanionState());
+        applyPresence(st, level.getGameTime(), hasTarget, tx, ty, tz);
+    }
+
+    private static void applyPresence(CompanionState st, long gameTime, boolean hasTarget, float tx, float ty, float tz) {
         st.visible = true;
-        st.lastPresenceTick = level.getGameTime();
+        st.lastPresenceTick = gameTime;
         st.hasTarget = hasTarget;
         if (hasTarget) {
             st.targetPos = new Vec3(tx, ty, tz);
@@ -159,7 +181,20 @@ public final class PhantomAspiratorGolemRenderer {
             return;
         }
         CompanionState st = STATES.computeIfAbsent(playerEntityId, k -> new CompanionState());
-        long gt = level.getGameTime();
+        applySuctionBurst(st, level.getGameTime(), sx, sy, sz, stacks);
+    }
+
+    public static void triggerBlockSuctionBurst(BlockPos pos, float sx, float sy, float sz, List<ItemStack> stacks) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || pos == null || stacks == null || stacks.isEmpty()) {
+            return;
+        }
+        CompanionState st = BLOCK_STATES.computeIfAbsent(pos.immutable(), k -> new CompanionState());
+        applySuctionBurst(st, level.getGameTime(), sx, sy, sz, stacks);
+    }
+
+    private static void applySuctionBurst(CompanionState st, long gt, float sx, float sy, float sz, List<ItemStack> stacks) {
         st.visible = true;
         st.lastPresenceTick = gt;
         st.hasTarget = true;
@@ -186,7 +221,7 @@ public final class PhantomAspiratorGolemRenderer {
     }
 
     public static void clientTick(ClientLevel level) {
-        if (STATES.isEmpty()) {
+        if (STATES.isEmpty() && BLOCK_STATES.isEmpty()) {
             return;
         }
         long gameTime = level.getGameTime();
@@ -216,33 +251,60 @@ public final class PhantomAspiratorGolemRenderer {
                     ? AspiratorGeometry.aimDirection(desiredPos, st.targetPos, fallbackAim)
                     : fallbackAim;
             float desiredYaw = (float) Math.toDegrees(Math.atan2(aim.x, aim.z));
-
-            if (!st.initialized) {
-                st.pos = desiredPos;
-                st.posPrev = desiredPos;
-                st.yaw = desiredYaw;
-                st.yawPrev = desiredYaw;
-                st.initialized = true;
-            } else {
-                st.posPrev = st.pos;
-                st.yawPrev = st.yaw;
-                if (st.pos.distanceToSqr(desiredPos) > 36.0) {
-                    st.pos = desiredPos;
-                } else {
-                    st.pos = st.pos.lerp(desiredPos, 0.32);
-                }
-                float deltaYaw = Mth.wrapDegrees(desiredYaw - st.yaw);
-                st.yaw = st.yaw + deltaYaw * 0.28f;
-            }
-
-            st.suctionPrev = st.suction;
-            st.suction = Math.max(0f, st.suction - 0.065f);
-            if (st.suction <= 0.01f && st.vortexItems.isEmpty() && (gameTime - st.lastPresenceTick) > 12L) {
-                st.hasTarget = false;
-            }
-
-            st.vortexItems.removeIf(vi -> elapsedTicks(now, vi.startTime) >= VORTEX_DURATION_TICKS);
+            stepCompanionState(st, desiredPos, desiredYaw, gameTime, now);
         }
+
+        Iterator<Map.Entry<BlockPos, CompanionState>> bit = BLOCK_STATES.entrySet().iterator();
+        while (bit.hasNext()) {
+            Map.Entry<BlockPos, CompanionState> entry = bit.next();
+            BlockPos pos = entry.getKey();
+            CompanionState st = entry.getValue();
+            if (!level.isLoaded(pos)
+                    || !(level.getBlockEntity(pos) instanceof InterfaceBlockEntity ibe)
+                    || !ibe.clientWantsPhantomGolem()
+                    || (gameTime - st.lastPresenceTick) > PRESENCE_TIMEOUT_TICKS) {
+                bit.remove();
+                continue;
+            }
+
+            Vec3 desiredPos = AspiratorGeometry.blockGolemPosition(level, pos);
+            float defaultYaw = AspiratorGeometry.blockDefaultYaw(level, pos);
+            Vec3 fallbackAim = AspiratorGeometry.defaultAimDirection(defaultYaw);
+            Vec3 aim = st.hasTarget
+                    ? AspiratorGeometry.aimDirection(desiredPos, st.targetPos, fallbackAim)
+                    : fallbackAim;
+            float desiredYaw = (float) Math.toDegrees(Math.atan2(aim.x, aim.z));
+            stepCompanionState(st, desiredPos, desiredYaw, gameTime, now);
+        }
+    }
+
+    private static void stepCompanionState(CompanionState st, Vec3 desiredPos, float desiredYaw,
+                                           long gameTime, float now) {
+        if (!st.initialized) {
+            st.pos = desiredPos;
+            st.posPrev = desiredPos;
+            st.yaw = desiredYaw;
+            st.yawPrev = desiredYaw;
+            st.initialized = true;
+        } else {
+            st.posPrev = st.pos;
+            st.yawPrev = st.yaw;
+            if (st.pos.distanceToSqr(desiredPos) > 36.0) {
+                st.pos = desiredPos;
+            } else {
+                st.pos = st.pos.lerp(desiredPos, 0.32);
+            }
+            float deltaYaw = Mth.wrapDegrees(desiredYaw - st.yaw);
+            st.yaw = st.yaw + deltaYaw * 0.28f;
+        }
+
+        st.suctionPrev = st.suction;
+        st.suction = Math.max(0f, st.suction - 0.065f);
+        if (st.suction <= 0.01f && st.vortexItems.isEmpty() && (gameTime - st.lastPresenceTick) > 12L) {
+            st.hasTarget = false;
+        }
+
+        st.vortexItems.removeIf(vi -> elapsedTicks(now, vi.startTime) >= VORTEX_DURATION_TICKS);
     }
 
     private static boolean localPlayerWantsGolem(Player player) {
@@ -271,6 +333,7 @@ public final class PhantomAspiratorGolemRenderer {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
             STATES.clear();
+            BLOCK_STATES.clear();
         }
     }
 
@@ -278,7 +341,7 @@ public final class PhantomAspiratorGolemRenderer {
     public static void onRenderLevel(RenderLevelStageEvent.AfterTranslucentBlocks event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || STATES.isEmpty()) {
+        if (level == null || (STATES.isEmpty() && BLOCK_STATES.isEmpty())) {
             return;
         }
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -302,68 +365,27 @@ public final class PhantomAspiratorGolemRenderer {
             if (!(ent instanceof Player player) || !player.isAlive() || player.isSpectator()) {
                 continue;
             }
+            int flags = renderCompanion(mc, level, st, entry.getKey() * 1.3f, partialTick, time, cam, pose, buffers, submitStorage);
+            drewCutout |= (flags & 1) != 0;
+            drewTranslucent |= (flags & 2) != 0;
+            submittedItems |= (flags & 4) != 0;
+        }
 
-            double gx = Mth.lerp(partialTick, st.posPrev.x, st.pos.x);
-            double gy = Mth.lerp(partialTick, st.posPrev.y, st.pos.y);
-            double gz = Mth.lerp(partialTick, st.posPrev.z, st.pos.z);
-            if (cam.distanceToSqr(gx, gy, gz) > MAX_RENDER_DIST_SQ) {
+        for (Map.Entry<BlockPos, CompanionState> entry : BLOCK_STATES.entrySet()) {
+            CompanionState st = entry.getValue();
+            if (!st.visible || !st.initialized) {
                 continue;
             }
-
-            float yaw = Mth.lerp(partialTick, st.yawPrev, st.yaw);
-            float suction = Mth.clamp(Mth.lerp(partialTick, st.suctionPrev, st.suction), 0f, 1f);
-            float bob = Mth.sin(time * 0.14f + entry.getKey() * 1.3f) * 0.085f;
-            int rawLight = LevelRenderer.getLightCoords(level, BlockPos.containing(gx, gy + 0.5, gz));
-            int light = LightCoordsUtil.pack(Math.max(LightCoordsUtil.block(rawLight), 8), LightCoordsUtil.sky(rawLight));
-
-            pose.pushPose();
-            pose.translate(gx - cam.x, gy + bob - cam.y, gz - cam.z);
-            pose.mulPose(Axis.YP.rotationDegrees(yaw));
-            pose.scale(GOLEM_SCALE, GOLEM_SCALE, GOLEM_SCALE);
-
-            // Pass 1: Solid steampunk vacuum rig (bellows pack, cryo-coils, Telegraph mirror, copper hose, brass scoop)
-            VertexConsumer solid = buffers.getBuffer(Sprites.blocksCutout());
-            renderEquipment(solid, pose, light, time, suction);
-            drewCutout = true;
-
-            // Pass 2: Spectral translucent cyan-copper golem body + glowing cyan suction vortex ribbons
-            VertexConsumer trans = buffers.getBuffer(Sprites.blocksTranslucent());
-            renderSpectralBody(trans, pose, time, suction);
-            renderVortexRibbons(trans, pose, time, suction);
-            drewTranslucent = true;
-
-            // Pass 3: Orbiting miniature 3D ingested items spiraling into the wide brass scoop
-            if (!st.vortexItems.isEmpty()) {
-                for (int i = 0; i < st.vortexItems.size(); i++) {
-                    VortexItem vi = st.vortexItems.get(i);
-                    float age = elapsedTicks(time, vi.startTime);
-                    if (age < 0f || age >= VORTEX_DURATION_TICKS) {
-                        continue;
-                    }
-                    float p = Mth.clamp(age / (float) VORTEX_DURATION_TICKS, 0f, 1f);
-                    float ease = p * p;
-                    float zPx = Mth.lerp(ease, 30.5f, 11.5f);
-                    float rad = (vi.startRadius / GOLEM_SCALE) * (1.0f - p) * (1.0f - 0.30f * p);
-                    float ang = vi.startAngle + p * 6.8f * vi.spinDir;
-                    float ix = Mth.cos(ang) * rad;
-                    float iy = 6.9f * PIXEL + Mth.sin(ang) * rad * 0.68f + (vi.startHeight / GOLEM_SCALE) * (1.0f - p);
-                    float scale = 0.54f * (1.0f - 0.65f * ease);
-
-                    pose.pushPose();
-                    pose.translate(ix, iy, zPx * PIXEL);
-                    pose.mulPose(Axis.YP.rotationDegrees((age * 24f + i * 57f) * vi.spinDir));
-                    pose.mulPose(Axis.XP.rotationDegrees(age * 16f));
-                    pose.scale(scale, scale, scale);
-
-                    ItemStackRenderState state = new ItemStackRenderState();
-                    mc.getItemModelResolver().updateForTopItem(state, vi.stack, ItemDisplayContext.FIXED, level, null, i);
-                    state.submit(pose, submitStorage, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-                    pose.popPose();
-                    submittedItems = true;
-                }
+            BlockPos pos = entry.getKey();
+            if (!level.isLoaded(pos)
+                    || !(level.getBlockEntity(pos) instanceof InterfaceBlockEntity ibe)
+                    || !ibe.clientWantsPhantomGolem()) {
+                continue;
             }
-
-            pose.popPose();
+            int flags = renderCompanion(mc, level, st, (pos.hashCode() & 0xFF) * 0.25f, partialTick, time, cam, pose, buffers, submitStorage);
+            drewCutout |= (flags & 1) != 0;
+            drewTranslucent |= (flags & 2) != 0;
+            submittedItems |= (flags & 4) != 0;
         }
 
         if (drewCutout) {
@@ -376,6 +398,73 @@ public final class PhantomAspiratorGolemRenderer {
             featureDispatcher.renderAllFeatures();
             buffers.endBatch();
         }
+    }
+
+    private static int renderCompanion(Minecraft mc, ClientLevel level, CompanionState st, float bobPhase,
+                                       float partialTick, float time, Vec3 cam, PoseStack pose,
+                                       MultiBufferSource.BufferSource buffers, SubmitNodeStorage submitStorage) {
+        double gx = Mth.lerp(partialTick, st.posPrev.x, st.pos.x);
+        double gy = Mth.lerp(partialTick, st.posPrev.y, st.pos.y);
+        double gz = Mth.lerp(partialTick, st.posPrev.z, st.pos.z);
+        if (cam.distanceToSqr(gx, gy, gz) > MAX_RENDER_DIST_SQ) {
+            return 0;
+        }
+
+        float yaw = Mth.lerp(partialTick, st.yawPrev, st.yaw);
+        float suction = Mth.clamp(Mth.lerp(partialTick, st.suctionPrev, st.suction), 0f, 1f);
+        float bob = Mth.sin(time * 0.14f + bobPhase) * 0.085f;
+        int rawLight = LevelRenderer.getLightCoords(level, BlockPos.containing(gx, gy + 0.5, gz));
+        int light = LightCoordsUtil.pack(Math.max(LightCoordsUtil.block(rawLight), 8), LightCoordsUtil.sky(rawLight));
+
+        pose.pushPose();
+        pose.translate(gx - cam.x, gy + bob - cam.y, gz - cam.z);
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.scale(GOLEM_SCALE, GOLEM_SCALE, GOLEM_SCALE);
+
+        // Pass 1: Solid steampunk vacuum rig (bellows pack, cryo-coils, Telegraph mirror, copper hose, brass scoop)
+        VertexConsumer solid = buffers.getBuffer(Sprites.blocksCutout());
+        renderEquipment(solid, pose, light, time, suction);
+        int flags = 1;
+
+        // Pass 2: Spectral translucent cyan-copper golem body + glowing cyan suction vortex ribbons
+        VertexConsumer trans = buffers.getBuffer(Sprites.blocksTranslucent());
+        renderSpectralBody(trans, pose, time, suction);
+        renderVortexRibbons(trans, pose, time, suction);
+        flags |= 2;
+
+        // Pass 3: Orbiting miniature 3D ingested items spiraling into the wide brass scoop
+        if (!st.vortexItems.isEmpty()) {
+            for (int i = 0; i < st.vortexItems.size(); i++) {
+                VortexItem vi = st.vortexItems.get(i);
+                float age = elapsedTicks(time, vi.startTime);
+                if (age < 0f || age >= VORTEX_DURATION_TICKS) {
+                    continue;
+                }
+                float p = Mth.clamp(age / (float) VORTEX_DURATION_TICKS, 0f, 1f);
+                float ease = p * p;
+                float zPx = Mth.lerp(ease, 30.5f, 11.5f);
+                float rad = (vi.startRadius / GOLEM_SCALE) * (1.0f - p) * (1.0f - 0.30f * p);
+                float ang = vi.startAngle + p * 6.8f * vi.spinDir;
+                float ix = Mth.cos(ang) * rad;
+                float iy = 6.9f * PIXEL + Mth.sin(ang) * rad * 0.68f + (vi.startHeight / GOLEM_SCALE) * (1.0f - p);
+                float scale = 0.54f * (1.0f - 0.65f * ease);
+
+                pose.pushPose();
+                pose.translate(ix, iy, zPx * PIXEL);
+                pose.mulPose(Axis.YP.rotationDegrees((age * 24f + i * 57f) * vi.spinDir));
+                pose.mulPose(Axis.XP.rotationDegrees(age * 16f));
+                pose.scale(scale, scale, scale);
+
+                ItemStackRenderState state = new ItemStackRenderState();
+                mc.getItemModelResolver().updateForTopItem(state, vi.stack, ItemDisplayContext.FIXED, level, null, i);
+                state.submit(pose, submitStorage, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+                pose.popPose();
+                flags |= 4;
+            }
+        }
+
+        pose.popPose();
+        return flags;
     }
 
     // ------------------------------------------------------------------ Pass 1: Steampunk Vacuum Rig (Concept 2C)

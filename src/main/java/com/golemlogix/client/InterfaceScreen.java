@@ -1,17 +1,24 @@
 package com.golemlogix.client;
 
+import com.google.common.base.Suppliers;
 import com.golemlogix.blockentity.InterfaceBlockEntity;
+import com.golemlogix.init.ModItems;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.menu.InterfaceMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Interface window. Under every occupied "keep in stock" slot there is a gear (the slot settings window: amount, volume,
@@ -23,6 +30,8 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     private static final int BOX = 8;
     private static final int[] ROW_Y = {InterfaceMenu.CONFIG_Y, InterfaceMenu.STOCK_Y, InterfaceMenu.INBOX_Y};
     private static final String[] GEAR_ROWS = {"X.XX.X", ".XXXX.", "XX..XX", "XX..XX", ".XXXX.", "X.XX.X"};
+    private static final int PAUSED_ACCENT = 0xFFE6A84C;
+    private static final int PAUSED_TINT = 0x38D89238;
 
     private static final Component LABEL_KEEP = Component.translatable("gui.golem_logix.interface.keep");
     private static final Component LABEL_STOCK = Component.translatable("gui.golem_logix.interface.stock");
@@ -39,6 +48,35 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
             Component.translatable("gui.golem_logix.interface.gear"),
             Component.translatable("gui.golem_logix.interface.gear.hint").withStyle(ChatFormatting.GRAY));
 
+    private static final Component TIP_ASPIRATOR_SLOT = Component.translatable("gui.golem_logix.interface.aspirator.slot_tip");
+    private static final Component TIP_ASPIRATOR_CONFIG = Component.translatable("gui.golem_logix.chronometer.aspirator.config_tip");
+    private static final Component TIP_ASPIRATOR_TOGGLE_ON = Component.translatable("gui.golem_logix.chronometer.aspirator.toggle_on");
+    private static final Component TIP_ASPIRATOR_TOGGLE_OFF = Component.translatable("gui.golem_logix.chronometer.aspirator.toggle_off");
+    private static final Component BTN_ASPIRATOR_ON = Component.translatable("gui.golem_logix.aspirator.short.on");
+    private static final Component BTN_ASPIRATOR_OFF = Component.translatable("gui.golem_logix.aspirator.short.off");
+    private static final Component BTN_ACTIVE = Component.translatable("gui.golem_logix.aspirator.btn.active");
+    private static final Component BTN_PAUSED = Component.translatable("gui.golem_logix.aspirator.btn.paused");
+    private static final Component BTN_GOLEM_ON = Component.translatable("gui.golem_logix.aspirator.btn.golem_on");
+    private static final Component BTN_GOLEM_OFF = Component.translatable("gui.golem_logix.aspirator.btn.golem_off");
+    private static final Component TIP_GOLEM_ON = Component.translatable("gui.golem_logix.aspirator.tip.golem_on");
+    private static final Component TIP_GOLEM_OFF = Component.translatable("gui.golem_logix.aspirator.tip.golem_off");
+    private static final Component MAGNET_TITLE = Component.translatable("gui.golem_logix.interface.magnet.title");
+    private static final Component MAGNET_DESC = Component.translatable("gui.golem_logix.interface.magnet.desc");
+    private static final Component MAGNET_FLUSHING = Component.translatable("gui.golem_logix.interface.magnet.flushing");
+    private static final Component MAGNET_CONFIGURE = Component.translatable("gui.golem_logix.interface.magnet.configure");
+    private static final Supplier<ItemStack> ICON_ASPIRATOR = Suppliers.memoize(() -> new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+
+    @Nullable
+    private GolemButton aspiratorConfigButton;
+    @Nullable
+    private GolemButton aspiratorToggleButton;
+    @Nullable
+    private GolemButton magnetConfigureButton;
+    @Nullable
+    private GolemButton magnetToggleButton;
+    @Nullable
+    private GolemButton magnetGolemButton;
+
     public InterfaceScreen(InterfaceMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, InterfaceMenu.IMAGE_WIDTH, InterfaceMenu.IMAGE_HEIGHT);
     }
@@ -47,6 +85,134 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     protected void init() {
         super.init();
         addRedstoneButton(menu::redstoneMode);
+
+        int tx = leftPos + InterfaceMenu.ASPIRATOR_TAB_X + 5;
+        int ty = topPos + InterfaceMenu.ASPIRATOR_TAB_Y;
+        aspiratorConfigButton = addRenderableWidget(new AspiratorGearButton(tx, ty + 30, 36, 15,
+                b -> { menuButton(InterfaceMenu.BUTTON_OPEN_ASPIRATOR); setFocused(null); }));
+        aspiratorToggleButton = addRenderableWidget(new GolemButton(tx, ty + 47, 36, 15,
+                () -> menu.isAspiratorEnabled() ? BTN_ASPIRATOR_ON : BTN_ASPIRATOR_OFF,
+                () -> menu.isAspiratorEnabled() ? TIP_ASPIRATOR_TOGGLE_ON : TIP_ASPIRATOR_TOGGLE_OFF,
+                menu::isAspiratorEnabled,
+                b -> { menuButton(InterfaceMenu.BUTTON_TOGGLE_ASPIRATOR); setFocused(null); }) {
+            @Override
+            protected int highlightColor() {
+                return menu.isAspiratorEnabled() ? GolemGui.CYAN : PAUSED_ACCENT;
+            }
+
+            @Override
+            protected int idleEdgeColor() {
+                return menu.hasAspirator() && !menu.isAspiratorEnabled() ? PAUSED_ACCENT : GolemGui.BRASS;
+            }
+
+            @Override
+            protected int fillTint() {
+                return menu.hasAspirator() && !menu.isAspiratorEnabled() ? PAUSED_TINT : 0;
+            }
+        });
+
+        int dx = leftPos + 6;
+        int dy = topPos + 18;
+        magnetConfigureButton = addRenderableWidget(new GolemButton(
+                dx + 5, dy + 79, 58, 16,
+                () -> MAGNET_CONFIGURE, () -> TIP_ASPIRATOR_CONFIG, () -> false,
+                b -> { menuButton(InterfaceMenu.BUTTON_OPEN_ASPIRATOR); setFocused(null); }));
+        magnetToggleButton = addRenderableWidget(new GolemButton(
+                dx + 65, dy + 79, 43, 16,
+                () -> menu.isAspiratorEnabled() ? BTN_ACTIVE : BTN_PAUSED,
+                () -> menu.isAspiratorEnabled() ? TIP_ASPIRATOR_TOGGLE_ON : TIP_ASPIRATOR_TOGGLE_OFF,
+                menu::isAspiratorEnabled,
+                b -> { menuButton(InterfaceMenu.BUTTON_TOGGLE_ASPIRATOR); setFocused(null); }) {
+            @Override
+            protected int highlightColor() {
+                return menu.isAspiratorEnabled() ? GolemGui.CYAN : PAUSED_ACCENT;
+            }
+
+            @Override
+            protected int idleEdgeColor() {
+                return menu.hasAspirator() && !menu.isAspiratorEnabled() ? PAUSED_ACCENT : GolemGui.BRASS;
+            }
+
+            @Override
+            protected int fillTint() {
+                return menu.hasAspirator() && !menu.isAspiratorEnabled() ? PAUSED_TINT : 0;
+            }
+        });
+        magnetGolemButton = addRenderableWidget(new GolemButton(
+                dx + 110, dy + 79, 49, 16,
+                () -> menu.isAspiratorShowGolem() ? BTN_GOLEM_ON : BTN_GOLEM_OFF,
+                () -> menu.isAspiratorShowGolem() ? TIP_GOLEM_ON : TIP_GOLEM_OFF,
+                menu::isAspiratorShowGolem,
+                b -> { menuButton(InterfaceMenu.BUTTON_TOGGLE_ASPIRATOR_GOLEM); setFocused(null); }));
+
+        updateAspiratorButtons();
+    }
+
+    private void updateAspiratorButtons() {
+        boolean has = menu.hasAspirator();
+        if (aspiratorConfigButton != null) {
+            aspiratorConfigButton.active = has;
+        }
+        if (aspiratorToggleButton != null) {
+            aspiratorToggleButton.active = has;
+        }
+        if (magnetConfigureButton != null) {
+            magnetConfigureButton.visible = has;
+            magnetConfigureButton.active = has;
+        }
+        if (magnetToggleButton != null) {
+            magnetToggleButton.visible = has;
+            magnetToggleButton.active = has;
+        }
+        if (magnetGolemButton != null) {
+            magnetGolemButton.visible = has;
+            magnetGolemButton.active = has;
+        }
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        updateAspiratorButtons();
+    }
+
+    @Override
+    public List<Rect2i> extraAreas() {
+        List<Rect2i> base = super.extraAreas();
+        List<Rect2i> out = new ArrayList<>(base.size() + 1);
+        out.addAll(base);
+        out.add(new Rect2i(
+                leftPos + InterfaceMenu.ASPIRATOR_TAB_X,
+                topPos + InterfaceMenu.ASPIRATOR_TAB_Y,
+                InterfaceMenu.ASPIRATOR_TAB_W,
+                InterfaceMenu.ASPIRATOR_TAB_H));
+        return out;
+    }
+
+    /** Compact brass configure button with a pixel-drawn clockwork gear icon for opening the Aspirator GUI. */
+    private static class AspiratorGearButton extends GolemButton {
+        AspiratorGearButton(int x, int y, int w, int h, OnPress onPress) {
+            super(x, y, w, h, Component::empty, () -> TIP_ASPIRATOR_CONFIG, () -> false, onPress);
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+            super.extractContents(g, mouseX, mouseY, partial);
+            int cx = getX() + width / 2;
+            int cy = getY() + height / 2;
+            int col = !active ? 0xFF6B5C4A : isHoveredOrFocused() ? GolemGui.CYAN : GolemGui.BRASS_L;
+            g.fill(cx - 1, cy - 4, cx + 1, cy - 3, col);
+            g.fill(cx - 1, cy + 3, cx + 1, cy + 4, col);
+            g.fill(cx - 4, cy - 1, cx - 3, cy + 1, col);
+            g.fill(cx + 3, cy - 1, cx + 4, cy + 1, col);
+            g.fill(cx - 3, cy - 3, cx - 2, cy - 2, col);
+            g.fill(cx + 2, cy - 3, cx + 3, cy - 2, col);
+            g.fill(cx - 3, cy + 2, cx - 2, cy + 3, col);
+            g.fill(cx + 2, cy + 2, cx + 3, cy + 3, col);
+            g.fill(cx - 2, cy - 3, cx + 2, cy + 3, col);
+            g.fill(cx - 3, cy - 2, cx + 3, cy + 2, col);
+            g.fill(cx - 1, cy - 1, cx + 1, cy + 1, GolemGui.WOOD_DARK);
+        }
     }
 
     private boolean hasGear(int i) {
@@ -104,6 +270,9 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (menu.hasAspirator()) {
+            return super.mouseClicked(event, doubleClick);
+        }
         double mx = event.x(), my = event.y();
         int button = event.button();
         // a middle-click or Ctrl+click on a config slot with a Fuzzy Card chooses its tag (before the settings window)
@@ -134,7 +303,7 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
         // the wheel over config slots changes nothing (and keeps scrolling mods from moving the ghosts)
-        if (hoveredConfig() >= 0) {
+        if (!menu.hasAspirator() && hoveredConfig() >= 0) {
             return true;
         }
         return super.mouseScrolled(mx, my, scrollX, scrollY);
@@ -142,6 +311,12 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
 
     @Override
     protected void renderExtraBg(GuiGraphicsExtractor g, float partialTick, int mouseX, int mouseY) {
+        GolemGui.panel(g, leftPos + InterfaceMenu.ASPIRATOR_TAB_X, topPos + InterfaceMenu.ASPIRATOR_TAB_Y,
+                InterfaceMenu.ASPIRATOR_TAB_W, InterfaceMenu.ASPIRATOR_TAB_H);
+        if (menu.hasAspirator()) {
+            renderMagnetDashboard(g);
+            return;
+        }
         for (int y : ROW_Y) {
             GolemGui.inset(g, leftPos + 6, topPos + y - 2, 164, 20);
         }
@@ -155,6 +330,78 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
             if (hasToggle(i)) {
                 drawModeToggle(g, toggleX(i), ty, toggleHover == i, !menu.itemMode(i));
             }
+        }
+    }
+
+    private void renderMagnetDashboard(GuiGraphicsExtractor g) {
+        int dx = leftPos + 6;
+        int dy = topPos + 18;
+        int dw = 164;
+        int dh = 100;
+        GolemGui.inset(g, dx, dy, dw, dh);
+
+        boolean enabled = menu.isAspiratorEnabled();
+        GolemGui.statusLamp(g, dx + 6, dy + 6,
+                enabled ? GolemGui.CYAN : PAUSED_ACCENT,
+                enabled ? GolemGui.CYAN_CORE : GolemGui.BRASS_L);
+        GolemGui.drawFitted(g, font, MAGNET_TITLE, dx + 15, dy + 5, dw - 21,
+                enabled ? GolemGui.CYAN : PAUSED_ACCENT, false);
+        g.fill(dx + 5, dy + 15, dx + dw - 5, dy + 16, GolemGui.BRASS_DARK);
+
+        List<FormattedCharSequence> descLines = font.split(MAGNET_DESC, dw - 12);
+        int maxDesc = Math.min(3, descLines.size());
+        for (int i = 0; i < maxDesc; i++) {
+            g.text(font, descLines.get(i), dx + 6, dy + 18 + i * 9, GolemGui.PARCHMENT, false);
+        }
+
+        // Live telemetry inset
+        int sx = dx + 5;
+        int sy = dy + 47;
+        int sw = dw - 10;
+        int sh = 28;
+        GolemGui.inset(g, sx, sy, sw, sh);
+
+        Component stateComp = Component.translatable(enabled
+                        ? "tooltip.golem_logix.aspirator.state.active"
+                        : "tooltip.golem_logix.aspirator.state.paused")
+                .withStyle(enabled ? ChatFormatting.AQUA : ChatFormatting.GOLD);
+        Component radComp = Component.translatable("gui.golem_logix.aspirator.radius_short", menu.aspiratorRadius())
+                .withStyle(ChatFormatting.AQUA);
+        Component golemState = Component.translatable(menu.isAspiratorShowGolem()
+                        ? "tooltip.golem_logix.aspirator.golem.visible"
+                        : "tooltip.golem_logix.aspirator.golem.hidden")
+                .withStyle(menu.isAspiratorShowGolem() ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY);
+        Component rowA = Component.empty()
+                .append(stateComp)
+                .append(Component.literal(" \u2022 ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(radComp)
+                .append(Component.literal(" \u2022 ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(golemState);
+        GolemGui.drawFitted(g, font, rowA, sx + 4, sy + 4, sw - 8, GolemGui.PARCHMENT, false);
+
+        if (menu.hasRemainingInterfaceBuffer()) {
+            GolemGui.drawFitted(g, font, MAGNET_FLUSHING, sx + 4, sy + 15, sw - 8, AMBER, false);
+        } else {
+            int count = menu.aspiratorFilterCount();
+            Component filterVal;
+            if (count == 0) {
+                filterVal = Component.translatable("tooltip.golem_logix.aspirator.filter.all")
+                        .withStyle(ChatFormatting.GRAY);
+            } else {
+                String key = menu.isAspiratorBlacklist()
+                        ? "tooltip.golem_logix.aspirator.filter.deny"
+                        : "tooltip.golem_logix.aspirator.filter.allow";
+                ChatFormatting col = menu.isAspiratorBlacklist() ? ChatFormatting.RED : ChatFormatting.GREEN;
+                Component base = Component.translatable(key, count).withStyle(col);
+                filterVal = menu.isAspiratorFuzzy()
+                        ? base.copy().append(Component.literal(" "))
+                                .append(Component.translatable("tooltip.golem_logix.aspirator.filter.fuzzy_tag")
+                                        .withStyle(ChatFormatting.AQUA))
+                        : base;
+            }
+            Component rowB = Component.translatable("tooltip.golem_logix.aspirator.filter_line", filterVal)
+                    .withStyle(ChatFormatting.GRAY);
+            GolemGui.drawFitted(g, font, rowB, sx + 4, sy + 15, sw - 8, GolemGui.PARCHMENT_DIM, false);
         }
     }
 
@@ -193,6 +440,15 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
 
     @Override
     protected void renderOverlay(GuiGraphicsExtractor g, float partialTick, int mouseX, int mouseY) {
+        if (!menu.hasAspirator() && menu.aspiratorMenuSlot() >= 0 && menu.aspiratorMenuSlot() < menu.slots.size()) {
+            Slot as = menu.slots.get(menu.aspiratorMenuSlot());
+            int ax = leftPos + as.x, ay = topPos + as.y;
+            g.item(ICON_ASPIRATOR.get(), ax, ay);
+            g.fill(ax, ay, ax + 16, ay + 16, 0xA8241A12);
+        }
+        if (menu.hasAspirator()) {
+            return;
+        }
         // fluid stock in the output row: the container drawn translucent and how many buckets
         for (int i = 0; i < InterfaceBlockEntity.SLOTS; i++) {
             if (!menu.isFluidSlot(i)) {
@@ -226,6 +482,9 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
+        if (menu.hasAspirator()) {
+            return;
+        }
         boolean deferred = menu.planningDeferred();
         GolemGui.drawFitted(g, font, LABEL_KEEP, 8, InterfaceMenu.CONFIG_Y - 11, deferred ? 80 : 160, GolemGui.CYAN, false);
         if (deferred) {
@@ -249,7 +508,22 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     }
 
     @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        updateAspiratorButtons();
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    }
+
+    @Override
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        if (menu.getCarried().isEmpty() && hoveredSlot != null
+                && hoveredSlot.index == menu.aspiratorMenuSlot() && !hoveredSlot.hasItem()) {
+            g.setTooltipForNextFrame(font, TIP_ASPIRATOR_SLOT, mouseX, mouseY);
+            return;
+        }
+        if (menu.hasAspirator()) {
+            super.extractTooltip(g, mouseX, mouseY);
+            return;
+        }
         int c = hoveredConfig();
         if (c >= 0 && menu.getCarried().isEmpty() && hoveredSlot.hasItem()) {
             ItemStack stack = hoveredSlot.getItem();

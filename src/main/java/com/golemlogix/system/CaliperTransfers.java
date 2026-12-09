@@ -2,8 +2,10 @@ package com.golemlogix.system;
 
 import com.golemlogix.blockentity.*;
 import com.golemlogix.blocks.*;
+import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.data.CaliperSettingsData;
 import com.golemlogix.init.ModItems;
+import com.golemlogix.items.AetherialAspiratorItem;
 import com.golemlogix.items.UpgradeItem;
 import com.golemlogix.upgrade.RedstoneMode;
 import com.golemlogix.upgrade.UpgradeContainer;
@@ -15,6 +17,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -179,6 +182,12 @@ public final class CaliperTransfers {
                 amounts[i] = iface.amount(i);
             }
             tag.putIntArray(KEY_INTERFACE_AMOUNTS, amounts);
+            boolean hasAsp = iface.hasAspirator();
+            tag.putBoolean(KEY_INTERFACE_HAS_ASPIRATOR, hasAsp);
+            if (hasAsp) {
+                AspiratorConfigData.CODEC.encodeStart(regs.createSerializationContext(NbtOps.INSTANCE), iface.aspiratorConfig())
+                        .result().ifPresent(nbt -> tag.put(KEY_INTERFACE_ASPIRATOR_CONFIG, nbt));
+            }
         } else if (be instanceof PatternProviderBlockEntity provider) {
             var data = provider.menuData();
             tag.putInt(KEY_REDSTONE_MODE, data.get(1));
@@ -376,6 +385,41 @@ public final class CaliperTransfers {
                     }
                 }
                 appliedAny = true;
+            }
+            if (tag.contains(KEY_INTERFACE_HAS_ASPIRATOR)) {
+                boolean wantAspirator = tag.getBooleanOr(KEY_INTERFACE_HAS_ASPIRATOR, false);
+                boolean hadAspirator = iface.hasAspirator();
+                if (wantAspirator && !hadAspirator) {
+                    ItemStack supplied = player.isCreative()
+                            ? new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get())
+                            : consumeAspiratorFromPlayer(player);
+                    if (!supplied.isEmpty()) {
+                        iface.getAspirator().setItem(0, supplied.copyWithCount(1));
+                        installed++;
+                        appliedAny = true;
+                    } else {
+                        missing++;
+                    }
+                } else if (!wantAspirator && hadAspirator) {
+                    ItemStack removedStack = iface.aspiratorStack().copy();
+                    iface.getAspirator().setItem(0, ItemStack.EMPTY);
+                    if (!player.isCreative()) {
+                        giveToPlayer(player, removedStack);
+                    }
+                    removed++;
+                    appliedAny = true;
+                }
+                if (wantAspirator && iface.hasAspirator()) {
+                    AspiratorConfigData cfg = AspiratorConfigData.DEFAULT;
+                    if (tag.contains(KEY_INTERFACE_ASPIRATOR_CONFIG)) {
+                        cfg = AspiratorConfigData.CODEC.parse(
+                                        regs.createSerializationContext(NbtOps.INSTANCE),
+                                        tag.get(KEY_INTERFACE_ASPIRATOR_CONFIG))
+                                .result().orElse(AspiratorConfigData.DEFAULT);
+                    }
+                    iface.setAspiratorConfig(cfg);
+                    appliedAny = true;
+                }
             }
             iface.wakeStock();
             iface.setChanged();
@@ -729,6 +773,39 @@ public final class CaliperTransfers {
             inv.setChanged();
         }
         return taken;
+    }
+
+    /** Pulls one {@link AetherialAspiratorItem} from player inventory, preferring an unconfigured default module first. */
+    private static ItemStack consumeAspiratorFromPlayer(Player player) {
+        Inventory inv = player.getInventory();
+        int fallbackSlot = -1;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.isEmpty() || !(s.getItem() instanceof AetherialAspiratorItem)) {
+                continue;
+            }
+            if (AetherialAspiratorItem.getConfig(s).isDefault()) {
+                ItemStack taken = s.split(1);
+                if (s.isEmpty()) {
+                    inv.setItem(i, ItemStack.EMPTY);
+                }
+                inv.setChanged();
+                return taken;
+            }
+            if (fallbackSlot < 0) {
+                fallbackSlot = i;
+            }
+        }
+        if (fallbackSlot >= 0) {
+            ItemStack s = inv.getItem(fallbackSlot);
+            ItemStack taken = s.split(1);
+            if (s.isEmpty()) {
+                inv.setItem(fallbackSlot, ItemStack.EMPTY);
+            }
+            inv.setChanged();
+            return taken;
+        }
+        return ItemStack.EMPTY;
     }
 
     private static void giveToPlayer(Player player, ItemStack stack) {

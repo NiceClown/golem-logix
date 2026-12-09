@@ -537,6 +537,8 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                 VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.diamond_punch_card"));
         registration.addIngredientInfo(new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()),
                 VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.aetherial_aspirator"));
+        registration.addIngredientInfo(new ItemStack(ModBlocks.GOLEM_INTERFACE.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.golem_interface"));
     }
 
     private static void registerOuijaRecipes(IRecipeRegistration registration, @Nullable Level level) {

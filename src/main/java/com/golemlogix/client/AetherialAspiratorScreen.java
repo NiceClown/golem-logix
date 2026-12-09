@@ -44,6 +44,7 @@ public class AetherialAspiratorScreen extends GolemScreen<AetherialAspiratorMenu
     private static final Component TIP_FUZZY = Component.translatable("gui.golem_logix.aspirator.tip.fuzzy");
     private static final Component TIP_CLEAR = Component.translatable("gui.golem_logix.aspirator.tip.clear");
     private static final Component TIP_BACK = Component.translatable("gui.golem_logix.aspirator.tip.back");
+    private static final Component TIP_BACK_INTERFACE = Component.translatable("gui.golem_logix.aspirator.tip.back_interface");
     private static final Component TIP_EMPTY_ALLOW = Component.translatable("gui.golem_logix.aspirator.tip.empty_allow");
     private static final Component TIP_EMPTY_DENY = Component.translatable("gui.golem_logix.aspirator.tip.empty_deny");
     private static final Component TIP_CLEAR_SLOT = Component.translatable("gui.golem_logix.aspirator.tip.clear_slot")
@@ -65,10 +66,10 @@ public class AetherialAspiratorScreen extends GolemScreen<AetherialAspiratorMenu
         this.inventoryLabelX = AetherialAspiratorMenu.GRID_X;
         this.inventoryLabelY = 161;
 
-        if (menu.fromChronometer) {
+        if (menu.hasBackButton()) {
             addRenderableWidget(new GolemButton(
                     leftPos + imageWidth - 26, topPos + 3, 18, 11,
-                    () -> BTN_BACK, () -> TIP_BACK, () -> false,
+                    () -> BTN_BACK, () -> menu.fromInterface() ? TIP_BACK_INTERFACE : TIP_BACK, () -> false,
                     b -> { menuButton(AetherialAspiratorMenu.BUTTON_BACK); setFocused(null); }));
         }
 
@@ -214,7 +215,7 @@ public class AetherialAspiratorScreen extends GolemScreen<AetherialAspiratorMenu
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        int maxTitleW = menu.fromChronometer ? imageWidth - titleLabelX - 32 : imageWidth - titleLabelX - 10;
+        int maxTitleW = menu.hasBackButton() ? imageWidth - titleLabelX - 32 : imageWidth - titleLabelX - 10;
         GolemGui.drawFitted(g, font, title, titleLabelX, titleLabelY, maxTitleW, GolemGui.PARCHMENT, false);
         g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GolemGui.PARCHMENT, false);
     }

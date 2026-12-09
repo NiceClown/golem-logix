@@ -1,8 +1,11 @@
 package com.golemlogix.blockentity;
 
+import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.init.ModSounds;
+import com.golemlogix.items.AetherialAspiratorItem;
 import com.golemlogix.items.FluidGhostItem;
+import com.golemlogix.system.AspiratorTicker;
 import com.golemlogix.system.CryoSource;
 import com.golemlogix.system.Fuzzy;
 import com.golemlogix.system.GolemNetwork;
@@ -66,7 +69,19 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     public static final int EVENT_WORK = 1;
     public static final int DATA_FLUID = 2, DATA_AMOUNT_LO = 2 + SLOTS, DATA_AMOUNT_HI = 2 + 2 * SLOTS;
     public static final int DATA_PLANNING_DEFERRED = 2 + 3 * SLOTS;
-    public static final int DATA_SIZE = DATA_PLANNING_DEFERRED + 1;
+    public static final int DATA_MAGNET_FLAGS = DATA_PLANNING_DEFERRED + 1;
+    public static final int DATA_MAGNET_RADIUS = DATA_MAGNET_FLAGS + 1;
+    public static final int DATA_MAGNET_FILTER_COUNT = DATA_MAGNET_RADIUS + 1;
+    public static final int DATA_SIZE = DATA_MAGNET_FILTER_COUNT + 1;
+
+    public static final int MAGNET_FLAG_HAS_ASPIRATOR = 1;
+    public static final int MAGNET_FLAG_ENABLED = 2;
+    public static final int MAGNET_FLAG_SHOW_GOLEM = 4;
+    public static final int MAGNET_FLAG_BLACKLIST = 8;
+    public static final int MAGNET_FLAG_FUZZY = 16;
+    public static final int MAGNET_FLAG_HAS_BUFFER = 32;
+
+    private static final int MAGNET_PULSE_WINDOW_TICKS = 15;
 
     private static final int CRAFT_REQUEST_COOLDOWN = 40;
     private static final long PLANNING_DEFERRED_TICKS = 600L;
@@ -104,6 +119,30 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
             inboxDirty = true;
             nextIntake = 0;
             super.setChanged();
+        }
+    };
+    private final OwnedContainer aspirator = new OwnedContainer(1, this, s -> s.getItem() instanceof AetherialAspiratorItem) {
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public int getMaxStackSize(ItemStack stack) {
+            return 1;
+        }
+
+        @Override
+        public void setChanged() {
+            wakeStock();
+            super.setChanged();
+            if (level != null && !level.isClientSide()) {
+                level.invalidateCapabilities(worldPosition);
+                if (!hasAspirator() || !aspiratorConfig().enabled() || !aspiratorConfig().showGolem()) {
+                    AspiratorTicker.clearBlockPresence(level, worldPosition);
+                }
+                BlockEntities.sendUpdate(InterfaceBlockEntity.this);
+            }
         }
     };
     private final UpgradeContainer upgrades;
@@ -166,10 +205,13 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     private long lastEvent = -1000;
     private long lastCraftRequest = -1000;
     private long planningDeferredUntil;
+    private int magnetPulseTicks = 0;
 
-    /** Client animation state. */
+    /** Client animation and sync state. */
     private long clientLastWork = -1000;
     private int clientSpeed = 0;
+    private boolean clientMagnetGolem = false;
+    private boolean clientHasAspirator = false;
     public float activity, activityPrev, phase, phasePrev, spin, spinPrev;
 
     public InterfaceBlockEntity(BlockPos pos, BlockState state) {
@@ -182,12 +224,14 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         });
     }
 
+    @Nullable
     public ResourceHandler<ItemResource> itemResources() {
-        return itemResources;
+        return hasAspirator() ? null : itemResources;
     }
 
+    @Nullable
     public ResourceHandler<FluidResource> fluidResources() {
-        return fluidResources;
+        return hasAspirator() ? null : fluidResources;
     }
 
     public FluidStack tankFluid() {
@@ -210,9 +254,55 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         return upgrades;
     }
 
+    public OwnedContainer getAspirator() {
+        return aspirator;
+    }
+
+    public ItemStack aspiratorStack() {
+        ItemStack s = aspirator.getItem(0);
+        return s.getItem() instanceof AetherialAspiratorItem ? s : ItemStack.EMPTY;
+    }
+
+    public boolean hasAspirator() {
+        if (level != null && level.isClientSide()) {
+            return clientHasAspirator || !aspiratorStack().isEmpty();
+        }
+        return !aspiratorStack().isEmpty();
+    }
+
+    public AspiratorConfigData aspiratorConfig() {
+        ItemStack s = aspiratorStack();
+        return s.isEmpty() ? AspiratorConfigData.DEFAULT : AetherialAspiratorItem.getConfig(s);
+    }
+
+    public void setAspiratorConfig(AspiratorConfigData cfg) {
+        ItemStack s = aspiratorStack();
+        if (s.isEmpty()) {
+            return;
+        }
+        AetherialAspiratorItem.setConfig(s, cfg);
+        aspirator.setChanged();
+    }
+
+    public boolean hasRemainingInterfaceBuffer() {
+        if (!inbox.isEmpty() || !stock.isEmpty() || tank.getAmountAsInt(0) > 0) {
+            return true;
+        }
+        for (int i = 0; i < SLOTS; i++) {
+            if (fluidStock.getAmountAsInt(i) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean clientWantsPhantomGolem() {
+        return clientMagnetGolem;
+    }
+
     @Override
     public void clearContent() {
-        BlockEntities.clearContainers(stock, inbox, upgrades);
+        BlockEntities.clearContainers(stock, inbox, upgrades, aspirator);
     }
 
     public boolean itemMode(int i) {
@@ -388,6 +478,35 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
                 if (index == DATA_PLANNING_DEFERRED) {
                     return level != null && isPlanningDeferred(level.getGameTime()) ? 1 : 0;
                 }
+                if (index == DATA_MAGNET_FLAGS) {
+                    int flags = 0;
+                    if (hasAspirator()) {
+                        AspiratorConfigData cfg = aspiratorConfig();
+                        flags |= MAGNET_FLAG_HAS_ASPIRATOR;
+                        if (cfg.enabled()) {
+                            flags |= MAGNET_FLAG_ENABLED;
+                        }
+                        if (cfg.showGolem()) {
+                            flags |= MAGNET_FLAG_SHOW_GOLEM;
+                        }
+                        if (cfg.blacklist()) {
+                            flags |= MAGNET_FLAG_BLACKLIST;
+                        }
+                        if (cfg.fuzzy()) {
+                            flags |= MAGNET_FLAG_FUZZY;
+                        }
+                        if (hasRemainingInterfaceBuffer()) {
+                            flags |= MAGNET_FLAG_HAS_BUFFER;
+                        }
+                    }
+                    return flags;
+                }
+                if (index == DATA_MAGNET_RADIUS) {
+                    return hasAspirator() ? aspiratorConfig().radius() : AspiratorConfigData.DEFAULT_RADIUS;
+                }
+                if (index == DATA_MAGNET_FILTER_COUNT) {
+                    return hasAspirator() ? aspiratorConfig().filterCount() : 0;
+                }
                 if (index < DATA_AMOUNT_LO) {
                     return Math.min(32767, fluidStock.getAmountAsInt(index - DATA_FLUID) / 10);
                 }
@@ -434,6 +553,36 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         boolean powered = BlockEntities.pollRedstone(level, pos, hasRedstone, be.redstone);
         long time = level.getGameTime();
         boolean pulseMode = hasRedstone && be.redstone.mode() == RedstoneMode.PULSE;
+        if (be.hasAspirator()) {
+            boolean redstoneOk;
+            if (pulseMode) {
+                if (be.redstone.allows(true, powered, true)) {
+                    be.magnetPulseTicks = MAGNET_PULSE_WINDOW_TICKS;
+                }
+                redstoneOk = be.magnetPulseTicks > 0;
+                if (be.magnetPulseTicks > 0) {
+                    be.magnetPulseTicks--;
+                }
+            } else {
+                be.magnetPulseTicks = 0;
+                redstoneOk = be.redstone.allows(hasRedstone, powered, false);
+            }
+            GolemNetwork net = GolemNetwork.get(level, pos);
+            boolean netActive = net.isOnline() && net.isDeviceActive(pos);
+            int flushed = 0;
+            if (netActive && be.hasRemainingInterfaceBuffer()) {
+                flushed += be.flushInbox(net, Integer.MAX_VALUE);
+                flushed += be.flushTank(net);
+                flushed += be.flushStock(net);
+                flushed += be.flushFluidStock(net);
+            }
+            int ingested = AspiratorTicker.tickBlock(level, pos, be, net, redstoneOk && netActive);
+            if (ingested > 0 || flushed > 0) {
+                be.signalWork(level, pos, state, time);
+            }
+            return;
+        }
+        be.magnetPulseTicks = 0;
         boolean stockDue;
         if (be.stockSleeping) {
             if (time >= be.nextRestock || be.wokeFromStorageChange(level, pos)) {
@@ -658,6 +807,49 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         return stored;
     }
 
+    /** Returns any pre-existing item stock back into the network while in Magnet-Collector mode. */
+    private int flushStock(GolemNetwork net) {
+        int moved = 0;
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack have = stock.getItem(i);
+            if (have.isEmpty()) {
+                continue;
+            }
+            int count = have.getCount();
+            ItemStack rest = net.insertItem(have.copy(), false);
+            int returned = count - rest.getCount();
+            if (returned > 0) {
+                have.shrink(returned);
+                stock.setItem(i, have.isEmpty() ? ItemStack.EMPTY : have);
+                moved += returned;
+            }
+        }
+        return moved;
+    }
+
+    /** Returns any pre-existing fluid stock back into the network while in Magnet-Collector mode. */
+    private int flushFluidStock(GolemNetwork net) {
+        int moved = 0;
+        for (int i = 0; i < SLOTS; i++) {
+            FluidStack have = fluidStock(i);
+            if (have.isEmpty()) {
+                continue;
+            }
+            int amt = have.getAmount();
+            int back = net.insertFluid(have.copy(), false);
+            if (back < amt && CryoSource.is(have)) {
+                // Liquid Cryo-Source cannot be stored: excess returns to the aether
+                back = amt;
+            }
+            if (back > 0) {
+                int rem = Math.max(0, amt - back);
+                fluidStock.set(i, rem == 0 ? FluidResource.EMPTY : FluidResource.of(have), rem);
+                moved += back;
+            }
+        }
+        return moved;
+    }
+
     /** Fluid stock: returns excess/foreign fluid to the network and pulls missing fluid up to budget. */
     private int restockFluids(GolemNetwork network) {
         int moved = 0, budget = fluidPerOperation();
@@ -872,11 +1064,21 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         tag.putInt("Speed", upgrades.count(UpgradeType.SPEED));
+        boolean hasAsp = hasAspirator();
+        tag.putBoolean("HasAspirator", hasAsp);
+        tag.putBoolean("MagnetGolem", hasAsp && aspiratorConfig().enabled() && aspiratorConfig().showGolem());
         return tag;
     }
 
     public void readUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         clientSpeed = tag.getIntOr("Speed", 0);
+        boolean prevHas = clientHasAspirator;
+        boolean prevGolem = clientMagnetGolem;
+        clientHasAspirator = tag.getBooleanOr("HasAspirator", false);
+        clientMagnetGolem = tag.getBooleanOr("MagnetGolem", false);
+        if ((prevHas != clientHasAspirator || prevGolem != clientMagnetGolem) && level != null) {
+            level.invalidateCapabilities(worldPosition);
+        }
     }
 
     @Override
@@ -891,6 +1093,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         tag.put("Stock", stock.createTag(registries));
         tag.put("Inbox", inbox.createTag(registries));
         tag.put("Upgrades", upgrades.createTag(registries));
+        tag.put("Aspirator", aspirator.createTag(registries));
         tag.put("Tank", NbtBridge.saveTank(tank, registries));
         BlockEntities.saveFluidSlots(tag, "FluidStock", fluidStock, registries);
         tag.putInt("ItemModes", itemModeMask);
@@ -903,6 +1106,7 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
         stock.fromTag(tag.getListOrEmpty("Stock"), registries);
         inbox.fromTag(tag.getListOrEmpty("Inbox"), registries);
         upgrades.fromTag(tag.getListOrEmpty("Upgrades"), registries);
+        aspirator.fromTag(tag.getListOrEmpty("Aspirator"), registries);
         upgradesDirty = true;
         NbtBridge.loadTank(tank, registries, tag.getCompoundOrEmpty("Tank"));
         BlockEntities.loadFluidSlots(tag, "FluidStock", fluidStock, registries);
@@ -952,6 +1156,9 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
+        if (level != null && !level.isClientSide()) {
+            AspiratorTicker.clearBlockPresence(level, pos);
+        }
         BlockEntities.onPreRemove(this, pos, state);
     }
 }
