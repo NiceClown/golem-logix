@@ -394,7 +394,8 @@ public final class GolemGameTestRegistry {
             new Test("aspiratoroffhandcuriosfullnetworkzeroloss", AetherialAspiratorGameTests::aspiratorOffhandCuriosFullNetworkZeroLoss, 80, 0),
             new Test("interfacemagnetcapabilitiessuspendflushandrestore", AetherialAspiratorGameTests::interfaceMagnetCapabilitiesSuspendFlushAndRestore, 100, 0),
             new Test("interfacemagnetgatherfiltersredstoneandzeroloss", AetherialAspiratorGameTests::interfaceMagnetGatherFiltersRedstoneAndZeroLoss, 120, 0),
-            new Test("interfacemagnetmenuworkflowcaliperanddrop", AetherialAspiratorGameTests::interfaceMagnetMenuWorkflowCaliperAndDrop, 100, 0)
+            new Test("interfacemagnetmenuworkflowcaliperanddrop", AetherialAspiratorGameTests::interfaceMagnetMenuWorkflowCaliperAndDrop, 100, 0),
+            new Test("aspiratorsimultaneoussmoothglidenomidairteleport", AetherialAspiratorGameTests::aspiratorSimultaneousSmoothGlideNoMidairTeleport, 80, 0)
     );
 
     private GolemGameTestRegistry() {
@@ -420,6 +421,7 @@ public final class GolemGameTestRegistry {
         Holder<TestEnvironmentDefinition<?>> aspiratorIface1Env = event.registerEnvironment(id("aspirator_iface_1"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> aspiratorIface2Env = event.registerEnvironment(id("aspirator_iface_2"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> aspiratorIface3Env = event.registerEnvironment(id("aspirator_iface_3"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> aspiratorGlideEnv = event.registerEnvironment(id("aspirator_glide_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
         for (Test t : TESTS) {
             Holder<TestEnvironmentDefinition<?>> targetEnv = switch (t.name()) {
                 case "thaumviscondenserdrainjarsfloorsandflux" -> fluxCondenserEnv;
@@ -431,6 +433,7 @@ public final class GolemGameTestRegistry {
                 case "interfacemagnetcapabilitiessuspendflushandrestore" -> aspiratorIface1Env;
                 case "interfacemagnetgatherfiltersredstoneandzeroloss" -> aspiratorIface2Env;
                 case "interfacemagnetmenuworkflowcaliperanddrop" -> aspiratorIface3Env;
+                case "aspiratorsimultaneoussmoothglidenomidairteleport" -> aspiratorGlideEnv;
                 default -> env;
             };
             ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id(t.name()));
