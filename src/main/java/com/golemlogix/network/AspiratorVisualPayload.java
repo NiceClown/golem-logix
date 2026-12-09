@@ -23,7 +23,7 @@ public record AspiratorVisualPayload(
         float sourceZ,
         List<ItemStack> stacks
 ) implements CustomPacketPayload {
-    public static final int MAX_STACKS = 6;
+    public static final int MAX_STACKS = 12;
 
     public static final Type<AspiratorVisualPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "aspirator_visual"));

@@ -52,22 +52,27 @@ import java.util.UUID;
  */
 @EventBusSubscriber(modid = GolemLogixMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
 public final class AspiratorTicker {
-    public static final double ARRIVAL_RADIUS = 0.95;
-    public static final double ARRIVAL_RADIUS_SQ = ARRIVAL_RADIUS * ARRIVAL_RADIUS;
-    public static final int MAX_PULL_TICKS = 10;
-    private static final int MAX_ENTITIES_PER_TICK = 32;
-    private static final int MAX_INSPECTED_PER_TICK = 128;
+    public static final double ARRIVAL_RADIUS = AspiratorMath.ARRIVAL_RADIUS;
+    public static final double ARRIVAL_RADIUS_SQ = AspiratorMath.ARRIVAL_RADIUS_SQ;
+    public static final int MAX_PULL_TICKS = AspiratorMath.MAX_FLIGHT_TICKS;
+    private static final int MAX_ENTITIES_PER_TICK = 64;
+    private static final int MAX_INSPECTED_PER_TICK = 192;
     private static final int PRESENCE_HEARTBEAT_TICKS = 15;
-    private static final long PULL_STALE_TICKS = 40L;
+    private static final long PULL_STALE_TICKS = 60L;
+    private static final double STALL_MOVE_EPS_SQ = 0.02 * 0.02;
 
     private static final class PullState {
         Object ownerId;
         int ticks;
+        int stallTicks;
+        Vec3 lastPos;
         long lastGameTime;
 
-        PullState(Object ownerId, int ticks, long lastGameTime) {
+        PullState(Object ownerId, int ticks, int stallTicks, Vec3 lastPos, long lastGameTime) {
             this.ownerId = ownerId;
             this.ticks = ticks;
+            this.stallTicks = stallTicks;
+            this.lastPos = lastPos;
             this.lastGameTime = lastGameTime;
         }
     }
@@ -284,17 +289,24 @@ public final class AspiratorTicker {
                 continue;
             }
             UUID itemId = item.getUUID();
+            Vec3 itemPos = item.position();
             PullState ps = PULLS.get(itemId);
-            if (ps == null || !ownerKey.equals(ps.ownerId) || (gameTime - ps.lastGameTime) > 10L) {
-                ps = new PullState(ownerKey, 1, gameTime);
+            if (ps == null || !ownerKey.equals(ps.ownerId) || (gameTime - ps.lastGameTime) > 12L) {
+                ps = new PullState(ownerKey, 1, 0, itemPos, gameTime);
                 PULLS.put(itemId, ps);
             } else {
                 ps.ticks++;
+                if (itemPos.distanceToSqr(ps.lastPos) < STALL_MOVE_EPS_SQ) {
+                    ps.stallTicks++;
+                } else {
+                    ps.stallTicks = 0;
+                }
+                ps.lastPos = itemPos;
                 ps.lastGameTime = gameTime;
             }
 
-            double distSq = item.position().distanceToSqr(focalPos);
-            if (distSq <= ARRIVAL_RADIUS_SQ || ps.ticks >= MAX_PULL_TICKS) {
+            double distSq = itemPos.distanceToSqr(focalPos);
+            if (AspiratorMath.shouldIngestNow(distSq, ps.ticks, ps.stallTicks, cfg.showGolem())) {
                 // Stage 2: lossless suction into network (waiting autocraft jobs first, then storage)
                 ItemStack before = item.getItem();
                 ItemStack remainder = net.insertFromMachine(before.copy());
@@ -316,14 +328,13 @@ public final class AspiratorTicker {
                     }
                 }
             } else {
-                // Stage 1: magnetic gather toward the stationary golem's nozzle focal point
-                Vec3 delta = focalPos.subtract(item.position());
-                double dist = delta.length();
-                if (dist > 1.0e-4) {
-                    double speed = AspiratorMath.pullSpeed(dist);
-                    item.setDeltaMovement(delta.scale(speed / dist));
-                    item.hurtMarked = true;
-                }
+                // Stage 1: smooth simultaneous spiral gather toward the stationary golem's scoop mouth
+                Vec3 curVel = item.getDeltaMovement();
+                double[] nextVel = AspiratorMath.computePullVelocity(
+                        focalPos.x - itemPos.x, focalPos.y - itemPos.y, focalPos.z - itemPos.z,
+                        curVel.x, curVel.y, curVel.z, ps.ticks);
+                item.setDeltaMovement(nextVel[0], nextVel[1], nextVel[2]);
+                item.hurtMarked = true;
             }
         }
 
@@ -470,7 +481,9 @@ public final class AspiratorTicker {
                 ? new Vec3(sumX / candidates.size(), sumY / candidates.size(), sumZ / candidates.size())
                 : Vec3.ZERO;
         Vec3 aimDir = hasTarget ? AspiratorGeometry.aimDirection(golemPos, targetPos, defaultAim) : defaultAim;
-        Vec3 focalPos = AspiratorGeometry.focalPoint(golemPos, aimDir);
+        Vec3 focalPos = cfg.showGolem()
+                ? AspiratorGeometry.focalPoint(golemPos, aimDir)
+                : new Vec3(sp.getX(), sp.getY() + 0.75, sp.getZ());
 
         List<ItemStack> visualStacks = new ArrayList<>(AspiratorVisualPayload.MAX_STACKS);
         double visSumX = 0.0, visSumY = 0.0, visSumZ = 0.0;
@@ -484,17 +497,24 @@ public final class AspiratorTicker {
                 break;
             }
             UUID itemId = item.getUUID();
+            Vec3 itemPos = item.position();
             PullState ps = PULLS.get(itemId);
-            if (ps == null || !sp.getUUID().equals(ps.ownerId) || (gameTime - ps.lastGameTime) > 10L) {
-                ps = new PullState(sp.getUUID(), 1, gameTime);
+            if (ps == null || !sp.getUUID().equals(ps.ownerId) || (gameTime - ps.lastGameTime) > 12L) {
+                ps = new PullState(sp.getUUID(), 1, 0, itemPos, gameTime);
                 PULLS.put(itemId, ps);
             } else {
                 ps.ticks++;
+                if (itemPos.distanceToSqr(ps.lastPos) < STALL_MOVE_EPS_SQ) {
+                    ps.stallTicks++;
+                } else {
+                    ps.stallTicks = 0;
+                }
+                ps.lastPos = itemPos;
                 ps.lastGameTime = gameTime;
             }
 
-            double distSq = item.position().distanceToSqr(focalPos);
-            if (distSq <= ARRIVAL_RADIUS_SQ || ps.ticks >= MAX_PULL_TICKS) {
+            double distSq = itemPos.distanceToSqr(focalPos);
+            if (AspiratorMath.shouldIngestNow(distSq, ps.ticks, ps.stallTicks, cfg.showGolem())) {
                 // Stage 2: atomic suction into the bound GolemNetwork (100% lossless)
                 ItemStack before = item.getItem();
                 ItemStack remainder = net.insertItem(before.copy(), false);
@@ -520,14 +540,13 @@ public final class AspiratorTicker {
                     }
                 }
             } else {
-                // Stage 1: magnetic gather toward the nozzle focal cluster point
-                Vec3 delta = focalPos.subtract(item.position());
-                double dist = delta.length();
-                if (dist > 1.0e-4) {
-                    double speed = AspiratorMath.pullSpeed(dist);
-                    item.setDeltaMovement(delta.scale(speed / dist));
-                    item.hurtMarked = true;
-                }
+                // Stage 1: smooth simultaneous spiral gather toward the handheld brass scoop mouth
+                Vec3 curVel = item.getDeltaMovement();
+                double[] nextVel = AspiratorMath.computePullVelocity(
+                        focalPos.x - itemPos.x, focalPos.y - itemPos.y, focalPos.z - itemPos.z,
+                        curVel.x, curVel.y, curVel.z, ps.ticks);
+                item.setDeltaMovement(nextVel[0], nextVel[1], nextVel[2]);
+                item.hurtMarked = true;
             }
         }
 
