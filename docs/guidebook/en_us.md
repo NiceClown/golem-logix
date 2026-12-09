@@ -1975,6 +1975,16 @@ Holds up to four **Compressed Cryo-Accelerators**, an **Autocraft Module** (queu
 
 While active, side turbines spin and brass metronomes tick in time, beating faster with speed upgrades.
 
+#### Magnet-Collector mode
+
+Slotting an [Aetherial Aspirator](eg_aspirator) into the right-hand brass tab converts the Interface into a stationary **Magnet-Collector** on its **1 channel**.
+
+- **Interface I/O off:** stock-keeping and external pipe or hopper item and fluid access disable completely; any buffered items or fluids flush straight into the network.
+
+- **Vacuum golem:** enabled by default, a stationary **Phantom Vacuum Copper Golem** vacuums drops within **1..11m** into storage; **Golem: ON/OFF** hides the 3D animation while keeping magnetic pull into the block.
+
+- **Filters & reset:** uses the **54-slot** Allow/Deny, Fuzzy, and **#tag** filter window plus an optional **Redstone Module**. Remove it to restore normal stock and pipe I/O at once.
+
 ### Brass Setting Caliper
 <!-- {"id": "bus_caliper", "icon": "golem_logix:brass_setting_caliper", "x": 0, "y": 1, "parents": ["bus_intro"]} -->
 
@@ -2563,7 +2573,7 @@ Press **Ctrl+E** to open the Chronometer from anywhere in your inventory or curi
 
 <!-- {"type": "crafting", "recipe": "golem_logix:aetherial_aspirator"} -->
 
-A glass escapement module housing a bound spectral golem spirit. Slot it into the **Portable Chronometer's** right-hand brass upgrade tab to gather nearby ground drops straight into your bound storage network.
+A glass escapement module housing a bound spectral golem spirit. Slot it into a [Portable Chronometer](eg_chrono) or [Golem Interface](bus_interface) right-hand brass tab to vacuum nearby drops straight into storage.
 
 #### Chronometer tab & controls
 
@@ -2586,6 +2596,12 @@ Drops first drift magnetically in front of its wide brass nozzle before swirling
 - **Safe pickup delay:** skips items with active pickup delay, leaving decorative pedestals and freshly thrown **Q** drops untouched.
 
 - **Zero item loss:** checks network capacity before suction and draws **1 Source** per ingested stack (free when an **Eternal Frost Source Resonator** is attached).
+
+#### Stationary Magnet-Collector
+
+Slot the Aspirator into a [Golem Interface](bus_interface) to turn it into a pure stationary **Magnet-Collector** on its **1 channel**.
+
+Normal stock-keeping and pipe I/O turn off while installed. A stationary **Phantom Vacuum Golem** continuously vacuums drops within **1..11m** into the network - **no Chronometer charge needed**.
 
 ### Range and upgrades
 <!-- {"id": "eg_tiers", "icon": "minecraft:ender_eye", "x": 1, "y": 0, "parents": ["eg_chrono"]} -->

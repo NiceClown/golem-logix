@@ -1,16 +1,24 @@
 package com.golemlogix.system;
 
 import com.golemlogix.GolemLogixMod;
+import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.items.AetherialAspiratorItem;
 import com.golemlogix.items.Chronometers;
 import com.golemlogix.items.PortableChronometerItem;
 import com.golemlogix.network.AspiratorPresencePayload;
 import com.golemlogix.network.AspiratorVisualPayload;
+import com.golemlogix.network.BlockAspiratorPresencePayload;
+import com.golemlogix.network.BlockAspiratorVisualPayload;
 import com.golemlogix.security.SecurityPermission;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -50,11 +58,11 @@ public final class AspiratorTicker {
     private static final long PULL_STALE_TICKS = 40L;
 
     private static final class PullState {
-        UUID ownerId;
+        Object ownerId;
         int ticks;
         long lastGameTime;
 
-        PullState(UUID ownerId, int ticks, long lastGameTime) {
+        PullState(Object ownerId, int ticks, long lastGameTime) {
             this.ownerId = ownerId;
             this.ticks = ticks;
             this.lastGameTime = lastGameTime;
@@ -72,6 +80,7 @@ public final class AspiratorTicker {
 
     private static final Map<UUID, PullState> PULLS = new HashMap<>();
     private static final Map<UUID, PresenceRecord> PRESENCE = new HashMap<>();
+    private static final Map<GlobalPos, PresenceRecord> BLOCK_PRESENCE = new HashMap<>();
     private static long lastPruneTick = -1L;
 
     private AspiratorTicker() {
@@ -135,7 +144,201 @@ public final class AspiratorTicker {
     public static void onServerStopped(ServerStoppedEvent event) {
         PULLS.clear();
         PRESENCE.clear();
+        BLOCK_PRESENCE.clear();
         lastPruneTick = -1L;
+    }
+
+    /** Whether a stationary Magnet-Collector block currently broadcasts a visible 3D Phantom Vacuum Golem. */
+    public static boolean hasVisibleBlockPresence(@Nullable Level level, BlockPos pos) {
+        if (level == null) {
+            return false;
+        }
+        PresenceRecord rec = BLOCK_PRESENCE.get(GlobalPos.of(level.dimension(), pos.immutable()));
+        return rec != null && rec.visible;
+    }
+
+    /** Clears stationary block presence and in-flight pull states for an Interface at {@code pos}. */
+    public static void clearBlockPresence(@Nullable Level level, BlockPos pos) {
+        if (level == null || level.isClientSide()) {
+            return;
+        }
+        GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
+        PresenceRecord rec = BLOCK_PRESENCE.remove(key);
+        PULLS.values().removeIf(ps -> key.equals(ps.ownerId));
+        if (rec != null && rec.visible && level instanceof ServerLevel serverLevel) {
+            PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4),
+                    new BlockAspiratorPresencePayload(pos, false, false, 0f, 0f, 0f));
+        }
+    }
+
+    /**
+     * Runs one server tick of stationary Magnet-Collector gather/suction for a Golem Interface at {@code pos}.
+     * Wired Interfaces operate on their 1 network channel (no Chronometer battery needed) and insert losslessly
+     * via {@link GolemNetwork#insertFromMachine(ItemStack)} so waiting autocraft CPU jobs are satisfied first.
+     *
+     * @return total item count ingested into {@code net} during this tick
+     */
+    public static int tickBlock(Level level, BlockPos pos, InterfaceBlockEntity be, GolemNetwork net, boolean operational) {
+        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
+            return 0;
+        }
+        long gameTime = level.getGameTime();
+        maybePruneStalePulls(gameTime);
+
+        if (!operational || !be.hasAspirator()) {
+            syncBlockPresence(serverLevel, pos, false, false, 0f, 0f, 0f, gameTime);
+            return 0;
+        }
+        AspiratorConfigData cfg = be.aspiratorConfig();
+        if (!cfg.enabled()) {
+            syncBlockPresence(serverLevel, pos, false, false, 0f, 0f, 0f, gameTime);
+            return 0;
+        }
+
+        AABB scanBox = new AABB(pos).inflate(cfg.radius());
+        List<ItemEntity> nearby = level.getEntitiesOfClass(ItemEntity.class, scanBox, AspiratorTicker::isEligibleItemEntity);
+        List<ItemEntity> candidates = new ArrayList<>();
+        double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
+        for (ItemEntity item : nearby) {
+            if (candidates.size() >= MAX_ENTITIES_PER_TICK) {
+                break;
+            }
+            ItemStack stack = item.getItem();
+            if (!cfg.allows(stack)) {
+                continue;
+            }
+            boolean canAccept = net.machineWants(stack) > 0
+                    || net.insertItem(stack, true).getCount() < stack.getCount();
+            if (!canAccept) {
+                continue;
+            }
+            candidates.add(item);
+            sumX += item.getX();
+            sumY += item.getY() + 0.15;
+            sumZ += item.getZ();
+        }
+
+        boolean hasTarget = !candidates.isEmpty();
+        Vec3 targetPos = hasTarget
+                ? new Vec3(sumX / candidates.size(), sumY / candidates.size(), sumZ / candidates.size())
+                : Vec3.ZERO;
+        final Vec3 focalPos;
+        if (cfg.showGolem()) {
+            Vec3 golemPos = AspiratorGeometry.blockGolemPosition(level, pos);
+            float defaultYaw = AspiratorGeometry.blockDefaultYaw(level, pos);
+            Vec3 defaultAim = AspiratorGeometry.defaultAimDirection(defaultYaw);
+            Vec3 aimDir = hasTarget ? AspiratorGeometry.aimDirection(golemPos, targetPos, defaultAim) : defaultAim;
+            focalPos = AspiratorGeometry.focalPoint(golemPos, aimDir);
+        } else {
+            // When 3D Phantom Golem animation is hidden, pull items directly into the Golem Interface block center
+            focalPos = new Vec3(pos.getX() + 0.5, pos.getY() + 0.65, pos.getZ() + 0.5);
+        }
+
+        GlobalPos ownerKey = GlobalPos.of(level.dimension(), pos.immutable());
+        List<ItemStack> visualStacks = new ArrayList<>(BlockAspiratorVisualPayload.MAX_STACKS);
+        double visSumX = 0.0, visSumY = 0.0, visSumZ = 0.0;
+        int visCount = 0;
+        int totalIngested = 0;
+
+        for (ItemEntity item : candidates) {
+            if (!item.isAlive() || item.getItem().isEmpty()) {
+                continue;
+            }
+            UUID itemId = item.getUUID();
+            PullState ps = PULLS.get(itemId);
+            if (ps == null || !ownerKey.equals(ps.ownerId) || (gameTime - ps.lastGameTime) > 10L) {
+                ps = new PullState(ownerKey, 1, gameTime);
+                PULLS.put(itemId, ps);
+            } else {
+                ps.ticks++;
+                ps.lastGameTime = gameTime;
+            }
+
+            double distSq = item.position().distanceToSqr(focalPos);
+            if (distSq <= ARRIVAL_RADIUS_SQ || ps.ticks >= MAX_PULL_TICKS) {
+                // Stage 2: lossless suction into network (waiting autocraft jobs first, then storage)
+                ItemStack before = item.getItem();
+                ItemStack remainder = net.insertFromMachine(before.copy());
+                int accepted = before.getCount() - remainder.getCount();
+                if (accepted > 0) {
+                    totalIngested += accepted;
+                    if (remainder.isEmpty()) {
+                        item.discard();
+                    } else {
+                        item.setItem(remainder);
+                    }
+                    PULLS.remove(itemId);
+                    if (visualStacks.size() < BlockAspiratorVisualPayload.MAX_STACKS) {
+                        visualStacks.add(before.copyWithCount(1));
+                        visSumX += item.getX();
+                        visSumY += item.getY() + 0.15;
+                        visSumZ += item.getZ();
+                        visCount++;
+                    }
+                }
+            } else {
+                // Stage 1: magnetic gather toward the stationary golem's nozzle focal point
+                Vec3 delta = focalPos.subtract(item.position());
+                double dist = delta.length();
+                if (dist > 1.0e-4) {
+                    double speed = AspiratorMath.pullSpeed(dist);
+                    item.setDeltaMovement(delta.scale(speed / dist));
+                    item.hurtMarked = true;
+                }
+            }
+        }
+
+        syncBlockPresence(serverLevel, pos, cfg.showGolem(), hasTarget,
+                hasTarget ? (float) targetPos.x : 0f,
+                hasTarget ? (float) targetPos.y : 0f,
+                hasTarget ? (float) targetPos.z : 0f,
+                gameTime);
+
+        if (visCount > 0 && cfg.showGolem()) {
+            PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4),
+                    new BlockAspiratorVisualPayload(
+                            pos,
+                            (float) (visSumX / visCount),
+                            (float) (visSumY / visCount),
+                            (float) (visSumZ / visCount),
+                            visualStacks));
+        }
+
+        return totalIngested;
+    }
+
+    private static void syncBlockPresence(ServerLevel level, BlockPos pos, boolean visible, boolean hasTarget,
+                                          float tx, float ty, float tz, long gameTime) {
+        GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
+        PresenceRecord rec = BLOCK_PRESENCE.get(key);
+        if (!visible) {
+            if (rec != null && rec.visible) {
+                BLOCK_PRESENCE.remove(key);
+                PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4),
+                        new BlockAspiratorPresencePayload(pos, false, false, 0f, 0f, 0f));
+            }
+            return;
+        }
+        boolean shouldSend;
+        if (rec == null) {
+            rec = new PresenceRecord();
+            BLOCK_PRESENCE.put(key, rec);
+            shouldSend = true;
+        } else {
+            boolean targetMoved = rec.hasTarget != hasTarget
+                    || (hasTarget && (sq(rec.targetX - tx) + sq(rec.targetY - ty) + sq(rec.targetZ - tz) > 0.36f));
+            shouldSend = !rec.visible || targetMoved || (gameTime - rec.lastSentTick) >= PRESENCE_HEARTBEAT_TICKS;
+        }
+        if (shouldSend) {
+            rec.visible = true;
+            rec.hasTarget = hasTarget;
+            rec.targetX = tx;
+            rec.targetY = ty;
+            rec.targetZ = tz;
+            rec.lastSentTick = gameTime;
+            PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4),
+                    new BlockAspiratorPresencePayload(pos, true, hasTarget, tx, ty, tz));
+        }
     }
 
     /** Runs one server tick of the Aspirator gather/suction cycle for {@code sp} (also directly callable from GameTests). */
