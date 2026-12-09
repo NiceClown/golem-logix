@@ -733,4 +733,66 @@ public final class AetherialAspiratorGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * Verifies across real world ticks that dropping a batch of distinct blocks/items simultaneously around an
+     * Aspirator lifts and pulls ALL of them smoothly at the same time (zero instant tick-1 teleport disappearance),
+     * and smoothly guides every item all the way into the scoop for 100% lossless ingestion.
+     */
+    public static void aspiratorSimultaneousSmoothGlideNoMidairTeleport(GameTestHelper helper) {
+        GolemGameTests.baseNetwork(helper);
+        helper.setBlock(GolemGameTests.TERM, ModBlocks.GOLEM_INTERFACE.get().defaultBlockState());
+
+        BlockPos absCore = helper.absolutePos(GolemGameTests.CORE);
+        BlockPos absIface = helper.absolutePos(GolemGameTests.TERM);
+        List<ItemEntity> wave = new ArrayList<>();
+        net.minecraft.world.item.Item[] samples = {
+                Items.DIAMOND, Items.EMERALD, Items.GOLD_INGOT, Items.IRON_INGOT,
+                Items.COPPER_INGOT, Items.AMETHYST_SHARD, Items.LAPIS_LAZULI, Items.REDSTONE
+        };
+
+        helper.runAfterDelay(5, () -> {
+            GolemNetwork.scan(helper.getLevel(), absCore);
+            InterfaceBlockEntity iface = helper.getBlockEntity(GolemGameTests.TERM, InterfaceBlockEntity.class);
+            helper.assertTrue(iface != null, "InterfaceBlockEntity must exist");
+            iface.getAspirator().setItem(0, new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+
+            double cx = absIface.getX() + 0.5;
+            double cy = absIface.getY() + 1.15;
+            double cz = absIface.getZ() + 0.5;
+            for (int i = 0; i < samples.length; i++) {
+                double ang = i * (Math.PI * 2.0 / samples.length);
+                double r = 2.4 + (i % 3) * 0.8;
+                wave.add(spawnDrop(helper, cx + Math.cos(ang) * r, cy, cz + Math.sin(ang) * r,
+                        new ItemStack(samples[i], 2), 0));
+            }
+        });
+
+        // 2 real server ticks later: every single item in the wave must STILL be alive and gliding simultaneously
+        helper.runAfterDelay(7, () -> {
+            int gliding = 0;
+            for (ItemEntity ent : wave) {
+                helper.assertTrue(ent.isAlive(),
+                        "Item spawned 2.4-4.0m away must glide visibly and NOT vanish/teleport on first 2 ticks: " + ent.getItem());
+                double spd = ent.getDeltaMovement().length();
+                if (spd > 0.02 && spd <= 0.55) {
+                    gliding++;
+                }
+            }
+            helper.assertTrue(gliding == samples.length,
+                    "All " + samples.length + " items must accelerate smoothly and simultaneously (got " + gliding + ")");
+        });
+
+        // After full smooth flight (~35 ticks): every single item has glided into the scoop and been stored losslessly
+        helper.runAfterDelay(45, () -> {
+            GolemNetwork net = GolemNetwork.get(helper.getLevel(), absCore);
+            for (int i = 0; i < samples.length; i++) {
+                ItemEntity ent = wave.get(i);
+                helper.assertFalse(ent.isAlive(), "Item must finish smooth flight and be ingested: " + samples[i]);
+                helper.assertTrue(net.itemCountOf(ItemKey.of(new ItemStack(samples[i]))) == 2,
+                        "Network must contain both ingested items of " + samples[i]);
+            }
+            helper.succeed();
+        });
+    }
 }
