@@ -78,13 +78,55 @@ class AspiratorConfigDataTest {
         assertTrue(aim[2] > 0.9, "Default aim should point forward (+Z)");
 
         double[] focal = AspiratorMath.focalOffset(aim);
-        assertTrue(focal[2] > 0.7, "Focal cluster point must sit ahead of the golem's scoop");
+        assertTrue(focal[2] > 0.45 && focal[2] < 0.70,
+                "Focal point must sit right at the handheld brass scoop mouth (~0.56m), not 0.85m out in empty air");
     }
 
     @Test
-    void pullSpeedScalesSmoothlyAndCapsSafely() {
-        assertEquals(0.30, AspiratorMath.pullSpeed(0.0), 1.0e-5);
-        assertTrue(AspiratorMath.pullSpeed(2.0) > AspiratorMath.pullSpeed(0.5));
-        assertEquals(0.95, AspiratorMath.pullSpeed(50.0), 1.0e-5);
+    void pullSpeedAndVelocityRampSmoothlyWithLiftAndCyclonicSwirl() {
+        double tick1Speed = AspiratorMath.pullSpeed(4.0, 1);
+        double tick6Speed = AspiratorMath.pullSpeed(4.0, 6);
+        assertTrue(tick1Speed < 0.25, "Tick-1 launch speed must start gently (<0.25), got " + tick1Speed);
+        assertTrue(tick6Speed > tick1Speed, "Pull speed must ramp smoothly over first ticks");
+        assertTrue(AspiratorMath.pullSpeed(50.0, 10) <= 0.50,
+                "Cruise speed must stay readable (<=0.50 blocks/tick) so items visibly glide instead of teleporting");
+
+        double[] vel1 = AspiratorMath.computePullVelocity(3.0, 0.35, 0.0, 0.0, 0.0, 0.0, 1);
+        assertTrue(vel1[0] > 0.02 && vel1[0] < 0.25, "X velocity must smoothly start pulling toward +X focal point");
+        assertTrue(vel1[1] > 0.03, "Y velocity must lift item off ground friction with gravity compensation");
+        assertTrue(Math.abs(vel1[2]) > 0.005, "Z velocity must add subtle cyclonic whirlpool curl perpendicular to pull");
+
+        double[] vel2 = AspiratorMath.computePullVelocity(2.85, 0.30, -0.02, vel1[0], vel1[1], vel1[2], 2);
+        double stepDelta = Math.hypot(vel2[0] - vel1[0], vel2[2] - vel1[2]);
+        assertTrue(stepDelta < 0.20, "Per-tick velocity change must be smooth (<0.20), got " + stepDelta);
+    }
+
+    @Test
+    void ingestionGatePreventsMidairTeleportWhileAllowingStalledFallback() {
+        assertFalse(AspiratorMath.shouldIngestNow(0.85 * 0.85, 1, 0, true),
+                "Item 0.85m from scoop must glide visibly instead of vanishing on tick 1");
+        assertFalse(AspiratorMath.shouldIngestNow(1.6 * 1.6, 10, 0, true),
+                "Moving item 1.6m away at tick 10 must keep gliding smoothly instead of teleport-vanishing mid-air");
+        assertTrue(AspiratorMath.shouldIngestNow(0.38 * 0.38, 4, 0, true),
+                "Item reaching scoop mouth (0.38m) after flight must ingest cleanly");
+        assertTrue(AspiratorMath.shouldIngestNow(2.0 * 2.0, 10, 9, true),
+                "Stalled item must fall back to clean ingestion within <=10 stall ticks");
+    }
+
+    @Test
+    void suctionEnvelopeRampsSmoothlyAndSustainsLingeringTornadoWithoutPhaseJumps() {
+        float s = 0f;
+        s = AspiratorMath.stepSuctionEnvelope(s, 36, true, false);
+        assertTrue(s > 0.05f && s < 0.25f, "First tick of suction burst must ramp smoothly, not snap to 1.0 (got " + s + ")");
+        for (int t = 0; t < 10; t++) {
+            s = AspiratorMath.stepSuctionEnvelope(s, 30, true, false);
+        }
+        assertEquals(1.0f, s, 1.0e-4f, "Sustained tornado hold must reach full 1.0 intensity smoothly");
+
+        float held = AspiratorMath.stepSuctionEnvelope(1.0f, 20, false, false);
+        assertEquals(1.0f, held, 1.0e-4f, "Lingering tornado reservoir must stay active while holdTicks > 0");
+
+        float decay1 = AspiratorMath.stepSuctionEnvelope(1.0f, 0, false, false);
+        assertTrue(decay1 > 0.94f && decay1 < 0.99f, "Spin-down must decay gently per tick, got " + decay1);
     }
 }
