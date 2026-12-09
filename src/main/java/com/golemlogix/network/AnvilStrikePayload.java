@@ -37,6 +37,7 @@ public record AnvilStrikePayload(BlockPos pos) implements CustomPacketPayload {
             ItemStack hammer = player.getMainHandItem();
             if (!(hammer.getItem() instanceof ForgeHammerItem) || player.distanceToSqr(p.pos.getCenter()) > 36
                     || !player.level().isLoaded(p.pos)
+                    || !player.mayBuild() || !player.level().mayInteract(player, p.pos)
                     || !ForgeHammerItem.isAnvil(player.level().getBlockState(p.pos))
                     || !(player.level().getBlockEntity(p.pos) instanceof ManaSaturatorBlockEntity anvil)) {
                 return;

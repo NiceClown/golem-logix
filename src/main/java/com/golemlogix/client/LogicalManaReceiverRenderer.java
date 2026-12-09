@@ -107,6 +107,11 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public boolean shouldRender(LogicalManaReceiverBlockEntity be, Vec3 cameraPos) {
         BlockState state = be.getBlockState();
         if (!state.hasProperty(LogicalManaReceiverBlock.FACING)

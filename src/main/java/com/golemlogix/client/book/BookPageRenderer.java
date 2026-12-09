@@ -537,8 +537,7 @@ final class BookPageRenderer {
             String counts = have + "/" + row.need();
             GolemGui.slot(g, x + 6, yy);
             g.item(row.icon(), x + 7, yy + 1);
-            g.text(font, font.plainSubstrByWidth(row.name(), PAGE_W - 28 - 24 - font.width(counts) - 4),
-                    x + 28, yy + 5, INK, false);
+            GolemGui.drawFitted(g, font, row.name(), x + 28, yy + 5, PAGE_W - 28 - 24 - font.width(counts) - 4, INK, false);
             g.text(font, counts, x + PAGE_W - 22 - font.width(counts), yy + 5, ok ? 0xFF2E7D32 : 0xFF9B2C2C, false);
             drawCheck(g, x + PAGE_W - 18, yy + 4, ok);
             if (mx >= x + 7 && mx < x + 23 && my >= yy + 1 && my < yy + 17) {
@@ -550,8 +549,7 @@ final class BookPageRenderer {
             GolemGui.slot(g, x + 6, yy);
             g.item(cl.optionalIcon(), x + 7, yy + 1);
             String counts = Integer.toString(inventoryCounts.getOrDefault(cl.optionalIcon().getItem(), 0));
-            g.text(font, font.plainSubstrByWidth(cl.optionalName(), PAGE_W - 28 - 24 - font.width(counts) - 4),
-                    x + 28, yy + 5, INK_DIM, false);
+            GolemGui.drawFitted(g, font, cl.optionalName(), x + 28, yy + 5, PAGE_W - 28 - 24 - font.width(counts) - 4, INK_DIM, false);
             g.text(font, counts, x + PAGE_W - 22 - font.width(counts), yy + 5, INK_DIM, false);
             if (mx >= x + 7 && mx < x + 23 && my >= yy + 1 && my < yy + 17) {
                 hoverStack = cl.optionalIcon();

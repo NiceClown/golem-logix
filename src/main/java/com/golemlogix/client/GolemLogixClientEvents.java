@@ -5,6 +5,7 @@ import com.golemlogix.client.book.BookModel;
 import com.golemlogix.client.ghost.GhostProjection;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.init.ModMenus;
+import com.golemlogix.integration.occultism.OccultismClientCompat;
 import com.golemlogix.system.StaleLight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
 @SuppressWarnings("removal")
 @EventBusSubscriber(modid = GolemLogixMod.MOD_ID, value = Dist.CLIENT)
@@ -45,7 +47,15 @@ public class GolemLogixClientEvents {
         PipeRunners.clear();
         SnowPipeRenderer.clearCaches();
         BookModel.invalidate();
+        OccultismClientCompat.clearCache();
         com.golemlogix.client.render.BerBuffers.clearPool();
+    }
+
+    @SubscribeEvent
+    public static void onClientLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            OccultismClientCompat.clearCache();
+        }
     }
 
     @SubscribeEvent

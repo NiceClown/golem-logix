@@ -166,6 +166,11 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public void render(TelegraphBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight, int packedOverlay) {
         Level level = be.getLevel();
         BlockState state = be.getBlockState();

@@ -88,6 +88,11 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public boolean shouldRender(CryoMixerBlockEntity be, Vec3 cameraPos) {
         BlockState state = be.getBlockState();
         if (!state.hasProperty(CryoMixerBlock.FACING) || !state.hasProperty(CryoMixerBlock.SECTION)

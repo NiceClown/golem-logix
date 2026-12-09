@@ -107,6 +107,11 @@ public class EssentiaCauldronRenderer extends LegacyBer<EssentiaCauldronBlockEnt
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public void render(EssentiaCauldronBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int packedLight, int packedOverlay) {
         Level level = be.getLevel();

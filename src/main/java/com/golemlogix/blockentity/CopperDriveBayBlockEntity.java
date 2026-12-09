@@ -66,7 +66,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
                     core.onDiskChanged();
                 }
                 diskChangeEpoch++;
-                bayMutationEpoch++;
+                noteBayMutation();
                 GolemNetwork.invalidateAt(level, worldPosition);
             }
         }
@@ -98,10 +98,21 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     private long lastContentsMarkTick = Long.MIN_VALUE;
     /** Higher-priority cabinets fill earlier and empty later. */
     private int priority = 0;
+    /** Per-cabinet mutation counter so unrelated bays in other networks never invalidate this network's DiskIndex. */
+    private long localMutationEpoch = 0;
     /** O(1) cached Cryo-Void Relief Valve mounted on any horizontal side of this 2x2x1 cabinet. */
     private long cachedValveEpoch = Long.MIN_VALUE;
     @org.jetbrains.annotations.Nullable
     private CryoVoidValveBlockEntity cachedValve;
+
+    public long localMutationEpoch() {
+        return localMutationEpoch;
+    }
+
+    private void noteBayMutation() {
+        localMutationEpoch++;
+        bayMutationEpoch++;
+    }
 
     /** Client-only slot visual cache and baked cassette mesh cache (rebuilt on load/update/refreshVisuals). */
     public final transient byte[] clientTier = new byte[SLOTS];
@@ -141,7 +152,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         this.priority = Mth.clamp(value, -Priority.MAX, Priority.MAX);
         setChanged();
         if (level != null && !level.isClientSide()) {
-            bayMutationEpoch++;
+            noteBayMutation();
             GolemNetwork.invalidateAt(level, worldPosition);
         }
     }
@@ -159,7 +170,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         // Clears only slot references so ship assembly does not duplicate disks; DiskStore data is untouched.
         BlockEntities.clearContainers(container);
         if (level == null || !level.isClientSide()) {
-            bayMutationEpoch++;
+            noteBayMutation();
         }
     }
 
@@ -167,7 +178,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     public void setRemoved() {
         super.setRemoved();
         if (level == null || !level.isClientSide()) {
-            bayMutationEpoch++;
+            noteBayMutation();
         }
     }
 
@@ -175,7 +186,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
     public void onChunkUnloaded() {
         super.onChunkUnloaded();
         if (level == null || !level.isClientSide()) {
-            bayMutationEpoch++;
+            noteBayMutation();
         }
     }
 
@@ -310,7 +321,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
                 setChanged();
                 refreshVisuals();
                 diskChangeEpoch++;
-                bayMutationEpoch++;
+                noteBayMutation();
                 GolemNetwork.invalidateAt(level, worldPosition);
             }
         }
@@ -325,7 +336,7 @@ public class CopperDriveBayBlockEntity extends BlockEntity implements Clearable 
         container.fromTag(tag.getListOrEmpty("Disks"), registries);
         priority = tag.getIntOr("Priority", 0);
         if (level == null || !level.isClientSide()) {
-            bayMutationEpoch++;
+            noteBayMutation();
         }
         refreshVisuals();
         if (level == null || level.isClientSide()) {

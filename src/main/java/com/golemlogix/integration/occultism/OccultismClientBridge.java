@@ -32,6 +32,11 @@ final class OccultismClientBridge {
     private OccultismClientBridge() {
     }
 
+    static void clearCache() {
+        cachedLevel = null;
+        Arrays.fill(SPIRIT_CACHE, null);
+    }
+
     static boolean submitSpirit(int tierId, Level level, boolean working, float time, float partialTick,
                                 int light, PoseStack poseStack, SubmitNodeCollector collector,
                                 CameraRenderState camera) {

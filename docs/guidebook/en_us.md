@@ -114,7 +114,7 @@ Nearly everything in the mod is built from three **plates**. Your first ones com
 
 - a snow golem yields a **Flattened Cryo-Substrate** (it only has 4 HP, so one bare-handed hit is enough).
 
-Your first network takes **4 cores and 6 matrices**.
+Your first network takes **4 cores and 6 matrices (7 with starter tower conduits)**.
 
 *Once you have Nether quartz, build the Mana Saturator: its Forge Hammer presses plates by hand without harming golems.*
 
@@ -326,7 +326,7 @@ Breaking any block splits stored Source evenly among the remaining jars up to th
 
 #### Standalone Cryo-Source
 
-Active when **no magic Source mod** is installed (or when `cryo_pump = ALWAYS` is set under `[source_providers]`). In default **AUTO** mode, adding Neo Vitae, Ars Nouveau, Thaumaturge, Occultism, or Botania puts the Cryo-Pump to sleep.
+Active when **no magic Source mod** is installed (or when `cryoPump = "ALWAYS"` is set under `[source_providers]`). In default **AUTO** mode, adding Neo Vitae, Ars Nouveau, Thaumaturge, Occultism, or Botania puts the Cryo-Pump to sleep.
 
 Aim its **rear intake** at a 1x3 or 2x2 water pool to fill its 8 000 mB tank (pipes and buckets also work).
 
@@ -457,7 +457,7 @@ Higher tiers need **Cryo-Shackles** from the [Ouija Spirit Board](occ_ouija). Se
 
 Slot [Spirit Gems](gen_occ_gems) into the **Prometheus Cage** (active + queue slot for seamless swap) to ground spirit fire into steady Cryo-Source.
 
-Attach a [Cryo-Source Jar](src_jars) directly or link [Giga Jars & Reactors](src_multiblocks) via cryogenic pipes. Up to 4 Cryo-Accelerators multiply output and wear together.
+Attach a [Cryo-Source Jar](src_jars) directly or link [Giga Jars & Reactors](src_multiblocks) via cryogenic pipes. Up to **28 Compressed Cryo-Accelerators** multiply output and wear together.
 
 *Read ritual ingredients and upgrade details in the Occultism tab: [Prometheus Cage](occ_prometheus).*
 
@@ -776,7 +776,7 @@ Power it by setting a Source jar against any block on the network.
 
 - Each network allows **one** core. A second core on the same network stays offline (right-click confirms why).
 
-- In a tower or array, the Core links solely to internal array blocks; channels leave only through Cable Bushings.
+- In a tower or array, the Core links solely to internal array blocks; channels leave through Cable Bushings at the base (and the outer faces of installed Channel Expanders).
 
 - Once per second, the Core scans the network, draws Source, lights up pipes, and wakes connected cabinets.
 
@@ -830,7 +830,7 @@ Four layers from bottom to top. Your starter tower sits right down the center ax
 #### Layer 1: the base
 <!-- {"type": "blueprint", "layer": 0} -->
 
-**Bushings** in the four corners and center, **conduits** along the four edges. Wire pipes and machines to the bushings — the array's only channel outlets.
+**Bushings** in the four corners and center, **conduits** along the four edges. Wire pipes and machines to the bushings, the array's primary base outlets (pipes and machines can also connect directly to the outer faces of installed Channel Expanders).
 
 #### Layer 2: the Atlants' legs
 <!-- {"type": "blueprint", "layer": 1} -->
@@ -906,6 +906,8 @@ Total network capacity is the sum of all five bushing lines.
 #### Important notes
 
 Expanders only count when built directly into the array wall. If you break any piece of the monument, the Core tells you what is missing and drops back to the starter tower's 16 channels (assuming the central column remains intact) until the wall is repaired.
+
+Pipes and machines can also connect directly to the outer face of any installed Channel Expander (providing **64** channels on a basic expander or **128** on an aetherial expander, or **80** / **160** with an Antigravity Reactor).
 
 Pipes still enforce per-stretch limits: to draw more than 64 channels out of one upgraded bushing, split multiple pipes from different faces of that bushing or use dense trunks.
 
@@ -1395,7 +1397,7 @@ Insert any item or fluid magnetic disk into the bench slot to open its **9x6 fil
 
 - **Equal** reserves an even `1/k` capacity quota for each filled whitelist slot so fast bulk drops never starve rarer items or fluids on the same cassette.
 
-- **From Disk** copies everything already stored on the cassette into empty filter slots.
+- **Disk** copies everything already stored on the cassette into empty filter slots.
 
 - **Fuzzy** ignores item components on item disks; middle-clicking a filter slot cycles through its item tags.
 
@@ -1804,7 +1806,7 @@ The Mana Saturator's smith compresses a Cryo-Accelerator into high-pressure twin
 | Upgrades | Per move | Per second |
 |---|---|---|
 | none | 16 | 40 |
-| 1 | 33 | 130 |
+| 1 | 33 | 132 |
 | 2 | 55 | 220 |
 | 4 | 100 | 400 |
 | 8 | 190 | 760 |
@@ -1954,7 +1956,7 @@ Fluids piped or poured in from outside feed straight into network fluid storage.
 
 #### Upgrades
 
-Holds up to four **Compressed Cryo-Accelerators**, an **Autocraft Module** (queues crafting for missing stock), and a **Redstone Module**. Speed upgrades only accelerate restocking; incoming items and fluids enter storage instantly regardless.
+Holds up to four **Compressed Cryo-Accelerators**, an **Autocraft Module** (queues crafting for missing stock), a **Fuzzy Card**, and a **Redstone Module**. Speed upgrades only accelerate restocking; incoming items and fluids enter storage instantly regardless.
 
 While active, side turbines spin and brass metronomes tick in time, beating faster with speed upgrades.
 
@@ -2039,7 +2041,7 @@ Each punched hole encodes one rune of a recipe. A golem reads the card with copp
 
 <!-- {"type": "crafting", "recipe": "golem_logix:copper_punch_card"} -->
 
-Blank cards: 24 crafted from paper and a Flattened Copper Logic Plate.
+Blank cards: 24 crafted from paper and a Flattened Copper Matrix.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:pattern_encoder"} -->
 
@@ -2131,7 +2133,7 @@ Holds up to **9 punch cards** and feeds ingredients into touching machines. Uses
 
 - **Fluid outputs** enter the three 16-bucket **return tanks** from any touching pipe or machine.
 
-*Crafting recipes skip gateways — arithmometers assemble them directly.*
+*Crafting recipes skip gateways: arithmometers assemble them directly.*
 
 #### Waiting for the result
 
@@ -2300,7 +2302,7 @@ Meanwhile, a **copper golem** on the roof cranks the red valve wheel beside a ro
 
 <!-- {"type": "crafting", "recipe": "golem_logix:punch_card_catalog"} -->
 
-A filing vault for hundreds of **crafting-table punch cards**, replacing entire banks of Stamping Gateways for just **1 channel**.
+A filing vault for hundreds of **crafting, stonecutting, and smithing** punch cards, replacing entire banks of Stamping Gateways for just **1 channel**.
 
 #### Materials
 <!-- {"type": "checklist", "variant": "catalog"} -->
@@ -2331,7 +2333,7 @@ Its GUI displays a scrolling grid of card slots on the left, with a Redstone Mod
 
 - Unpowered or missing gateway tiers show locked slots behind iron bars. Gateways currently backing filled cards cannot be pulled until those slots are emptied.
 
-- Accepts **crafting-table** recipes only (handled straight inside arithmometers). Keep machine cards inside Stamping Gateways mounted against their machines.
+- Accepts **crafting, stonecutting, and smithing** patterns (all internal-CPU recipes). Keep machine processing cards inside Stamping Gateways mounted against their machines.
 
 - Search matches recipe outputs; scroll with the mouse wheel, scrollbar, or PageUp/PageDown.
 
@@ -2447,7 +2449,7 @@ Attach a **Vacuum Import Bus** to collect the machine's output: once an awaited 
 
 ##### Example: smelting ingots
 
-1. Encode `1 raw iron -> 1 iron ingot` in **Machine** mode.
+1. Encode `1 raw iron -> 1 iron ingot` in **Processing** mode.
 
 2. Place the Gateway beside a furnace and an Import Bus against its output (or bottom) face.
 
@@ -2483,7 +2485,7 @@ Fluid counts step in millibuckets: left-click adds **250 mB**, right-click subtr
 
 #### Fluids in patterns
 
-In **Machine** mode, clicking **+** in a recipe viewer copies fluid inputs and **fluid outputs** with exact mB counts automatically. You can set fluid outputs manually too. (Crafting-table patterns never accept fluids.)
+In **Processing** mode, clicking **+** in a recipe viewer copies fluid inputs and **fluid outputs** with exact mB counts automatically. You can set fluid outputs manually too. (Crafting-table patterns never accept fluids.)
 
 Craftable fluids appear in terminals marked with a **“C”** and order in **mB**. Machines return output fluids into the Gateway's 3 return tanks or through an Import Bus.
 
@@ -3017,7 +3019,7 @@ Point multiple Periscopes at the same vault (through the Actuator or through Wor
 <!-- {"id": "occ_prometheus", "icon": "golem_logix:prometheus_cage", "x": 1, "y": 0, "parents": ["occ_storage"], "requires": "occultism_source", "gold": true} -->
 
 #### Binding the first cage
-<!-- {"type": "ritual", "station": "occultism:golden_sacrificial_bowl", "inputs": ["golem_logix:flattened_iron_core", "golem_logix:flattened_copper_matrix", "golem_logix:flattened_cryo_substrate", "occultism:otherstone_frame", "occultism:spirit_attuned_gem"], "outputs": ["golem_logix:prometheus_cage"]} -->
+<!-- {"type": "ritual", "station": "occultism:golden_sacrificial_bowl", "inputs": ["golem_logix:flattened_iron_core", "golem_logix:flattened_copper_matrix", "golem_logix:flattened_cryo_substrate", "occultism:otherstone_frame", "occultism:spirit_attuned_gem", "minecraft:iron_bars*2"], "outputs": ["golem_logix:prometheus_cage"]} -->
 
 > Foliot Craft Pentacle, bound Book of Binding. 0 Source.
 
@@ -3058,7 +3060,7 @@ Every 100 Source generated costs 1 gem durability (configurable). **Unbreaking**
 <!-- {"id": "occ_ouija", "icon": "golem_logix:ouija_board", "x": 1, "y": 1, "parents": ["occ_prometheus"], "requires": "occultism"} -->
 
 #### Spirit Fire ritual
-<!-- {"type": "ritual", "station": "occultism:golden_sacrificial_bowl", "inputs": ["occultism:otherstone_pedestal", "golem_logix:flattened_copper_matrix", "golem_logix:flattened_cryo_substrate", "occultism:spirit_attuned_gem", "minecraft:dark_oak_slab"], "outputs": ["golem_logix:ouija_board"]} -->
+<!-- {"type": "ritual", "station": "occultism:golden_sacrificial_bowl", "inputs": ["occultism:otherstone_pedestal", "golem_logix:flattened_copper_matrix", "golem_logix:flattened_cryo_substrate", "occultism:spirit_attuned_gem*2", "minecraft:dark_oak_slab"], "outputs": ["golem_logix:ouija_board"]} -->
 
 > Djinni Craft Pentacle, bound Book of Binding.
 
@@ -3077,11 +3079,11 @@ Remains active even if Spirit Gem generation is disabled.
 #### Cryo-Shackle recipes
 <!-- {"type": "ritual", "station": "golem_logix:ouija_board", "rows": [{"inputs": ["golem_logix:flattened_cryo_substrate"], "outputs": ["golem_logix:djinni_cryo_shackle"]}, {"inputs": ["golem_logix:aether_resonance_core"], "outputs": ["golem_logix:afrit_cryo_shackle"]}, {"inputs": ["golem_logix:compressed_coprocessor"], "outputs": ["golem_logix:marid_cryo_shackle"]}]} -->
 
-> 200 Source, 1 lighter charge, 1 fire charge.
+> 200 Source, 1 lighter & 1 fire charge.
 
-- Cryo-Substrate -> **Djinni Cryo-Shackle**
-- Aether Resonance Core -> **Afrit Cryo-Shackle**
-- Cryo-Accelerator -> **Marid Cryo-Shackle**
+- Cryo-Substrate -> **Djinni Shackle**
+- Aether Resonance Core -> **Afrit Shackle**
+- Compressed Accelerator -> **Marid Shackle**
 
 ## Ars Nouveau
 <!-- {"id": "ars_nouveau", "icon": "ars_nouveau:source_gem", "color": "c462e8", "side": "right"} -->
@@ -3311,7 +3313,7 @@ Return outputs with an Import Bus. The network synthesizes Liquid Cryo-Source on
 
 With Create, a **Cryo-Accelerator** can be compressed on a belt instead of inside the [Mana Saturator](saturator): a **Spout** pours Liquid Cryo-Source, two **Deployers** apply an iron sheet and a popped chorus fruit, and a **Mechanical Press** flattens the stack.
 
-Three loops round (nine steps total) give a 90% chance at a **Compressed Cryo-Accelerator** and 10% scrap.
+Three loops round (12 steps total) give a 90% chance at a **Compressed Cryo-Accelerator** and 10% scrap.
 
 #### One pass
 <!-- {"type": "ritual", "station": "create:spout", "inputs": ["golem_logix:incomplete_compressed_coprocessor", "fluid:golem_logix:cryo_source*250"], "outputs": ["golem_logix:incomplete_compressed_coprocessor"]} -->
@@ -3326,4 +3328,4 @@ The Saturator needs **1 000 Source** per accelerator and no extra items.
 
 The belt line spends 750 mB cryo-source (**750 Source**), three iron sheets, and three popped chorus fruits per try (10% fail chance). It frees your Saturator for plates and scales across parallel belts.
 
-*Plates remain Saturator-exclusive.*
+*Double-yield plates remain Saturator-exclusive.*

@@ -41,9 +41,7 @@ public class AtlasCoreBlock extends Block implements GolemNode, EntityBlock, Atl
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
-        if (!movedByPiston) {
-            onRemoved(state, level, pos);
-        } else {
+        if (movedByPiston) {
             GolemNetwork.nodesChanged(level, pos);
         }
     }

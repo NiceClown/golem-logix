@@ -74,7 +74,7 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
 
     static final float SHELF_0_FLOOR = 3.2f;
     static final float SHELF_1_FLOOR = 16.2f;
-    private static final float DOOR_MAX_ANGLE = 95f;
+    private static final float DOOR_MAX_ANGLE = 82f;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int DOOR_GLASS_TINT = 0xB8D8F4FF;
 
@@ -174,6 +174,11 @@ public class CryoMainframeRenderer extends LegacyBer<CryoMainframeBlockEntity> {
     @Override
     public int getViewDistance() {
         return 96;
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
     }
 
     @Override

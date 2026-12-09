@@ -106,6 +106,11 @@ public class CryoJarRenderer extends LegacyBer<CryoJarBlockEntity> {
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public boolean shouldRender(CryoJarBlockEntity be, Vec3 cameraPos) {
         BlockState state = be.getBlockState();
         boolean valid = state.hasProperty(CryoJarBlock.FACING) && state.hasProperty(CryoJarBlock.HALF);

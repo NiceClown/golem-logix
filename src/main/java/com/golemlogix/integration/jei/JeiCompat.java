@@ -21,6 +21,6 @@ public final class JeiCompat {
     }
 
     public static void applySecrets() {
-        GUARD.run("applySecrets", GolemLogixJeiPlugin::applySecrets);
+        GUARD.run("applySecrets", () -> GolemLogixJeiPlugin.applySecrets());
     }
 }
