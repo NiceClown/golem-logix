@@ -7,6 +7,7 @@ import com.golemlogix.blockentity.CopperDriveBayBlockEntity;
 import com.golemlogix.blockentity.CopperTankBlockEntity;
 import com.golemlogix.blockentity.CryoMixerBlockEntity;
 import com.golemlogix.blockentity.InterfaceBlockEntity;
+import com.golemlogix.blockentity.OuijaBoardBlockEntity;
 import com.golemlogix.blockentity.PatternEncoderBlockEntity;
 import com.golemlogix.blockentity.SecurityTerminalBlockEntity;
 import com.golemlogix.crafting.CraftingJob;
@@ -21,6 +22,7 @@ import com.golemlogix.menu.CardCatalogMenu;
 import com.golemlogix.menu.CryoMixerMenu;
 import com.golemlogix.menu.GolemMenu;
 import com.golemlogix.menu.InterfaceMenu;
+import com.golemlogix.menu.OuijaBoardMenu;
 import com.golemlogix.menu.PatternEncoderMenu;
 import com.golemlogix.menu.SecurityTerminalMenu;
 import com.golemlogix.menu.TerminalMenu;
@@ -104,7 +106,10 @@ public final class MenusRegressionTests {
             new Entry("menusterminalinfoliverefresh", MenusRegressionTests::terminalInfoLiveRefresh, 120),
             new Entry("menusencoderstonecuttingautocraft", MenusRegressionTests::encoderStonecuttingAutocraft, 140),
             new Entry("menusencodersmithingautocraft", MenusRegressionTests::encoderSmithingAutocraft, 140),
-            new Entry("menusencodermodeswitchandlegacy", MenusRegressionTests::encoderModeSwitchAndLegacy, 60)
+            new Entry("menusencodermodeswitchandlegacy", MenusRegressionTests::encoderModeSwitchAndLegacy, 60),
+            new Entry("menuswirelessterminalplayerslots", MenusRegressionTests::wirelessTerminalPlayerSlots, 40),
+            new Entry("menusouijaoutputshiftclickguard", MenusRegressionTests::ouijaOutputShiftClickGuard, 40),
+            new Entry("menusinterfacehiddenaspiratorslots", MenusRegressionTests::interfaceHiddenAspiratorSlots, 40)
     );
 
     private MenusRegressionTests() {
@@ -949,6 +954,124 @@ public final class MenusRegressionTests {
             helper.assertTrue(dec.equals(p) && dec.mode() == m && buf.readableBytes() == 0,
                     "STREAM_CODEC round-trips mode " + m);
         }
+
+        helper.succeed();
+    }
+
+    /**
+     * Wireless TerminalMenu keeps the 36 player inventory + hotbar slots at slots.size() - 36 .. slots.size() - 1
+     * with aspiratorMenuSlot placed before them, and locks the held Chronometer slot inside the player range.
+     */
+    private static void wirelessTerminalPlayerSlots(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        player.getInventory().clearContent();
+        player.getInventory().setItem(0, new ItemStack(ModItems.PORTABLE_CHRONOMETER.get()));
+
+        TerminalMenu craftingWireless = new TerminalMenu(108, player.getInventory(), null, null, null, null,
+                true, true, 2, 0);
+        int totalCrafting = craftingWireless.slots.size();
+        int playerStartCrafting = totalCrafting - 36;
+        helper.assertTrue(craftingWireless.aspiratorMenuSlot() >= 0 && craftingWireless.aspiratorMenuSlot() < playerStartCrafting,
+                "wireless crafting terminal places aspiratorMenuSlot before the final 36 player slots");
+        helper.assertTrue(craftingWireless.lockedMenuSlot() == totalCrafting - 9,
+                "locked hotbar slot 0 sits at slots.size() - 9");
+        for (int i = 0; i < 36; i++) {
+            var slot = craftingWireless.slots.get(playerStartCrafting + i);
+            int expectedInvSlot = i < 27 ? i + 9 : i - 27;
+            helper.assertTrue(slot.container == player.getInventory() && slot.getContainerSlot() == expectedInvSlot,
+                    "wireless crafting terminal player slot " + i + " maps to expected inventory index");
+        }
+
+        TerminalMenu storageWireless = new TerminalMenu(109, player.getInventory(), null, null, null, null,
+                false, true, 2, 0);
+        int totalStorage = storageWireless.slots.size();
+        int playerStartStorage = totalStorage - 36;
+        helper.assertTrue(storageWireless.aspiratorMenuSlot() == 0 && playerStartStorage == 1,
+                "wireless storage terminal places aspiratorMenuSlot at 0 before the final 36 player slots");
+        helper.assertTrue(storageWireless.lockedMenuSlot() == totalStorage - 9,
+                "wireless storage terminal locks hotbar slot 0 at slots.size() - 9");
+
+        helper.succeed();
+    }
+
+    /**
+     * Shift-clicking a stackable item from player inventory in OuijaBoardMenu must not merge into take-only SLOT_OUTPUT.
+     */
+    private static void ouijaOutputShiftClickGuard(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        player.getInventory().clearContent();
+
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, ModBlocks.OUIJA_BOARD.get().defaultBlockState());
+        OuijaBoardBlockEntity ouija = helper.getBlockEntity(pos, OuijaBoardBlockEntity.class);
+        ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_INPUT, new ItemStack(Items.COBBLESTONE, 64));
+        ouija.getInventory().setItem(OuijaBoardBlockEntity.SLOT_OUTPUT, new ItemStack(Items.DIAMOND, 4));
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 8));
+
+        OuijaBoardMenu menu = new OuijaBoardMenu(110, player.getInventory(), ouija.getInventory(),
+                ouija.getUpgrades(), ouija.menuData(), ContainerLevelAccess.NULL);
+        int hotbar0 = menu.slots.size() - 9;
+        menu.quickMoveStack(player, hotbar0);
+
+        helper.assertTrue(ouija.getInventory().getItem(OuijaBoardBlockEntity.SLOT_OUTPUT).getCount() == 4,
+                "OuijaBoardMenu SLOT_OUTPUT must not accept shift-clicked items from player inventory");
+        helper.assertTrue(player.getInventory().getItem(0).getCount() == 8,
+                "player diamond stack remains untouched when SLOT_INPUT is occupied");
+
+        helper.succeed();
+    }
+
+    /**
+     * Hidden InterfaceMenu stock and inbox slots reject mayPickup, mayPlace, canTakeItemForPickAll, and canDragTo
+     * while an Aetherial Aspirator is installed, and become interactive again once the Aspirator is removed.
+     */
+    private static void interfaceHiddenAspiratorSlots(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        player.getInventory().clearContent();
+
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, ModBlocks.GOLEM_INTERFACE.get().defaultBlockState());
+        InterfaceBlockEntity iface = helper.getBlockEntity(pos, InterfaceBlockEntity.class);
+        iface.getStock().setItem(0, new ItemStack(Items.IRON_INGOT, 5));
+        iface.getInbox().setItem(0, new ItemStack(Items.GOLD_INGOT, 3));
+        iface.getAspirator().setItem(0, new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+
+        InterfaceMenu menu = new InterfaceMenu(111, player.getInventory(), iface.getConfig(),
+                iface.getStock(), iface.getInbox(), iface.getUpgrades(), iface.menuData(), iface);
+
+        var stockSlot = menu.getSlot(InterfaceBlockEntity.SLOTS);
+        var inboxSlot = menu.getSlot(InterfaceBlockEntity.SLOTS * 2);
+
+        helper.assertTrue(!stockSlot.isActive(), "stock slot is inactive while Aspirator is installed");
+        helper.assertTrue(!stockSlot.mayPickup(player), "hidden stock slot rejects mayPickup");
+        helper.assertTrue(!stockSlot.mayPlace(new ItemStack(Items.IRON_INGOT)), "hidden stock slot rejects mayPlace");
+        helper.assertTrue(!menu.canTakeItemForPickAll(new ItemStack(Items.IRON_INGOT), stockSlot),
+                "hidden stock slot rejects canTakeItemForPickAll");
+        helper.assertTrue(!menu.canDragTo(stockSlot), "hidden stock slot rejects canDragTo");
+
+        helper.assertTrue(!inboxSlot.isActive(), "inbox slot is inactive while Aspirator is installed");
+        helper.assertTrue(!inboxSlot.mayPickup(player), "hidden inbox slot rejects mayPickup");
+        helper.assertTrue(!inboxSlot.mayPlace(new ItemStack(Items.GOLD_INGOT)), "hidden inbox slot rejects mayPlace");
+        helper.assertTrue(!menu.canTakeItemForPickAll(new ItemStack(Items.GOLD_INGOT), inboxSlot),
+                "hidden inbox slot rejects canTakeItemForPickAll");
+        helper.assertTrue(!menu.canDragTo(inboxSlot), "hidden inbox slot rejects canDragTo");
+
+        // Double-click PICKUP_ALL on cursor holding iron must not pull from hidden stock slot
+        menu.setCarried(new ItemStack(Items.IRON_INGOT, 1));
+        int hotbar0 = menu.slots.size() - 9;
+        menu.clicked(hotbar0, 0, ContainerInput.PICKUP_ALL, player);
+        helper.assertTrue(iface.getStock().getItem(0).getCount() == 5 && menu.getCarried().getCount() == 1,
+                "PICKUP_ALL must not pull from hidden Interface stock slot");
+
+        // Removing the Aspirator restores stock and inbox slot interaction
+        iface.getAspirator().setItem(0, ItemStack.EMPTY);
+        helper.assertTrue(stockSlot.isActive() && stockSlot.mayPickup(player)
+                        && menu.canTakeItemForPickAll(new ItemStack(Items.IRON_INGOT), stockSlot),
+                "removing Aspirator restores stock slot pickup and PICKUP_ALL");
+        helper.assertTrue(inboxSlot.isActive() && inboxSlot.mayPickup(player)
+                        && inboxSlot.mayPlace(new ItemStack(Items.GOLD_INGOT))
+                        && menu.canTakeItemForPickAll(new ItemStack(Items.GOLD_INGOT), inboxSlot),
+                "removing Aspirator restores inbox slot pickup, placement, and PICKUP_ALL");
 
         helper.succeed();
     }

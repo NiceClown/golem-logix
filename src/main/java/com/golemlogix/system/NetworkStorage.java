@@ -118,10 +118,13 @@ final class NetworkStorage {
     static final class DiskIndex {
         @Nullable
         final DiskStore store;
-        final long diskAllocEpoch;
-        final long bayMutationEpoch;
-        final long extMutationEpoch;
+        long diskAllocEpoch;
+        long bayMutationEpoch;
+        long extMutationEpoch;
         final long partitionMutationEpoch;
+        final long localBayEpochSum;
+        final long localExtEpochSum;
+        final boolean hasUnallocatedDisk;
 
         final List<DiskEntry> itemDisks;
         final List<DiskEntry> fluidDisks;
@@ -150,6 +153,7 @@ final class NetworkStorage {
 
         DiskIndex(@Nullable DiskStore store, long diskAllocEpoch, long bayMutationEpoch, long extMutationEpoch,
                   long partitionMutationEpoch,
+                  long localBayEpochSum, long localExtEpochSum, boolean hasUnallocatedDisk,
                   List<DiskEntry> itemDisks, List<DiskEntry> fluidDisks,
                   List<Tier> tiersHigh, List<Tier> tiersLow,
                   long itemCapacity, long fluidCapacity,
@@ -159,6 +163,9 @@ final class NetworkStorage {
             this.bayMutationEpoch = bayMutationEpoch;
             this.extMutationEpoch = extMutationEpoch;
             this.partitionMutationEpoch = partitionMutationEpoch;
+            this.localBayEpochSum = localBayEpochSum;
+            this.localExtEpochSum = localExtEpochSum;
+            this.hasUnallocatedDisk = hasUnallocatedDisk;
             this.itemDisks = itemDisks;
             this.fluidDisks = fluidDisks;
             this.tiersHigh = tiersHigh;
@@ -170,11 +177,54 @@ final class NetworkStorage {
         }
 
         boolean isValid(GolemNetwork net, @Nullable DiskStore st) {
-            return store == st
-                    && diskAllocEpoch == DiskStorage.diskAllocEpoch()
-                    && bayMutationEpoch == CopperDriveBayBlockEntity.bayMutationEpoch()
-                    && extMutationEpoch == PeriscopeBlockEntity.extMutationEpoch()
-                    && partitionMutationEpoch == DiskStorage.partitionMutationEpoch();
+            if (store != st || partitionMutationEpoch != DiskStorage.partitionMutationEpoch()) {
+                return false;
+            }
+            long gAlloc = DiskStorage.diskAllocEpoch();
+            long gBay = CopperDriveBayBlockEntity.bayMutationEpoch();
+            long gExt = PeriscopeBlockEntity.extMutationEpoch();
+            if (gAlloc == diskAllocEpoch && gBay == bayMutationEpoch && gExt == extMutationEpoch) {
+                return true;
+            }
+            // Fast isolation check: ignore mutations that happened in other independent networks
+            if (gAlloc != diskAllocEpoch) {
+                if (hasUnallocatedDisk) {
+                    return false;
+                }
+                diskAllocEpoch = gAlloc;
+            }
+            if (gBay != bayMutationEpoch) {
+                if (sumBayEpochs(net.bays) != localBayEpochSum) {
+                    return false;
+                }
+                bayMutationEpoch = gBay;
+            }
+            if (gExt != extMutationEpoch) {
+                if (sumExtEpochs(net.externals) != localExtEpochSum) {
+                    return false;
+                }
+                extMutationEpoch = gExt;
+            }
+            return true;
+        }
+
+        static long sumBayEpochs(List<CopperDriveBayBlockEntity> bays) {
+            long sum = 0;
+            for (int i = 0, n = bays.size(); i < n; i++) {
+                CopperDriveBayBlockEntity bay = bays.get(i);
+                sum = sum * 31L + (bay.localMutationEpoch() << 1) + (bay.isRemoved() ? 1L : 0L);
+            }
+            return sum;
+        }
+
+        static long sumExtEpochs(List<GolemNetwork.External> exts) {
+            long sum = 0;
+            for (int i = 0, n = exts.size(); i < n; i++) {
+                GolemNetwork.External ex = exts.get(i);
+                long e = ex.owner() != null ? ex.owner().localMutationEpoch() : 0L;
+                sum = sum * 31L + (e << 1) + (isRemoved(ex) ? 1L : 0L);
+            }
+            return sum;
         }
 
         long diskItemEpochSum() {
@@ -423,6 +473,7 @@ final class NetworkStorage {
 
         boolean hasAny = false;
         boolean singlePriority = true;
+        boolean hasUnallocatedDisk = false;
         int firstPriority = 0;
         int orderIndex = 0;
 
@@ -450,6 +501,9 @@ final class NetworkStorage {
                     continue;
                 }
                 UUID id = DiskStorage.diskId(disk);
+                if (id == null) {
+                    hasUnallocatedDisk = true;
+                }
                 if (isItem) {
                     if (id != null) {
                         if (seenItemIds != null) {
@@ -471,6 +525,9 @@ final class NetworkStorage {
                     boolean bl = !wl && DiskStorage.isBlacklistPartitioned(disk);
                     hasPartitionedItems |= (wl || bl);
                     DiskStore.Disk data = st == null || id == null ? null : st.getOrNull(id);
+                    if (data == null) {
+                        hasUnallocatedDisk = true;
+                    }
                     itemDisks.add(new DiskEntry(bay, disk, cap, orderIndex++, wl, bl, data));
                     itemCap += cap;
                 } else {
@@ -494,6 +551,9 @@ final class NetworkStorage {
                     boolean bl = !wl && DiskStorage.isBlacklistPartitioned(disk);
                     hasPartitionedFluids |= (wl || bl);
                     DiskStore.Disk data = st == null || id == null ? null : st.getOrNull(id);
+                    if (data == null) {
+                        hasUnallocatedDisk = true;
+                    }
                     fluidDisks.add(new DiskEntry(bay, disk, cap, orderIndex++, wl, bl, data));
                     fluidCap += cap;
                 }
@@ -560,6 +620,7 @@ final class NetworkStorage {
         }
 
         return new DiskIndex(st, allocEpoch, bayEpoch, extEpoch, partEpoch,
+                DiskIndex.sumBayEpochs(net.bays), DiskIndex.sumExtEpochs(net.externals), hasUnallocatedDisk,
                 itemDisks, fluidDisks, tiersHigh, tiersLow, itemCap, fluidCap,
                 hasPartitionedItems, hasPartitionedFluids);
     }

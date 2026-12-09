@@ -720,7 +720,8 @@ public final class PerfStressGameTests {
      */
     public static void clientBerCullingAndEpoch(GameTestHelper helper) {
         CryoJarRenderer jarRenderer = CryoJarRenderer.createForTest();
-        helper.assertTrue(!jarRenderer.shouldRenderOffScreen(), "CryoJarRenderer.shouldRenderOffScreen() must be false");
+        helper.assertTrue(jarRenderer.shouldRenderOffScreen(),
+                "CryoJarRenderer.shouldRenderOffScreen() must be true so tall/wide jars stay visible across chunk sections");
 
         // Place a 2x2 Giga Jar so we have lower controller, lower slave, and upper half BEs
         BlockPos c00 = new BlockPos(2, 1, 2);

@@ -261,7 +261,10 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
         }
         String name = rowTitle(c, idle);
         int titleMaxW = blocked ? LIST_W - 40 : LIST_W - 30;
-        g.text(font, font.plainSubstrByWidth(name, titleMaxW), x + 24, y + 3, idle ? GolemGui.PARCHMENT_DIM : GolemGui.PARCHMENT, false);
+        if (font.width(name) > titleMaxW) {
+            name = font.plainSubstrByWidth(name, Math.max(0, titleMaxW - font.width("\u2026"))) + "\u2026";
+        }
+        g.text(font, name, x + 24, y + 3, idle ? GolemGui.PARCHMENT_DIM : GolemGui.PARCHMENT, false);
         if (!idle) {
             double frac = c.total() <= 0 ? 0 : (double) c.done() / c.total();
             GolemGui.bar(g, x + 24, y + 13, LIST_W - 32, 6, frac, GolemGui.CYAN_DARK);
@@ -353,8 +356,12 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
                 g.item(c.current(), nx, y);
             }
             recordHover(c.current(), nx, y, mx, my);
-            g.text(font, font.plainSubstrByWidth(c.current().getHoverName().getString(), x + w - nx - 20), nx + 19, y + 4,
-                    GolemGui.CYAN, false);
+            String curName = c.current().getHoverName().getString();
+            int curMaxW = Math.max(0, x + w - nx - 20);
+            if (font.width(curName) > curMaxW) {
+                curName = font.plainSubstrByWidth(curName, Math.max(0, curMaxW - font.width("\u2026"))) + "\u2026";
+            }
+            g.text(font, curName, nx + 19, y + 4, GolemGui.CYAN, false);
         }
         return y + 18;
     }

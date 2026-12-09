@@ -182,6 +182,11 @@ public class AtlasCoreRenderer extends LegacyBer<AtlasCoreBlockEntity> {
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public AABB getRenderBoundingBox(AtlasCoreBlockEntity be) {
         return new AABB(be.getBlockPos()).inflate(2.2, 2.4, 2.2);
     }

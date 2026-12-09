@@ -33,4 +33,12 @@ public final class OccultismClientCompat {
                 () -> OccultismClientBridge.submitSpirit(tierId, level, working, time, partialTick, light, poseStack, collector, camera),
                 false);
     }
+
+    /** Clears cached client-side spirit entities and level reference on disconnect or level unload. */
+    public static void clearCache() {
+        if (!OccultismCompat.isLoaded()) {
+            return;
+        }
+        CLIENT_GUARD.run("clearCache", () -> OccultismClientBridge.clearCache());
+    }
 }

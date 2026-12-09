@@ -234,7 +234,9 @@ public class InterfaceSlotScreen extends Screen {
                 SlotAmountHelper.bucketText(v), SlotAmountHelper.bucketText(menu.maxAmount(slot)))
                 : Component.translatable("gui.golem_logix.interface.item_info", menu.maxAmount(slot));
         g.text(font, lang.getVisualOrder(font.substrByWidth(info, W - 16)), left + 8, top + 106, 0xFF8A7A66, false);
-        g.text(font, lang.getVisualOrder(font.substrByWidth(LABEL_TYPE_HINT, W - 16)), left + 8, top + 115, 0xFF6A5A48, false);
+        if (fluid) {
+            g.text(font, lang.getVisualOrder(font.substrByWidth(LABEL_TYPE_HINT, W - 16)), left + 8, top + 115, 0xFF6A5A48, false);
+        }
 
         if (picker != null) {
             picker.extract(g, font, cfg, mouseX, mouseY);

@@ -139,6 +139,11 @@ public class PrometheusCageRenderer extends LegacyBer<PrometheusCageBlockEntity>
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public void submit(State<PrometheusCageBlockEntity> state, PoseStack poseStack, SubmitNodeCollector collector,
                        CameraRenderState camera) {
         if (state.blockEntity == null || state.blockEntity.getLevel() == null) {

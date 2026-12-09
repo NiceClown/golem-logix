@@ -158,6 +158,11 @@ public class CardCatalogRenderer extends LegacyBer<CardCatalogBlockEntity> {
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public void render(CardCatalogBlockEntity be, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int packedLight, int packedOverlay) {
         Level level = be.getLevel();

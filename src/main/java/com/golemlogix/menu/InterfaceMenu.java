@@ -90,6 +90,11 @@ public class InterfaceMenu extends GolemMenu {
                 public boolean isActive() {
                     return !hasAspirator();
                 }
+
+                @Override
+                public boolean mayPickup(Player player) {
+                    return !hasAspirator() && super.mayPickup(player);
+                }
             });
         }
         for (int i = 0; i < InterfaceBlockEntity.SLOTS; i++) {
@@ -97,6 +102,16 @@ public class InterfaceMenu extends GolemMenu {
                 @Override
                 public boolean isActive() {
                     return !hasAspirator();
+                }
+
+                @Override
+                public boolean mayPickup(Player player) {
+                    return !hasAspirator() && super.mayPickup(player);
+                }
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return !hasAspirator() && super.mayPlace(stack);
                 }
             });
         }

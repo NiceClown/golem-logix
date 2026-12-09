@@ -54,7 +54,9 @@ public final class TargetCaps {
             this.storageProxyState = -1;
             this.nextItemAnyProbe = Long.MIN_VALUE;
             this.nextFluidAnyProbe = Long.MIN_VALUE;
-            ownerOnChange.run();
+            if (!this.detached) {
+                ownerOnChange.run();
+            }
         };
         this.items = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, this.pos, side, this.valid, this.onChange);
         this.fluids = BlockCapabilityCache.create(Capabilities.Fluid.BLOCK, level, this.pos, side, this.valid, this.onChange);

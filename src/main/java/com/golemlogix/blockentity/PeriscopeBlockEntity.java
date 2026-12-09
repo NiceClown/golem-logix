@@ -47,8 +47,19 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     private int access = BOTH;
     private boolean denyList;
     private byte lastStorageEnabled = -1;
+    /** Per-periscope mutation counter so unrelated periscopes in other networks never invalidate this network's DiskIndex. */
+    private long localMutationEpoch = 0;
     @Nullable
     private TargetCaps caps;
+
+    public long localMutationEpoch() {
+        return localMutationEpoch;
+    }
+
+    private void noteExtMutation() {
+        localMutationEpoch++;
+        extMutationEpoch++;
+    }
 
     public PeriscopeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PERISCOPE.get(), pos, state);
@@ -67,7 +78,7 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     private void invalidateNetwork() {
         if (level != null && !level.isClientSide()) {
             storageEnabled();
-            extMutationEpoch++;
+            noteExtMutation();
             GolemNetwork.invalidateAt(level, worldPosition);
         }
     }
@@ -76,7 +87,7 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     public void setRemoved() {
         super.setRemoved();
         if (level == null || !level.isClientSide()) {
-            extMutationEpoch++;
+            noteExtMutation();
         }
     }
 
@@ -84,7 +95,7 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     public void onChunkUnloaded() {
         super.onChunkUnloaded();
         if (level == null || !level.isClientSide()) {
-            extMutationEpoch++;
+            noteExtMutation();
         }
     }
 
@@ -243,7 +254,7 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
         redstone.load(tag);
         lastStorageEnabled = -1;
         if (level == null || !level.isClientSide()) {
-            extMutationEpoch++;
+            noteExtMutation();
         }
     }
 
