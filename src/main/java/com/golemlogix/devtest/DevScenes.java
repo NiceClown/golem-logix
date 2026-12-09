@@ -1930,6 +1930,69 @@ final class DevScenes {
                 com.golemlogix.items.AetherialAspiratorItem.openForChronometer(player, 1);
                 log.accept("qol2_open_aspirator_from_chrono opened");
             }
+            case "ifacemagnet" -> {
+                BlockPos ifacePos = pos(a, 0);
+                for (int dx = -8; dx <= 6; dx++) {
+                    for (int dz = -6; dz <= 6; dz++) {
+                        Block floor = ((dx + dz) & 1) == 0 ? Blocks.POLISHED_DEEPSLATE : Blocks.DEEPSLATE_TILES;
+                        level.setBlock(ifacePos.offset(dx, -1, dz), floor.defaultBlockState(), 3);
+                    }
+                }
+                BlockPos arrayBase = ifacePos.offset(-4, 0, -1);
+                for (AtlasBlueprint.Cell c : AtlasBlueprint.cells(AtlasBlueprint.Variant.FULL)) {
+                    level.setBlock(arrayBase.offset(c.dx(), c.dy(), c.dz()), c.state(), 3);
+                }
+                level.setBlock(arrayBase.below(), ModBlocks.CREATIVE_SOURCE_JAR.get().defaultBlockState(), 3);
+                BlockPos bayPos = arrayBase.offset(-3, 0, 0);
+                com.golemlogix.blocks.CopperDriveBayBlock.place(level, bayPos, net.minecraft.core.Direction.SOUTH);
+                stock(level, bayPos);
+                BlockPos p0 = arrayBase.offset(-2, 0, 0);
+                BlockPos p1 = arrayBase.offset(2, 0, 1);
+                BlockPos p2 = arrayBase.offset(3, 0, 1);
+                var pipeBlock = ModBlocks.BASIC_SNOW_PIPE.get();
+                level.setBlock(p0, pipeBlock.defaultBlockState(), 3);
+                level.setBlock(p1, pipeBlock.defaultBlockState(), 3);
+                level.setBlock(p2, pipeBlock.defaultBlockState(), 3);
+                level.setBlock(ifacePos, ModBlocks.GOLEM_INTERFACE.get().defaultBlockState(), 3);
+                level.setBlock(p0, pipeBlock.relink(level.getBlockState(p0), level, p0), 3);
+                level.setBlock(p1, pipeBlock.relink(level.getBlockState(p1), level, p1), 3);
+                level.setBlock(p2, pipeBlock.relink(level.getBlockState(p2), level, p2), 3);
+                refresh(level, arrayBase.above(3));
+                if (level.getBlockEntity(ifacePos) instanceof com.golemlogix.blockentity.InterfaceBlockEntity ibe) {
+                    ItemStack asp = new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get());
+                    com.golemlogix.data.AspiratorConfigData cfg = new com.golemlogix.data.AspiratorConfigData(
+                            List.of(new ItemStack(Items.DIAMOND), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.AMETHYST_SHARD)),
+                            false, true, true, 7, true);
+                    com.golemlogix.items.AetherialAspiratorItem.setConfig(asp, cfg);
+                    ibe.getAspirator().setItem(0, asp);
+                    ibe.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 2));
+                    for (int s = 0; s < ibe.getUpgrades().getContainerSize(); s++) {
+                        if (ibe.getUpgrades().canPlaceItem(s, new ItemStack(ModItems.REDSTONE_MODULE.get()))) {
+                            ibe.getUpgrades().setItem(s, new ItemStack(ModItems.REDSTONE_MODULE.get()));
+                            break;
+                        }
+                    }
+                    ibe.menuData().set(0, com.golemlogix.upgrade.RedstoneMode.IGNORE.ordinal());
+                }
+                log.accept("ifacemagnet built at " + ifacePos);
+            }
+            case "ifacemagnet_drops" -> {
+                BlockPos ifacePos = pos(a, 0);
+                Item[] samples = {Items.DIAMOND, Items.GOLD_INGOT, Items.AMETHYST_SHARD, Items.DIAMOND, Items.GOLD_INGOT};
+                double[][] offsets = {{1.8, 0.3, 1.4}, {2.4, 0.3, 0.8}, {1.5, 0.3, 2.0}, {2.1, 0.3, 1.6}, {1.2, 0.3, 1.2}};
+                for (int i = 0; i < samples.length; i++) {
+                    var ent = new net.minecraft.world.entity.item.ItemEntity(
+                            level,
+                            ifacePos.getX() + 0.5 + offsets[i][0],
+                            ifacePos.getY() + offsets[i][1],
+                            ifacePos.getZ() + 0.5 + offsets[i][2],
+                            new ItemStack(samples[i], 4));
+                    ent.setDeltaMovement(0, 0, 0);
+                    ent.setNoPickUpDelay();
+                    level.addFreshEntity(ent);
+                }
+                log.accept("ifacemagnet_drops spawned near " + ifacePos);
+            }
             case "surface" -> {
                 // surface x z [x z ...]: the height and the block on top
                 for (int i = 0; i + 1 < a.length; i += 2) {

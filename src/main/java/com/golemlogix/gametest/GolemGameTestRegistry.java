@@ -391,7 +391,10 @@ public final class GolemGameTestRegistry {
             // Aetherial Aspirator & Phantom Vacuum Copper Golem
             new Test("aspiratorconfigcodecfilterfuzzyandtags", AetherialAspiratorGameTests::aspiratorConfigCodecFilterFuzzyAndTags, 40, 0),
             new Test("aspiratorslottingmenusandgathersuction", AetherialAspiratorGameTests::aspiratorSlottingMenusAndGatherSuction, 80, 0),
-            new Test("aspiratoroffhandcuriosfullnetworkzeroloss", AetherialAspiratorGameTests::aspiratorOffhandCuriosFullNetworkZeroLoss, 80, 0)
+            new Test("aspiratoroffhandcuriosfullnetworkzeroloss", AetherialAspiratorGameTests::aspiratorOffhandCuriosFullNetworkZeroLoss, 80, 0),
+            new Test("interfacemagnetcapabilitiessuspendflushandrestore", AetherialAspiratorGameTests::interfaceMagnetCapabilitiesSuspendFlushAndRestore, 100, 0),
+            new Test("interfacemagnetgatherfiltersredstoneandzeroloss", AetherialAspiratorGameTests::interfaceMagnetGatherFiltersRedstoneAndZeroLoss, 120, 0),
+            new Test("interfacemagnetmenuworkflowcaliperanddrop", AetherialAspiratorGameTests::interfaceMagnetMenuWorkflowCaliperAndDrop, 100, 0)
     );
 
     private GolemGameTestRegistry() {
@@ -414,6 +417,9 @@ public final class GolemGameTestRegistry {
         Holder<TestEnvironmentDefinition<?>> perfFuzzyEnv = event.registerEnvironment(id("perf_fuzzy_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> perfBackoffEnv = event.registerEnvironment(id("perf_backoff_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> craftBudgetEnv = event.registerEnvironment(id("craft_budget_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> aspiratorIface1Env = event.registerEnvironment(id("aspirator_iface_1"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> aspiratorIface2Env = event.registerEnvironment(id("aspirator_iface_2"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> aspiratorIface3Env = event.registerEnvironment(id("aspirator_iface_3"), new TestEnvironmentDefinition.AllOf(List.of()));
         for (Test t : TESTS) {
             Holder<TestEnvironmentDefinition<?>> targetEnv = switch (t.name()) {
                 case "thaumviscondenserdrainjarsfloorsandflux" -> fluxCondenserEnv;
@@ -422,6 +428,9 @@ public final class GolemGameTestRegistry {
                 case "fuzzynbtfloodperf" -> perfFuzzyEnv;
                 case "autocraftbackoffsoak" -> perfBackoffEnv;
                 case "failedorderswait", "planningdeferredstatus" -> craftBudgetEnv;
+                case "interfacemagnetcapabilitiessuspendflushandrestore" -> aspiratorIface1Env;
+                case "interfacemagnetgatherfiltersredstoneandzeroloss" -> aspiratorIface2Env;
+                case "interfacemagnetmenuworkflowcaliperanddrop" -> aspiratorIface3Env;
                 default -> env;
             };
             ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id(t.name()));

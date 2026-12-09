@@ -12,6 +12,7 @@ import com.golemlogix.blocks.AtlasCoreBlock;
 import com.golemlogix.blocks.CableBushingBlock;
 import com.golemlogix.blocks.ChannelExpanderBlock;
 import com.golemlogix.blocks.SnowPipeBlock;
+import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.system.ChannelCalculation;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.GolemNode;
@@ -100,6 +101,15 @@ public enum ChannelProvider implements IBlockComponentProvider {
             };
             if (planningDeferred) {
                 t.putBoolean("planningDeferred", true);
+            }
+            if (accessor.getBlockEntity() instanceof InterfaceBlockEntity itf && itf.hasAspirator()) {
+                AspiratorConfigData cfg = itf.aspiratorConfig();
+                t.putBoolean("magnet", true);
+                t.putBoolean("magnetEnabled", cfg.enabled());
+                t.putInt("magnetRadius", cfg.radius());
+                t.putInt("magnetFilterCount", cfg.filterCount());
+                t.putBoolean("magnetBlacklist", cfg.blacklist());
+                t.putBoolean("magnetFuzzy", cfg.fuzzy());
             }
             data.put(TAG, t);
         }
@@ -233,6 +243,34 @@ public enum ChannelProvider implements IBlockComponentProvider {
         }
         if (t.getBooleanOr("planningDeferred", false)) {
             tooltip.add(Component.translatable("jade.golem_logix.planning_deferred").withStyle(ChatFormatting.GOLD));
+        }
+        if (t.getBooleanOr("magnet", false)) {
+            boolean enabled = t.getBooleanOr("magnetEnabled", true);
+            int radius = AspiratorConfigData.clampRadius(t.getIntOr("magnetRadius", AspiratorConfigData.DEFAULT_RADIUS));
+            tooltip.add(Component.translatable(
+                            enabled ? "jade.golem_logix.interface.magnet_active" : "jade.golem_logix.interface.magnet_paused",
+                            radius)
+                    .withStyle(enabled ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+            int count = t.getIntOr("magnetFilterCount", 0);
+            boolean blacklist = t.getBooleanOr("magnetBlacklist", false);
+            boolean fuzzy = t.getBooleanOr("magnetFuzzy", false);
+            Component filterSummary;
+            if (count == 0) {
+                filterSummary = Component.translatable("tooltip.golem_logix.aspirator.filter.all")
+                        .withStyle(ChatFormatting.GRAY);
+            } else {
+                Component base = Component.translatable(
+                                blacklist ? "tooltip.golem_logix.aspirator.filter.deny" : "tooltip.golem_logix.aspirator.filter.allow",
+                                count)
+                        .withStyle(blacklist ? ChatFormatting.RED : ChatFormatting.GREEN);
+                filterSummary = fuzzy
+                        ? base.copy().append(Component.literal(" "))
+                                .append(Component.translatable("tooltip.golem_logix.aspirator.filter.fuzzy_tag")
+                                        .withStyle(ChatFormatting.AQUA))
+                        : base;
+            }
+            tooltip.add(Component.translatable("tooltip.golem_logix.aspirator.filter_line", filterSummary)
+                    .withStyle(ChatFormatting.GRAY));
         }
     }
 

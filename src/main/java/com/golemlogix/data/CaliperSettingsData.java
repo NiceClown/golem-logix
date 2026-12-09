@@ -39,6 +39,8 @@ public record CaliperSettingsData(Identifier sourceBlockId, CompoundTag payload)
     public static final String KEY_INTERFACE_CONFIG = "InterfaceConfig";
     public static final String KEY_INTERFACE_AMOUNTS = "InterfaceAmounts";
     public static final String KEY_INTERFACE_ITEM_MASK = "InterfaceItemModeMask";
+    public static final String KEY_INTERFACE_HAS_ASPIRATOR = "InterfaceHasAspirator";
+    public static final String KEY_INTERFACE_ASPIRATOR_CONFIG = "InterfaceAspiratorConfig";
     public static final String KEY_MANOMETER_FILTER = "ManometerFilter";
     public static final String KEY_MANOMETER_MODE = "ManometerMode";
     public static final String KEY_MANOMETER_THRESHOLD = "ManometerThreshold";
