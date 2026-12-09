@@ -4,6 +4,7 @@ import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.menu.AetherialAspiratorMenu;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -65,6 +66,7 @@ public class AetherialAspiratorItem extends Item {
                 buf -> {
                     buf.writeVarInt(lockedSlot);
                     buf.writeBoolean(false);
+                    buf.writeBoolean(false);
                 });
     }
 
@@ -76,6 +78,20 @@ public class AetherialAspiratorItem extends Item {
                 buf -> {
                     buf.writeVarInt(lockedSlot);
                     buf.writeBoolean(true);
+                    buf.writeBoolean(false);
+                });
+    }
+
+    /** Opens the Aspirator configuration screen for the module installed inside a Golem Interface at {@code pos}. */
+    public static void openForInterface(ServerPlayer sp, BlockPos pos) {
+        sp.openMenu(new SimpleMenuProvider(
+                        (id, inv, p) -> new AetherialAspiratorMenu(id, inv, pos),
+                        Component.translatable("container.golem_logix.aetherial_aspirator")),
+                buf -> {
+                    buf.writeVarInt(-1);
+                    buf.writeBoolean(false);
+                    buf.writeBoolean(true);
+                    buf.writeBlockPos(pos);
                 });
     }
 

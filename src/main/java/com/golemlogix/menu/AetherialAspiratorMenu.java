@@ -1,5 +1,6 @@
 package com.golemlogix.menu;
 
+import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.data.AspiratorConfigData;
 import com.golemlogix.init.ModMenus;
 import com.golemlogix.init.ModSounds;
@@ -8,10 +9,13 @@ import com.golemlogix.items.Chronometers;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.items.PortableChronometerItem;
 import com.golemlogix.system.Fuzzy;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
@@ -19,6 +23,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -56,6 +61,8 @@ public class AetherialAspiratorMenu extends GolemMenu {
 
     public final int lockedSlot;
     public final boolean fromChronometer;
+    @Nullable
+    public final BlockPos interfacePos;
 
     private final Player player;
     private final SimpleContainer filters = new SimpleContainer(FILTER_COUNT);
@@ -71,19 +78,26 @@ public class AetherialAspiratorMenu extends GolemMenu {
     public static AetherialAspiratorMenu fromNetwork(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
         int lockedSlot = buf.readVarInt();
         boolean fromChronometer = buf.readBoolean();
-        return new AetherialAspiratorMenu(id, inv, lockedSlot, fromChronometer, new SimpleContainerData(DATA_COUNT));
+        boolean fromInterface = buf.readBoolean();
+        BlockPos interfacePos = fromInterface ? buf.readBlockPos() : null;
+        return new AetherialAspiratorMenu(id, inv, lockedSlot, fromChronometer, interfacePos, new SimpleContainerData(DATA_COUNT));
     }
 
     public AetherialAspiratorMenu(int id, Inventory inv, int lockedSlot, boolean fromChronometer) {
-        this(id, inv, lockedSlot, fromChronometer, null);
+        this(id, inv, lockedSlot, fromChronometer, null, null);
+    }
+
+    public AetherialAspiratorMenu(int id, Inventory inv, BlockPos interfacePos) {
+        this(id, inv, -1, false, interfacePos.immutable(), null);
     }
 
     private AetherialAspiratorMenu(int id, Inventory inv, int lockedSlot, boolean fromChronometer,
-                                   @Nullable ContainerData clientData) {
+                                   @Nullable BlockPos interfacePos, @Nullable ContainerData clientData) {
         super(ModMenus.AETHERIAL_ASPIRATOR.get(), id);
         this.player = inv.player;
         this.lockedSlot = lockedSlot;
         this.fromChronometer = fromChronometer;
+        this.interfacePos = interfacePos;
 
         for (int i = 0; i < FILTER_COUNT; i++) {
             int col = i % AspiratorConfigData.COLS;
@@ -182,6 +196,32 @@ public class AetherialAspiratorMenu extends GolemMenu {
         return n;
     }
 
+    public boolean fromInterface() {
+        return interfacePos != null;
+    }
+
+    public boolean hasBackButton() {
+        return fromChronometer || interfacePos != null;
+    }
+
+    @Nullable
+    private InterfaceBlockEntity resolveInterface() {
+        if (interfacePos == null) {
+            return null;
+        }
+        Level level = player.level();
+        if (!level.isLoaded(interfacePos)) {
+            return null;
+        }
+        if (player.distanceToSqr(interfacePos.getX() + 0.5, interfacePos.getY() + 0.5, interfacePos.getZ() + 0.5) > 64.0) {
+            return null;
+        }
+        if (!GolemMenu.hasBuildPermission(player, level, interfacePos)) {
+            return null;
+        }
+        return level.getBlockEntity(interfacePos) instanceof InterfaceBlockEntity ibe && !ibe.isRemoved() ? ibe : null;
+    }
+
     @Nullable
     private ItemStack resolveChronometer() {
         if (!fromChronometer) {
@@ -209,6 +249,10 @@ public class AetherialAspiratorMenu extends GolemMenu {
     }
 
     private ItemStack resolveTargetModule() {
+        if (interfacePos != null) {
+            InterfaceBlockEntity ibe = resolveInterface();
+            return ibe != null ? ibe.aspiratorStack() : ItemStack.EMPTY;
+        }
         if (fromChronometer) {
             ItemStack chrono = resolveChronometer();
             return chrono != null ? PortableChronometerItem.getAspirator(chrono) : ItemStack.EMPTY;
@@ -245,6 +289,14 @@ public class AetherialAspiratorMenu extends GolemMenu {
             list.add(s.isEmpty() || FluidGhostItem.is(s) ? ItemStack.EMPTY : s.copyWithCount(1));
         }
         AspiratorConfigData next = new AspiratorConfigData(list, blacklist, fuzzy, enabled, radius, showGolem);
+        if (interfacePos != null) {
+            InterfaceBlockEntity ibe = resolveInterface();
+            if (ibe == null || !ibe.hasAspirator()) {
+                return;
+            }
+            ibe.setAspiratorConfig(next);
+            return;
+        }
         if (fromChronometer) {
             ItemStack chrono = resolveChronometer();
             if (chrono == null) {
@@ -381,6 +433,16 @@ public class AetherialAspiratorMenu extends GolemMenu {
                     if (chrono != null) {
                         playClick(sp, 1.2f);
                         PortableChronometerItem.open(sp, chrono, lockedSlot);
+                        return true;
+                    }
+                } else if (interfacePos != null && p instanceof ServerPlayer sp) {
+                    InterfaceBlockEntity ibe = resolveInterface();
+                    if (ibe != null) {
+                        playClick(sp, 1.2f);
+                        sp.openMenu(new SimpleMenuProvider(
+                                (cid, inv, pl) -> new InterfaceMenu(cid, inv, ibe.getConfig(), ibe.getStock(),
+                                        ibe.getInbox(), ibe.getUpgrades(), ibe.getAspirator(), ibe.menuData(), ibe),
+                                Component.translatable("block.golem_logix.golem_interface")));
                         return true;
                     }
                 }

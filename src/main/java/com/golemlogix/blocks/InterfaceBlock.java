@@ -3,6 +3,7 @@ package com.golemlogix.blocks;
 import com.golemlogix.blockentity.InterfaceBlockEntity;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.menu.InterfaceMenu;
+import com.golemlogix.system.AspiratorTicker;
 import com.golemlogix.system.GolemNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -64,7 +65,8 @@ public class InterfaceBlock extends Block implements GolemNode, EntityBlock {
                                                                    BlockPos pos, Player player, net.minecraft.world.InteractionHand hand,
                                                                    BlockHitResult hit) {
         if (net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(stack).isPresent()
-                && level.getBlockEntity(pos) instanceof InterfaceBlockEntity be) {
+                && level.getBlockEntity(pos) instanceof InterfaceBlockEntity be
+                && !be.hasAspirator()) {
             if (!level.isClientSide()) {
                 net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(player, hand, be.fluids());
             }
@@ -83,7 +85,8 @@ public class InterfaceBlock extends Block implements GolemNode, EntityBlock {
         }
         if (level.getBlockEntity(pos) instanceof InterfaceBlockEntity be) {
             player.openMenu(new SimpleMenuProvider(
-                    (id, inv, p) -> new InterfaceMenu(id, inv, be.getConfig(), be.getStock(), be.getInbox(), be.getUpgrades(), be.menuData(), be),
+                    (id, inv, p) -> new InterfaceMenu(id, inv, be.getConfig(), be.getStock(), be.getInbox(),
+                            be.getUpgrades(), be.getAspirator(), be.menuData(), be),
                     Component.translatable("block.golem_logix.golem_interface")));
         }
         return InteractionResult.CONSUME;
@@ -93,9 +96,11 @@ public class InterfaceBlock extends Block implements GolemNode, EntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
             if (!level.isClientSide() && level.getBlockEntity(pos) instanceof InterfaceBlockEntity be) {
+                AspiratorTicker.clearBlockPresence(level, pos);
                 Containers.dropContents(level, pos, be.getStock());
                 Containers.dropContents(level, pos, be.getInbox());
                 Containers.dropContents(level, pos, be.getUpgrades());
+                Containers.dropContents(level, pos, be.getAspirator());
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }

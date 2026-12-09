@@ -2,6 +2,7 @@ package com.golemlogix.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 
@@ -44,5 +45,13 @@ public final class ClientHooks {
 
     public static void onAspiratorVisual(int playerEntityId, float sx, float sy, float sz, List<ItemStack> stacks) {
         PhantomAspiratorGolemRenderer.triggerSuctionBurst(playerEntityId, sx, sy, sz, stacks);
+    }
+
+    public static void onBlockAspiratorPresence(BlockPos pos, boolean visible, boolean hasTarget, float tx, float ty, float tz) {
+        PhantomAspiratorGolemRenderer.updateBlockPresence(pos, visible, hasTarget, tx, ty, tz);
+    }
+
+    public static void onBlockAspiratorVisual(BlockPos pos, float sx, float sy, float sz, List<ItemStack> stacks) {
+        PhantomAspiratorGolemRenderer.triggerBlockSuctionBurst(pos, sx, sy, sz, stacks);
     }
 }

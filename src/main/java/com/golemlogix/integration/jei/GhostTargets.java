@@ -65,6 +65,9 @@ public final class GhostTargets<T extends GolemScreen<?>> implements IGhostIngre
                 continue;
             }
             Slot slot = menu.slots.get(i);
+            if (!slot.isActive()) {
+                continue;
+            }
             final int index = i;
             Rect2i area = new Rect2i(screen.getGuiLeft() + slot.x, screen.getGuiTop() + slot.y, 16, 16);
             out.add(new Target<>() {

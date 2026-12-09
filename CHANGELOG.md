@@ -2,6 +2,10 @@
 
 ## 3.0.0 (1.21.1) - Complete Native 16x16 Dark-Victorian Visual Overhaul
 
+- **Stationary Golem Interface Magnet-Collector Mode (`golem_interface` + `aetherial_aspirator`):**
+  - Added a right-hand brass **Aetherial Aspirator** upgrade tab on `Golem Interface` that converts the block into a dedicated stationary **Magnet-Collector** on its `1` channel (with no `Portable Chronometer` battery charge required).
+  - While an `Aetherial Aspirator` is installed, normal Interface stock-keeping and external pipe/hopper item and fluid I/O are suspended, and any items or fluids remaining in internal buffers automatically flush into network storage; removing the module restores normal Interface operation immediately.
+  - Summons a stationary 3D **Phantom Vacuum Copper Golem** at the Interface that magnetically pulls matching ground drops within `1..11m` straight into the network (prioritizing waiting autocraft jobs first), with full `54`-slot (`9x6`) Allow/Deny, Fuzzy, and `#tag` filter and radius configuration, **Redstone Module** control, **Brass Setting Caliper** copy/paste support, **Jade** status tooltips (`Active / Paused` + radius), **JEI** ingredient info, and complete EN/RU `Occult Logistics Grimoire` documentation.
 - **Unified Native `16x16` Dark-Victorian Pixel-Grid Redesign:**
   - Re-authored all 49 blocks, 7 multiblocks, cryo fluids, and all flat 2D items onto a crisp, cohesive `16x16` pixel grid in a unified Dark-Victorian clockwork and cryo-occult palette (aged brass, wrought iron, patinated bronze, oiled walnut, and luminous cryo-cyan).
   - Preserves 100% of existing world saves, block/item registry IDs, data components, and living golem, snowman, Atlant, and spirit puppet models.
