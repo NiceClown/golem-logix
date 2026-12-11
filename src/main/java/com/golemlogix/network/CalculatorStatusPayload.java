@@ -20,7 +20,7 @@ import java.util.List;
  */
 public record CalculatorStatusPayload(int containerId, int state, long done, long total, int coprocessors, int workers,
                                       long awaiting, boolean online, ItemStack target, long amount,
-                                      List<ItemStack> contents, boolean helping) implements CustomPacketPayload {
+                                      List<ItemStack> contents, boolean helping, long jobId) implements CustomPacketPayload {
     public static final Type<CalculatorStatusPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "calculator_status"));
 
@@ -44,6 +44,7 @@ public record CalculatorStatusPayload(int containerId, int state, long done, lon
                     ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, p.contents.get(i));
                 }
                 buf.writeBoolean(p.helping);
+                buf.writeLong(p.jobId);
             },
             buf -> {
                 int id = buf.readVarInt();
@@ -61,7 +62,8 @@ public record CalculatorStatusPayload(int containerId, int state, long done, lon
                 for (int i = 0; i < n; i++) {
                     contents.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
                 }
-                return new CalculatorStatusPayload(id, state, done, total, cop, workers, awaiting, online, target, amount, contents, buf.readBoolean());
+                return new CalculatorStatusPayload(id, state, done, total, cop, workers, awaiting, online, target, amount, contents,
+                        buf.readBoolean(), buf.readLong());
             });
 
     @Override

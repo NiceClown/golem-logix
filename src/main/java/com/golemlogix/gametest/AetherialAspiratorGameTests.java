@@ -10,6 +10,7 @@ import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.integration.curios.CuriosCompat;
 import com.golemlogix.items.AetherialAspiratorItem;
+import com.golemlogix.items.Chronometers;
 import com.golemlogix.items.PortableChronometerItem;
 import com.golemlogix.menu.AetherialAspiratorMenu;
 import com.golemlogix.menu.InterfaceMenu;
@@ -35,6 +36,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,6 +49,7 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * End-to-end GameTests for {@link AetherialAspiratorItem}, {@link AspiratorConfigData}, Chronometer slotting &amp;
@@ -805,6 +808,433 @@ public final class AetherialAspiratorGameTests {
                         "Network must contain both ingested items of " + samples[i]);
             }
             helper.succeed();
+        });
+    }
+
+    /**
+     * R01 reproduction (from audit): worn Curio Chronometer (no Aspirator) + spare inventory Chronometer (with Aspirator).
+     * Opening via Curio must read/write ONLY the worn Chronometer and conserve total Aspirator count == 1.
+     */
+    @GameTest(template = T, timeoutTicks = 70)
+    public static void auditCurioSelection(GameTestHelper h) {
+        GolemGameTests.baseNetwork(h);
+        BlockPos core = h.absolutePos(GolemGameTests.CORE);
+        h.runAfterDelay(8, () -> {
+            ServerPlayer player = GolemGameTests.testPlayer(h);
+            player.moveTo(core.getX() + 0.5, core.getY() + 2.0, core.getZ() + 4.5, 0f, 0f);
+            ItemStack spare = boundChronometer(h, GolemGameTests.CORE, 60);
+            PortableChronometerItem.setAspirator(spare, new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+            player.getInventory().setItem(12, spare);
+
+            if (!CuriosCompat.isLoaded()) {
+                TerminalMenu menu = new TerminalMenu(21, player.getInventory(), h.getLevel(), core,
+                        null, null, true, true, 0, Chronometers.CURIO);
+                h.assertFalse(menu.stillValid(player), "CURIO terminal without Curios must not fall back to spare Chronometer");
+                h.assertFalse(menu.getSlot(menu.aspiratorMenuSlot()).hasItem(),
+                        "CURIO terminal without worn Chronometer must not expose spare's Aspirator");
+                h.succeed();
+                return;
+            }
+
+            ItemStack worn = boundChronometer(h, GolemGameTests.CORE, 50);
+            h.assertTrue(CuriosCompat.wear(player, worn), "Curios wear failed");
+            Chronometers.Found found = Chronometers.find(player);
+            h.assertTrue(found != null && found.slot() == Chronometers.CURIO, "hotkey selected curio");
+            TerminalMenu menu = new TerminalMenu(21, player.getInventory(), h.getLevel(), core,
+                    null, null, true, true, 0, Chronometers.CURIO);
+            boolean shows = menu.getSlot(menu.aspiratorMenuSlot()).hasItem();
+            boolean wornHas = !PortableChronometerItem.getAspirator(Chronometers.worn(player)).isEmpty();
+            int slot = -1;
+            for (Slot entry : menu.slots) {
+                if (entry.container == player.getInventory() && entry.getContainerSlot() == 12) {
+                    slot = entry.index;
+                }
+            }
+            h.assertTrue(slot >= 0 && menu.stillValid(player), "valid terminal");
+            menu.clicked(slot, 0, ClickType.PICKUP, player);
+            menu.clicked(1, 0, ClickType.PICKUP, player);
+            h.assertTrue(menu.stillValid(player) && menu.getCarried().isEmpty() && menu.getSlot(1).hasItem(),
+                    "spare now on crafting grid");
+            menu.clicked(menu.aspiratorMenuSlot(), 0, ClickType.PICKUP, player);
+            menu.clicked(slot, 0, ClickType.PICKUP, player);
+            menu.clicked(1, 0, ClickType.PICKUP, player);
+            int secondSlot = slot + 1;
+            menu.clicked(secondSlot, 0, ClickType.PICKUP, player);
+            menu.removed(player);
+            int loose = player.getInventory().countItem(ModItems.AETHERIAL_ASPIRATOR.get());
+            int installed = PortableChronometerItem.getAspirator(player.getInventory().getItem(13)).getCount();
+            int equipped = PortableChronometerItem.getAspirator(Chronometers.worn(player)).getCount();
+            h.assertTrue(loose + installed + equipped == 1,
+                    "started with 1 module, after clicks: loose=" + loose + " installed in spare=" + installed
+                            + " equipped=" + equipped);
+            h.assertTrue(shows == wornHas, "terminal shows module=" + shows + " actual worn module=" + wornHas);
+            h.succeed();
+        });
+    }
+
+    /**
+     * R01 edge cases: Curio unequip/replacement mid-open (no dupe or cross-write), Shift-click Aspirator in/out
+     * with spare Chronometer present, offhand binding + swap lock + replacement, and inventory slot replacement.
+     */
+    @GameTest(template = T, timeoutTicks = 70)
+    public static void auditCurioAndOffhandBindingEdges(GameTestHelper h) {
+        GolemGameTests.baseNetwork(h);
+        BlockPos core = h.absolutePos(GolemGameTests.CORE);
+        h.runAfterDelay(8, () -> {
+            ServerPlayer player = GolemGameTests.testPlayer(h);
+            player.moveTo(core.getX() + 0.5, core.getY() + 2.0, core.getZ() + 4.5, 0f, 0f);
+            Inventory inv = player.getInventory();
+
+            // 1. Offhand binding + swap lock + unequip/replacement invalidation (with spare in slot 12)
+            ItemStack offChrono = boundChronometer(h, GolemGameTests.CORE, 80);
+            PortableChronometerItem.setAspirator(offChrono, new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+            ItemStack spare = boundChronometer(h, GolemGameTests.CORE, 60);
+            inv.setItem(Inventory.SLOT_OFFHAND, offChrono);
+            inv.setItem(12, spare);
+            inv.setItem(1, new ItemStack(Items.DIRT, 4));
+
+            TerminalMenu offMenu = new TerminalMenu(25, inv, h.getLevel(), core,
+                    null, null, true, true, 0, Inventory.SLOT_OFFHAND);
+            h.assertTrue(offMenu.stillValid(player), "offhand terminal must be valid");
+            h.assertTrue(offMenu.getSlot(offMenu.aspiratorMenuSlot()).hasItem(),
+                    "offhand terminal must display offhand Chronometer's Aspirator");
+
+            int dirtMenuSlot = -1;
+            for (Slot s : offMenu.slots) {
+                if (s.container == inv && s.getContainerSlot() == 1) {
+                    dirtMenuSlot = s.index;
+                }
+            }
+            h.assertTrue(dirtMenuSlot >= 0, "dirt slot must exist");
+            offMenu.clicked(dirtMenuSlot, Inventory.SLOT_OFFHAND, ClickType.SWAP, player);
+            h.assertTrue(player.getOffhandItem() == offChrono && inv.getItem(1).is(Items.DIRT),
+                    "SWAP with offhand button must not swap offhand Chronometer");
+            offMenu.clicked(offMenu.aspiratorMenuSlot(), Inventory.SLOT_OFFHAND, ClickType.SWAP, player);
+            h.assertTrue(player.getOffhandItem() == offChrono,
+                    "SWAP on aspirator slot with offhand button must not move offhand Chronometer");
+
+            // Normal in-place charge drain keeps offhand menu valid
+            PortableChronometerItem.setCharge(offChrono, 65);
+            h.assertTrue(offMenu.stillValid(player), "in-place charge drain must keep offhand terminal valid");
+
+            // Replacing offhand with a different Chronometer invalidates menu and blocks extraction/cross-write
+            ItemStack offReplacement = boundChronometer(h, GolemGameTests.CORE, 90);
+            inv.setItem(Inventory.SLOT_OFFHAND, offReplacement);
+            h.assertFalse(offMenu.stillValid(player), "replacing offhand Chronometer must invalidate terminal");
+            offMenu.clicked(offMenu.aspiratorMenuSlot(), 0, ClickType.PICKUP, player);
+            h.assertTrue(offMenu.getCarried().isEmpty(),
+                    "clicking aspirator slot after offhand replacement must not duplicate Aspirator onto cursor");
+            h.assertTrue(PortableChronometerItem.getAspirator(offReplacement).isEmpty(),
+                    "replacement offhand Chronometer must never be cross-written");
+            h.assertTrue(PortableChronometerItem.getAspirator(spare).isEmpty(),
+                    "spare Chronometer must remain untouched");
+            h.assertTrue(!PortableChronometerItem.getAspirator(offChrono).isEmpty(),
+                    "original offhand Chronometer must keep its single Aspirator");
+
+            // Clearing offhand must not fall back to spare in slot 12
+            inv.setItem(Inventory.SLOT_OFFHAND, ItemStack.EMPTY);
+            h.assertFalse(offMenu.stillValid(player), "cleared offhand must not fall back to spare Chronometer");
+
+            // 2. Inventory slot replacement invalidation
+            ItemStack invChrono = boundChronometer(h, GolemGameTests.CORE, 70);
+            inv.setItem(0, invChrono);
+            TerminalMenu invMenu = new TerminalMenu(26, inv, h.getLevel(), core,
+                    null, null, true, true, 0, 0);
+            h.assertTrue(invMenu.stillValid(player), "inventory-slot terminal must be valid");
+            inv.setItem(0, boundChronometer(h, GolemGameTests.CORE, 70));
+            h.assertFalse(invMenu.stillValid(player), "replacing inventory Chronometer instance must invalidate terminal");
+
+            // 3. Curios edges: normal drain/toggle valid, Shift-click in/out with spare, unequip & replace mid-open
+            if (CuriosCompat.isLoaded()) {
+                inv.clearContent();
+                ItemStack worn = boundChronometer(h, GolemGameTests.CORE, 80);
+                ItemStack spareWithAsp = boundChronometer(h, GolemGameTests.CORE, 60);
+                PortableChronometerItem.setAspirator(spareWithAsp, new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+                inv.setItem(12, spareWithAsp);
+                inv.setItem(5, new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+                h.assertTrue(CuriosCompat.wear(player, worn), "Curios wear failed");
+
+                TerminalMenu curioMenu = new TerminalMenu(27, inv, h.getLevel(), core,
+                        null, null, true, true, 0, Chronometers.CURIO);
+                h.assertTrue(curioMenu.stillValid(player), "Curio terminal must be valid");
+                h.assertFalse(curioMenu.getSlot(curioMenu.aspiratorMenuSlot()).hasItem(),
+                        "Curio terminal must start empty when worn has no Aspirator");
+
+                int looseAspMenuSlot = -1;
+                for (Slot s : curioMenu.slots) {
+                    if (s.container == inv && s.getContainerSlot() == 5) {
+                        looseAspMenuSlot = s.index;
+                    }
+                }
+                h.assertTrue(looseAspMenuSlot >= 0, "loose aspirator slot must exist");
+
+                // Shift-click loose Aspirator into worn Curio (with spare in slot 12)
+                curioMenu.quickMoveStack(player, looseAspMenuSlot);
+                h.assertTrue(inv.getItem(5).isEmpty(), "Shift-click must move loose Aspirator out of slot 5");
+                h.assertTrue(!PortableChronometerItem.getAspirator(Chronometers.worn(player)).isEmpty(),
+                        "Shift-click in must persist Aspirator onto worn Curio");
+                h.assertTrue(!PortableChronometerItem.getAspirator(inv.getItem(12)).isEmpty(),
+                        "Shift-click in must not disturb spare Chronometer");
+
+                // Charge drain + toggle button keep Curio menu valid
+                PortableChronometerItem.setCharge(Chronometers.worn(player), 42);
+                h.assertTrue(curioMenu.stillValid(player), "charge drain on Curio must keep terminal valid");
+                h.assertTrue(curioMenu.clickMenuButton(player, TerminalMenu.BUTTON_TOGGLE_ASPIRATOR),
+                        "toggle button must work on Curio Chronometer");
+                h.assertTrue(curioMenu.stillValid(player), "toggling Aspirator on Curio must keep terminal valid");
+
+                // Shift-click Aspirator back out of worn Curio
+                curioMenu.quickMoveStack(player, curioMenu.aspiratorMenuSlot());
+                h.assertTrue(PortableChronometerItem.getAspirator(Chronometers.worn(player)).isEmpty(),
+                        "Shift-click out must clear Aspirator on worn Curio");
+                h.assertTrue(inv.countItem(ModItems.AETHERIAL_ASPIRATOR.get()) == 1,
+                        "exactly 1 loose Aspirator must return to inventory");
+                h.assertTrue(!PortableChronometerItem.getAspirator(inv.getItem(12)).isEmpty(),
+                        "spare Chronometer must still hold its own Aspirator");
+
+                // Re-slot into worn, then unequip Curio mid-open: must invalidate and refuse extraction
+                int restoredSlot = -1;
+                for (Slot s : curioMenu.slots) {
+                    if (s.container == inv && s.getItem().is(ModItems.AETHERIAL_ASPIRATOR.get())) {
+                        restoredSlot = s.index;
+                        break;
+                    }
+                }
+                h.assertTrue(restoredSlot >= 0, "returned aspirator must be in inventory");
+                curioMenu.quickMoveStack(player, restoredSlot);
+                ItemStack liveWorn = Chronometers.worn(player);
+                h.assertTrue(!PortableChronometerItem.getAspirator(liveWorn).isEmpty(), "worn must hold Aspirator");
+
+                CuriosCompat.wear(player, ItemStack.EMPTY);
+                h.assertFalse(curioMenu.stillValid(player), "unequipping Curio mid-open must invalidate terminal");
+                curioMenu.clicked(curioMenu.aspiratorMenuSlot(), 0, ClickType.PICKUP, player);
+                curioMenu.quickMoveStack(player, curioMenu.aspiratorMenuSlot());
+                h.assertTrue(curioMenu.getCarried().isEmpty() && inv.countItem(ModItems.AETHERIAL_ASPIRATOR.get()) == 0,
+                        "unequipped Curio terminal must not duplicate Aspirator on click or quickMove");
+
+                // Replace worn with a different Chronometer mid-open: must invalidate and never cross-write
+                ItemStack worn2 = boundChronometer(h, GolemGameTests.CORE, 70);
+                PortableChronometerItem.setAspirator(worn2, new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+                CuriosCompat.wear(player, worn2);
+                TerminalMenu curioMenu2 = new TerminalMenu(28, inv, h.getLevel(), core,
+                        null, null, true, true, 0, Chronometers.CURIO);
+                h.assertTrue(curioMenu2.stillValid(player), "second Curio terminal must be valid");
+                ItemStack swappedCurio = boundChronometer(h, GolemGameTests.CORE, 70);
+                CuriosCompat.wear(player, swappedCurio);
+                h.assertFalse(curioMenu2.stillValid(player), "replacing Curio stack must invalidate terminal");
+                curioMenu2.clicked(curioMenu2.aspiratorMenuSlot(), 0, ClickType.PICKUP, player);
+                h.assertTrue(curioMenu2.getCarried().isEmpty(),
+                        "replaced Curio terminal must block taking Aspirator");
+                h.assertTrue(PortableChronometerItem.getAspirator(Chronometers.worn(player)).isEmpty(),
+                        "replaced Curio Chronometer must never receive cross-written Aspirator");
+            }
+            h.succeed();
+        });
+    }
+
+    /**
+     * R03 reproduction (verbatim from audit): portable Aspirator must skip drops targeted to a different player UUID.
+     */
+    @GameTest(template = T, timeoutTicks = 80)
+    public static void auditTargetedDrop(GameTestHelper h) {
+        GolemGameTests.baseNetwork(h);
+        BlockPos core = h.absolutePos(GolemGameTests.CORE);
+        h.runAfterDelay(8, () -> {
+            ServerPlayer player = GolemGameTests.testPlayer(h);
+            player.moveTo(core.getX() + 0.5, core.getY() + 2.0, core.getZ() + 4.5, 0f, 0f);
+            ItemStack chrono = boundChronometer(h, GolemGameTests.CORE, 50);
+            player.getInventory().setItem(0, chrono);
+            TerminalMenu menu = new TerminalMenu(21, player.getInventory(), h.getLevel(), core,
+                    null, null, true, true, 0, 0);
+            menu.getSlot(menu.aspiratorMenuSlot()).set(new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get()));
+            ItemEntity drop = spawnDrop(h, player.getX() + 1, player.getY() + 0.2, player.getZ(),
+                    new ItemStack(Items.DIAMOND, 4), 0);
+            drop.setTarget(UUID.randomUUID());
+            for (int t = 0; t < 45; t++) {
+                AspiratorTicker.tickPlayer(player);
+            }
+            long count = GolemNetwork.get(h.getLevel(), core).itemCountOf(ItemKey.of(new ItemStack(Items.DIAMOND)));
+            h.assertTrue(drop.isAlive() && count == 0,
+                    "reserved for a different player: alive=" + drop.isAlive() + " in network=" + count);
+            h.succeed();
+        });
+    }
+
+    /**
+     * R03 edge cases: portable Aspirator collects own-UUID targeted drops while skipping other-UUID drops,
+     * and stationary Interface Magnet-Collector skips ALL targeted drops (including the local player's UUID)
+     * both before pull and if targeted mid-flight.
+     */
+    @GameTest(template = T, timeoutTicks = 80)
+    public static void auditTargetedDropOwnAndStationary(GameTestHelper h) {
+        GolemGameTests.baseNetwork(h);
+        h.setBlock(GolemGameTests.TERM, ModBlocks.GOLEM_INTERFACE.get().defaultBlockState());
+        BlockPos core = h.absolutePos(GolemGameTests.CORE);
+        BlockPos absIface = h.absolutePos(GolemGameTests.TERM);
+        h.runAfterDelay(8, () -> {
+            GolemNetwork net = GolemNetwork.scan(h.getLevel(), core);
+            ServerPlayer player = GolemGameTests.testPlayer(h);
+            player.moveTo(core.getX() + 0.5, core.getY() + 2.0, core.getZ() + 6.5, 0f, 0f);
+
+            // 1. Stationary Interface Magnet-Collector skips ANY targeted drop (even player's own UUID), takes untargeted
+            InterfaceBlockEntity iface = (InterfaceBlockEntity) h.getBlockEntity(GolemGameTests.TERM);
+            h.assertTrue(iface != null, "InterfaceBlockEntity must exist");
+            ItemStack ifaceAsp = new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get());
+            AetherialAspiratorItem.setConfig(ifaceAsp, new AspiratorConfigData(List.of(), false, false, true, 4, true));
+            iface.getAspirator().setItem(0, ifaceAsp);
+
+            double ix = absIface.getX() + 0.5, iy = absIface.getY() + 1.2, iz = absIface.getZ() + 0.5;
+            ItemEntity ifaceTargeted = spawnDrop(h, ix + 1.0, iy, iz, new ItemStack(Items.EMERALD, 3), 0);
+            ifaceTargeted.setTarget(player.getUUID());
+            ItemEntity ifaceFree = spawnDrop(h, ix - 1.0, iy, iz, new ItemStack(Items.GOLD_INGOT, 2), 0);
+            for (int t = 0; t < 20; t++) {
+                InterfaceBlockEntity.serverTick(h.getLevel(), absIface, iface.getBlockState(), iface);
+            }
+            h.assertTrue(ifaceTargeted.isAlive() && net.itemCountOf(ItemKey.of(new ItemStack(Items.EMERALD))) == 0,
+                    "stationary Interface must skip targeted drop (alive=" + ifaceTargeted.isAlive() + ")");
+            h.assertTrue(!ifaceFree.isAlive() && net.itemCountOf(ItemKey.of(new ItemStack(Items.GOLD_INGOT))) == 2,
+                    "stationary Interface must still collect untargeted drop");
+            iface.getAspirator().setItem(0, ItemStack.EMPTY);
+
+            // 2. Portable Aspirator collects own-UUID drop and skips other-UUID drop
+            ItemStack chrono = boundChronometer(h, GolemGameTests.CORE, 50);
+            ItemStack portableAsp = new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get());
+            AetherialAspiratorItem.setConfig(portableAsp, new AspiratorConfigData(List.of(), false, false, true, 4, true));
+            PortableChronometerItem.setAspirator(chrono, portableAsp);
+            player.getInventory().setItem(0, chrono);
+
+            ItemEntity ownDrop = spawnDrop(h, player.getX() + 1.0, player.getY() + 0.2, player.getZ(),
+                    new ItemStack(Items.AMETHYST_SHARD, 5), 0);
+            ownDrop.setTarget(player.getUUID());
+            ItemEntity otherDrop = spawnDrop(h, player.getX() - 1.0, player.getY() + 0.2, player.getZ(),
+                    new ItemStack(Items.LAPIS_LAZULI, 6), 0);
+            otherDrop.setTarget(UUID.randomUUID());
+
+            for (int t = 0; t < 20; t++) {
+                AspiratorTicker.tickPlayer(player);
+            }
+            h.assertTrue(!ownDrop.isAlive() && net.itemCountOf(ItemKey.of(new ItemStack(Items.AMETHYST_SHARD))) == 5,
+                    "portable Aspirator must collect drop targeted to its own player");
+            h.assertTrue(otherDrop.isAlive() && net.itemCountOf(ItemKey.of(new ItemStack(Items.LAPIS_LAZULI))) == 0,
+                    "portable Aspirator must skip drop targeted to another player");
+            h.succeed();
+        });
+    }
+
+    /**
+     * R07 reproduction (verbatim from audit): 192 disallowed cobblestone stacks before 1 allowed diamond stack
+     * must not starve diamond collection on stationary Interface Magnet-Collector.
+     */
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void auditFilterStarvation(GameTestHelper h) {
+        GolemGameTests.baseNetwork(h);
+        h.setBlock(GolemGameTests.TERM, ModBlocks.GOLEM_INTERFACE.get());
+        BlockPos at = h.absolutePos(GolemGameTests.TERM);
+        BlockPos core = h.absolutePos(GolemGameTests.CORE);
+        h.runAfterDelay(6, () -> {
+            GolemNetwork.scan(h.getLevel(), core);
+            InterfaceBlockEntity iface = (InterfaceBlockEntity) h.getBlockEntity(GolemGameTests.TERM);
+            ItemStack asp = new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get());
+            AetherialAspiratorItem.setConfig(asp,
+                    new AspiratorConfigData(List.of(new ItemStack(Items.DIAMOND)), false, false, true, 5, false));
+            iface.getAspirator().setItem(0, asp);
+            for (int i = 0; i < 193; i++) {
+                ItemEntity item = spawnDrop(h, at.getX() - 0.7, at.getY() + 1.3, at.getZ() + 0.5,
+                        new ItemStack(i == 192 ? Items.DIAMOND : Items.COBBLESTONE, 64), 0);
+                item.setNoGravity(true);
+            }
+        });
+        h.runAfterDelay(95, () -> {
+            GolemNetwork n = GolemNetwork.get(h.getLevel(), core);
+            long diamonds = n.itemCountOf(ItemKey.of(new ItemStack(Items.DIAMOND)));
+            List<ItemEntity> left = h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(5),
+                    AspiratorTicker::isEligibleItemEntity);
+            h.assertTrue(diamonds == 64,
+                    "diamonds after 89 ticks=" + diamonds + " eligible entities still in radius=" + left.size());
+            h.succeed();
+        });
+    }
+
+    /**
+     * R07 edge cases: continuous disallowed drop stream (>192 and >1024) on stationary Interface + portable Aspirator
+     * with 220 disallowed drops before an allowed diamond must still make progress with zero starvation.
+     */
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void auditFilterStarvationContinuousAndPortable(GameTestHelper h) {
+        GolemGameTests.baseNetwork(h);
+        h.setBlock(GolemGameTests.TERM, ModBlocks.GOLEM_INTERFACE.get());
+        BlockPos at = h.absolutePos(GolemGameTests.TERM);
+        BlockPos core = h.absolutePos(GolemGameTests.CORE);
+        h.runAfterDelay(6, () -> {
+            GolemNetwork net = GolemNetwork.scan(h.getLevel(), core);
+            InterfaceBlockEntity iface = (InterfaceBlockEntity) h.getBlockEntity(GolemGameTests.TERM);
+            h.assertTrue(iface != null, "InterfaceBlockEntity must exist");
+            ItemStack asp = new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get());
+            AetherialAspiratorItem.setConfig(asp,
+                    new AspiratorConfigData(List.of(new ItemStack(Items.DIAMOND)), false, false, true, 5, false));
+            iface.getAspirator().setItem(0, asp);
+
+            // Seed 1,100 disallowed cobblestone entities (> 1024 per-tick scan cap) + 1 diamond at the tail
+            for (int i = 0; i < 1100; i++) {
+                ItemEntity junk = spawnDrop(h, at.getX() - 0.7, at.getY() + 1.3, at.getZ() + 0.5,
+                        new ItemStack(Items.COBBLESTONE, 64), 0);
+                junk.setNoGravity(true);
+            }
+            ItemEntity firstDiamond = spawnDrop(h, at.getX() + 0.5, at.getY() + 1.3, at.getZ() + 0.5,
+                    new ItemStack(Items.DIAMOND, 4), 0);
+            firstDiamond.setNoGravity(true);
+
+            // Tick 30 times while continuously adding disallowed drops every 2 ticks and a second diamond mid-stream
+            ItemEntity secondDiamond = null;
+            for (int t = 0; t < 30; t++) {
+                if (t % 2 == 0) {
+                    ItemEntity streamJunk = spawnDrop(h, at.getX() - 0.7, at.getY() + 1.3, at.getZ() + 0.5,
+                            new ItemStack(Items.COBBLESTONE, 64), 0);
+                    streamJunk.setNoGravity(true);
+                }
+                if (t == 8) {
+                    secondDiamond = spawnDrop(h, at.getX() + 0.5, at.getY() + 1.3, at.getZ() + 0.5,
+                            new ItemStack(Items.DIAMOND, 3), 0);
+                    secondDiamond.setNoGravity(true);
+                }
+                InterfaceBlockEntity.serverTick(h.getLevel(), at, iface.getBlockState(), iface);
+            }
+            long ifaceDiamonds = net.itemCountOf(ItemKey.of(new ItemStack(Items.DIAMOND)));
+            h.assertTrue(ifaceDiamonds == 7 && !firstDiamond.isAlive() && secondDiamond != null && !secondDiamond.isAlive(),
+                    "stationary round-robin must collect all 7 diamonds despite 1,100+ continuous disallowed drops (got "
+                            + ifaceDiamonds + ")");
+
+            // Disable stationary Interface and discard junk before testing portable Aspirator with 220 disallowed drops
+            iface.getAspirator().setItem(0, ItemStack.EMPTY);
+            for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(6))) {
+                e.discard();
+            }
+
+            ServerPlayer player = GolemGameTests.testPlayer(h);
+            player.moveTo(core.getX() + 0.5, core.getY() + 2.0, core.getZ() + 4.5, 0f, 0f);
+            ItemStack chrono = boundChronometer(h, GolemGameTests.CORE, 50);
+            ItemStack portableAsp = new ItemStack(ModItems.AETHERIAL_ASPIRATOR.get());
+            AetherialAspiratorItem.setConfig(portableAsp,
+                    new AspiratorConfigData(List.of(new ItemStack(Items.EMERALD)), false, false, true, 5, false));
+            PortableChronometerItem.setAspirator(chrono, portableAsp);
+            player.getInventory().setItem(0, chrono);
+
+            for (int i = 0; i < 220; i++) {
+                ItemEntity junk = spawnDrop(h, player.getX() + 1.0, player.getY() + 0.2, player.getZ(),
+                        new ItemStack(Items.COBBLESTONE, 64), 0);
+                junk.setNoGravity(true);
+            }
+            ItemEntity portableEmerald = spawnDrop(h, player.getX() + 1.0, player.getY() + 0.2, player.getZ(),
+                    new ItemStack(Items.EMERALD, 5), 0);
+            portableEmerald.setNoGravity(true);
+
+            for (int t = 0; t < 20; t++) {
+                AspiratorTicker.tickPlayer(player);
+            }
+            long emeralds = net.itemCountOf(ItemKey.of(new ItemStack(Items.EMERALD)));
+            h.assertTrue(emeralds == 5 && !portableEmerald.isAlive(),
+                    "portable Aspirator must collect 5 emeralds past 220 disallowed cobblestone stacks (got " + emeralds + ")");
+            h.succeed();
         });
     }
 }

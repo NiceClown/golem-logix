@@ -133,9 +133,22 @@ public class CryoJarBlockEntity extends BlockEntity implements SourceHelper.Supp
 
     public void serverTick() {
         long now = level.getGameTime();
-        if (level instanceof ServerLevel sl && isLower() && form() != JarForm.SINGLE
-                && Math.floorMod(now + worldPosition.asLong(), 20) == 0 && revalidateMerged(sl)) {
-            return;
+        if (level instanceof ServerLevel sl && isLower()) {
+            JarForm f = form();
+            boolean tickSecond = Math.floorMod(now + worldPosition.asLong(), 20) == 0;
+            if (f != JarForm.SINGLE && tickSecond && revalidateMerged(sl)) {
+                return;
+            }
+            if (tickSecond && (f == JarForm.SINGLE || isController())) {
+                int room = capacity() - source;
+                if (room > 0) {
+                    int pulled = SourceHelper.siphonArsSourceForJar(
+                            sl, worldPosition, f.width(), f != JarForm.SINGLE, Math.min(1000, room));
+                    if (pulled > 0) {
+                        fill(pulled, false);
+                    }
+                }
+            }
         }
         if (!dirty || now - lastSync < 10) {
             return;

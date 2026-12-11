@@ -4433,4 +4433,1222 @@ public class GolemGameTests {
             helper.succeed();
         });
     }
+
+    @GameTest(template = T, timeoutTicks = 80)
+    public static void auditFluidCancel(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        h.setBlock(CPU, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+        h.runAfterDelay(8, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 1000), false) == 1000, "seed");
+            var r = n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1);
+            h.assertTrue(r.type() == GolemNetwork.StartType.STARTED, "starting " + r.type());
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 0, "water reserved");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill freed space");
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            cpu.cancelJob();
+            n.extractFluid(new FluidStack(Fluids.LAVA, 1), 4000, false);
+        });
+        h.runAfterDelay(38, () -> {
+            var n = net(h, bay);
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "water after cancel/refill=" + n.fluidCountOf(Fluids.WATER) + " cpuIdle=" + cpu.isIdle());
+            h.assertTrue(cpu.isIdle(), "calculator idle after fluid refund");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 70)
+    public static void auditTerminalDisconnect(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        put(h, PROV, ModBlocks.BASIC_SNOW_PIPE.get());
+        put(h, PROV.east(), ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV.east());
+        gateway.getContainer().setItem(0, card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG))));
+        h.runAfterDelay(10, () -> {
+            var player = testPlayer(h);
+            var n = net(h, bay);
+            var key = ItemKey.of(new ItemStack(Items.OAK_PLANKS));
+            h.assertTrue(n.isOnline() && n.canCraft(key), "online with pattern");
+            var sync = new com.golemlogix.menu.TerminalSync();
+            sync.sync(player, 1, n, null, false, null);
+            int before = sync.listPacketsSent(), epoch = GolemNetwork.patternEpoch();
+            h.setBlock(PROV, Blocks.AIR);
+            var after = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            h.assertTrue(after.isOnline() && !after.canCraft(key), "network online but gateway gone");
+            sync.sync(player, 1, after, null, false, null);
+            h.assertTrue(sync.listPacketsSent() > before,
+                    "gateway gone, pattern epoch " + epoch + " -> " + GolemNetwork.patternEpoch()
+                            + " list packets " + before + " -> " + sync.listPacketsSent());
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 70)
+    public static void auditStaleMonitor(GameTestHelper h) {
+        var bay = baseNetwork(h);
+        put(h, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(h, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        put(h, TERM, ModBlocks.RECIPE_MONITOR.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        gateway.getContainer().setItem(0, card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG))));
+        gateway.getContainer().setItem(1, card(craftingPattern(new ItemStack(Items.BIRCH_PLANKS, 4), new ItemStack(Items.BIRCH_LOG))));
+        h.runAfterDelay(10, () -> {
+            var player = testPlayer(h);
+            var at = h.absolutePos(TERM);
+            player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0f, 0f);
+            var menu = new com.golemlogix.menu.RecipeMonitorMenu(10, player.getInventory(), h.getLevel(), at,
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), at));
+            var n = GolemNetwork.get(h.getLevel(), at);
+            n.insertItem(new ItemStack(Items.OAK_LOG), false);
+            n.insertItem(new ItemStack(Items.BIRCH_LOG), false);
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.OAK_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "oak order");
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            h.assertTrue(menu.stillValid(player) && menu.buildSnapshot() != null, "monitor snapshot");
+            cpu.cancelJob();
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch order");
+            var next = cpu.getJob();
+            boolean clicked = menu.clickMenuButton(player, com.golemlogix.menu.RecipeMonitorMenu.BUTTON_CANCEL_BASE);
+            h.assertTrue(cpu.getJob() == next, "stale oak order cancel accepted=" + clicked + " birch job lost=" + cpu.isIdle());
+            h.succeed();
+        });
+    }
+
+    /**
+     * R02 edge cases: partial fluid refund (including DELIVERING->DELIVERING chunk dirty & no-dupe NBT check),
+     * double-cancel safety, Liquid Cryo-Source aether vanish, mainframe cancel, and offline/reconnect recovery.
+     */
+    @GameTest(template = T, timeoutTicks = 140)
+    public static void fluidCancelEdgeCases(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos mfCtl = new BlockPos(5, 1, 1);
+        put(h, BUS_OUT, ModBlocks.BASIC_SNOW_PIPE.get());
+        buildMainframe(h, mfCtl);
+        h.setBlock(CPU, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water2k = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 2000));
+        var water1k = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        var cryo1k = com.golemlogix.items.FluidGhostItem.of(new FluidStack(com.golemlogix.init.ModFluids.CRYO_SOURCE.get(), 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water2k), List.of(new ItemStack(Items.PACKED_ICE)))));
+        gateway.getContainer().setItem(1, card(new PatternData(false, List.of(water1k), List.of(new ItemStack(Items.ICE)))));
+        gateway.getContainer().setItem(2, card(new PatternData(false, List.of(cryo1k), List.of(new ItemStack(Items.BLUE_ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+        long[] invVerBeforePartial = new long[1];
+
+        h.runAfterDelay(30, () -> {
+            var mf = (com.golemlogix.blockentity.CryoMainframeBlockEntity) h.getBlockEntity(mfCtl);
+            h.assertTrue(mf.formed(), "mainframe formed");
+            mf.getCalculators().setItem(0, new ItemStack(ModBlocks.CRYO_CALCULATOR.get()));
+            var n = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            // 1. Full disk cancel -> DELIVERING -> partial drain (DELIVERING -> DELIVERING) must mark dirty & shrink NBT
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 2000), false) == 2000, "seed 2000mB water");
+            var r1 = n.startCrafting(ItemKey.of(new ItemStack(Items.PACKED_ICE)), 1);
+            h.assertTrue(r1.type() == GolemNetwork.StartType.STARTED, "packed ice started: " + r1.type());
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill 4000mB lava");
+            var calc = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            com.golemlogix.crafting.CraftingCpu holder = !calc.isIdle() ? calc : mf.cores().get(0);
+            holder.cancelJob();
+            h.assertTrue(!holder.isIdle() && holder.getJob() != null
+                    && holder.getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING,
+                    "2000mB held in DELIVERING");
+            // Repeat cancel while still full must NOT void the remaining 2000mB
+            holder.cancelJob();
+            h.assertTrue(!holder.isIdle() && holder.getJob() != null, "second cancel keeps unreturned fluid");
+            invVerBeforePartial[0] = holder.getJob().inventoryVersion();
+            h.getLevel().getChunkAt(holder.cpuPos()).setUnsaved(false);
+            // Free only 1000mB -> next tick partially drains 1000mB while staying DELIVERING
+            n.extractFluid(new FluidStack(Fluids.LAVA, 1), 1000, false);
+        });
+
+        h.runAfterDelay(45, () -> {
+            var n = net(h, bay);
+            var calc = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            var mf = (com.golemlogix.blockentity.CryoMainframeBlockEntity) h.getBlockEntity(mfCtl);
+            com.golemlogix.crafting.CraftingCpu holder = !calc.isIdle() ? calc : mf.cores().get(0);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "partial DELIVERING drain restored 1000mB, got " + n.fluidCountOf(Fluids.WATER));
+            h.assertTrue(!holder.isIdle() && holder.getJob() != null
+                    && holder.getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING,
+                    "remaining 1000mB still in DELIVERING");
+            h.assertTrue(holder.getJob().inventoryVersion() > invVerBeforePartial[0], "inventoryVersion bumped on partial drain");
+            h.assertTrue(h.getLevel().getChunkAt(holder.cpuPos()).isUnsaved(), "chunk marked dirty on partial DELIVERING drain");
+            // Free remaining 3000mB lava so remaining 1000mB water drains
+            n.extractFluid(new FluidStack(Fluids.LAVA, 1), 3000, false);
+        });
+
+        h.runAfterDelay(65, () -> {
+            var n = net(h, bay);
+            var calc = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            var mf = (com.golemlogix.blockentity.CryoMainframeBlockEntity) h.getBlockEntity(mfCtl);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 2000, "all 2000mB water recovered, got " + n.fluidCountOf(Fluids.WATER));
+            h.assertTrue(calc.isIdle() && mf.busyCores() == 0, "all CPUs idle after partial refund");
+
+            // 2. Liquid Cryo-Source must still vanish to aether on cancel even when fluid disk is 100% full
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 2000), false) == 2000, "fill remaining 2000mB with lava");
+            var rCryo = n.startCrafting(ItemKey.of(new ItemStack(Items.BLUE_ICE)), 1);
+            h.assertTrue(rCryo.type() == GolemNetwork.StartType.STARTED, "cryo job started: " + rCryo.type());
+            com.golemlogix.crafting.CraftingCpu cryoHolder = !calc.isIdle() ? calc : mf.cores().get(0);
+            cryoHolder.cancelJob();
+            h.assertTrue(cryoHolder.isIdle(), "Liquid Cryo-Source vanishes to aether immediately on cancel");
+
+            // 3. Mainframe core cancel when fluid disk is full
+            n.extractFluid(new FluidStack(Fluids.LAVA, 1), 2000, false);
+            n.extractFluid(new FluidStack(Fluids.WATER, 1), 1000, false);
+            h.setBlock(CPU, Blocks.AIR);
+            var n2 = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            var rMf = n2.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1);
+            h.assertTrue(rMf.type() == GolemNetwork.StartType.STARTED, "mainframe ice job started: " + rMf.type());
+            h.assertTrue(mf.busyCores() == 1, "mainframe core holds ice job");
+            h.assertTrue(n2.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill disk with lava");
+            mf.cores().get(0).cancelJob();
+            h.assertTrue(mf.busyCores() == 1, "mainframe core retains unreturned water in DELIVERING");
+            n2.extractFluid(new FluidStack(Fluids.LAVA, 1), 4000, false);
+        });
+
+        h.runAfterDelay(85, () -> {
+            var n = net(h, bay);
+            var mf = (com.golemlogix.blockentity.CryoMainframeBlockEntity) h.getBlockEntity(mfCtl);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000, "mainframe refunded 1000mB water, got " + n.fluidCountOf(Fluids.WATER));
+            h.assertTrue(mf.busyCores() == 0, "mainframe core idle after refund");
+
+            // 4. Offline/disconnect + reconnect fluid refund on a standalone calculator behind a removable pipe
+            mf.getCalculators().setItem(0, ItemStack.EMPTY);
+            put(h, BUS_IN, ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, BUS_IN.west(), ModBlocks.CRYO_CALCULATOR.get());
+            var n3 = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            var rOff = n3.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1);
+            h.assertTrue(rOff.type() == GolemNetwork.StartType.STARTED, "offline-test ice job started: " + rOff.type());
+            var offCpu = (CryoCalculatorBlockEntity) h.getBlockEntity(BUS_IN.west());
+            h.assertTrue(!offCpu.isIdle(), "remote calc holds ice job");
+            // Disconnect calculator before cancelling (simulates offline cancel with fluid)
+            h.setBlock(BUS_IN, Blocks.AIR);
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(BUS_IN.west()));
+            offCpu.cancelJob();
+            h.assertTrue(!offCpu.isIdle() && offCpu.getJob() != null
+                    && offCpu.getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING,
+                    "disconnected calc keeps 1000mB water in DELIVERING");
+            // Reconnect pipe so calculator comes back online and refunds water
+            put(h, BUS_IN, ModBlocks.BASIC_SNOW_PIPE.get());
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+        });
+
+        h.runAfterDelay(115, () -> {
+            var n = net(h, bay);
+            var offCpu = (CryoCalculatorBlockEntity) h.getBlockEntity(BUS_IN.west());
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "reconnected calc refunded 1000mB water, got " + n.fluidCountOf(Fluids.WATER));
+            h.assertTrue(offCpu.isIdle(), "reconnected calc idle after refund");
+            h.succeed();
+        });
+    }
+
+    /**
+     * R02 persistence: CPU block break preserves fluid across AtlasCore NBT reload AND FluidRefundStore SavedData
+     * (save/load + replacement AtlasCore claim by GlobalPos), and NetworkCrafting.rollbackReserved preserves fluid.
+     */
+    @GameTest(template = T, timeoutTicks = 140)
+    public static void fluidDemolitionAndRollbackPersistence(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        h.setBlock(CPU, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        gateway.getContainer().setItem(1, card(new PatternData(false,
+                List.of(water, new ItemStack(Items.COAL, 1)), List.of(new ItemStack(Items.PACKED_ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+
+        h.runAfterDelay(10, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 1000), false) == 1000, "seed 1000mB water");
+            var r = n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1);
+            h.assertTrue(r.type() == GolemNetwork.StartType.STARTED, "started ice job");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill disk with lava");
+            // Demolish CPU while holding 1000mB water and fluid disk is full -> buffered in AtlasCore
+            h.setBlock(CPU, Blocks.AIR);
+            // Round-trip AtlasCore NBT to verify pending fluid survives block-entity save/reload
+            var core = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            var regs = h.getLevel().registryAccess();
+            net.minecraft.nbt.CompoundTag saved = core.saveWithoutMetadata(regs);
+            core.loadWithComponents(saved, regs);
+            // Now break the AtlasCore itself so onRemove transfers pendingFluids to FluidRefundStore SavedData
+            h.setBlock(CORE, Blocks.AIR);
+            var store = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer());
+            net.minecraft.nbt.CompoundTag storeTag = store.save(new net.minecraft.nbt.CompoundTag(), regs);
+            h.assertTrue(!storeTag.getList("Entries", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(),
+                    "FluidRefundStore recorded core pendingFluids");
+            var reloadedStore = com.golemlogix.system.FluidRefundStore.load(storeTag, regs);
+            h.assertTrue(reloadedStore.save(new net.minecraft.nbt.CompoundTag(), regs)
+                    .getList("Entries", net.minecraft.nbt.Tag.TAG_COMPOUND).size()
+                    == storeTag.getList("Entries", net.minecraft.nbt.Tag.TAG_COMPOUND).size(),
+                    "FluidRefundStore save/load round-trip preserved entries");
+            // Place a brand-new AtlasCore (new UUID) at CORE and free fluid disk space -> claims by GlobalPos & flushes!
+            h.setBlock(CORE, ModBlocks.ATLAS_CORE.get());
+            var n2 = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            n2.extractFluid(new FluidStack(Fluids.LAVA, 1), 4000, false);
+        });
+
+        h.runAfterDelay(40, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "demolished CPU water recovered after AtlasCore NBT reload: " + n.fluidCountOf(Fluids.WATER));
+            // Now test NetworkCrafting.rollbackReserved: EXTRACT_ONLY Copper Tank + non-extractable Furnace input slot
+            h.setBlock(CPU, ModBlocks.CRYO_CALCULATOR.get());
+            ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, ItemStack.EMPTY);
+            BlockPos periTank = BUS_OUT;
+            BlockPos tankPos = BUS_OUT.north();
+            h.setBlock(periTank, ModBlocks.PERISCOPE_STORAGE_BUS.get().defaultBlockState()
+                    .setValue(DirectionalBlock.FACING, Direction.NORTH));
+            h.setBlock(tankPos, ModBlocks.COPPER_TANK.get().defaultBlockState());
+            ((com.golemlogix.blockentity.PeriscopeBlockEntity) h.getBlockEntity(periTank))
+                    .menuData().set(2, com.golemlogix.blockentity.PeriscopeBlockEntity.EXTRACT_ONLY);
+            var tankCap = h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,
+                    h.absolutePos(tankPos), Direction.UP);
+            h.assertTrue(tankCap != null, "tank cap");
+            h.assertTrue(tankCap.fill(new FluidStack(Fluids.WATER, 1000),
+                    net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE) == 1000,
+                    "seeded 1000mB water into extract-only tank");
+            // Connect Periscope below Furnace (facing UP = DOWN face of furnace: exposes fuel slot 1 in countOf, blocks COAL extraction)
+            BlockPos periFurnace = BUS_IN;
+            BlockPos furnacePos = BUS_IN.above();
+            h.setBlock(periFurnace, ModBlocks.PERISCOPE_STORAGE_BUS.get().defaultBlockState()
+                    .setValue(DirectionalBlock.FACING, Direction.UP));
+            h.setBlock(furnacePos, Blocks.FURNACE.defaultBlockState());
+            ((net.minecraft.world.Container) h.getBlockEntity(furnacePos))
+                    .setItem(1, new ItemStack(Items.COAL, 1));
+        });
+
+        h.runAfterDelay(48, () -> {
+            var n = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000, "sees 1000mB water in extract-only tank");
+            h.assertTrue(n.itemCountOf(ItemKey.of(new ItemStack(Items.COAL))) == 1, "sees 1 coal in furnace fuel slot");
+            var res = n.startCrafting(ItemKey.of(new ItemStack(Items.PACKED_ICE)), 1);
+            h.assertTrue(res.type() == GolemNetwork.StartType.RESERVE_FAILED,
+                    "expected RESERVE_FAILED from unextractable furnace fuel slot, got " + res.type());
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 0, "water was extracted from tank before rollback");
+            // Now add a fresh fluid disk so AtlasCore can flush the rolled-back water
+            ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+        });
+
+        h.runAfterDelay(80, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "rollbackReserved preserved 1000mB water into fresh disk, got " + n.fluidCountOf(Fluids.WATER));
+            h.succeed();
+        });
+    }
+
+    /** R04 edge case: CalculatorMenu.clickMenuButton rejects stale job cancel and cancels after resync. */
+    @GameTest(template = T, timeoutTicks = 70)
+    public static void staleCancelCalculatorMenuGuard(GameTestHelper h) {
+        var bay = baseNetwork(h);
+        put(h, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(h, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        put(h, TERM, ModBlocks.RECIPE_MONITOR.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        gateway.getContainer().setItem(0, card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG))));
+        gateway.getContainer().setItem(1, card(craftingPattern(new ItemStack(Items.BIRCH_PLANKS, 4), new ItemStack(Items.BIRCH_LOG))));
+        h.runAfterDelay(10, () -> {
+            var player = testPlayer(h);
+            var cpuPos = h.absolutePos(CPU);
+            player.moveTo(cpuPos.getX() + 0.5, cpuPos.getY() + 1, cpuPos.getZ() + 0.5, 0f, 0f);
+            var n = net(h, bay);
+            n.insertItem(new ItemStack(Items.OAK_LOG, 2), false);
+            n.insertItem(new ItemStack(Items.BIRCH_LOG, 2), false);
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.OAK_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "oak started");
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            var calcMenu = new com.golemlogix.menu.CalculatorMenu(33, player.getInventory(), cpu, cpu.getUpgrades(), cpu.menuData(),
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), cpuPos));
+            var monPos = h.absolutePos(TERM);
+            var monMenu = new com.golemlogix.menu.RecipeMonitorMenu(34, player.getInventory(), h.getLevel(), monPos,
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), monPos));
+            h.assertTrue(monMenu.buildSnapshot() != null, "monitor snapshot captured oak job");
+
+            // Swap job externally while both menus are open
+            cpu.cancelJob();
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch started");
+            var birchJob = cpu.getJob();
+            h.assertTrue(birchJob != null, "birch job active");
+
+            // Stale clicks on BOTH menus must be rejected
+            h.assertTrue(!calcMenu.clickMenuButton(player, 0), "stale CalculatorMenu cancel must be rejected");
+            h.assertTrue(cpu.getJob() == birchJob, "birch job still alive after stale CalculatorMenu click");
+            h.assertTrue(!monMenu.clickMenuButton(player, com.golemlogix.menu.RecipeMonitorMenu.BUTTON_CANCEL_BASE),
+                    "stale RecipeMonitorMenu cancel must be rejected");
+            h.assertTrue(cpu.getJob() == birchJob, "birch job still alive after stale RecipeMonitorMenu click");
+
+            // After resync, CalculatorMenu accepts cancelling the current birch job
+            calcMenu.broadcastChanges();
+            h.assertTrue(calcMenu.clickMenuButton(player, 0), "synced CalculatorMenu cancel must succeed");
+            h.assertTrue(cpu.isIdle(), "birch job cancelled after CalculatorMenu resync");
+
+            // Start another job and verify RecipeMonitorMenu works after fresh snapshot
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch 2 started");
+            h.assertTrue(monMenu.buildSnapshot() != null, "fresh monitor snapshot");
+            h.assertTrue(monMenu.clickMenuButton(player, com.golemlogix.menu.RecipeMonitorMenu.BUTTON_CANCEL_BASE),
+                    "synced RecipeMonitorMenu cancel must succeed");
+            h.assertTrue(cpu.isIdle(), "birch 2 cancelled after RecipeMonitorMenu resync");
+            h.succeed();
+        });
+    }
+
+    /** R06 edge cases: idle 0-packet stability, pipe reconnect delta, and Telegraph link/unlink craftable deltas. */
+    @GameTest(template = T, timeoutTicks = 90)
+    public static void terminalSyncReconnectAndTelegraph(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        put(h, PROV, ModBlocks.BASIC_SNOW_PIPE.get());
+        put(h, PROV.east(), ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV.east());
+        gateway.getContainer().setItem(0, card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG))));
+
+        // Base telegraph at (2,1,6) (east half at (3,1,6) touches SW corner bushing (4,1,6)); outpost at (2,1,10) with birch provider at (1,1,10)
+        var level = h.getLevel();
+        BlockPos aRel = new BlockPos(2, 1, 6), bRel = new BlockPos(2, 1, 10), outProv = new BlockPos(1, 1, 10);
+        com.golemlogix.blocks.TelegraphBlock.place(level, h.absolutePos(aRel), Direction.SOUTH);
+        com.golemlogix.blocks.TelegraphBlock.place(level, h.absolutePos(bRel), Direction.SOUTH);
+        put(h, outProv, ModBlocks.PATTERN_PROVIDER.get());
+        ((PatternProviderBlockEntity) h.getBlockEntity(outProv)).getContainer().setItem(0,
+                card(craftingPattern(new ItemStack(Items.BIRCH_PLANKS, 4), new ItemStack(Items.BIRCH_LOG))));
+
+        h.runAfterDelay(25, () -> {
+            var player = testPlayer(h);
+            var oak = ItemKey.of(new ItemStack(Items.OAK_PLANKS));
+            var birch = ItemKey.of(new ItemStack(Items.BIRCH_PLANKS));
+            var n0 = GolemNetwork.refresh(level, h.absolutePos(bay));
+            h.assertTrue(n0.isOnline() && n0.canCraft(oak) && !n0.canCraft(birch), "initial state: oak only");
+
+            var sync = new com.golemlogix.menu.TerminalSync();
+            sync.sync(player, 1, n0, null, false, null);
+            int p0 = sync.listPacketsSent();
+            // Idle ticks must send 0 extra list packets
+            sync.sync(player, 1, n0, null, false, null);
+            sync.sync(player, 1, n0, null, false, null);
+            h.assertTrue(sync.listPacketsSent() == p0, "idle ticks must send 0 packets");
+
+            // Disconnect oak provider pipe -> delta sent
+            h.setBlock(PROV, Blocks.AIR);
+            var nDisc = GolemNetwork.refresh(level, h.absolutePos(bay));
+            h.assertTrue(nDisc.isOnline() && !nDisc.canCraft(oak), "oak disconnected");
+            sync.sync(player, 1, nDisc, null, false, null);
+            int p1 = sync.listPacketsSent();
+            h.assertTrue(p1 > p0, "disconnect sent delta: " + p0 + " -> " + p1);
+            sync.sync(player, 1, nDisc, null, false, null);
+            h.assertTrue(sync.listPacketsSent() == p1, "idle after disconnect sends 0 packets");
+
+            // Reconnect oak provider pipe -> delta sent
+            put(h, PROV, ModBlocks.BASIC_SNOW_PIPE.get());
+            var nRecon = GolemNetwork.refresh(level, h.absolutePos(bay));
+            h.assertTrue(nRecon.isOnline() && nRecon.canCraft(oak), "oak reconnected");
+            sync.sync(player, 1, nRecon, null, false, null);
+            int p2 = sync.listPacketsSent();
+            h.assertTrue(p2 > p1, "reconnect sent delta: " + p1 + " -> " + p2);
+
+            // Link Telegraph outpost holding birch pattern -> delta sent
+            var a = (com.golemlogix.blockentity.TelegraphBlockEntity) h.getBlockEntity(aRel);
+            var b = (com.golemlogix.blockentity.TelegraphBlockEntity) h.getBlockEntity(bRel);
+            a.slots().setItem(com.golemlogix.blockentity.TelegraphBlockEntity.SLOT_WRITE, new ItemStack(ModItems.AETHERIAL_LINKAGE.get()));
+            ItemStack linkCard = a.slots().removeItem(com.golemlogix.blockentity.TelegraphBlockEntity.SLOT_WRITE, 1);
+            b.slots().setItem(com.golemlogix.blockentity.TelegraphBlockEntity.SLOT_MEMORY, linkCard);
+            var nLinked = GolemNetwork.refresh(level, h.absolutePos(bay));
+            h.assertTrue(nLinked.isOnline() && nLinked.canCraft(birch), "birch craftable via telegraph");
+            sync.sync(player, 1, nLinked, null, false, null);
+            int p3 = sync.listPacketsSent();
+            h.assertTrue(p3 > p2, "telegraph link sent delta: " + p2 + " -> " + p3);
+
+            // Unlink Telegraph -> delta sent, then idle sends 0
+            a.reset();
+            var nUnlinked = GolemNetwork.refresh(level, h.absolutePos(bay));
+            h.assertTrue(nUnlinked.isOnline() && !nUnlinked.canCraft(birch), "birch gone after telegraph reset");
+            sync.sync(player, 1, nUnlinked, null, false, null);
+            int p4 = sync.listPacketsSent();
+            h.assertTrue(p4 > p3, "telegraph unlink sent delta: " + p3 + " -> " + p4);
+            sync.sync(player, 1, nUnlinked, null, false, null);
+            h.assertTrue(sync.listPacketsSent() == p4, "idle after telegraph unlink sends 0 packets");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void probeStaleMonitor(GameTestHelper h) {
+        var bay = baseNetwork(h);
+        put(h, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(h, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        put(h, TERM, ModBlocks.RECIPE_MONITOR.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        gateway.getContainer().setItem(0, card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG))));
+        gateway.getContainer().setItem(1, card(craftingPattern(new ItemStack(Items.BIRCH_PLANKS, 4), new ItemStack(Items.BIRCH_LOG))));
+        h.runAfterDelay(10, () -> {
+            var player = testPlayer(h);
+            var at = h.absolutePos(TERM);
+            player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0f, 0f);
+            var menu = new com.golemlogix.menu.RecipeMonitorMenu(10, player.getInventory(), h.getLevel(), at,
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), at));
+            var n = GolemNetwork.get(h.getLevel(), at);
+            n.insertItem(new ItemStack(Items.OAK_LOG), false);
+            n.insertItem(new ItemStack(Items.BIRCH_LOG), false);
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.OAK_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "oak order");
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            h.assertTrue(menu.stillValid(player) && menu.buildSnapshot() != null, "monitor snapshot");
+            cpu.cancelJob();
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch order");
+            var next = cpu.getJob();
+            boolean clicked = menu.clickMenuButton(player, com.golemlogix.menu.RecipeMonitorMenu.BUTTON_CANCEL_BASE);
+            h.assertTrue(cpu.getJob() == next, "stale oak order cancel accepted=" + clicked + " birch job lost=" + cpu.isIdle());
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void probeLateMonitor(GameTestHelper h) {
+        var bay = baseNetwork(h);
+        put(h, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(h, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        put(h, TERM, ModBlocks.RECIPE_MONITOR.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        gateway.getContainer().setItem(0, card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG))));
+        gateway.getContainer().setItem(1, card(craftingPattern(new ItemStack(Items.BIRCH_PLANKS, 4), new ItemStack(Items.BIRCH_LOG))));
+        h.runAfterDelay(19 - (int) (h.getLevel().getGameTime() % 10), () -> {
+            h.assertTrue(h.getLevel().getGameTime() % 10 == 9, "sync tick " + h.getLevel().getGameTime());
+            var player = testPlayer(h);
+            var at = h.absolutePos(TERM);
+            player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0f, 0f);
+            var menu = new com.golemlogix.menu.RecipeMonitorMenu(10, player.getInventory(), h.getLevel(), at,
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), at));
+            var n = GolemNetwork.get(h.getLevel(), at);
+            n.insertItem(new ItemStack(Items.OAK_LOG), false);
+            n.insertItem(new ItemStack(Items.BIRCH_LOG), false);
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.OAK_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "oak order");
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            h.assertTrue(menu.stillValid(player) && menu.buildSnapshot() != null, "monitor snapshot");
+            menu.broadcastChanges();
+            h.runAfterDelay(1, () -> {
+                h.assertTrue(h.getLevel().getGameTime() % 10 == 0, "sync phase");
+                if (!cpu.isIdle()) {
+                    cpu.cancelJob();
+                }
+                h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch order");
+                var next = cpu.getJob();
+                menu.broadcastChanges();
+                boolean clicked = menu.clickMenuButton(player, com.golemlogix.menu.RecipeMonitorMenu.BUTTON_CANCEL_BASE);
+                h.assertTrue(cpu.getJob() == next, "stale oak order cancel accepted=" + clicked + " birch job lost=" + cpu.isIdle());
+                h.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void probeLateCalculator(GameTestHelper h) {
+        var bay = baseNetwork(h);
+        put(h, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(h, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        put(h, TERM, ModBlocks.RECIPE_MONITOR.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        gateway.getContainer().setItem(0, card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG))));
+        gateway.getContainer().setItem(1, card(craftingPattern(new ItemStack(Items.BIRCH_PLANKS, 4), new ItemStack(Items.BIRCH_LOG))));
+        h.runAfterDelay(19 - (int) (h.getLevel().getGameTime() % 10), () -> {
+            h.assertTrue(h.getLevel().getGameTime() % 10 == 9, "sync tick " + h.getLevel().getGameTime());
+            var player = testPlayer(h);
+            var at = h.absolutePos(TERM);
+            player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0f, 0f);
+            var be = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            var menu = new com.golemlogix.menu.CalculatorMenu(10, player.getInventory(), be, be.getUpgrades(), be.menuData(),
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), h.absolutePos(CPU)));
+            var n = GolemNetwork.get(h.getLevel(), at);
+            n.insertItem(new ItemStack(Items.OAK_LOG), false);
+            n.insertItem(new ItemStack(Items.BIRCH_LOG), false);
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.OAK_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "oak order");
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            h.assertTrue(menu.stillValid(player), "monitor snapshot");
+            menu.broadcastChanges();
+            h.runAfterDelay(1, () -> {
+                h.assertTrue(h.getLevel().getGameTime() % 10 == 0, "sync phase");
+                if (!cpu.isIdle()) {
+                    cpu.cancelJob();
+                }
+                h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch order");
+                var next = cpu.getJob();
+                menu.broadcastChanges();
+                boolean clicked = menu.clickMenuButton(player, 0);
+                h.assertTrue(cpu.getJob() == next, "stale oak order cancel accepted=" + clicked + " birch job lost=" + cpu.isIdle());
+                h.succeed();
+            });
+        });
+    }
+
+    static void buildSecondArray(GameTestHelper helper, int expanders, int quantum) {
+        int slot = 0;
+        for (int dy = 0; dy <= 3; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos p = ORIGIN.offset(dx - 4, dy, dz - 3);
+                    boolean corner = dx != 0 && dz != 0;
+                    boolean center = dx == 0 && dz == 0;
+                    switch (dy) {
+                        case 0 -> put(helper, p, corner || center ? ModBlocks.CABLE_BUSHING.get() : ModBlocks.ATLAS_CONDUIT.get());
+                        case 1, 2 -> {
+                            if (corner) {
+                                BlockState atl = ModBlocks.ATLAS_ATLANT.get().defaultBlockState()
+                                        .setValue(AtlantBlock.HALF, dy == 1 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
+                                helper.setBlock(p, atl);
+                            } else if (center) {
+                                put(helper, p, ModBlocks.ATLAS_CONDUIT.get());
+                            } else {
+                                Block b = ModBlocks.ATLAS_CONDUIT.get();
+                                if (slot < expanders) {
+                                    b = ModBlocks.CHANNEL_EXPANDER.get();
+                                } else if (slot < expanders + quantum) {
+                                    b = ModBlocks.QUANTUM_CHANNEL_EXPANDER.get();
+                                }
+                                slot++;
+                                put(helper, p, b);
+                            }
+                        }
+                        default -> put(helper, p, center ? ModBlocks.ATLAS_CORE.get() : ModBlocks.ATLAS_CASING.get());
+                    }
+                }
+            }
+        }
+    }
+
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void probeForeignRefund(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos remote = new BlockPos(1, 1, 6);
+        for (int i = 1; i <= 2; i++) {
+            put(h, remote.east(i), ModBlocks.BASIC_SNOW_PIPE.get());
+        }
+        h.setBlock(remote, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+        h.runAfterDelay(8, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 1000), false) == 1000, "seed");
+            var r = n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1);
+            h.assertTrue(r.type() == GolemNetwork.StartType.STARTED, "starting " + r.type());
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 0, "water reserved");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill freed space");
+
+            h.setBlock(remote.east(), Blocks.AIR);
+            h.assertTrue(!GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote)).isOnline(), "isolated CPU");
+            var oldCore = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            var originalId = oldCore.id();
+            var regs = h.getLevel().registryAccess();
+            var oldNbt = oldCore.saveWithoutMetadata(regs);
+            h.setBlock(CORE, Blocks.AIR);
+            h.setBlock(remote, Blocks.AIR);
+            var entries = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer())
+                    .save(new CompoundTag(), regs).getList("Entries", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            h.assertTrue(!entries.isEmpty(), "saved pending fluids");
+            h.setBlock(JAR, Blocks.AIR);
+            h.setBlock(CORE, ModBlocks.ATLAS_CORE.get());
+            var restored = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            restored.loadWithComponents(oldNbt, regs);
+            h.assertTrue(restored.id().equals(originalId), "restored original core UUID");
+            buildSecondArray(h, 0, 0);
+            put(h, JAR.offset(-4, 0, -3), ModBlocks.CREATIVE_SOURCE_JAR.get());
+            BlockPos bayB = new BlockPos(0, 1, 4);
+            putBay(h, bayB);
+            ((CopperDriveBayBlockEntity) h.getBlockEntity(bayB)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+            put(h, remote.west(), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, remote.west().north(), ModBlocks.BASIC_SNOW_PIPE.get());
+        });
+        h.runAfterDelay(44, () -> {
+            var b = net(h, new BlockPos(0, 1, 4));
+            var a = net(h, bay);
+            h.assertTrue(!a.isOnline() && b.isOnline() && !b.contains(h.getLevel(), h.absolutePos(bay)) && b.fluidCountOf(Fluids.LAVA) == 0,
+                    "independent online networks");
+            powered(h);
+        });
+        h.runAfterDelay(72, () -> {
+            var a = net(h, bay);
+            h.assertTrue(a.isOnline(), "original network online again");
+            a.extractFluid(new FluidStack(Fluids.LAVA, 1), 4000, false);
+        });
+        h.runAfterDelay(102, () -> {
+            var a = net(h, bay);
+            var b = net(h, new BlockPos(0, 1, 4));
+            h.assertTrue(a.isOnline() && b.isOnline() && !b.contains(h.getLevel(), h.absolutePos(bay)),
+                    "independent online networks after restoring power");
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0 && a.fluidCountOf(Fluids.WATER) == 1000,
+                    "original water=" + a.fluidCountOf(Fluids.WATER) + " different network acquired water=" + b.fluidCountOf(Fluids.WATER));
+            h.succeed();
+        });
+    }
+
+    /**
+     * R2-01: Even when Core A is permanently dismantled and NOT restored, a foreign Network B
+     * placing pipes adjacent to Network A's broken remote CPU must NEVER inherit Network A's fluid refunds.
+     */
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void foreignRefundDismantledCoreBlocked(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos remote = new BlockPos(1, 1, 6);
+        for (int i = 1; i <= 2; i++) {
+            put(h, remote.east(i), ModBlocks.BASIC_SNOW_PIPE.get());
+        }
+        h.setBlock(remote, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+
+        h.runAfterDelay(8, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 1000), false) == 1000, "seed 1000mB water");
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1).type() == GolemNetwork.StartType.STARTED, "started ice");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill disk with lava");
+
+            h.setBlock(remote.east(), Blocks.AIR);
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote));
+            h.setBlock(CORE, Blocks.AIR);
+            h.setBlock(remote, Blocks.AIR);
+
+            buildSecondArray(h, 0, 0);
+            put(h, JAR.offset(-4, 0, -3), ModBlocks.CREATIVE_SOURCE_JAR.get());
+            BlockPos bayB = new BlockPos(0, 1, 4);
+            putBay(h, bayB);
+            ((CopperDriveBayBlockEntity) h.getBlockEntity(bayB)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+            put(h, remote.west(), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, remote.west().north(), ModBlocks.BASIC_SNOW_PIPE.get());
+        });
+
+        h.runAfterDelay(55, () -> {
+            var b = net(h, new BlockPos(0, 1, 4));
+            h.assertTrue(b.isOnline(), "foreign network B online");
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0,
+                    "foreign network B must NOT acquire dismantled Core A's water, got " + b.fluidCountOf(Fluids.WATER));
+            h.succeed();
+        });
+    }
+
+    /**
+     * R2-01: Breaking Core A persists a retired-core tombstone alongside pending refunds across
+     * FluidRefundStore save/load; a brand-new AtlasCore placed at CORE inherits & flushes 1000mB water once,
+     * and subsequent FluidRefundStore + AtlasCore reloads produce 0 duplicate fluid.
+     */
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void coreReplacementInheritanceAndReloadNoDupe(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos remote = new BlockPos(1, 1, 6);
+        for (int i = 1; i <= 2; i++) {
+            put(h, remote.east(i), ModBlocks.BASIC_SNOW_PIPE.get());
+        }
+        h.setBlock(remote, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+        java.util.UUID[] oldCoreId = new java.util.UUID[1];
+
+        h.runAfterDelay(8, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 1000), false) == 1000, "seed water");
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1).type() == GolemNetwork.StartType.STARTED, "started ice");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill disk");
+
+            oldCoreId[0] = ((com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE)).id();
+            h.setBlock(remote.east(), Blocks.AIR);
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote));
+            h.setBlock(CORE, Blocks.AIR);
+            h.setBlock(remote, Blocks.AIR);
+
+            var regs = h.getLevel().registryAccess();
+            var store = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer());
+            CompoundTag beforeReload = store.save(new CompoundTag(), regs);
+            h.assertTrue(!beforeReload.getList("Entries", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(), "entries persisted before reload");
+            h.assertTrue(!beforeReload.getList("RetiredCores", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(), "retiredCores tombstone persisted before reload");
+            store.reloadFrom(beforeReload, regs);
+
+            h.setBlock(CORE, ModBlocks.ATLAS_CORE.get());
+            var replacement = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            h.assertTrue(!replacement.id().equals(oldCoreId[0]), "replacement core has brand-new UUID");
+            var n2 = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            n2.extractFluid(new FluidStack(Fluids.LAVA, 1), 4000, false);
+        });
+
+        h.runAfterDelay(45, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.isOnline(), "rebuilt network online");
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "replacement core inherited & flushed 1000mB water, got " + n.fluidCountOf(Fluids.WATER));
+            var regs = h.getLevel().registryAccess();
+            var store = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer());
+            CompoundTag afterClaim = store.save(new CompoundTag(), regs);
+            store.reloadFrom(afterClaim, regs);
+            var replacement = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            CompoundTag coreTag = replacement.saveWithoutMetadata(regs);
+            replacement.loadWithComponents(coreTag, regs);
+        });
+
+        h.runAfterDelay(80, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "reload after claim/flush must produce 0 duplicate water, got " + n.fluidCountOf(Fluids.WATER));
+            h.succeed();
+        });
+    }
+
+    /**
+     * R2-02: CancelCraftingJobPayload codec round-trip + explicit jobId cancel validation on both RecipeMonitorMenu
+     * and CalculatorMenu (stale jobId rejected even 20+ ticks later; matching jobId succeeds even on switch tick).
+     */
+    @GameTest(template = T, timeoutTicks = 120)
+    public static void cancelCraftingJobPayloadValidation(GameTestHelper h) {
+        var bay = baseNetwork(h);
+        put(h, CPU, ModBlocks.CRYO_CALCULATOR.get());
+        put(h, PROV, ModBlocks.PATTERN_PROVIDER.get());
+        put(h, TERM, ModBlocks.RECIPE_MONITOR.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(new ItemStack(Items.OAK_LOG)), List.of(new ItemStack(Items.OAK_PLANKS, 4)))));
+        gateway.getContainer().setItem(1, card(new PatternData(false, List.of(new ItemStack(Items.BIRCH_LOG)), List.of(new ItemStack(Items.BIRCH_PLANKS, 4)))));
+
+        long[] oakId = new long[1];
+        long[] birchId = new long[1];
+        com.golemlogix.menu.RecipeMonitorMenu[] monHolder = new com.golemlogix.menu.RecipeMonitorMenu[1];
+        com.golemlogix.menu.CalculatorMenu[] calcHolder = new com.golemlogix.menu.CalculatorMenu[1];
+        net.minecraft.server.level.ServerPlayer[] playerHolder = new net.minecraft.server.level.ServerPlayer[1];
+
+        h.runAfterDelay(19 - (int) (h.getLevel().getGameTime() % 10), () -> {
+            var player = testPlayer(h);
+            playerHolder[0] = player;
+            var monPos = h.absolutePos(TERM);
+            var cpuPos = h.absolutePos(CPU);
+            player.moveTo(monPos.getX() + 0.5, monPos.getY() + 1, monPos.getZ() + 0.5, 0f, 0f);
+            var n = GolemNetwork.get(h.getLevel(), monPos);
+            n.insertItem(new ItemStack(Items.OAK_LOG, 4), false);
+            n.insertItem(new ItemStack(Items.BIRCH_LOG, 4), false);
+
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            var monMenu = new com.golemlogix.menu.RecipeMonitorMenu(41, player.getInventory(), h.getLevel(), monPos,
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), monPos));
+            var calcMenu = new com.golemlogix.menu.CalculatorMenu(42, player.getInventory(), cpu, cpu.getUpgrades(), cpu.menuData(),
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), cpuPos));
+            monHolder[0] = monMenu;
+            calcHolder[0] = calcMenu;
+
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.OAK_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "oak started");
+            oakId[0] = cpu.getJob().jobId();
+            h.assertTrue(oakId[0] != 0L, "oak jobId non-zero");
+
+            var snap = monMenu.buildSnapshot();
+            h.assertTrue(snap != null && !snap.cpus().isEmpty() && snap.cpus().get(0).jobId() == oakId[0], "monitor payload carries jobId");
+            var regs = h.getLevel().registryAccess();
+            var monBuf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), regs,
+                    net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+            com.golemlogix.network.MonitorPayload.STREAM_CODEC.encode(monBuf, snap);
+            var decMon = com.golemlogix.network.MonitorPayload.STREAM_CODEC.decode(monBuf);
+            h.assertTrue(decMon.cpus().get(0).jobId() == oakId[0], "MonitorPayload codec preserved jobId");
+
+            var cancelBuf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), regs,
+                    net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+            var cancelPkt = new com.golemlogix.network.CancelCraftingJobPayload(41, 0, oakId[0]);
+            com.golemlogix.network.CancelCraftingJobPayload.STREAM_CODEC.encode(cancelBuf, cancelPkt);
+            var decCancel = com.golemlogix.network.CancelCraftingJobPayload.STREAM_CODEC.decode(cancelBuf);
+            h.assertTrue(decCancel.equals(cancelPkt), "CancelCraftingJobPayload codec round-trip exact");
+
+            monMenu.broadcastChanges();
+            calcMenu.broadcastChanges();
+
+            h.runAfterDelay(1, () -> {
+                if (!cpu.isIdle()) {
+                    cpu.cancelJob();
+                }
+                h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch started");
+                birchId[0] = cpu.getJob().jobId();
+                h.assertTrue(birchId[0] != oakId[0], "distinct birch jobId");
+                monMenu.broadcastChanges();
+                calcMenu.broadcastChanges();
+
+                h.assertTrue(!monMenu.cancelJobById(player, 0, oakId[0]), "stale oak jobId rejected by monitor");
+                h.assertTrue(!calcMenu.cancelJobById(player, oakId[0]), "stale oak jobId rejected by calculator");
+                h.assertTrue(!monMenu.cancelJobById(player, 0, 0L), "zero jobId rejected by monitor");
+                h.assertTrue(!calcMenu.cancelJobById(player, 0L), "zero jobId rejected by calculator");
+                h.assertTrue(cpu.getJob() != null && cpu.getJob().jobId() == birchId[0], "birch job still alive");
+
+                h.assertTrue(monMenu.cancelJobById(player, 0, birchId[0]), "matching birch jobId cancels immediately on switch tick");
+                h.assertTrue(cpu.isIdle(), "birch job cancelled by monitor jobId");
+
+                h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BIRCH_PLANKS)), 4).type() == GolemNetwork.StartType.STARTED, "birch 2 started");
+                birchId[0] = cpu.getJob().jobId();
+                monMenu.broadcastChanges();
+                calcMenu.broadcastChanges();
+            });
+        });
+
+        h.runAfterDelay(50, () -> {
+            var cpu = (CryoCalculatorBlockEntity) h.getBlockEntity(CPU);
+            var player = playerHolder[0];
+            h.assertTrue(!monHolder[0].cancelJobById(player, 0, oakId[0]), "stale oak jobId rejected 20+ ticks later by monitor");
+            h.assertTrue(!calcHolder[0].cancelJobById(player, oakId[0]), "stale oak jobId rejected 20+ ticks later by calculator");
+            h.assertTrue(cpu.getJob() != null && cpu.getJob().jobId() == birchId[0], "birch 2 still active after stale clicks");
+            h.assertTrue(calcHolder[0].cancelJobById(player, birchId[0]), "matching birch 2 jobId cancels via calculator");
+            h.assertTrue(cpu.isIdle(), "birch 2 cancelled cleanly");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 140)
+    public static void reviewRefundReconnectedCpu(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos remote = new BlockPos(1, 1, 6);
+        for (int i = 1; i <= 2; i++) put(h, remote.east(i), ModBlocks.BASIC_SNOW_PIPE.get());
+        h.setBlock(remote, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+        h.runAfterDelay(8, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 1000), false) == 1000, "seed");
+            var r = n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1);
+            h.assertTrue(r.type() == GolemNetwork.StartType.STARTED, "starting " + r.type());
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 0, "water reserved");
+            var reserved = ((CryoCalculatorBlockEntity) h.getBlockEntity(remote)).getJob();
+            h.assertTrue(reserved != null && n.core().id().equals(reserved.coreId()), "job originally belonged to A");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill freed space");
+
+            h.setBlock(remote.east(), Blocks.AIR);
+            h.assertTrue(!GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote)).isOnline(), "isolated CPU");
+            buildSecondArray(h, 0, 0);
+            put(h, JAR.offset(-4, 0, -3), ModBlocks.CREATIVE_SOURCE_JAR.get());
+            BlockPos bayB = new BlockPos(0, 1, 4);
+            putBay(h, bayB);
+            ((CopperDriveBayBlockEntity) h.getBlockEntity(bayB)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+            put(h, remote.west(), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, remote.west().north(), ModBlocks.BASIC_SNOW_PIPE.get());
+        });
+        h.runAfterDelay(42, () -> {
+            var a = net(h, bay);
+            var b = net(h, new BlockPos(0, 1, 4));
+            h.assertTrue(a.isOnline() && b.isOnline() && !b.contains(h.getLevel(), h.absolutePos(bay)), "independent online arrays");
+            h.assertTrue(a.fluidCountOf(Fluids.LAVA) == 4000 && b.fluidCountOf(Fluids.WATER) == 0, "initial stocks");
+            var remoteCpu = (CryoCalculatorBlockEntity) h.getBlockEntity(remote);
+            h.assertTrue(remoteCpu.getJob() != null, "job present before demolition");
+            System.out.println("REVIEW_OWNER before_demolition matchesOriginal=" + a.core().id().equals(remoteCpu.getJob().coreId()) + " matchesSecond=" + b.core().id().equals(remoteCpu.getJob().coreId()));
+            a.extractFluid(new FluidStack(Fluids.LAVA, 1), 4000, false);
+            h.setBlock(remote, Blocks.AIR);
+        });
+        h.runAfterDelay(90, () -> {
+            var a = net(h, bay);
+            var b = net(h, new BlockPos(0, 1, 4));
+            System.out.println("REVIEW_REWIRED water original=" + a.fluidCountOf(Fluids.WATER) + " second=" + b.fluidCountOf(Fluids.WATER));
+            h.assertTrue(a.fluidCountOf(Fluids.WATER) == 1000 && b.fluidCountOf(Fluids.WATER) == 0, "rewired refund went to wrong storage");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 140)
+    public static void reviewDelayedSecondRefund(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos remote = new BlockPos(1, 1, 6);
+        for (int i = 1; i <= 2; i++) {
+            put(h, remote.east(i), ModBlocks.BASIC_SNOW_PIPE.get());
+        }
+        h.setBlock(remote, ModBlocks.CRYO_CALCULATOR.get());
+        BlockPos second = remote.north();
+        h.setBlock(second, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+        java.util.UUID[] oldCoreId = new java.util.UUID[1];
+
+        h.runAfterDelay(8, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 2000), false) == 2000, "seed water");
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1).type() == GolemNetwork.StartType.STARTED, "started ice");
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1).type() == GolemNetwork.StartType.STARTED, "started ice");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill disk");
+
+            oldCoreId[0] = ((com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE)).id();
+            h.setBlock(remote.east(), Blocks.AIR);
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote));
+            h.setBlock(CORE, Blocks.AIR);
+            h.setBlock(remote, Blocks.AIR);
+
+            var regs = h.getLevel().registryAccess();
+            var store = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer());
+            CompoundTag beforeReload = store.save(new CompoundTag(), regs);
+            h.assertTrue(!beforeReload.getList("Entries", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(), "entries persisted before reload");
+            h.assertTrue(!beforeReload.getList("RetiredCores", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(), "retiredCores tombstone persisted before reload");
+            store.reloadFrom(beforeReload, regs);
+
+            h.setBlock(CORE, ModBlocks.ATLAS_CORE.get());
+            var replacement = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            h.assertTrue(!replacement.id().equals(oldCoreId[0]), "replacement core has brand-new UUID");
+            var n2 = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            n2.extractFluid(new FluidStack(Fluids.LAVA, 1), 4000, false);
+        });
+
+        h.runAfterDelay(45, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.isOnline(), "rebuilt network online");
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 1000,
+                    "replacement core inherited & flushed 1000mB water, got " + n.fluidCountOf(Fluids.WATER));
+            var regs = h.getLevel().registryAccess();
+            var store = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer());
+            CompoundTag afterClaim = store.save(new CompoundTag(), regs);
+            store.reloadFrom(afterClaim, regs);
+            var replacement = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            CompoundTag coreTag = replacement.saveWithoutMetadata(regs);
+            replacement.loadWithComponents(coreTag, regs);
+        });
+
+        h.runAfterDelay(54, () -> {
+            var secondCpu = (CryoCalculatorBlockEntity) h.getBlockEntity(second);
+            h.assertTrue(secondCpu.getJob() != null && secondCpu.getJob().coreId().equals(oldCoreId[0]), "second original reserve still held");
+            h.setBlock(second, Blocks.AIR);
+        });
+        h.runAfterDelay(102, () -> {
+            var n = net(h, bay);
+            var saved = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer()).save(new CompoundTag(), h.getLevel().registryAccess());
+            long remaining = 0;
+            var entries = saved.getList("Entries", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int i = 0; i < entries.size(); i++) {
+                var e = entries.getCompound(i);
+                java.util.UUID entryCore = e.hasUUID("CoreId") ? e.getUUID("CoreId") : null;
+                if (!oldCoreId[0].equals(entryCore)) continue;
+                var fluids = e.getList("Fluids", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                for (int j = 0; j < fluids.size(); j++) remaining += fluids.getCompound(j).getLong("Count");
+            }
+            System.out.println("REVIEW_LATE water=" + n.fluidCountOf(Fluids.WATER) + " stillSaved=" + remaining);
+            h.assertTrue(n.fluidCountOf(Fluids.WATER) == 2000,
+                    "both refunds must eventually return to the replacement, got " + n.fluidCountOf(Fluids.WATER));
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = T, timeoutTicks = 140)
+    public static void reviewPipeAtRetiredCore(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos remote = new BlockPos(1, 1, 6);
+        for (int i = 1; i <= 2; i++) {
+            put(h, remote.east(i), ModBlocks.BASIC_SNOW_PIPE.get());
+        }
+        h.setBlock(remote, ModBlocks.CRYO_CALCULATOR.get());
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        gateway.getContainer().setItem(0, card(new PatternData(false, List.of(water), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+
+        h.runAfterDelay(8, () -> {
+            var n = net(h, bay);
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 1000), false) == 1000, "seed 1000mB water");
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1).type() == GolemNetwork.StartType.STARTED, "started ice");
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.LAVA, 4000), false) == 4000, "fill disk with lava");
+
+            h.setBlock(remote.east(), Blocks.AIR);
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote));
+            h.setBlock(CORE, Blocks.AIR);
+            h.setBlock(remote, Blocks.AIR);
+
+            buildSecondArray(h, 0, 0);
+            put(h, JAR.offset(-4, 0, -3), ModBlocks.CREATIVE_SOURCE_JAR.get());
+            BlockPos bayB = new BlockPos(0, 1, 4);
+            putBay(h, bayB);
+            ((CopperDriveBayBlockEntity) h.getBlockEntity(bayB)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+            put(h, remote.west(), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, remote.west().north(), ModBlocks.BASIC_SNOW_PIPE.get());
+        });
+
+        h.runAfterDelay(42, () -> {
+            var b = net(h, new BlockPos(0, 1, 4));
+            h.assertTrue(b.isOnline() && b.fluidCountOf(Fluids.WATER) == 0, "second network starts empty");
+            for (int y = 0; y < 4; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) h.setBlock(ORIGIN.offset(x, y, z), Blocks.AIR);
+            h.setBlock(BAY, Blocks.AIR);
+            var from = remote.west();
+            for (int y = 1; y <= 3; y++) put(h, from.above(y), ModBlocks.BASIC_SNOW_PIPE.get());
+            for (int x = 1; x <= 5; x++) put(h, from.above(3).east(x), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, CORE, ModBlocks.BASIC_SNOW_PIPE.get());
+        });
+        h.runAfterDelay(100, () -> {
+            var b = net(h, new BlockPos(0, 1, 4));
+            h.assertTrue(b.isOnline(), "foreign network B online");
+            h.assertTrue(b.contains(h.getLevel(), h.absolutePos(CORE)), "second network reaches old position");
+            System.out.println("REVIEW_PIPE water=" + b.fluidCountOf(Fluids.WATER));
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0,
+                    "foreign network B must NOT acquire dismantled Core A's water, got " + b.fluidCountOf(Fluids.WATER));
+            h.succeed();
+        });
+    }
+
+    /**
+     * R3 edge cases: rewired CryoCalculator & CryoMainframe cancel/deliver/unform/demolition on foreign Network B
+     * leak 0 items or fluids to B, preserve original coreId, and deliver 100% across a 2-hop core replacement chain
+     * (A -> A2 -> A3) persisted through FluidRefundStore save/reload.
+     */
+    @GameTest(template = T, timeoutTicks = 200)
+    public static void reconnectedCpuCancelDeliverAndChainSuccession(GameTestHelper h) {
+        BlockPos bay = baseNetwork(h);
+        BlockPos remote = new BlockPos(1, 1, 6);
+        for (int i = 1; i <= 2; i++) {
+            put(h, remote.east(i), ModBlocks.BASIC_SNOW_PIPE.get());
+        }
+        h.setBlock(remote, ModBlocks.CRYO_CALCULATOR.get());
+
+        // South-facing Cryo-Mainframe at (5,1,9): cells occupy x=[3..7], y=[1..2], z=[8..9]
+        BlockPos mfCtl = new BlockPos(5, 1, 9);
+        h.setBlock(mfCtl, ModBlocks.CRYO_MAINFRAME.get().defaultBlockState()
+                .setValue(com.golemlogix.blocks.CryoMainframeBlock.FACING, Direction.SOUTH));
+        BlockPos mfAbs = h.absolutePos(mfCtl);
+        for (int i = 0; i < com.golemlogix.system.MainframeStructure.CELLS.length; i++) {
+            BlockPos p = com.golemlogix.system.MainframeStructure.cellPos(mfAbs, Direction.SOUTH, i);
+            h.getLevel().setBlock(p, com.golemlogix.system.MainframeStructure.originalState(i, Direction.EAST), 3);
+        }
+        BlockPos mfLinkA = new BlockPos(4, 1, 7);
+        put(h, mfLinkA, ModBlocks.BASIC_SNOW_PIPE.get());
+
+        h.setBlock(PROV, ModBlocks.PATTERN_PROVIDER.get());
+        var gateway = (PatternProviderBlockEntity) h.getBlockEntity(PROV);
+        var water500 = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 500));
+        gateway.getContainer().setItem(0, card(new PatternData(false,
+                List.of(water500, new ItemStack(Items.OAK_LOG, 16)), List.of(new ItemStack(Items.BLUE_ICE)))));
+        gateway.getContainer().setItem(1, card(new PatternData(false,
+                List.of(water500), List.of(new ItemStack(Items.ICE)))));
+        ((CopperDriveBayBlockEntity) h.getBlockEntity(bay)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+
+        BlockPos bayB = new BlockPos(0, 1, 4);
+        ItemKey logKey = ItemKey.of(new ItemStack(Items.OAK_LOG));
+        java.util.UUID[] coreIds = new java.util.UUID[3]; // 0=A, 1=A2, 2=A3
+
+        h.runAfterDelay(25, () -> {
+            var mf = (com.golemlogix.blockentity.CryoMainframeBlockEntity) h.getBlockEntity(mfCtl);
+            h.assertTrue(mf.formed(), "mainframe formed");
+            var n = net(h, bay);
+            coreIds[0] = n.core().id();
+            h.assertTrue(n.insertFluid(new FluidStack(Fluids.WATER, 2000), false) == 2000, "seed 2000mB water");
+            h.assertTrue(n.insertItem(new ItemStack(Items.OAK_LOG, 16), false).isEmpty(), "seed 16 logs");
+
+            h.assertTrue(n.startCrafting(ItemKey.of(new ItemStack(Items.BLUE_ICE)), 1).type() == GolemNetwork.StartType.STARTED,
+                    "remote blue_ice started");
+            var remoteJob = ((CryoCalculatorBlockEntity) h.getBlockEntity(remote)).getJob();
+            h.assertTrue(remoteJob != null && coreIds[0].equals(remoteJob.coreId()), "remote job owned by core A");
+
+            mf.getCalculators().setItem(0, new ItemStack(ModBlocks.CRYO_CALCULATOR.get()));
+            mf.getCalculators().setItem(1, new ItemStack(ModBlocks.CRYO_CALCULATOR.get()));
+            h.assertTrue(mf.cores().size() == 4, "mainframe 4 cores");
+            var n2 = GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            for (int i = 0; i < 3; i++) {
+                h.assertTrue(n2.startCrafting(ItemKey.of(new ItemStack(Items.ICE)), 1).type() == GolemNetwork.StartType.STARTED,
+                        "mainframe ice job " + i + " started");
+            }
+            h.assertTrue(mf.busyCores() == 3, "mainframe holds 3 jobs");
+            h.assertTrue(n2.fluidCountOf(Fluids.WATER) == 0 && n2.itemCountOf(logKey) == 0, "all stock reserved");
+
+            h.setBlock(remote.east(), Blocks.AIR);
+            h.setBlock(mfLinkA, Blocks.AIR);
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote));
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(mfCtl));
+
+            buildSecondArray(h, 0, 0);
+            put(h, JAR.offset(-4, 0, -3), ModBlocks.CREATIVE_SOURCE_JAR.get());
+            putBay(h, bayB);
+            ((CopperDriveBayBlockEntity) h.getBlockEntity(bayB)).getContainer().setItem(1, new ItemStack(ModItems.FLUID_DISK_4K.get()));
+            put(h, remote.west(), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, remote.west().north(), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, new BlockPos(0, 1, 7), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, new BlockPos(0, 1, 8), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, new BlockPos(0, 1, 9), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, new BlockPos(1, 1, 9), ModBlocks.BASIC_SNOW_PIPE.get());
+            put(h, new BlockPos(2, 1, 9), ModBlocks.BASIC_SNOW_PIPE.get());
+        });
+
+        h.runAfterDelay(55, () -> {
+            var b = net(h, bayB);
+            h.assertTrue(b.isOnline() && !b.contains(h.getLevel(), h.absolutePos(bay)), "foreign B online & independent");
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0 && b.itemCountOf(logKey) == 0, "B received 0 while rewired CPUs ticked");
+
+            var remoteCpu = (CryoCalculatorBlockEntity) h.getBlockEntity(remote);
+            var mf = (com.golemlogix.blockentity.CryoMainframeBlockEntity) h.getBlockEntity(mfCtl);
+            h.assertTrue(remoteCpu.getJob() != null && coreIds[0].equals(remoteCpu.getJob().coreId()),
+                    "remote job preserved core A owner while wired to B");
+            h.assertTrue(mf.cores().get(0).getJob() != null && coreIds[0].equals(mf.cores().get(0).getJob().coreId()),
+                    "mainframe core 0 preserved core A owner while wired to B");
+
+            remoteCpu.cancelJob();
+            mf.cores().get(0).cancelJob();
+            h.assertTrue(remoteCpu.getJob() != null && remoteCpu.getJob().isCancelled()
+                    && remoteCpu.getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING,
+                    "cancelled remote job stays DELIVERING while wired to foreign B");
+            h.assertTrue(mf.cores().get(0).getJob() != null && mf.cores().get(0).getJob().isCancelled()
+                    && mf.cores().get(0).getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING,
+                    "cancelled mainframe core 0 stays DELIVERING while wired to foreign B");
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0 && b.itemCountOf(logKey) == 0, "B received 0 on foreign cancel");
+        });
+
+        h.runAfterDelay(80, () -> {
+            var b = net(h, bayB);
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0 && b.itemCountOf(logKey) == 0,
+                    "B received 0 after 25 ticks of DELIVERING retry on foreign B");
+
+            var mf = (com.golemlogix.blockentity.CryoMainframeBlockEntity) h.getBlockEntity(mfCtl);
+            mf.getCalculators().setItem(1, ItemStack.EMPTY);
+            h.setBlock(mfCtl, Blocks.AIR);
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0 && b.itemCountOf(logKey) == 0,
+                    "B received 0 after mainframe syncCores + demolition while wired to B");
+
+            h.setBlock(CORE, Blocks.AIR);
+            var regs = h.getLevel().registryAccess();
+            var store = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer());
+            store.reloadFrom(store.save(new CompoundTag(), regs), regs);
+
+            h.setBlock(CORE, ModBlocks.ATLAS_CORE.get());
+            var coreA2 = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            coreIds[1] = coreA2.id();
+            h.assertTrue(!coreIds[1].equals(coreIds[0]), "core A2 has fresh UUID");
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+        });
+
+        h.runAfterDelay(115, () -> {
+            var a = net(h, bay);
+            h.assertTrue(a.isOnline(), "network A online on core A2");
+            h.assertTrue(a.fluidCountOf(Fluids.WATER) == 1500,
+                    "core A2 inherited mainframe's 1500mB water via A -> A2, got " + a.fluidCountOf(Fluids.WATER));
+
+            var regs = h.getLevel().registryAccess();
+            var store = com.golemlogix.system.FluidRefundStore.get(h.getLevel().getServer());
+            store.reloadFrom(store.save(new CompoundTag(), regs), regs);
+
+            h.setBlock(CORE, Blocks.AIR);
+            h.setBlock(CORE, ModBlocks.ATLAS_CORE.get());
+            var coreA3 = (com.golemlogix.blockentity.AtlasCoreBlockEntity) h.getBlockEntity(CORE);
+            coreIds[2] = coreA3.id();
+            h.assertTrue(!coreIds[2].equals(coreIds[0]) && !coreIds[2].equals(coreIds[1]), "core A3 has fresh UUID");
+
+            store.reloadFrom(store.save(new CompoundTag(), regs), regs);
+            h.setBlock(remote.west(), Blocks.AIR);
+            put(h, remote.east(), ModBlocks.BASIC_SNOW_PIPE.get());
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(bay));
+            GolemNetwork.refresh(h.getLevel(), h.absolutePos(remote));
+        });
+
+        h.runAfterDelay(160, () -> {
+            var a = net(h, bay);
+            var b = net(h, bayB);
+            var remoteCpu = (CryoCalculatorBlockEntity) h.getBlockEntity(remote);
+            h.assertTrue(a.isOnline() && b.isOnline(), "both networks online at end");
+            h.assertTrue(remoteCpu.isIdle(), "remote cancelled job delivered to 2-hop successor core A3");
+            h.assertTrue(a.fluidCountOf(Fluids.WATER) == 2000 && a.itemCountOf(logKey) == 16,
+                    "network A recovered 2000mB water & 16 logs, got water=" + a.fluidCountOf(Fluids.WATER)
+                            + " logs=" + a.itemCountOf(logKey));
+            h.assertTrue(b.fluidCountOf(Fluids.WATER) == 0 && b.itemCountOf(logKey) == 0,
+                    "foreign network B leaked water=" + b.fluidCountOf(Fluids.WATER) + " logs=" + b.itemCountOf(logKey));
+            h.succeed();
+        });
+    }
 }

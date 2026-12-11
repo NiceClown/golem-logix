@@ -604,4 +604,77 @@ public final class JarReworkTests {
             helper.succeed();
         });
     }
+
+    @GameTest(template = T, timeoutTicks = 100)
+    public static void jarRework_arsSiphonAdjacentAndNetwork(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos singleRel = new BlockPos(1, 1, 1);
+        CryoJarBlock.place(level, helper.absolutePos(singleRel), Direction.SOUTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        BlockPos adjExtRel = singleRel.east().above();
+        helper.setBlock(adjExtRel, net.minecraft.world.level.block.Blocks.CHEST);
+        BlockEntity adjExtBe = helper.getBlockEntity(adjExtRel);
+        int[] extPool = {1400};
+        SourceHelper.Supplier fakeArs = new SourceHelper.Supplier() {
+            @Override public boolean infinite() { return false; }
+            @Override public int available() { return extPool[0]; }
+            @Override public int drain(int amount) {
+                int t = Math.max(0, Math.min(amount, extPool[0]));
+                extPool[0] -= t;
+                return t;
+            }
+        };
+
+        int gotAdj = SourceHelper.siphonExternalSourceForJar(
+                level, helper.absolutePos(singleRel), 1, false, 1000,
+                b -> b == adjExtBe ? fakeArs : null, leaf -> leaf == fakeArs);
+        helper.assertTrue(gotAdj == 1000 && extPool[0] == 400,
+                "Single jar siphons 1000 Source from external supplier touching upper half, got " + gotAdj);
+
+        BlockPos gigaCorner = new BlockPos(5, 1, 1);
+        placeJarSquare(helper, gigaCorner, 2);
+        BlockPos pipe1 = new BlockPos(4, 1, 1);
+        BlockPos otherJar = new BlockPos(3, 1, 1);
+        helper.setBlock(pipe1, ModBlocks.BASIC_SNOW_PIPE.get());
+        CryoJarBlock.place(level, helper.absolutePos(otherJar), Direction.SOUTH, ModBlocks.CRYO_SOURCE_JAR.get());
+        helper.setBlock(new BlockPos(4, 1, 2), ModBlocks.CREATIVE_SOURCE_JAR.get());
+
+        var arsJarId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ars_nouveau", "source_jar");
+        boolean hasArs = SourceHelper.arsNouveauEnabled() && BuiltInRegistries.BLOCK.containsKey(arsJarId);
+        BlockPos arsPipeRel = new BlockPos(5, 1, 3);
+        BlockPos arsJarRel = new BlockPos(5, 1, 4);
+        if (hasArs) {
+            helper.setBlock(arsPipeRel, ModBlocks.BASIC_SNOW_PIPE.get());
+            helper.setBlock(arsJarRel, BuiltInRegistries.BLOCK.get(arsJarId));
+        }
+
+        helper.runAfterDelay(5, () -> {
+            CryoJarBlockEntity giga = be(helper, gigaCorner, CryoJarBlockEntity.class).owner();
+            helper.assertTrue(giga != null && giga.form() == JarForm.GIGA, "2x2 merged into Giga Jar");
+            CryoJarBlockEntity peer = be(helper, otherJar, CryoJarBlockEntity.class);
+            peer.fill(5000, false);
+            int selfDrained = SourceHelper.siphonExternalSourceForJar(
+                    level, giga.getBlockPos(), 2, true, 1000,
+                    b -> null, leaf -> true);
+            helper.assertTrue(selfDrained == 0 && peer.available() == 5000,
+                    "Giga Jar must never siphon from Cryo-Source Jars or Creative Jars, got " + selfDrained);
+
+            if (hasArs) {
+                var pipeState = helper.getBlockState(arsPipeRel);
+                helper.assertTrue(pipeState.getValue(com.golemlogix.blocks.SnowPipeBlock.SOUTH) == com.golemlogix.blocks.SnowPipeBlock.Link.DEVICE,
+                        "Frost Pipe must visually dock (Link.DEVICE) onto adjacent Ars Nouveau Source Jar");
+                SourceHelper.pushSourceToNeighbours(level, helper.absolutePos(arsJarRel.south()), 3500);
+            }
+        });
+
+        helper.runAfterDelay(30, () -> {
+            if (hasArs) {
+                CryoJarBlockEntity giga = be(helper, gigaCorner, CryoJarBlockEntity.class).owner();
+                var arsSupp = SourceHelper.asSupplier(helper.getBlockEntity(arsJarRel));
+                helper.assertTrue(giga != null && giga.available() >= 1000 && arsSupp != null && arsSupp.available() <= 2500,
+                        "Giga Jar must siphon Source over Frost Pipe from Ars Nouveau Source Jar, giga="
+                                + (giga == null ? -1 : giga.available()));
+            }
+            helper.succeed();
+        });
+    }
 }

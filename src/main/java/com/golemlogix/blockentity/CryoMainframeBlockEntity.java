@@ -206,7 +206,10 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             if (job == null || level == null || level.isClientSide()) {
                 return;
             }
-            refund();
+            if (CraftingCpus.cancelAndDrop(level, worldPosition, job, GolemNetwork.get(level, worldPosition), 1.0)) {
+                job = null;
+            }
+            budget.reset();
             setChanged();
             syncNow();
         }
@@ -350,9 +353,10 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             return;
         }
         GolemNetwork refundTo = GolemNetwork.aroundRemoved(level, worldPosition);
+        int dropBudget = CraftingJob.MAX_IMMEDIATE_DROP_STACKS;
         for (Core c : cores) {
             if (c.job != null) {
-                CraftingCpus.refundAndDrop(level, worldPosition, c.job, refundTo, 0.5);
+                dropBudget = Math.max(0, dropBudget - CraftingCpus.refundAndDrop(level, worldPosition, c.job, refundTo, 0.5, dropBudget));
                 c.job = null;
             }
         }
@@ -420,6 +424,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     private boolean cycleClicked;
     private boolean cycleNeedSync;
     private boolean cycleJobMutated;
+    private boolean cycleAuthorizedBusy;
 
     private boolean tickCycle(Level level, BlockPos pos, boolean hasRedstone, boolean powered, long time) {
         boolean hasOwnJob = busyCores() > 0;
@@ -441,6 +446,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         cycleClicked = false;
         cycleNeedSync = false;
         cycleJobMutated = false;
+        cycleAuthorizedBusy = false;
         tickOwnCores(level, net, ok, allowed, pulseMode, workers, time);
         if (ok && !hasRedstone && net.hasActiveJobs()) {
             lendIdleCores(net, workers, time);
@@ -457,7 +463,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         if (cycleJobMutated) {
             setChanged();
         }
-        active = ok && allowed && (busyCores() > 0 || time < helpUntil);
+        active = ok && allowed && (cycleAuthorizedBusy || time < helpUntil);
         return cycleNeedSync || summaryChanged(time);
     }
 
@@ -472,11 +478,12 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             if (myShelf >= 0 && holds[myShelf].show(job.current().stack(), time)) {
                 cycleNeedSync = true;
             }
-            if (!ok) {
+            GolemNetwork jobNet = ok ? GolemNetwork.authorizedForJob(level, net, job.coreId()) : null;
+            if (jobNet == null) {
                 core.budget.reset();
                 continue;
             }
-            if (!allowed) {
+            if (!allowed && !job.isCancelled()) {
                 core.budget.reset();
                 if (job.status() != CraftingJob.Status.PAUSED) {
                     job.setStatus(CraftingJob.Status.PAUSED);
@@ -487,12 +494,14 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             }
             int steps = pulseMode ? Math.max(1, workers / 5) : core.budget.poll(workers);
             if (steps <= 0 && !job.isDone()) {
+                cycleAuthorizedBusy = true;
                 continue;
             }
             CraftingJob.Status before = job.status();
             long doneBefore = job.doneExecutions();
+            long invBefore = job.inventoryVersion();
             if (steps > 0) {
-                job.tick(net, steps);
+                job.tick(jobNet, steps);
             }
             if (myShelf >= 0) {
                 holds[myShelf].show(job.current().stack(), time);
@@ -505,15 +514,23 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                     boostUntil = time + BOOST_HOLD;
                 }
             }
+            if (job.inventoryVersion() != invBefore) {
+                cycleJobMutated = true;
+            }
             if (job.isDone()) {
-                CryoCalculatorBlockEntity.notifyFinished(level, job);
+                if (!job.isCancelled()) {
+                    CryoCalculatorBlockEntity.notifyFinished(level, job);
+                }
                 core.job = null;
                 core.budget.reset();
                 cycleNeedSync = true;
                 cycleJobMutated = true;
-            } else if (job.status() != before) {
-                cycleNeedSync = true;
-                cycleJobMutated = true;
+            } else {
+                cycleAuthorizedBusy = true;
+                if (job.status() != before) {
+                    cycleNeedSync = true;
+                    cycleJobMutated = true;
+                }
             }
         }
     }

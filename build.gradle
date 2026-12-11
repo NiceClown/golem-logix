@@ -210,6 +210,7 @@ test {
 tasks.named('jar') {
     exclude 'com/golemlogix/gametest/**'
     exclude 'com/golemlogix/devtest/**'
+    exclude '**/NetworkStorageGameTests*.class'
     exclude 'data/golem_logix/structure/**'
     manifest {
         attributes(
