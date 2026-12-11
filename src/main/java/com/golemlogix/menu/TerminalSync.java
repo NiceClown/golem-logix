@@ -28,6 +28,8 @@ public final class TerminalSync {
     private Map<ItemKey, Long> lastItems;
     @Nullable
     private Set<ItemKey> lastCraftable;
+    @Nullable
+    private GolemNetwork lastNet;
     private int lastPatternEpoch = Integer.MIN_VALUE;
     private boolean lastHadError = true;
     @Nullable
@@ -64,16 +66,20 @@ public final class TerminalSync {
             sendList(sp, containerId, items, liveCraftable);
             lastItems = items;
             lastCraftable = liveCraftable.isEmpty() ? Set.of() : Set.copyOf(liveCraftable);
+            lastNet = err == null ? net : null;
             lastPatternEpoch = curPatEpoch;
             lastHadError = err != null;
         } else {
             boolean checkItems = items != lastItems;
-            boolean epochDiff = (err != null) != lastHadError || curPatEpoch != lastPatternEpoch;
+            boolean craftableDirty = (err != null) != lastHadError
+                    || curPatEpoch != lastPatternEpoch
+                    || (err == null && net != lastNet);
             Set<ItemKey> liveCraftable = lastCraftable;
             boolean craftableChanged = false;
-            if (epochDiff) {
+            if (craftableDirty) {
                 liveCraftable = err == null ? net.patternIndex().keySet() : Set.of();
                 craftableChanged = !liveCraftable.equals(lastCraftable);
+                lastNet = err == null ? net : null;
                 lastPatternEpoch = curPatEpoch;
                 lastHadError = err != null;
             }

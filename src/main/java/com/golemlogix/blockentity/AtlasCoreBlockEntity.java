@@ -2,9 +2,11 @@ package com.golemlogix.blockentity;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.config.GolemConfig;
+import com.golemlogix.crafting.CraftingJob;
 import com.golemlogix.init.ModBlockEntities;
 import com.golemlogix.init.ModSounds;
 import com.golemlogix.system.AtlasStructure;
+import com.golemlogix.system.FluidRefundStore;
 import com.golemlogix.system.GolemNetwork;
 import com.golemlogix.system.Ingredients;
 import com.golemlogix.system.ItemKey;
@@ -16,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -33,6 +36,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -188,6 +193,10 @@ public class AtlasCoreBlockEntity extends BlockEntity {
     private int secondsSinceSync = 0;
     private int visualSyncCount = 0;
     private int cargoPickCount = 0;
+    /** Non-cryo fluids rescued from demolished CPUs or failed reservations; flushed back once fluid storage has space. */
+    private final Map<ItemKey, Long> pendingFluids = new LinkedHashMap<>();
+    /** Compact overflow items rescued from demolished CPUs or failed reservations; flushed back once item storage has space. */
+    private final Map<ItemKey, Long> pendingItems = new LinkedHashMap<>();
 
     public AtlasCoreBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ATLAS_CORE.get(), pos, state);
@@ -229,7 +238,11 @@ public class AtlasCoreBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level != null && !level.isClientSide()) {
-            LIVE_CORES.track(this, level, id());
+            UUID coreId = id();
+            LIVE_CORES.track(this, level, coreId);
+            if (level instanceof ServerLevel sl) {
+                FluidRefundStore.clearRetiredCore(sl, coreId);
+            }
         }
     }
 
@@ -337,6 +350,78 @@ public class AtlasCoreBlockEntity extends BlockEntity {
 
     void onDiskChanged() {
         diskEpoch++;
+    }
+
+    /** Buffers unreturned non-cryo crafting fluids in this core's NBT until network fluid storage can accept them. */
+    public void addPendingFluids(Map<ItemKey, Long> fluids) {
+        boolean changed = false;
+        for (Map.Entry<ItemKey, Long> e : fluids.entrySet()) {
+            long amt = e.getValue();
+            if (amt > 0 && Ingredients.isFluid(e.getKey()) && !CraftingJob.isCryo(e.getKey())) {
+                pendingFluids.merge(e.getKey(), amt, Long::sum);
+                changed = true;
+            }
+        }
+        if (changed) {
+            setChanged();
+        }
+    }
+
+    /** Buffers compact overflow crafting items in this core's NBT until network item storage can accept them. */
+    public void addPendingItems(Map<ItemKey, Long> items) {
+        boolean changed = false;
+        for (Map.Entry<ItemKey, Long> e : items.entrySet()) {
+            long amt = e.getValue();
+            if (amt > 0 && !Ingredients.isFluid(e.getKey())) {
+                pendingItems.merge(e.getKey(), amt, Long::sum);
+                changed = true;
+            }
+        }
+        if (changed) {
+            setChanged();
+        }
+    }
+
+    /** Records this core as retired and transfers any buffered pending refunds to world SavedData when broken. */
+    public void rescuePendingFluids() {
+        if (level instanceof ServerLevel sl) {
+            if (id != null) {
+                FluidRefundStore.recordRetiredCore(sl, id, worldPosition);
+            }
+            if (!pendingFluids.isEmpty() || !pendingItems.isEmpty()) {
+                FluidRefundStore.record(sl, id, worldPosition, pendingFluids, pendingItems);
+                pendingFluids.clear();
+                pendingItems.clear();
+            }
+        }
+    }
+
+    private boolean flushPendingRefunds(GolemNetwork net) {
+        FluidRefundStore.claimFor(this, net);
+        boolean changed = flushPendingMap(net, pendingFluids, true);
+        changed |= flushPendingMap(net, pendingItems, false);
+        return changed;
+    }
+
+    private static boolean flushPendingMap(GolemNetwork net, Map<ItemKey, Long> map, boolean fluidMap) {
+        if (map.isEmpty()) {
+            return false;
+        }
+        boolean changed = false;
+        Iterator<Map.Entry<ItemKey, Long>> it = map.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<ItemKey, Long> e = it.next();
+            long before = e.getValue();
+            long left = (fluidMap && CraftingJob.isCryo(e.getKey())) ? 0L : net.giveBack(e.getKey(), before);
+            if (left <= 0L) {
+                it.remove();
+                changed = true;
+            } else if (left != before) {
+                e.setValue(left);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /** Samples up to CARGO_ITEMS items and CARGO_FLUIDS fluid buckets for client visuals. Returns true on change. */
@@ -466,6 +551,9 @@ public class AtlasCoreBlockEntity extends BlockEntity {
         tower = newTower;
         gigaDiscountPercent = newDiscount;
         reactorBonusPercent = newChannelBonus;
+        if (!duplicate && newPowered && flushPendingRefunds(net)) {
+            persistedChanged = true;
+        }
         if (persistedChanged) {
             setChanged();
         }
@@ -514,6 +602,12 @@ public class AtlasCoreBlockEntity extends BlockEntity {
         tag.putInt("GigaDiscount", gigaDiscountPercent);
         tag.putInt("ReactorBonus", reactorBonusPercent);
         tag.putBoolean("Duplicate", duplicate);
+        if (!pendingFluids.isEmpty()) {
+            tag.put("PendingFluids", CraftingJob.saveKeyMap(pendingFluids, registries));
+        }
+        if (!pendingItems.isEmpty()) {
+            tag.put("PendingItems", CraftingJob.saveKeyMap(pendingItems, registries));
+        }
     }
 
     @Override
@@ -528,6 +622,9 @@ public class AtlasCoreBlockEntity extends BlockEntity {
                 id = loadedId;
                 if (level != null && !level.isClientSide() && !isRemoved()) {
                     LIVE_CORES.track(this, level, id);
+                    if (level instanceof ServerLevel sl) {
+                        FluidRefundStore.clearRetiredCore(sl, id);
+                    }
                 }
             }
         }
@@ -552,6 +649,11 @@ public class AtlasCoreBlockEntity extends BlockEntity {
         if (tag.contains("CargoItems")) {
             cargoItems = readStacks(tag.getList("CargoItems", Tag.TAG_COMPOUND), registries);
             cargoFluids = readStacks(tag.getList("CargoFluids", Tag.TAG_COMPOUND), registries);
+        } else {
+            pendingFluids.clear();
+            CraftingJob.loadKeyMap(tag.getList("PendingFluids", Tag.TAG_COMPOUND), pendingFluids, registries);
+            pendingItems.clear();
+            CraftingJob.loadKeyMap(tag.getList("PendingItems", Tag.TAG_COMPOUND), pendingItems, registries);
         }
     }
 
@@ -559,6 +661,8 @@ public class AtlasCoreBlockEntity extends BlockEntity {
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         saveAdditional(tag, registries);
+        tag.remove("PendingFluids");
+        tag.remove("PendingItems");
         tag.put("CargoItems", writeStacks(cargoItems, registries));
         tag.put("CargoFluids", writeStacks(cargoFluids, registries));
         return tag;

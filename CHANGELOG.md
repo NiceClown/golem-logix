@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.0.1 (1.21.1) - Ars Nouveau Jar Siphoning, JEI Cryo-Source Guide, Config Screen & Hardening Fixes
+
+- **Ars Nouveau `Cryo-Source Jar`, `Giga Jar` & `Antigravity Reactor` Siphoning + Pipe Docking:**
+  - Enabled `Cryo-Source Jar` crafting and JEI documentation in pure **Ars Nouveau** setups (even when no other magic Source mod is installed and `Cryo-Pump` is asleep in `AUTO` mode).
+  - Single `Cryo-Source Jars` now siphon up to `1 000 Source/s` from adjacent Ars Nouveau `Source Jars` (`ISourceTile`), while merged `2x2` `Giga Jars` (`-7%` network Source cost) and `3x3` `Antigravity Reactors` (`+25%` network channels) siphon Source from Ars Nouveau jars both directly touching them and remotely across connected `Frost Pipes` / networks.
+  - Updated `Basic Snow Pipe` and `Dense Frost Pipe` to visually snap a brass device coupling (`Link.DEVICE`) onto adjacent Ars Nouveau `ISourceTile` blocks.
+- **JEI `Liquid Cryo-Source` Interactive Info Tab & Single-Page Supply Schematic:**
+  - Added a dedicated `"i"` **Information: Liquid Cryo-Source** JEI tab sorted strictly first before machine tabs when clicking `Liquid Cryo-Source`, explaining that `Liquid Cryo-Source` is not network energy, cannot be found in the world, bucketed, or stored on fluid disks, and featuring a clickable **"Generators" Chapter** button that opens the `Occult Logistics Grimoire` directly on the **Cryo-Source Generators** chapter.
+  - Added a single-page **Liquid Cryo-Source Supply** JEI recipe tab right beside the Info tab showing all three network output blocks (`Pneumatic Injector Export Bus`, `Stamping Gateway`, and `Golem Interface` in Fluid mode), the live Source-to-mB conversion rate, and filter-slot setup instructions.
+- **`Cryo-Pump ON/OFF` Config Toggle & In-Game NeoForge `Config` Screen:**
+  - Added a boolean **`Cryo-Pump ON/OFF`** (`cryoPumpForceOn`, default `false`) toggle directly under `cryoPumpRate` and `cryoPumpWaterPerSource` in `[pump]`: `OFF` preserves automatic mode (active without magic Source mods, hidden alongside them), while `ON` force-enables the `Cryo-Pump` even alongside magic mods.
+  - Enabled NeoForge's in-game **`Mods -> Golem Logix -> Config`** button (`ConfigurationScreen`) with full English and Russian translations across all configuration categories.
+- **Wireless Chronometer & Curios Aspirator Binding Fix:**
+  - Bound wireless `TerminalMenu` instances strictly to the exact `Portable Chronometer` stack and slot (`Curios`, offhand, or main inventory) used to open the terminal, preventing Aspirator module duplication or cross-writes when another Chronometer is carried in inventory.
+  - Immediately invalidates the open terminal and blocks Aspirator slot edits if the bound Chronometer is removed or replaced while open.
+- **Autocrafting Fluid & Large-Order Cancel, Rollback & Demolition Recovery:**
+  - Cancelling an active autocrafting job on a `Cryo-Calculator` or `Cryo-Counting Hall` (`Cryo-Mainframe`) no longer discards reserved non-cryo fluids or floods the world with item entities when network storage is full or offline; unreturned items and non-cryo fluids stay compactly in `DELIVERING` state until storage space is available (`Liquid Cryo-Source` keeps its existing return-to-aether rule).
+  - Breaking or unforming a CPU, rolling back a partial reservation, or breaking an `Atlas Core` holding pending refunds caps immediate world drops to at most 16 stacks per call and preserves remaining unreturned items and non-cryo fluids compactly in persistent core/world storage (`FluidRefundStore`) across restarts, flushing them back once connected storage space opens.
+  - Enforced strict `Atlas Core` UUID ownership across `CraftingJob`, `CraftingCpus`, `CryoCalculator`, `CryoMainframe`, `NetworkCrafting`, and `FluidRefundStore`: rewired CPUs preserve their original owning `Atlas Core` UUID and never craft, deliver, cancel, or refund reserves into a foreign network, while retired-core succession is restricted strictly to a live replacement `Atlas Core` at the exact retired position and persisted via `CoreSuccessors` lineage so staggered and multi-hop replacements recover 100% of pending refunds across world reloads.
+- **Aetherial Aspirator Ownership & Anti-Starvation:**
+  - Both stationary `Golem Interface` Magnet-Collectors and portable `Portable Chronometer` Aspirators now respect `ItemEntity` target ownership (`getTarget()`): stationary collectors skip all player-targeted drops, and portable collectors skip drops targeted to other players while allowing the wearer's own drops.
+  - Added per-owner round-robin scanning and separate filter-visit vs network-simulation budgets in `AspiratorTicker` so large piles of filtered-out or uninsertable drops cannot starve matching items.
+- **Autocrafting UI, Order Limits & Live Sync Fixes:**
+  - Added persistent per-job IDs (`jobId`) carried to `RecipeMonitorScreen` and `CalculatorScreen` and validated server-side via `CancelCraftingJobPayload` (with same-tick job-switch hardening on legacy menu button clicks), so stale or late Cancel clicks after a job finishes or changes can never cancel a newer job on the same CPU.
+  - Unified the autocraft order limit between `CraftRequestScreen` and `TerminalOrders` at `9,999,999`, replacing silent clamping at `1,000,000` with explicit rejection of out-of-range requests.
+  - Updated `TerminalSync` to detect network topology replacements (pipe disconnects, reconnects, and `Telegraph` changes) and push craftable-recipe deltas immediately to open terminals.
+- **Release Packaging:**
+  - Excluded `NetworkStorageGameTests` classes from the release JAR in `build.gradle`.
+
 ## 3.0.0 (1.21.1) - Complete Native 16x16 Dark-Victorian Overhaul, Magnet-Collector Interface & Logistics Expansion
 
 - **Unified Native `16x16` Dark-Victorian Pixel-Grid Redesign:**

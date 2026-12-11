@@ -68,5 +68,7 @@ public class ModNetwork {
                 com.golemlogix.network.CaliperRotatePayload::handle);
         registrar.playToServer(com.golemlogix.network.RenameMenuTargetPayload.TYPE, com.golemlogix.network.RenameMenuTargetPayload.STREAM_CODEC,
                 com.golemlogix.network.RenameMenuTargetPayload::handle);
+        registrar.playToServer(com.golemlogix.network.CancelCraftingJobPayload.TYPE, com.golemlogix.network.CancelCraftingJobPayload.STREAM_CODEC,
+                com.golemlogix.network.CancelCraftingJobPayload::handle);
     }
 }

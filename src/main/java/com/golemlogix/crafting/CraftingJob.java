@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
 /**
@@ -113,6 +114,12 @@ public class CraftingJob {
         NO_MACHINE
     }
 
+    public static final int MAX_IMMEDIATE_DROP_STACKS = 16;
+
+    private static final AtomicLong NEXT_JOB_ID = new AtomicLong(System.nanoTime() ^ 0x9E3779B97F4A7C15L);
+    private static final int DELIVER_RETRY_TICKS = 10;
+
+    private long jobId;
     private final Map<ItemKey, Long> targets = new LinkedHashMap<>();
     private final List<StepState> steps = new ArrayList<>();
     private final Map<ItemKey, Long> inventory = new LinkedHashMap<>();
@@ -129,6 +136,16 @@ public class CraftingJob {
     private GlobalPos requesterBus;
     /** True when loaded from a legacy save without dimension info before the owning BE received its Level. */
     private boolean legacyRequesterBusDim;
+    /** Owning Atlas Core UUID so demolished CPUs can hand leftover fluids back even after pipe disconnect. */
+    @Nullable
+    private UUID coreId;
+    /** True once cancelled while still holding unreturned non-cryo fluids in {@link Status#DELIVERING}. */
+    private boolean cancelled;
+    /** Polite retry pacing while waiting for full storage to free up in {@link Status#DELIVERING}. */
+    private long nextDeliverTick = Long.MIN_VALUE;
+    private long lastDeliverExtractEpoch = Long.MIN_VALUE;
+    /** Bumped whenever {@link #deliver} drains any item or fluid so CPUs persist partial refunds to NBT. */
+    private long inventoryVersion;
     /** What is being made right now, for the mini model above the calculator. */
     @Nullable
     private ItemKey current;
@@ -138,7 +155,16 @@ public class CraftingJob {
     /** Its last cycle ended only because the steps ran out: more of them would have got more done. */
     private boolean starved;
 
+    private static long nextJobId() {
+        long id;
+        do {
+            id = NEXT_JOB_ID.incrementAndGet();
+        } while (id == 0L);
+        return id;
+    }
+
     public CraftingJob(CraftingPlan plan, Map<ItemKey, Long> reserved) {
+        this.jobId = nextJobId();
         this.targets.putAll(plan.targets());
         for (CraftingPlan.Step s : plan.steps()) {
             steps.add(new StepState(s.pattern(), s.times()));
@@ -148,6 +174,28 @@ public class CraftingJob {
     }
 
     private CraftingJob() {
+    }
+
+    public long jobId() {
+        return jobId;
+    }
+
+    public CraftingJob onCore(@Nullable UUID coreId) {
+        this.coreId = coreId;
+        return this;
+    }
+
+    @Nullable
+    public UUID coreId() {
+        return coreId;
+    }
+
+    public boolean isCancelled() {
+        return cancelled;
+    }
+
+    public long inventoryVersion() {
+        return inventoryVersion;
     }
 
     public CraftingJob requestedBy(@Nullable UUID player, @Nullable GlobalPos bus) {
@@ -380,7 +428,17 @@ public class CraftingJob {
         if (status == Status.DONE) {
             return;
         }
+        if (GolemNetwork.authorizedForJob(net.level(), net, coreId) == null) {
+            return;
+        }
+        if (net.core() != null) {
+            coreId = net.core().id();
+        }
         Level level = net.level();
+        if (status == Status.DELIVERING && level.getGameTime() < nextDeliverTick
+                && net.anyExtractEpoch() == lastDeliverExtractEpoch) {
+            return;
+        }
         int stepSource = GolemConfig.CRAFT_STEP_SOURCE.get();
 
         Status blocked = null;
@@ -566,38 +624,135 @@ public class CraftingJob {
         boolean left = false;
         List<ItemKey> keys = new ArrayList<>(inventory.keySet());
         for (ItemKey key : keys) {
-            long n = net.giveBack(key, inventory.get(key));
+            long before = inventory.get(key);
+            long n = net.giveBack(key, before);
             // Leftover Liquid Cryo-Source cannot be stored: it returns to the aether
             if (n <= 0 || isCryo(key)) {
                 inventory.remove(key);
+                inventoryVersion++;
             } else {
-                inventory.put(key, n);
+                if (n != before) {
+                    inventory.put(key, n);
+                    inventoryVersion++;
+                }
                 left = true;
             }
         }
         status = left ? Status.DELIVERING : Status.DONE;
+        if (left) {
+            nextDeliverTick = net.level().getGameTime() + DELIVER_RETRY_TICKS;
+            lastDeliverExtractEpoch = net.anyExtractEpoch();
+        } else {
+            nextDeliverTick = Long.MIN_VALUE;
+        }
     }
 
-    /** Returns all job contents to the network; the rest that did not fit into storage comes back as stacks. */
+    /**
+     * Cancels the job, returning all fitting items/fluids immediately. Any unreturned items or non-cryo fluids
+     * stay compactly in {@link #inventory} under {@link Status#DELIVERING} so the CPU flushes them back to storage
+     * once online/space returns (preventing mass item-entity lag on large offline/full cancels); Liquid Cryo-Source
+     * returns to the aether.
+     */
+    public List<ItemStack> cancelAndRefund(@Nullable GolemNetwork net) {
+        GolemNetwork authorized = GolemNetwork.authorizedForJob(net != null ? net.level() : null, net, coreId);
+        boolean online = authorized != null && authorized.isOnline();
+        Iterator<Map.Entry<ItemKey, Long>> it = inventory.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<ItemKey, Long> e = it.next();
+            ItemKey key = e.getKey();
+            long before = e.getValue();
+            long n = online ? authorized.giveBack(key, before) : before;
+            if (n <= 0 || isCryo(key)) {
+                it.remove();
+                inventoryVersion++;
+            } else if (n != before) {
+                e.setValue(n);
+                inventoryVersion++;
+            }
+        }
+        steps.clear();
+        awaiting.clear();
+        inFlight.clear();
+        current = null;
+        blockedProvider = null;
+        requester = null;
+        requesterBus = null;
+        starved = false;
+        cancelled = true;
+        nextDeliverTick = Long.MIN_VALUE;
+        lastDeliverExtractEpoch = Long.MIN_VALUE;
+        status = inventory.isEmpty() ? Status.DONE : Status.DELIVERING;
+        return List.of();
+    }
+
+    /** Returns all job contents to the network; up to {@link #MAX_IMMEDIATE_DROP_STACKS} overflowing item stacks come back to drop. */
     public List<ItemStack> refundAll(@Nullable GolemNetwork net) {
+        return refundAll(net, null, null, MAX_IMMEDIATE_DROP_STACKS);
+    }
+
+    /**
+     * Returns all job contents to the network for demolition/removal: up to {@link #MAX_IMMEDIATE_DROP_STACKS}
+     * overflowing item stacks are returned to drop, and any unreturned non-cryo fluids are appended to
+     * {@code unreturnedFluids} (never voided).
+     */
+    public List<ItemStack> refundAll(@Nullable GolemNetwork net, @Nullable Map<ItemKey, Long> unreturnedFluids) {
+        return refundAll(net, unreturnedFluids, null, MAX_IMMEDIATE_DROP_STACKS);
+    }
+
+    /**
+     * Returns all job contents to the network for demolition/removal: at most {@code maxDropStacks} (capped at
+     * {@link #MAX_IMMEDIATE_DROP_STACKS}) overflowing item stacks are materialized to drop, while any remaining
+     * unreturned items and non-cryo fluids are appended compactly to {@code unreturnedItems} / {@code unreturnedFluids}.
+     */
+    public List<ItemStack> refundAll(@Nullable GolemNetwork net, @Nullable Map<ItemKey, Long> unreturnedFluids,
+                                     @Nullable Map<ItemKey, Long> unreturnedItems, int maxDropStacks) {
         List<ItemStack> overflow = new ArrayList<>();
+        GolemNetwork authorized = GolemNetwork.authorizedForJob(net != null ? net.level() : null, net, coreId);
+        boolean online = authorized != null && authorized.isOnline();
+        int cap = Math.max(0, Math.min(maxDropStacks, MAX_IMMEDIATE_DROP_STACKS));
         for (Map.Entry<ItemKey, Long> e : inventory.entrySet()) {
-            long n = net != null && net.isOnline() ? net.giveBack(e.getKey(), e.getValue()) : e.getValue();
-            // Fluids that do not fit cannot be dropped as items
-            if (Ingredients.isFluid(e.getKey())) {
+            ItemKey key = e.getKey();
+            long n = online ? authorized.giveBack(key, e.getValue()) : e.getValue();
+            if (n <= 0 || isCryo(key)) {
                 continue;
             }
-            while (n > 0) {
-                int chunk = (int) Math.min(n, Math.max(1, e.getKey().stack().getMaxStackSize()));
-                overflow.add(e.getKey().toStack(chunk));
-                n -= chunk;
+            if (Ingredients.isFluid(key)) {
+                if (unreturnedFluids != null) {
+                    unreturnedFluids.merge(key, n, Long::sum);
+                }
+                continue;
+            }
+            long dropped = appendBoundedOverflow(overflow, key, n, cap - overflow.size());
+            long kept = n - dropped;
+            if (kept > 0 && unreturnedItems != null) {
+                unreturnedItems.merge(key, kept, Long::sum);
             }
         }
         inventory.clear();
+        steps.clear();
         awaiting.clear();
         inFlight.clear();
+        current = null;
         blockedProvider = null;
+        status = Status.DONE;
         return overflow;
+    }
+
+    private static long appendBoundedOverflow(List<ItemStack> overflow, ItemKey key, long n, int maxStacks) {
+        if (maxStacks <= 0 || n <= 0) {
+            return 0L;
+        }
+        int maxStack = Math.max(1, key.stack().getMaxStackSize());
+        long dropped = 0L;
+        int stacks = 0;
+        while (n > 0 && stacks < maxStacks) {
+            int chunk = (int) Math.min(n, maxStack);
+            overflow.add(key.toStack(chunk));
+            n -= chunk;
+            dropped += chunk;
+            stacks++;
+        }
+        return dropped;
     }
 
     // ----------------------------------------------------------------- helpers
@@ -716,7 +871,7 @@ public class CraftingJob {
         }
     }
 
-    private static boolean isCryo(ItemKey key) {
+    public static boolean isCryo(ItemKey key) {
         return Ingredients.isFluid(key) && CryoSource.is(Ingredients.fluid(key, 1));
     }
 
@@ -817,6 +972,7 @@ public class CraftingJob {
 
     public CompoundTag save(HolderLookup.Provider provider) {
         CompoundTag tag = new CompoundTag();
+        tag.putLong("JobId", jobId);
         // Old format (one item) is kept for compatibility; the list of orders is saved next to it
         tag.put("Target", target().toStack(1).save(provider));
         tag.putLong("Amount", amount());
@@ -824,6 +980,12 @@ public class CraftingJob {
         tag.putLong("Total", totalExecutions);
         tag.putLong("Done", doneExecutions);
         tag.putString("Status", status.name());
+        if (cancelled) {
+            tag.putBoolean("Cancelled", true);
+        }
+        if (coreId != null) {
+            tag.putUUID("CoreId", coreId);
+        }
         if (requester != null) {
             tag.putUUID("Requester", requester);
         }
@@ -854,6 +1016,14 @@ public class CraftingJob {
         }
         tag.put("InFlight", flights);
         return tag;
+    }
+
+    public static ListTag saveKeyMap(Map<ItemKey, Long> map, HolderLookup.Provider provider) {
+        return saveMap(map, provider);
+    }
+
+    public static void loadKeyMap(ListTag list, Map<ItemKey, Long> map, HolderLookup.Provider provider) {
+        loadMap(list, map, provider);
     }
 
     private static ListTag saveMap(Map<ItemKey, Long> map, HolderLookup.Provider provider) {
@@ -895,6 +1065,8 @@ public class CraftingJob {
     @Nullable
     public static CraftingJob load(CompoundTag tag, HolderLookup.Provider provider, @Nullable ResourceKey<Level> defaultDim) {
         CraftingJob job = new CraftingJob();
+        long loadedId = tag.getLong("JobId");
+        job.jobId = loadedId != 0L ? loadedId : nextJobId();
         loadMap(tag.getList("Targets", Tag.TAG_COMPOUND), job.targets, provider);
         if (job.targets.isEmpty()) {
             ItemStack target = ItemStack.parse(provider, tag.getCompound("Target")).orElse(ItemStack.EMPTY);
@@ -909,6 +1081,10 @@ public class CraftingJob {
             job.status = Status.valueOf(tag.getString("Status"));
         } catch (IllegalArgumentException ex) {
             job.status = Status.RUNNING;
+        }
+        job.cancelled = tag.getBoolean("Cancelled");
+        if (tag.hasUUID("CoreId")) {
+            job.coreId = tag.getUUID("CoreId");
         }
         if (tag.hasUUID("Requester")) {
             job.requester = tag.getUUID("Requester");

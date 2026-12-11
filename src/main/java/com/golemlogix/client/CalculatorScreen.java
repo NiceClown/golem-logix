@@ -5,7 +5,9 @@ import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.menu.CalculatorMenu;
 import com.golemlogix.network.CalculatorStatusPayload;
+import com.golemlogix.network.CancelCraftingJobPayload;
 import com.google.common.base.Suppliers;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -33,7 +35,11 @@ public class CalculatorScreen extends GolemScreen<CalculatorMenu> {
         super.init();
         cancel = addRenderableWidget(new GolemButton(leftPos + 58, topPos + 112, 60, 14,
                 Component.translatable("gui.golem_logix.calc.cancel"),
-                b -> menuButton(0)));
+                b -> {
+                    if (canCancel() && menu.clientStatus.jobId() != 0L) {
+                        PacketDistributor.sendToServer(new CancelCraftingJobPayload(menu.containerId, -1, menu.clientStatus.jobId()));
+                    }
+                }));
         cancel.visible = canCancel();
         addRedstoneButton(menu::redstoneMode);
     }

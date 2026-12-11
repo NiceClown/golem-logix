@@ -25,8 +25,8 @@ import java.util.Map;
  * Autocrafting order handling for {@link TerminalMenu}: order previews, starting jobs,
  * JEI Ctrl+"+" precrafting, planner row formatting, and player chat/overlay status reports.
  */
-final class TerminalOrders {
-    private static final long MAX_CRAFT_AMOUNT = 1_000_000L;
+public final class TerminalOrders {
+    public static final long MAX_CRAFT_AMOUNT = 9_999_999L;
     private static final int MAX_PRECRAFT_AMOUNT = 4096;
     private static final int MAX_MISSING_CHAT_LINES = 8;
 
@@ -43,8 +43,14 @@ final class TerminalOrders {
             sp.displayClientMessage(Component.translatable("message.golem_logix.security_denied"), true);
             return false;
         }
+        long amount = p.amount();
+        if (amount < 1L || amount > MAX_CRAFT_AMOUNT) {
+            sendPlan(sp, containerId, p.request(), CraftPlanPayload.Status.RESERVE_FAILED, null);
+            sp.displayClientMessage(Component.literal("Order amount must be between 1 and " + MAX_CRAFT_AMOUNT)
+                    .withStyle(ChatFormatting.RED), true);
+            return false;
+        }
         ItemKey key = ItemKey.of(p.key());
-        long amount = Math.max(1, Math.min(p.amount(), MAX_CRAFT_AMOUNT));
         Component name = key.stack().getHoverName();
 
         if (!net.canCraft(key)) {

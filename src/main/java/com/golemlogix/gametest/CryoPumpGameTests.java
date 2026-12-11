@@ -165,19 +165,35 @@ public final class CryoPumpGameTests {
         helper.assertTrue(copy.waterAmount() == 2000 && copy.getCatalyst().getItem(0).is(Items.SNOWBALL)
                 && copy.getCatalyst().getItem(0).getCount() == 4, "Cryo-Pump save/load preserves water and catalyst");
 
-        // Synchronous live [source_providers] config toggle verification (restored immediately in finally)
+        // Synchronous live [source_providers] & [pump] config toggle verification (restored immediately in finally)
         com.golemlogix.system.SourceProviderPolicy.CryoPumpMode oldPumpMode = GolemConfig.SOURCE_CRYO_PUMP.get();
+        boolean oldForceOn = GolemConfig.CRYO_PUMP_FORCE_ON.get();
         boolean oldArs = GolemConfig.SOURCE_ARS_NOUVEAU.get();
         boolean oldDistill = GolemConfig.SOURCE_DISTILLATION.get();
         boolean oldThaum = GolemConfig.SOURCE_THAUMATURGE.get();
         try {
             var emptyCtx = net.neoforged.neoforge.common.conditions.ICondition.IContext.EMPTY;
+            GolemConfig.CRYO_PUMP_FORCE_ON.set(false);
             GolemConfig.SOURCE_CRYO_PUMP.set(com.golemlogix.system.SourceProviderPolicy.CryoPumpMode.NEVER);
             capBe.serverTick();
             helper.assertTrue(capBe.status() == CryoPumpBlockEntity.STATUS_DISABLED_BY_CONFIG && !capBe.isWorking(),
                     "cryoPump=NEVER sets STATUS_DISABLED_BY_CONFIG, got " + capBe.status());
             helper.assertTrue(!new com.golemlogix.recipe.SourceProviderCondition("cryo_pump").test(emptyCtx),
                     "cryo_pump recipe condition must be false when cryoPump=NEVER");
+
+            // [pump].cryoPumpForceOn = true overrides NEVER and AUTO (even alongside magic mods)
+            GolemConfig.CRYO_PUMP_FORCE_ON.set(true);
+            helper.assertTrue(SourceHelper.cryoPumpEnabled()
+                            && new com.golemlogix.recipe.SourceProviderCondition("cryo_pump").test(emptyCtx)
+                            && new com.golemlogix.recipe.SourceProviderCondition("cryo_source_jar").test(emptyCtx),
+                    "cryoPumpForceOn=true enables Cryo-Pump and Cryo-Source Jar over NEVER/AUTO");
+            GolemConfig.SOURCE_CRYO_PUMP.set(com.golemlogix.system.SourceProviderPolicy.CryoPumpMode.AUTO);
+            helper.assertTrue(SourceHelper.cryoPumpEnabled(),
+                    "cryoPumpForceOn=true keeps Cryo-Pump enabled in AUTO regardless of installed magic mods");
+            GolemConfig.CRYO_PUMP_FORCE_ON.set(false);
+
+            helper.assertTrue(SourceHelper.resolveCryoSourceJarEnabled(true, false, false, false, false, false),
+                    "Ars Nouveau alone enables Cryo-Source Jar crafting for Giga Jar / Reactor siphoning");
 
             GolemConfig.SOURCE_CRYO_PUMP.set(com.golemlogix.system.SourceProviderPolicy.CryoPumpMode.ALWAYS);
             helper.assertTrue(SourceHelper.cryoPumpEnabled()
@@ -200,6 +216,7 @@ public final class CryoPumpGameTests {
             helper.assertTrue(!SourceHelper.arsNouveauEnabled(),
                     "arsNouveau=false disables Ars Nouveau Source integration");
         } finally {
+            GolemConfig.CRYO_PUMP_FORCE_ON.set(oldForceOn);
             GolemConfig.SOURCE_CRYO_PUMP.set(oldPumpMode);
             GolemConfig.SOURCE_ARS_NOUVEAU.set(oldArs);
             GolemConfig.SOURCE_DISTILLATION.set(oldDistill);

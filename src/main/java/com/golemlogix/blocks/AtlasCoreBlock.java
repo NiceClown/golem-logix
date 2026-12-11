@@ -104,6 +104,9 @@ public class AtlasCoreBlock extends Block implements GolemNode, EntityBlock, Atl
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && !level.isClientSide()) {
             if (!isMoving) {
+                if (level.getBlockEntity(pos) instanceof AtlasCoreBlockEntity core) {
+                    core.rescuePendingFluids();
+                }
                 AtlasStructure.dress(level, pos, false);
             } else {
                 GolemNetwork.nodesChanged(level, pos);

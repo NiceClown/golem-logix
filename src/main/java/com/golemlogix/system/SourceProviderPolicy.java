@@ -14,6 +14,10 @@ public final class SourceProviderPolicy {
     private SourceProviderPolicy() {
     }
 
+    public static CryoPumpMode effectiveCryoPumpMode(CryoPumpMode mode, boolean forceOn) {
+        return forceOn ? CryoPumpMode.ALWAYS : mode;
+    }
+
     public static boolean isCryoPumpEnabled(
             CryoPumpMode mode,
             boolean arsEnabled,
@@ -42,7 +46,7 @@ public final class SourceProviderPolicy {
             boolean thaumaturgeEnabled,
             boolean occultismEnabled,
             boolean cryoPumpEnabled) {
-        return isCryoSourceJarEnabled(distillationEnabled, thaumaturgeEnabled, occultismEnabled, false, cryoPumpEnabled);
+        return isCryoSourceJarEnabled(false, distillationEnabled, thaumaturgeEnabled, occultismEnabled, false, cryoPumpEnabled);
     }
 
     public static boolean isCryoSourceJarEnabled(
@@ -51,6 +55,16 @@ public final class SourceProviderPolicy {
             boolean occultismEnabled,
             boolean botaniaEnabled,
             boolean cryoPumpEnabled) {
-        return distillationEnabled || thaumaturgeEnabled || occultismEnabled || botaniaEnabled || cryoPumpEnabled;
+        return isCryoSourceJarEnabled(false, distillationEnabled, thaumaturgeEnabled, occultismEnabled, botaniaEnabled, cryoPumpEnabled);
+    }
+
+    public static boolean isCryoSourceJarEnabled(
+            boolean arsEnabled,
+            boolean distillationEnabled,
+            boolean thaumaturgeEnabled,
+            boolean occultismEnabled,
+            boolean botaniaEnabled,
+            boolean cryoPumpEnabled) {
+        return arsEnabled || distillationEnabled || thaumaturgeEnabled || occultismEnabled || botaniaEnabled || cryoPumpEnabled;
     }
 }

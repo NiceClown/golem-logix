@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -24,6 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -36,14 +38,28 @@ public class RecipeMonitorMenu extends GolemMenu {
     public static final int BUTTON_CANCEL_BASE = 100;
     private static final int MAX_STEPS = 27;
 
+    private record SentEntry(CraftingCpu cpu, long jobId) {
+    }
+
+    private record CpuKey(@Nullable ResourceKey<Level> dim, BlockPos pos, int core) {
+        static CpuKey of(CraftingCpu cpu) {
+            Level lvl = cpu.cpuLevel();
+            return new CpuKey(lvl != null ? lvl.dimension() : null, cpu.cpuPos().immutable(), cpu.core());
+        }
+    }
+
     @Nullable
     private final Level level;
     @Nullable
     private final BlockPos pos;
     private final ContainerLevelAccess access;
     private final Player player;
-    /** Processors in the order of the monitor rows: the "cancel" button of row i cancels the job of sentOrder[i]. */
-    private List<CraftingCpu> sentOrder = List.of();
+    /** Processors and job IDs in the order of the monitor rows: row i cancels only if the same jobId is still active. */
+    private List<SentEntry> sentOrder = List.of();
+    private List<SentEntry> lastSentOrder = List.of();
+    private final Map<CpuKey, Long> lastBroadcastJobs = new HashMap<>();
+    private final Map<CpuKey, Long> jobSwitchedBroadcastTick = new HashMap<>();
+    private boolean hadPriorBroadcast = false;
     private MonitorPayload lastSent;
 
     /** Client: the last snapshot. */
@@ -85,14 +101,62 @@ public class RecipeMonitorMenu extends GolemMenu {
                 && !net.hasPermission(player, SecurityPermission.BUILD)) {
             return false;
         }
-        CraftingCpu target = sentOrder.get(index);
+        SentEntry target = sentOrder.get(index);
         for (CraftingCpu cpu : net.cpus()) {
-            if (cpu == target && !cpu.isRemoved()) {
+            if (cpu == target.cpu() && !cpu.isRemoved()) {
+                CraftingJob current = cpu.getJob();
+                long switchedTick = jobSwitchedBroadcastTick.getOrDefault(CpuKey.of(cpu), Long.MIN_VALUE);
+                if (target.jobId() == 0L || current == null || current.jobId() != target.jobId()
+                        || level.getGameTime() == switchedTick) {
+                    lastSent = null;
+                    return false;
+                }
                 cpu.cancelJob();
                 lastSent = null;
                 return true;
             }
         }
+        lastSent = null;
+        return false;
+    }
+
+    /** Cancels a specific crafting job identified by its unique {@code jobId} (used by {@link com.golemlogix.network.CancelCraftingJobPayload}). */
+    public boolean cancelJobById(Player player, int rowIndex, long jobId) {
+        if (level == null || pos == null || rowIndex < 0 || jobId == 0L || !stillValid(player)) {
+            return false;
+        }
+        GolemNetwork net = GolemNetwork.get(level, pos);
+        if (net.accessError(pos) != null) {
+            return false;
+        }
+        if (!net.hasPermission(player, SecurityPermission.CRAFT)
+                && !net.hasPermission(player, SecurityPermission.BUILD)) {
+            return false;
+        }
+        if (rowIndex < sentOrder.size()) {
+            CraftingCpu target = sentOrder.get(rowIndex).cpu();
+            for (CraftingCpu cpu : net.cpus()) {
+                if (cpu == target && !cpu.isRemoved()) {
+                    CraftingJob current = cpu.getJob();
+                    if (current != null && current.jobId() == jobId) {
+                        cpu.cancelJob();
+                        lastSent = null;
+                        return true;
+                    }
+                }
+            }
+        }
+        for (CraftingCpu cpu : net.cpus()) {
+            if (!cpu.isRemoved()) {
+                CraftingJob current = cpu.getJob();
+                if (current != null && current.jobId() == jobId) {
+                    cpu.cancelJob();
+                    lastSent = null;
+                    return true;
+                }
+            }
+        }
+        lastSent = null;
         return false;
     }
 
@@ -105,7 +169,7 @@ public class RecipeMonitorMenu extends GolemMenu {
         GolemNetwork net = GolemNetwork.get(level, pos);
         String err = net.accessError(pos);
         List<MonitorPayload.Cpu> list = new ArrayList<>();
-        List<CraftingCpu> order = new ArrayList<>();
+        List<SentEntry> order = new ArrayList<>();
         if (err == null) {
             List<CraftingCpu> cpus = new ArrayList<>(net.cpus());
             cpus.sort(Comparator.comparing((CraftingCpu c) -> c.isIdle()).thenComparingLong(c -> c.cpuPos().asLong()).thenComparingInt(CraftingCpu::core));
@@ -113,7 +177,8 @@ public class RecipeMonitorMenu extends GolemMenu {
                 if (cpu.isRemoved()) {
                     continue;
                 }
-                order.add(cpu);
+                CraftingJob job = cpu.getJob();
+                order.add(new SentEntry(cpu, job != null ? job.jobId() : 0L));
                 list.add(describe(cpu, level, net));
             }
         }
@@ -124,14 +189,44 @@ public class RecipeMonitorMenu extends GolemMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        if (level == null || pos == null || !(player instanceof ServerPlayer sp) || level.getGameTime() % 10 != 0) {
+        if (level == null || pos == null || !(player instanceof ServerPlayer sp)
+                || (lastSent != null && level.getGameTime() % 10 != 0)) {
             return;
         }
         MonitorPayload p = buildSnapshot();
-        if (p != null && !samePayload(p, lastSent)) {
+        if (p != null && (!samePayload(p, lastSent) || !sameOrder(sentOrder, lastSentOrder))) {
+            if (hadPriorBroadcast) {
+                long now = level.getGameTime();
+                for (SentEntry e : sentOrder) {
+                    CpuKey key = CpuKey.of(e.cpu());
+                    long prevJobId = lastBroadcastJobs.getOrDefault(key, 0L);
+                    if (e.jobId() != 0L && prevJobId != e.jobId()) {
+                        jobSwitchedBroadcastTick.put(key, now);
+                    }
+                }
+            }
+            lastBroadcastJobs.clear();
+            for (SentEntry e : sentOrder) {
+                lastBroadcastJobs.put(CpuKey.of(e.cpu()), e.jobId());
+            }
+            hadPriorBroadcast = true;
             lastSent = p;
+            lastSentOrder = sentOrder;
             PacketDistributor.sendToPlayer(sp, p);
         }
+    }
+
+    private static boolean sameOrder(List<SentEntry> a, List<SentEntry> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            SentEntry ea = a.get(i), eb = b.get(i);
+            if (ea.cpu() != eb.cpu() || ea.jobId() != eb.jobId()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean samePayload(MonitorPayload a, @Nullable MonitorPayload b) {
@@ -149,7 +244,7 @@ public class RecipeMonitorMenu extends GolemMenu {
     private static boolean sameCpu(MonitorPayload.Cpu a, MonitorPayload.Cpu b) {
         return a.pos().equals(b.pos()) && a.core() == b.core() && a.state() == b.state()
                 && a.coprocessors() == b.coprocessors() && a.done() == b.done() && a.total() == b.total()
-                && a.cpuInDim() == b.cpuInDim()
+                && a.cpuInDim() == b.cpuInDim() && a.jobId() == b.jobId()
                 && Objects.equals(a.focusPos(), b.focusPos())
                 && Objects.equals(a.focusLabel(), b.focusLabel())
                 && ItemStack.matches(a.current(), b.current())
@@ -199,7 +294,7 @@ public class RecipeMonitorMenu extends GolemMenu {
         CraftingJob job = cpu.getJob();
         if (job == null) {
             return new MonitorPayload.Cpu(cpu.cpuPos(), cpu.core(), -1, cpu.getCoprocessors(), 0, 0, ItemStack.EMPTY,
-                    List.of(), List.of(), List.of(), null, Component.empty(), cpuInDim);
+                    List.of(), List.of(), List.of(), null, Component.empty(), cpuInDim, 0L);
         }
         List<MonitorPayload.Step> targets = new ArrayList<>();
         for (Map.Entry<ItemKey, Long> e : job.targets().entrySet()) {
@@ -262,7 +357,7 @@ public class RecipeMonitorMenu extends GolemMenu {
         Component focusLabel = focusPos != null ? providerLabel(monitorLevel, focusPos) : Component.empty();
 
         return new MonitorPayload.Cpu(cpu.cpuPos(), cpu.core(), job.status().ordinal(), cpu.getCoprocessors(), job.doneExecutions(),
-                job.totalExecutions(), job.current().stack(), targets, steps, waiting, focusPos, focusLabel, cpuInDim);
+                job.totalExecutions(), job.current().stack(), targets, steps, waiting, focusPos, focusLabel, cpuInDim, job.jobId());
     }
 
     @Override

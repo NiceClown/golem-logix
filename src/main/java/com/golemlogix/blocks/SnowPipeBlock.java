@@ -297,8 +297,14 @@ public class SnowPipeBlock extends Block implements GolemNode, EntityBlock {
             }
             return this.isDense ? Link.REDUCER : Link.DEVICE;
         }
-        return neighborState.getBlock() instanceof GolemNode n && n.canLink(neighborState, this.defaultBlockState(), dir.getOpposite())
-                ? Link.DEVICE : Link.NONE;
+        if (neighborState.getBlock() instanceof GolemNode n) {
+            return n.canLink(neighborState, this.defaultBlockState(), dir.getOpposite()) ? Link.DEVICE : Link.NONE;
+        }
+        if (neighborState.hasBlockEntity()
+                && com.golemlogix.system.SourceHelper.isArsSourceTile(level.getBlockEntity(neighborPos))) {
+            return Link.DEVICE;
+        }
+        return Link.NONE;
     }
 
     @Override

@@ -180,8 +180,16 @@ public class SourceHelper {
         return !GolemConfig.SPEC.isLoaded() || GolemConfig.SOURCE_BOTANIA.get();
     }
 
+    public static boolean cryoPumpForceOnConfig() {
+        return GolemConfig.SPEC.isLoaded() && GolemConfig.CRYO_PUMP_FORCE_ON.get();
+    }
+
     public static SourceProviderPolicy.CryoPumpMode cryoPumpConfigMode() {
-        return GolemConfig.SPEC.isLoaded() ? GolemConfig.SOURCE_CRYO_PUMP.get() : SourceProviderPolicy.CryoPumpMode.AUTO;
+        if (!GolemConfig.SPEC.isLoaded()) {
+            return SourceProviderPolicy.CryoPumpMode.AUTO;
+        }
+        return SourceProviderPolicy.effectiveCryoPumpMode(
+                GolemConfig.SOURCE_CRYO_PUMP.get(), GolemConfig.CRYO_PUMP_FORCE_ON.get());
     }
 
     /** Pure policy helper for Cryo-Pump activation under {@code [source_providers]}. */
@@ -204,7 +212,19 @@ public class SourceHelper {
             boolean botaniaEnabled,
             boolean cryoPumpEnabled) {
         return SourceProviderPolicy.isCryoSourceJarEnabled(
-                distillationEnabled, thaumaturgeEnabled, occultismEnabled, botaniaEnabled, cryoPumpEnabled);
+                false, distillationEnabled, thaumaturgeEnabled, occultismEnabled, botaniaEnabled, cryoPumpEnabled);
+    }
+
+    /** Pure policy helper for Cryo-Source Jar recipe/info availability (including Ars Nouveau siphon support). */
+    public static boolean resolveCryoSourceJarEnabled(
+            boolean arsEnabled,
+            boolean distillationEnabled,
+            boolean thaumaturgeEnabled,
+            boolean occultismEnabled,
+            boolean botaniaEnabled,
+            boolean cryoPumpEnabled) {
+        return SourceProviderPolicy.isCryoSourceJarEnabled(
+                arsEnabled, distillationEnabled, thaumaturgeEnabled, occultismEnabled, botaniaEnabled, cryoPumpEnabled);
     }
 
     /** Whether Ars Nouveau Source Jars / ISourceTile blocks are loaded and enabled in {@code [source_providers]}. */
@@ -257,14 +277,14 @@ public class SourceHelper {
                 occultismSourceEnabled(), botaniaSourceEnabled());
     }
 
-    /** Whether Cryo-Source Jars have at least one enabled producer (Cryo-Distillation, Thaumaturge, Occultism, Botania, or Cryo-Pump). */
+    /** Whether Cryo-Source Jars have at least one enabled producer or Ars Nouveau Source siphon source. */
     public static boolean cryoSourceJarEnabled() {
         return cryoSourceJarEnabled(null);
     }
 
     public static boolean cryoSourceJarEnabled(@Nullable ICondition.IContext context) {
         return resolveCryoSourceJarEnabled(
-                distillationEnabled(context), thaumaturgeSourceEnabled(), occultismSourceEnabled(),
+                arsNouveauEnabled(), distillationEnabled(context), thaumaturgeSourceEnabled(), occultismSourceEnabled(),
                 botaniaSourceEnabled(), cryoPumpEnabled(context));
     }
 
@@ -409,6 +429,109 @@ public class SourceHelper {
         public int hashCode() {
             return System.identityHashCode(be);
         }
+    }
+
+    /** Whether {@code be} is an active external Ars Nouveau {@code ISourceTile} (for pipe docking and jar siphoning). */
+    public static boolean isArsSourceTile(@Nullable BlockEntity be) {
+        if (be == null || be.isRemoved()
+                || be instanceof CryoJarBlockEntity
+                || be instanceof CreativeSourceJarBlockEntity
+                || be instanceof EternalFrostResonatorBlockEntity
+                || !arsNouveauEnabled()) {
+            return false;
+        }
+        initArsNouveau();
+        return sourceTileClass != null && sourceTileClass.isInstance(be);
+    }
+
+    /**
+     * Siphons up to {@code maxAmount} Source into a {@code width x 2 x width} Cryo-Source Jar / Giga Jar / Reactor
+     * rooted at {@code origin} from touching Ars Nouveau {@code ISourceTile} blocks, plus (when {@code includeNetworks}
+     * is true, i.e. Giga Jar and Antigravity Reactor) Ars Nouveau leaf suppliers on open {@link GolemNetwork}s touching it.
+     */
+    public static int siphonArsSourceForJar(Level level, BlockPos origin, int width, boolean includeNetworks, int maxAmount) {
+        if (maxAmount <= 0 || !arsNouveauEnabled()) {
+            return 0;
+        }
+        initArsNouveau();
+        if (sourceTileClass == null) {
+            return 0;
+        }
+        return siphonExternalSourceForJar(level, origin, width, includeNetworks, maxAmount,
+                be -> isArsSourceTile(be) ? new ArsSupplier(be) : null,
+                leaf -> leaf instanceof ArsSupplier);
+    }
+
+    /** Testable geometric + network siphon helper for {@link CryoJarBlockEntity}. */
+    public static int siphonExternalSourceForJar(
+            Level level, BlockPos origin, int width, boolean includeNetworks, int maxAmount,
+            java.util.function.Function<BlockEntity, Supplier> adjacentAdapter,
+            java.util.function.Predicate<Supplier> networkLeafFilter) {
+        if (maxAmount <= 0 || width <= 0) {
+            return 0;
+        }
+        int minX = origin.getX(), maxX = minX + width - 1;
+        int minY = origin.getY(), maxY = minY + 1;
+        int minZ = origin.getZ(), maxZ = minZ + width - 1;
+        Set<Supplier> seen = new HashSet<>();
+        List<BlockPos> region = includeNetworks ? new ArrayList<>(width * width * 2) : null;
+        int taken = 0;
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    BlockPos cell = new BlockPos(x, y, z);
+                    if (region != null) {
+                        region.add(cell);
+                    }
+                    if (taken >= maxAmount) {
+                        continue;
+                    }
+                    for (Direction d : DIRECTIONS) {
+                        BlockPos np = cell.relative(d);
+                        int nx = np.getX(), ny = np.getY(), nz = np.getZ();
+                        if (nx >= minX && nx <= maxX && ny >= minY && ny <= maxY && nz >= minZ && nz <= maxZ) {
+                            continue;
+                        }
+                        if (!level.isLoaded(np)) {
+                            continue;
+                        }
+                        BlockEntity be = level.getBlockEntity(np);
+                        if (be == null || be instanceof CryoJarBlockEntity || be instanceof CreativeSourceJarBlockEntity
+                                || be instanceof EternalFrostResonatorBlockEntity) {
+                            continue;
+                        }
+                        Supplier ext = adjacentAdapter.apply(be);
+                        if (ext != null && !ext.infinite() && seen.add(ext)) {
+                            taken += ext.drain(maxAmount - taken);
+                            if (taken >= maxAmount) {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (includeNetworks && taken < maxAmount && region != null) {
+            Set<GolemNetwork> nets = adjacentNetworks(level, region);
+            if (!nets.isEmpty()) {
+                Set<Supplier> leaves = new LinkedHashSet<>();
+                for (GolemNetwork net : nets) {
+                    for (Supplier s : net.sources()) {
+                        s.collectLeafSuppliers(leaves);
+                    }
+                }
+                for (Supplier leaf : leaves) {
+                    if (taken >= maxAmount) {
+                        break;
+                    }
+                    if (leaf != null && !leaf.infinite() && !(leaf instanceof CryoJarBlockEntity)
+                            && networkLeafFilter.test(leaf) && seen.add(leaf)) {
+                        taken += leaf.drain(maxAmount - taken);
+                    }
+                }
+            }
+        }
+        return taken;
     }
 
     /**

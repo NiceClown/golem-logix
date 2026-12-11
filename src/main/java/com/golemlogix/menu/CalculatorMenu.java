@@ -42,6 +42,10 @@ public class CalculatorMenu extends GolemMenu {
     private final Player player;
     private final ContainerData data;
     private CalculatorStatusPayload lastSent = null;
+    private long lastSyncedJobId = 0L;
+    private boolean hadPriorBroadcast = false;
+    private long lastBroadcastJobId = 0L;
+    private long jobSwitchedBroadcastTick = Long.MIN_VALUE;
 
     /** Client state. */
     public CalculatorStatusPayload clientStatus = null;
@@ -58,6 +62,9 @@ public class CalculatorMenu extends GolemMenu {
         this.access = access;
         this.player = inv.player;
         this.data = data;
+        if (be != null && !be.isRemoved() && be.getJob() != null) {
+            this.lastSyncedJobId = be.getJob().jobId();
+        }
         addUpgradeSlots(upgrades, UpgradeSpec.CALCULATOR, IMAGE_WIDTH + 5, 8);
         addPlayerSlots(inv, 8, IMAGE_HEIGHT - 82);
         addDataSlots(data);
@@ -77,7 +84,14 @@ public class CalculatorMenu extends GolemMenu {
                     return false;
                 }
             }
+            CraftingJob current = be.getJob();
+            if (current == null || lastSyncedJobId == 0L || current.jobId() != lastSyncedJobId
+                    || (be.getLevel() != null && be.getLevel().getGameTime() == jobSwitchedBroadcastTick)) {
+                lastSent = null;
+                return false;
+            }
             be.cancelJob();
+            lastSent = null;
             return true;
         }
         if (id == BUTTON_REDSTONE) {
@@ -87,19 +101,49 @@ public class CalculatorMenu extends GolemMenu {
         return false;
     }
 
+    /** Cancels this calculator's job only if its unique {@code jobId} still matches (used by {@link com.golemlogix.network.CancelCraftingJobPayload}). */
+    public boolean cancelJobById(Player player, long jobId) {
+        if (be == null || be.isRemoved() || jobId == 0L || !stillValid(player)) {
+            return false;
+        }
+        if (be.getLevel() != null && !be.getLevel().isClientSide()) {
+            GolemNetwork net = GolemNetwork.get(be.getLevel(), be.getBlockPos());
+            if (!net.hasPermission(player, SecurityPermission.CRAFT)
+                    && !net.hasPermission(player, SecurityPermission.BUILD)) {
+                return false;
+            }
+        }
+        CraftingJob current = be.getJob();
+        if (current == null || current.jobId() != jobId) {
+            lastSent = null;
+            return false;
+        }
+        be.cancelJob();
+        lastSent = null;
+        return true;
+    }
+
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
         if (be == null || be.isRemoved() || be.getLevel() == null || !(player instanceof ServerPlayer sp)) {
             return;
         }
-        if (sp.level().getGameTime() % 5 != 0) {
+        if (lastSent != null && sp.level().getGameTime() % 5 != 0) {
             return;
         }
         GolemNetwork net = GolemNetwork.get(be.getLevel(), be.getBlockPos());
+        CraftingJob current = be.getJob();
+        long currentJobId = current != null ? current.jobId() : 0L;
         CalculatorStatusPayload p = buildStatus(net.isOnline());
-        if (!sameStatus(p, lastSent)) {
+        if (currentJobId != lastSyncedJobId || !sameStatus(p, lastSent)) {
+            if (hadPriorBroadcast && currentJobId != 0L && currentJobId != lastBroadcastJobId) {
+                jobSwitchedBroadcastTick = sp.level().getGameTime();
+            }
+            hadPriorBroadcast = true;
+            lastBroadcastJobId = currentJobId;
             lastSent = p;
+            lastSyncedJobId = currentJobId;
             PacketDistributor.sendToPlayer(sp, p);
         }
     }
@@ -111,11 +155,11 @@ public class CalculatorMenu extends GolemMenu {
             // no order of its own: it shows the one it is lending its steps to
             return new CalculatorStatusPayload(containerId, helped.status().ordinal(), helped.doneExecutions(), helped.totalExecutions(),
                     be.getCoprocessors(), be.getWorkers(), helped.awaitingTotal(), online,
-                    helped.target().toStack(1), helped.amount(), List.of(), true);
+                    helped.target().toStack(1), helped.amount(), List.of(), true, 0L);
         }
         if (job == null) {
             return new CalculatorStatusPayload(containerId, -1, 0, 0, be.getCoprocessors(), be.getWorkers(), 0, online,
-                    ItemStack.EMPTY, 0, List.of(), false);
+                    ItemStack.EMPTY, 0, List.of(), false, 0L);
         }
         List<ItemStack> contents = new ArrayList<>();
         for (Map.Entry<ItemKey, Long> e : job.inventory().entrySet()) {
@@ -129,7 +173,7 @@ public class CalculatorMenu extends GolemMenu {
         }
         return new CalculatorStatusPayload(containerId, job.status().ordinal(), job.doneExecutions(), job.totalExecutions(),
                 be.getCoprocessors(), be.getWorkers(), job.awaitingTotal(), online,
-                job.target().toStack(1), job.amount(), contents, false);
+                job.target().toStack(1), job.amount(), contents, false, job.jobId());
     }
 
     /** Compares payloads by ItemStack contents (ItemStack does not override Object.equals). */
@@ -138,7 +182,7 @@ public class CalculatorMenu extends GolemMenu {
                 || a.done() != b.done() || a.total() != b.total()
                 || a.coprocessors() != b.coprocessors() || a.workers() != b.workers()
                 || a.awaiting() != b.awaiting() || a.online() != b.online()
-                || a.amount() != b.amount() || a.helping() != b.helping()
+                || a.amount() != b.amount() || a.helping() != b.helping() || a.jobId() != b.jobId()
                 || !ItemStack.matches(a.target(), b.target())
                 || a.contents().size() != b.contents().size()) {
             return false;

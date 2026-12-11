@@ -431,6 +431,8 @@ public class GolemLogixJeiPlugin implements IModPlugin {
     public void registerCategories(IRecipeCategoryRegistration registration) {
         var guiHelper = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(
+                new CryoSourceInfoCategory(guiHelper),
+                new CryoSourceSupplyCategory(guiHelper),
                 new AnvilCrushCategory(guiHelper),
                 new ManaSaturatorCategory(guiHelper),
                 new HandForgingCategory(guiHelper),
@@ -451,6 +453,9 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModItems.FORGE_HAMMER.get()), EndRodRitualCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MANA_SATURATOR.get()), EndRodRitualCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYO_MIXER.get()), CryoMixerCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.INJECTOR_EXPORT_BUS.get()), CryoSourceSupplyCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.PATTERN_PROVIDER.get()), CryoSourceSupplyCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.GOLEM_INTERFACE.get()), CryoSourceSupplyCategory.TYPE);
         if (OccultismCompat.isLoaded()) {
             registration.addRecipeCatalyst(new ItemStack(ModBlocks.OUIJA_BOARD.get()), OuijaRecipeCategory.TYPE);
         }
@@ -465,6 +470,8 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registerDistillationInfo(registration);
         registerAnvilRecipes(registration, manager);
         registerSaturatorAndHandRecipes(registration, level, manager);
+        registration.addRecipes(CryoSourceInfoCategory.TYPE, CryoSourceInfoCategory.recipes());
+        registration.addRecipes(CryoSourceSupplyCategory.TYPE, CryoSourceSupplyCategory.recipes());
         registration.addRecipes(EndRodRitualCategory.TYPE, EndRodRitualCategory.recipes());
         registration.addRecipes(CryoMixerCategory.TYPE, CryoMixerCategory.recipes());
         registerOuijaRecipes(registration, level);
@@ -481,7 +488,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_DISTILLATION_TOWER.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.distillation_tower"));
         }
-        if (distill || thaum || occultism || botania || cryoPump) {
+        if (SourceHelper.cryoSourceJarEnabled()) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.CRYO_SOURCE_JAR.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.cryo_jar"));
         }
