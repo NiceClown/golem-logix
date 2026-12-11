@@ -1,6 +1,8 @@
 package com.golemlogix.system;
 
+import com.golemlogix.blockentity.AtlasCoreBlockEntity;
 import com.golemlogix.blockentity.CardCatalogBlockEntity;
+import com.golemlogix.blockentity.CraftingCpus;
 import com.golemlogix.blockentity.PatternProviderBlockEntity;
 import com.golemlogix.crafting.CraftingCpu;
 import com.golemlogix.crafting.CraftingJob;
@@ -8,10 +10,11 @@ import com.golemlogix.crafting.CraftingPlan;
 import com.golemlogix.crafting.CraftingPlanner;
 import com.golemlogix.data.PatternData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.Containers;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -177,13 +180,17 @@ final class NetworkCrafting {
         return null;
     }
 
+    private static boolean ownsJob(GolemNetwork net, @Nullable CraftingJob job) {
+        return job != null && GolemNetwork.authorizedForJob(net.level, net, job.coreId()) != null;
+    }
+
     @Nullable
     static CraftingJob jobWantingHelp(GolemNetwork net) {
         CraftingJob best = null;
         long most = 0;
         for (CraftingCpu c : net.cpus) {
             CraftingJob job = c.isRemoved() ? null : c.getJob();
-            if (job != null && job.wantsHelp() && job.remainingExecutions() > most && c.acceptsHelp() && c.canRun(net)) {
+            if (ownsJob(net, job) && job.wantsHelp() && job.remainingExecutions() > most && c.acceptsHelp() && c.canRun(net)) {
                 best = job;
                 most = job.remainingExecutions();
             }
@@ -244,7 +251,9 @@ final class NetworkCrafting {
         if (bus != null) {
             OrderBackoff.succeeded(bus.dimension(), bus.pos(), targets.keySet());
         }
-        cpu.startJob(new CraftingJob(plan, reserved).requestedBy(requester, bus));
+        cpu.startJob(new CraftingJob(plan, reserved)
+                .requestedBy(requester, bus)
+                .onCore(net.core != null ? net.core.id() : null));
         return new GolemNetwork.StartResult(GolemNetwork.StartType.STARTED, plan);
     }
 
@@ -274,22 +283,127 @@ final class NetworkCrafting {
         return reserved;
     }
 
-    /** Returns partially reserved ingredients to storage; drops any items that no longer fit so nothing is voided. */
+    /** Returns partially reserved ingredients to storage; drops bounded overflow items and preserves remaining items/fluids. */
     private static void rollbackReserved(GolemNetwork net, CraftingCpu cpu, Map<ItemKey, Long> reserved) {
         Level cpuLevel = cpu.cpuLevel();
         Level dropLevel = cpuLevel != null ? cpuLevel : net.coreLevel;
         BlockPos dropPos = cpuLevel != null ? cpu.cpuPos() : net.corePos;
+        Map<ItemKey, Long> unreturnedFluids = null;
+        Map<ItemKey, Long> unreturnedItems = null;
+        int droppedStacks = 0;
         for (Map.Entry<ItemKey, Long> r : reserved.entrySet()) {
             long leftover = giveBack(net, r.getKey(), r.getValue());
-            if (leftover > 0 && !Ingredients.isFluid(r.getKey()) && dropLevel != null && dropPos != null) {
-                int maxStack = Math.max(1, r.getKey().stack().getMaxStackSize());
-                while (leftover > 0) {
-                    int chunk = (int) Math.min(leftover, maxStack);
-                    Containers.dropItemStack(dropLevel, dropPos.getX() + 0.5, dropPos.getY() + 1.0,
-                            dropPos.getZ() + 0.5, r.getKey().toStack(chunk));
-                    leftover -= chunk;
+            if (leftover <= 0) {
+                continue;
+            }
+            if (Ingredients.isFluid(r.getKey())) {
+                if (!CraftingJob.isCryo(r.getKey())) {
+                    if (unreturnedFluids == null) {
+                        unreturnedFluids = new LinkedHashMap<>();
+                    }
+                    unreturnedFluids.merge(r.getKey(), leftover, Long::sum);
+                }
+            } else {
+                if (dropLevel != null && dropPos != null && droppedStacks < CraftingJob.MAX_IMMEDIATE_DROP_STACKS) {
+                    int maxStack = Math.max(1, r.getKey().stack().getMaxStackSize());
+                    while (leftover > 0 && droppedStacks < CraftingJob.MAX_IMMEDIATE_DROP_STACKS) {
+                        int chunk = (int) Math.min(leftover, maxStack);
+                        CraftingCpus.dropStackEntity(dropLevel, dropPos.getX() + 0.5, dropPos.getY() + 1.0,
+                                dropPos.getZ() + 0.5, r.getKey().toStack(chunk));
+                        leftover -= chunk;
+                        droppedStacks++;
+                    }
+                }
+                if (leftover > 0) {
+                    if (unreturnedItems == null) {
+                        unreturnedItems = new LinkedHashMap<>();
+                    }
+                    unreturnedItems.merge(r.getKey(), leftover, Long::sum);
                 }
             }
+        }
+        if ((unreturnedFluids != null && !unreturnedFluids.isEmpty())
+                || (unreturnedItems != null && !unreturnedItems.isEmpty())) {
+            preserveUnreturnedRefunds(net, dropLevel, dropPos, net.core != null ? net.core.id() : null,
+                    unreturnedFluids, unreturnedItems);
+        }
+    }
+
+    /** Routes unreturned non-cryo fluids into the owning Atlas Core's NBT or the world SavedData refund ledger. */
+    static void preserveUnreturnedFluids(@Nullable GolemNetwork net, @Nullable Level level, @Nullable BlockPos pos,
+                                         @Nullable UUID coreId, Map<ItemKey, Long> fluids) {
+        preserveUnreturnedRefunds(net, level, pos, coreId, fluids, null);
+    }
+
+    /**
+     * Routes unreturned non-cryo fluids and/or compact overflow items to their owning Atlas Core's NBT or
+     * {@link FluidRefundStore}. When {@code coreId != null}, foreign adjacent cores are never granted ownership.
+     */
+    static void preserveUnreturnedRefunds(@Nullable GolemNetwork net, @Nullable Level level, @Nullable BlockPos pos,
+                                          @Nullable UUID coreId, @Nullable Map<ItemKey, Long> fluids,
+                                          @Nullable Map<ItemKey, Long> items) {
+        Map<ItemKey, Long> nonCryo = null;
+        if (fluids != null) {
+            for (Map.Entry<ItemKey, Long> e : fluids.entrySet()) {
+                if (e.getValue() > 0 && Ingredients.isFluid(e.getKey()) && !CraftingJob.isCryo(e.getKey())) {
+                    if (nonCryo == null) {
+                        nonCryo = new LinkedHashMap<>();
+                    }
+                    nonCryo.merge(e.getKey(), e.getValue(), Long::sum);
+                }
+            }
+        }
+        Map<ItemKey, Long> keptItems = null;
+        if (items != null) {
+            for (Map.Entry<ItemKey, Long> e : items.entrySet()) {
+                if (e.getValue() > 0 && !Ingredients.isFluid(e.getKey())) {
+                    if (keptItems == null) {
+                        keptItems = new LinkedHashMap<>();
+                    }
+                    keptItems.merge(e.getKey(), e.getValue(), Long::sum);
+                }
+            }
+        }
+        if (nonCryo == null && keptItems == null) {
+            return;
+        }
+        UUID effectiveCoreId = coreId;
+        if (coreId != null && level instanceof ServerLevel sl && sl.getServer() != null) {
+            effectiveCoreId = FluidRefundStore.resolveEffectiveOwner(sl.getServer(), coreId);
+        }
+        AtlasCoreBlockEntity targetCore = null;
+        if (effectiveCoreId != null) {
+            if (net != null && net.core != null && !net.core.isRemoved() && effectiveCoreId.equals(net.core.id())) {
+                targetCore = net.core;
+            } else {
+                targetCore = AtlasCoreBlockEntity.findLive(effectiveCoreId);
+            }
+        } else {
+            if (net != null && net.core != null && !net.core.isRemoved()) {
+                targetCore = net.core;
+            } else if (level != null && pos != null) {
+                for (Direction d : GolemNetwork.DIRECTIONS) {
+                    BlockPos n = pos.relative(d);
+                    if (!level.isLoaded(n) || !(level.getBlockState(n).getBlock() instanceof GolemNode)) {
+                        continue;
+                    }
+                    GolemNetwork adjacent = NetworkScanner.scan(level, n);
+                    if (adjacent.core != null && !adjacent.core.isRemoved()) {
+                        targetCore = adjacent.core;
+                        break;
+                    }
+                }
+            }
+        }
+        if (targetCore != null) {
+            if (nonCryo != null) {
+                targetCore.addPendingFluids(nonCryo);
+            }
+            if (keptItems != null) {
+                targetCore.addPendingItems(keptItems);
+            }
+        } else if (level instanceof ServerLevel sl) {
+            FluidRefundStore.record(sl, effectiveCoreId, pos, nonCryo, keptItems);
         }
     }
 
@@ -326,7 +440,8 @@ final class NetworkCrafting {
 
     static boolean providerBusy(GolemNetwork net, GlobalPos provider) {
         for (CraftingCpu cpu : net.cpus) {
-            if (!cpu.isRemoved() && cpu.getJob() != null && cpu.getJob().hasInFlight(provider)) {
+            CraftingJob job = cpu.isRemoved() ? null : cpu.getJob();
+            if (ownsJob(net, job) && job.hasInFlight(provider)) {
                 return true;
             }
         }
@@ -346,7 +461,7 @@ final class NetworkCrafting {
     static int machineWants(GolemNetwork net, ItemKey key) {
         long n = 0;
         for (CraftingCpu cpu : net.cpus) {
-            if (!cpu.isRemoved()) {
+            if (!cpu.isRemoved() && ownsJob(net, cpu.getJob())) {
                 n += cpu.wants(key);
             }
         }
@@ -363,7 +478,7 @@ final class NetworkCrafting {
                     break;
                 }
                 CraftingJob job = cpu.isRemoved() ? null : cpu.getJob();
-                long own = job == null ? 0L : job.inFlightAmount(provider, key);
+                long own = ownsJob(net, job) ? job.inFlightAmount(provider, key) : 0L;
                 if (own > 0) {
                     int cap = (int) Math.min(rest.getCount(), own);
                     ItemStack leftover = cpu.absorb(rest.copyWithCount(cap), provider);
@@ -378,7 +493,7 @@ final class NetworkCrafting {
             if (rest.isEmpty()) {
                 break;
             }
-            if (!cpu.isRemoved()) {
+            if (!cpu.isRemoved() && ownsJob(net, cpu.getJob())) {
                 rest = cpu.absorb(rest, provider);
             }
         }
@@ -398,7 +513,7 @@ final class NetworkCrafting {
                     break;
                 }
                 CraftingJob job = cpu.isRemoved() ? null : cpu.getJob();
-                long own = job == null ? 0L : job.inFlightAmount(provider, key);
+                long own = ownsJob(net, job) ? job.inFlightAmount(provider, key) : 0L;
                 if (own > 0) {
                     int cap = (int) Math.min(fluid.getAmount() - taken, own);
                     taken += cpu.absorbFluid(fluid.copyWithAmount(cap), provider);
@@ -409,7 +524,7 @@ final class NetworkCrafting {
             if (taken >= fluid.getAmount()) {
                 break;
             }
-            if (!cpu.isRemoved()) {
+            if (!cpu.isRemoved() && ownsJob(net, cpu.getJob())) {
                 taken += cpu.absorbFluid(fluid.copyWithAmount(fluid.getAmount() - taken), provider);
             }
         }

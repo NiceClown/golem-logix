@@ -380,6 +380,7 @@ public final class GolemNetwork {
 
     /** The server stopped: nothing of its levels is kept. */
     public static void forgetAll() {
+        FluidRefundStore.forgetCachedServer();
         NetworkCache.forgetAll();
     }
 
@@ -939,6 +940,36 @@ public final class GolemNetwork {
     /** Puts an ingredient back into storage; returns how much did not fit (Liquid Cryo-Source never fits). */
     public long giveBack(ItemKey key, long amount) {
         return NetworkCrafting.giveBack(this, key, amount);
+    }
+
+    /** Preserves unreturned non-cryo fluids from demolished CPUs or rolled-back reservations in persistent storage. */
+    public static void preserveUnreturnedFluids(@Nullable GolemNetwork net, @Nullable Level level, @Nullable BlockPos pos,
+                                                @Nullable UUID coreId, Map<ItemKey, Long> fluids) {
+        NetworkCrafting.preserveUnreturnedFluids(net, level, pos, coreId, fluids);
+    }
+
+    /** Preserves unreturned non-cryo fluids and/or compact overflow items in persistent owning-core storage. */
+    public static void preserveUnreturnedRefunds(@Nullable GolemNetwork net, @Nullable Level level, @Nullable BlockPos pos,
+                                                 @Nullable UUID coreId, @Nullable Map<ItemKey, Long> fluids,
+                                                 @Nullable Map<ItemKey, Long> items) {
+        NetworkCrafting.preserveUnreturnedRefunds(net, level, pos, coreId, fluids, items);
+    }
+
+    /**
+     * Returns {@code candidate} iff its Atlas Core is authorized to run, cancel, deliver, or refund a job owned by
+     * {@code jobCoreId} (exact owning core, verified replacement successor, or legacy unowned job); otherwise {@code null}.
+     */
+    @Nullable
+    public static GolemNetwork authorizedForJob(@Nullable Level level, @Nullable GolemNetwork candidate,
+                                                @Nullable UUID jobCoreId) {
+        if (candidate == null) {
+            return null;
+        }
+        if (jobCoreId == null) {
+            return candidate;
+        }
+        Level resolveLevel = level != null ? level : candidate.coreLevel != null ? candidate.coreLevel : candidate.level;
+        return FluidRefundStore.isAuthorizedOwner(resolveLevel, jobCoreId, candidate.core) ? candidate : null;
     }
 
     /** The provider waits for the result of the previous portion (wait mode): some job has not received its output yet. */

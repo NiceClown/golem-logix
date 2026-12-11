@@ -267,14 +267,14 @@ Every Cryo-Source generator obeys one simple rule for moving power:
 
 - **Giga Jars (2x2)** and **Antigravity Reactors (3x3)** receive Source from **any generator touching the same pipe network**, anywhere on your base.
 
-In default **AUTO** mode, the built-in Cryo-Pump turns off whenever any magic Source mod is loaded (configurable under `[source_providers]`). See [Source, the Only Energy](source) for upkeep formulas.
+In default **AUTO** mode, the built-in Cryo-Pump turns off whenever any magic Source mod is loaded (toggle **Cryo-Pump ON/OFF** under `[pump]` to force it on). See [Source, the Only Energy](source).
 
 ### Cryo-Source Jar
 <!-- {"id": "src_jars", "icon": "golem_logix:cryo_source_jar", "x": 0, "y": 1, "parents": ["cryo_gen_overview"]} -->
 
 #### Storage vessel
 
-The **Cryo-Source Jar** holds **10 000 Source**. Set it directly against a generator to catch Cryo-Source, and against any network block so the Atlas Core can draw from it.
+The **Cryo-Source Jar** holds **10 000 Source**. Set it directly against any generator (or an Ars Nouveau Source Jar) to draw Source in, and against your network so the Atlas Core can draw from it.
 
 Right-click a jar to check stored Source; a comparator reads its fill level.
 
@@ -326,7 +326,7 @@ Breaking any block splits stored Source evenly among the remaining jars up to th
 
 #### Standalone Cryo-Source
 
-Active when **no magic Source mod** is installed (or when `cryoPump = "ALWAYS"` is set under `[source_providers]`). In default **AUTO** mode, adding Neo Vitae, Ars Nouveau, Thaumaturge, Occultism, or Botania puts the Cryo-Pump to sleep.
+Active when **no magic Source mod** is installed, or when **Cryo-Pump ON/OFF** (`cryoPumpForceOn = true` under `[pump]`) is turned on. In **AUTO** mode, magic Source mods put the pump to sleep.
 
 Aim its **rear intake** at a 1x3 or 2x2 water pool to fill its 8 000 mB tank (pipes and buckets also work).
 
@@ -406,9 +406,9 @@ Ars Nouveau Sourcelinks scale cleanly from early crop farms to late-game Volcani
 
 #### Direct network power
 
-Set any **Ars Nouveau Source Jar** (or `ISourceTile`) against any block of your network: the Atlas Core draws Source directly from it.
+Set any **Ars Nouveau Source Jar** (or `ISourceTile`) against any pipe or block of your network: pipes dock onto it and the Atlas Core draws Source directly.
 
-Golem Logix generators also fill adjacent Ars Source Jars, uniting both mods' reserves.
+Touching [Cryo-Source Jars](src_jars) and networked [Giga Jars & Reactors](src_multiblocks) also siphon Source from Ars jars for their -7% and +25% bonuses.
 
 *Full details in the Ars Nouveau tab: [Ars Source Jars & Bridge](ars_source_bridge).*
 
@@ -3096,7 +3096,7 @@ Remains active even if Spirit Gem generation is disabled.
 
 Any **Ars Nouveau Source Jar** (or other `ISourceTile` block) powers a Golem Logix network directly the moment it touches a pipe, bushing, cabinet, or core.
 
-Feed the jar with any **Sourcelink** or Source Relay. If another magic Source mod is also installed, Ars Source Jars and [Cryo-Source Jars](src_jars) feed the same network together.
+Feed it with any **Sourcelink** or Source Relay. Touching [Cryo-Source Jars](src_jars) and pipe-linked [Giga Jars & Reactors](src_multiblocks) siphon Source from Ars jars automatically.
 
 #### Imbuement & Dispel
 

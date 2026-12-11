@@ -54,6 +54,7 @@ public final class GolemConfig {
     public static final ModConfigSpec.IntValue MIXER_ICE_TICKS;
     public static final ModConfigSpec.IntValue CRYO_PUMP_RATE;
     public static final ModConfigSpec.IntValue CRYO_PUMP_WATER_PER_SOURCE;
+    public static final ModConfigSpec.BooleanValue CRYO_PUMP_FORCE_ON;
     public static final ModConfigSpec.BooleanValue TYPEWRITER_DING;
     public static final ModConfigSpec.BooleanValue MONITOR_BLOCKED_TICK;
     public static final ModConfigSpec.DoubleValue VIS_CONDENSER_DRAIN_PER_SEC;
@@ -224,10 +225,13 @@ public final class GolemConfig {
         b.pop();
 
         b.push("pump");
-        CRYO_PUMP_RATE = b.comment("Maximum Source per second produced by the standalone Cryo-Pump (activation controlled by [source_providers].cryoPump).")
+        CRYO_PUMP_RATE = b.comment("Maximum Source per second produced by the standalone Cryo-Pump (activation controlled by [pump].cryoPumpForceOn and [source_providers].cryoPump).")
                 .defineInRange("cryoPumpRate", 20, 1, 10000);
         CRYO_PUMP_WATER_PER_SOURCE = b.comment("Water (mB) consumed by the Cryo-Pump per 1 Source produced.")
                 .defineInRange("cryoPumpWaterPerSource", 10, 1, 1000);
+        CRYO_PUMP_FORCE_ON = b.comment(
+                        "Cryo-Pump ON/OFF override: when OFF (false), automatic mode applies (active without magic Source mods, hidden when one is installed); when ON (true), the Cryo-Pump is always enabled even alongside magic mods.")
+                .define("cryoPumpForceOn", false);
         b.pop();
 
         b.push("sound");

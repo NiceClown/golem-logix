@@ -2,6 +2,7 @@ package com.golemlogix.client;
 
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.menu.TerminalMenu;
+import com.golemlogix.menu.TerminalOrders;
 import com.golemlogix.network.CraftPlanPayload;
 import com.golemlogix.network.CraftRequestPayload;
 import net.minecraft.ChatFormatting;
@@ -98,14 +99,14 @@ public class CraftRequestScreen extends Screen {
 
     private int value() {
         try {
-            return Math.max(1, Integer.parseInt(amount.getValue()));
+            return Math.max(1, Math.min((int) TerminalOrders.MAX_CRAFT_AMOUNT, Integer.parseInt(amount.getValue())));
         } catch (NumberFormatException e) {
             return 1;
         }
     }
 
     private void change(int delta) {
-        amount.setValue(Integer.toString(SlotAmountHelper.stepAmount(value(), delta, fluid, 1, 9_999_999)));
+        amount.setValue(Integer.toString(SlotAmountHelper.stepAmount(value(), delta, fluid, 1, (int) TerminalOrders.MAX_CRAFT_AMOUNT)));
     }
 
     private void requestPreview() {
