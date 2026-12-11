@@ -39,10 +39,10 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
      */
     public record Cpu(BlockPos pos, int core, int state, int coprocessors, long done, long total, ItemStack current,
                       List<Step> targets, List<Step> steps, List<Step> waiting,
-                      @Nullable BlockPos focusPos, Component focusLabel, boolean cpuInDim) {
+                      @Nullable BlockPos focusPos, Component focusLabel, boolean cpuInDim, long jobId) {
         public Cpu(BlockPos pos, int core, int state, int coprocessors, long done, long total, ItemStack current,
                    List<Step> targets, List<Step> steps, List<Step> waiting) {
-            this(pos, core, state, coprocessors, done, total, current, targets, steps, waiting, null, Component.empty(), true);
+            this(pos, core, state, coprocessors, done, total, current, targets, steps, waiting, null, Component.empty(), true, 0L);
         }
     }
 
@@ -106,6 +106,7 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
                         ComponentSerialization.STREAM_CODEC.encode(buf, c.focusLabel());
                     }
                     buf.writeBoolean(c.cpuInDim());
+                    buf.writeLong(c.jobId());
                 }
             },
             buf -> {
@@ -131,7 +132,8 @@ public record MonitorPayload(int containerId, String error, List<Cpu> cpus) impl
                         focusLabel = ComponentSerialization.STREAM_CODEC.decode(buf);
                     }
                     boolean cpuInDim = buf.readBoolean();
-                    cpus.add(new Cpu(pos, core, state, cop, done, total, current, targets, steps, waiting, focusPos, focusLabel, cpuInDim));
+                    long jobId = buf.readLong();
+                    cpus.add(new Cpu(pos, core, state, cop, done, total, current, targets, steps, waiting, focusPos, focusLabel, cpuInDim, jobId));
                 }
                 return new MonitorPayload(id, error, cpus);
             });

@@ -45,37 +45,58 @@ class SourceProviderConfigTest {
     }
 
     @Test
-    void cryoSourceJarAvailabilityMatchesEnabledProducers() {
-        // Ars-only pack with default AUTO -> no Cryo-Source Jar needed (Ars has its own jars)
-        boolean pumpArsOnly = SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, true, false, false, false);
-        assertFalse(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, pumpArsOnly));
+    void cryoPumpForceOnToggleOverridesMode() {
+        assertTrue(SourceProviderPolicy.isCryoPumpEnabled(
+                        SourceProviderPolicy.effectiveCryoPumpMode(CryoPumpMode.AUTO, true),
+                        true, false, false, false, false),
+                "Force-ON toggle enables Cryo-Pump even when Ars Nouveau is active in AUTO mode");
+        assertTrue(SourceProviderPolicy.isCryoPumpEnabled(
+                        SourceProviderPolicy.effectiveCryoPumpMode(CryoPumpMode.NEVER, true),
+                        true, true, true, true, true),
+                "Force-ON toggle enables Cryo-Pump even over NEVER");
+        assertFalse(SourceProviderPolicy.isCryoPumpEnabled(
+                        SourceProviderPolicy.effectiveCryoPumpMode(CryoPumpMode.AUTO, false),
+                        true, false, false, false, false),
+                "Force-ON=false preserves AUTO hiding when a magic mod is active");
+        assertTrue(SourceProviderPolicy.isCryoPumpEnabled(
+                        SourceProviderPolicy.effectiveCryoPumpMode(CryoPumpMode.AUTO, false),
+                        false, false, false, false, false),
+                "Force-ON=false preserves AUTO activation when no magic mod is active");
+    }
 
-        // Modpack disables Ars Nouveau -> AUTO enables Cryo-Pump -> Cryo-Source Jar becomes craftable
+    @Test
+    void cryoSourceJarAvailabilityMatchesEnabledProducers() {
+        // Ars-only pack with default AUTO -> Cryo-Source Jar IS craftable (siphons from adjacent Ars Source Jars for Giga Jar / Reactor)
+        boolean pumpArsOnly = SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, true, false, false, false);
+        assertFalse(pumpArsOnly);
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(true, false, false, false, false, pumpArsOnly));
+
+        // Modpack disables Ars Nouveau -> AUTO enables Cryo-Pump -> Cryo-Source Jar stays craftable
         boolean pumpArsDisabled = SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, false, false, false, false);
         assertTrue(pumpArsDisabled);
-        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, pumpArsDisabled));
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, false, false, pumpArsDisabled));
 
-        // Modpack enables Cryo-Pump ALWAYS alongside Ars -> Cryo-Source Jar becomes craftable
+        // Modpack enables Cryo-Pump ALWAYS alongside Ars -> Cryo-Source Jar stays craftable
         boolean pumpAlways = SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.ALWAYS, true, false, false, false);
         assertTrue(pumpAlways);
-        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, pumpAlways));
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(true, false, false, false, false, pumpAlways));
 
         // Distillation, Thaumaturge, or Occultism alone still provides Cryo-Source Jar even if Cryo-Pump is NEVER
-        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(true, false, false, false));
-        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, true, false, false));
-        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, true, false));
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, true, false, false, false, false));
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, true, false, false, false));
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, true, false, false));
 
         // Occultism enabled + Cryo-Pump AUTO -> Cryo-Pump disabled, Cryo-Source Jar enabled
         boolean pumpOccultismOnly = SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, false, false, false, true);
         assertFalse(pumpOccultismOnly);
-        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, true, pumpOccultismOnly));
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, true, false, pumpOccultismOnly));
 
         // Botania enabled + Cryo-Pump AUTO -> Cryo-Pump disabled, Cryo-Source Jar enabled
         boolean pumpBotaniaOnly = SourceProviderPolicy.isCryoPumpEnabled(CryoPumpMode.AUTO, false, false, false, false, true);
         assertFalse(pumpBotaniaOnly);
-        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, true, pumpBotaniaOnly));
+        assertTrue(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, false, true, pumpBotaniaOnly));
 
-        // Every producer disabled -> no Cryo-Source Jar producer active
-        assertFalse(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, false, false));
+        // Every producer (including Ars Nouveau) disabled -> no Cryo-Source Jar producer active
+        assertFalse(SourceProviderPolicy.isCryoSourceJarEnabled(false, false, false, false, false, false));
     }
 }

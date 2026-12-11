@@ -4180,4 +4180,191 @@ public final class GolemGameTestsExtra {
                     "kept sword stays unenchanted and undamaged: " + kept);
         });
     }
+
+    public static void auditTerminalOrderLimit(GameTestHelper h) {
+        BlockPos bay=hugeRig(h);
+        h.setBlock(TERM,ModBlocks.ANALOG_TERMINAL.get());
+        h.runAfterDelay(10,()->{
+            var at=h.absolutePos(TERM);
+            var n=GolemNetwork.get(h.getLevel(),at);
+            var p=GolemGameTests.testPlayer(h);
+            p.snapTo(at.getX()+0.5,at.getY()+1,at.getZ()+0.5,0f,0f);
+            var menu=new com.golemlogix.menu.TerminalMenu(12,p.getInventory(),h.getLevel(),at,at,ModBlocks.ANALOG_TERMINAL.get(),false,false,0);
+            h.assertTrue(menu.stillValid(p),"valid terminal");
+            h.assertTrue(n.insertItem(new ItemStack(Items.OAK_LOG,250000),false).isEmpty(),"250k logs stored");
+            var stick=new ItemStack(Items.STICK);
+            var plan=com.golemlogix.crafting.CraftingPlanner.plan(n,ItemKey.of(stick),2000000L);
+            h.assertTrue(plan.missing().isEmpty() && plan.totalExecutions()==750000L,"engine can plan 2M sticks");
+            menu.handleCraftRequest(p,new com.golemlogix.network.CraftRequestPayload(12,stick,2000000,false,2));
+            var job=h.getBlockEntity(CPU,CryoCalculatorBlockEntity.class).getJob();
+            h.assertTrue(job!=null,"order accepted");
+            long amount=job.amount();
+            h.getBlockEntity(CPU,CryoCalculatorBlockEntity.class).cancelJob();
+            h.assertTrue(amount==2000000,"requested 2000000 sticks; CPU order="+amount);
+            h.succeed();
+        });
+    }
+
+    /** R05 boundary tests: 999_999, 1_000_000, 1_000_001, 2_000_000, 9_999_999 accepted exact; <=0 and >9_999_999 rejected without silent clamp. */
+    public static void terminalOrderLimitBoundaries(GameTestHelper h) {
+        BlockPos bay = hugeRig(h);
+        var drive = h.getBlockEntity(bay, CopperDriveBayBlockEntity.class);
+        drive.getContainer().setItem(4, new ItemStack(ModItems.COPPER_DISK_256K.get()));
+        drive.getContainer().setItem(5, new ItemStack(ModItems.COPPER_DISK_256K.get()));
+        h.setBlock(TERM, ModBlocks.ANALOG_TERMINAL.get());
+        h.runAfterDelay(10, () -> {
+            var at = h.absolutePos(TERM);
+            var n = GolemNetwork.get(h.getLevel(), at);
+            var p = GolemGameTests.testPlayer(h);
+            p.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0f, 0f);
+            var menu = new com.golemlogix.menu.TerminalMenu(13, p.getInventory(), h.getLevel(), at, at,
+                    ModBlocks.ANALOG_TERMINAL.get(), false, false, 0);
+            h.assertTrue(menu.stillValid(p), "valid terminal");
+            // 1,250,000 logs yields 10,000,000 sticks (enough for 9,999,999!)
+            for (int i = 0; i < 5; i++) {
+                h.assertTrue(n.insertItem(new ItemStack(Items.OAK_LOG, 250_000), false).isEmpty(), "logs stored batch " + i);
+            }
+            var stick = new ItemStack(Items.STICK);
+            var cpu = h.getBlockEntity(CPU, CryoCalculatorBlockEntity.class);
+            int req = 1;
+            for (int target : new int[]{999_999, 1_000_000, 1_000_001, 2_000_000, 9_999_999}) {
+                menu.handleCraftRequest(p, new com.golemlogix.network.CraftRequestPayload(13, stick, target, false, req++));
+                var job = cpu.getJob();
+                h.assertTrue(job != null, "order accepted for " + target);
+                long actual = job.amount();
+                cpu.cancelJob();
+                h.assertTrue(actual == target, "exact order preserved: expected=" + target + " actual=" + actual);
+            }
+            // Out-of-range orders must be explicitly rejected (no silent clamp!)
+            for (int bad : new int[]{0, -5, 10_000_000}) {
+                menu.handleCraftRequest(p, new com.golemlogix.network.CraftRequestPayload(13, stick, bad, false, req++));
+                h.assertTrue(cpu.isIdle(), "out-of-range order " + bad + " must be rejected, got job=" + cpu.getJob());
+            }
+            h.succeed();
+        });
+    }
+
+    /**
+     * R2-04: Cancelling or demolishing a 2,000,000 / 9,999,999 stick order (250k / 1.25M logs) while offline/full
+     * must spawn <= MAX_IMMEDIATE_DROP_STACKS (0 on cancel, <=16 on demolition), run fast, and conserve 100% of logs
+     * across CPU & AtlasCore NBT save/load once online/space returns.
+     */
+    public static void largeOfflineCancelAndDemolitionCompactConservation(GameTestHelper h) {
+        BlockPos bay = hugeRig(h);
+        var drive = h.getBlockEntity(bay, CopperDriveBayBlockEntity.class);
+        drive.getContainer().setItem(4, new ItemStack(ModItems.COPPER_DISK_256K.get()));
+        drive.getContainer().setItem(5, new ItemStack(ModItems.COPPER_DISK_256K.get()));
+        h.setBlock(TERM, ModBlocks.ANALOG_TERMINAL.get());
+        ItemKey logKey = ItemKey.of(new ItemStack(Items.OAK_LOG));
+        ItemKey stickKey = ItemKey.of(new ItemStack(Items.STICK));
+        long[] droppedDemolitionLogs = new long[1];
+
+        h.runAfterDelay(10, () -> {
+            var n = net(h, bay);
+            for (int i = 0; i < 5; i++) {
+                h.assertTrue(n.insertItem(new ItemStack(Items.OAK_LOG, 250_000), false).isEmpty(), "seed 250k logs batch " + i);
+            }
+            h.assertTrue(n.itemCountOf(logKey) == 1_250_000L, "1,250,000 logs stored");
+
+            var cpu = h.getBlockEntity(CPU, CryoCalculatorBlockEntity.class);
+            var regs = h.getLevel().registryAccess();
+
+            // 1. Offline cancelAndRefund(null) on 2,000,000 and 9,999,999 stick copies: <= 16 stacks (0), fast, 100% conserved in inventory
+            for (long[] pair : new long[][]{{2_000_000L, 250_000L}, {9_999_999L, 1_250_000L}}) {
+                long sticks = pair[0], expectedLogs = pair[1];
+                h.assertTrue(n.startCrafting(stickKey, sticks).type() == GolemNetwork.StartType.STARTED, "started " + sticks);
+                var job = cpu.getJob();
+                h.assertTrue(job != null, "job active for " + sticks);
+                var copy = com.golemlogix.crafting.CraftingJob.load(job.save(regs), regs);
+                long t0 = System.nanoTime();
+                var overflow = copy.cancelAndRefund(null);
+                double ms = (System.nanoTime() - t0) / 1e6;
+                h.assertTrue(overflow.size() <= com.golemlogix.crafting.CraftingJob.MAX_IMMEDIATE_DROP_STACKS,
+                        "offline cancelAndRefund overflow stacks=" + overflow.size() + " for " + sticks);
+                long dropped = overflow.stream().mapToLong(ItemStack::getCount).sum();
+                long kept = copy.inventory().getOrDefault(logKey, 0L);
+                h.assertTrue(dropped + kept == expectedLogs,
+                        "100% logs conserved on offline cancel for " + sticks + ": dropped=" + dropped + " kept=" + kept);
+                h.assertTrue(ms < 5.0, "offline cancel took " + ms + "ms");
+                cpu.cancelJob();
+                h.assertTrue(cpu.isIdle() && n.itemCountOf(logKey) == 1_250_000L, "online cancel restored all logs");
+            }
+
+            // 2. Live CPU offline cancel of 9,999,999-stick order (1,250,000 logs): 0 item entities, survives NBT reload, 100% recovered on reconnect
+            h.assertTrue(n.startCrafting(stickKey, 9_999_999L).type() == GolemNetwork.StartType.STARTED, "started 9.99M sticks");
+            h.assertTrue(n.itemCountOf(logKey) == 0L, "all 1,250,000 logs reserved");
+            // Take network offline by removing Creative Source Jar and refreshing core
+            h.setBlock(JAR, Blocks.AIR);
+            var core = h.getBlockEntity(CORE, com.golemlogix.blockentity.AtlasCoreBlockEntity.class);
+            core.refresh(h.getLevel(), h.absolutePos(CORE));
+            h.assertTrue(!GolemNetwork.refresh(h.getLevel(), h.absolutePos(CPU)).isOnline(), "network offline");
+
+            long t0 = System.nanoTime();
+            cpu.cancelJob();
+            double ms = (System.nanoTime() - t0) / 1e6;
+            h.assertTrue(ms < 50.0, "live offline cancel took " + ms + "ms");
+            var around = new net.minecraft.world.phys.AABB(h.absolutePos(CPU)).inflate(4);
+            var spawned = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around,
+                    e -> e.getItem().is(Items.OAK_LOG));
+            h.assertTrue(spawned.isEmpty(), "live offline cancel spawned 0 log entities, got " + spawned.size());
+            h.assertTrue(!cpu.isIdle() && cpu.getJob() != null
+                    && cpu.getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING
+                    && cpu.getJob().inventory().getOrDefault(logKey, 0L) == 1_250_000L,
+                    "CPU holds 1,250,000 logs compactly in DELIVERING");
+
+            // Round-trip CPU NBT before bringing network back online
+            CompoundTag cpuTag = cpu.saveWithoutMetadata(regs);
+            cpu.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, regs, cpuTag));
+            h.assertTrue(cpu.getJob() != null && cpu.getJob().inventory().getOrDefault(logKey, 0L) == 1_250_000L,
+                    "1,250,000 logs survived CPU NBT round-trip");
+
+            // Restore power -> CPU flushes all 1,250,000 logs back into network storage
+            powered(h);
+            core.refresh(h.getLevel(), h.absolutePos(CORE));
+        });
+
+        h.runAfterDelay(45, () -> {
+            var n = net(h, bay);
+            var cpu = h.getBlockEntity(CPU, CryoCalculatorBlockEntity.class);
+            h.assertTrue(cpu.isIdle(), "CPU idle after offline cancel flush");
+            h.assertTrue(n.itemCountOf(logKey) == 1_250_000L,
+                    "100% of 1,250,000 logs recovered into storage, got " + n.itemCountOf(logKey));
+
+            // 3. Offline CPU demolition holding 9,999,999-stick order (1,250,000 logs): <= 16 entities, remainder conserved in Core NBT!
+            h.assertTrue(n.startCrafting(stickKey, 9_999_999L).type() == GolemNetwork.StartType.STARTED, "started 9.99M for demolition");
+            h.assertTrue(n.itemCountOf(logKey) == 0L, "all 1,250,000 logs reserved for demolition");
+            h.setBlock(JAR, Blocks.AIR);
+            var core = h.getBlockEntity(CORE, com.golemlogix.blockentity.AtlasCoreBlockEntity.class);
+            core.refresh(h.getLevel(), h.absolutePos(CORE));
+            h.assertTrue(!GolemNetwork.refresh(h.getLevel(), h.absolutePos(CPU)).isOnline(), "network offline before break");
+
+            h.setBlock(CPU, Blocks.AIR);
+            var around = new net.minecraft.world.phys.AABB(h.absolutePos(CPU)).inflate(4);
+            var spawned = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around,
+                    e -> e.getItem().is(Items.OAK_LOG));
+            h.assertTrue(spawned.size() <= com.golemlogix.crafting.CraftingJob.MAX_IMMEDIATE_DROP_STACKS,
+                    "demolition spawned <= 16 log entities, got " + spawned.size());
+            droppedDemolitionLogs[0] = spawned.stream().mapToLong(e -> e.getItem().getCount()).sum();
+            spawned.forEach(net.minecraft.world.entity.Entity::discard);
+
+            // Round-trip AtlasCore NBT while still offline to verify PendingItems persists compactly
+            var regs = h.getLevel().registryAccess();
+            CompoundTag coreTag = core.saveWithoutMetadata(regs);
+            core.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, regs, coreTag));
+
+            // Restore power -> Core flushes all remaining pendingItems back into network storage
+            powered(h);
+            core.refresh(h.getLevel(), h.absolutePos(CORE));
+        });
+
+        h.runAfterDelay(85, () -> {
+            var n = net(h, bay);
+            long stored = n.itemCountOf(logKey);
+            h.assertTrue(stored + droppedDemolitionLogs[0] == 1_250_000L,
+                    "100% logs conserved after offline demolition: stored=" + stored + " dropped=" + droppedDemolitionLogs[0]);
+            h.succeed();
+        });
+    }
 }

@@ -133,6 +133,9 @@ public class TerminalMenu extends GolemMenu {
     @Nullable
     private final Block expectedBlock;
     private final int wirelessTier;
+    /** Exact Chronometer stack instance bound at open time on the server; removal or replacement invalidates the menu. */
+    @Nullable
+    private final ItemStack boundChronometer;
     private final TerminalSync sync = new TerminalSync();
     private long lastDrainTick = -1;
 
@@ -232,6 +235,7 @@ public class TerminalMenu extends GolemMenu {
         this.crafting = crafting;
         this.wireless = wireless;
         this.wirelessTier = wirelessTier;
+        this.boundChronometer = wireless ? resolveSlotChronometer(inv.player) : null;
         this.rows = defaultRows(crafting);
         this.craftSlots = new TransientCraftingContainer(this, 3, 3);
 
@@ -271,7 +275,13 @@ public class TerminalMenu extends GolemMenu {
         this.addSlot(new Slot(aspiratorContainer, 0, ASPIRATOR_SLOT_X, ASPIRATOR_SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof AetherialAspiratorItem;
+                return stack.getItem() instanceof AetherialAspiratorItem
+                        && (player.level().isClientSide() || chronometer() != null);
+            }
+
+            @Override
+            public boolean mayPickup(Player p) {
+                return p.level().isClientSide() || chronometer(p) != null;
             }
 
             @Override
@@ -363,6 +373,10 @@ public class TerminalMenu extends GolemMenu {
             if (clickType == ContainerInput.SWAP && button == lockedSlot) {
                 return;
             }
+        }
+        if (wireless && slotId >= 0 && slotId == aspiratorMenuSlot && !player.level().isClientSide()
+                && chronometer(player) == null) {
+            return;
         }
         super.clicked(slotId, button, clickType, player);
     }
@@ -824,29 +838,43 @@ public class TerminalMenu extends GolemMenu {
 
     // ------------------------------------------------------------------ wireless: Chronometer charge
 
-    /** The player's Chronometer this terminal was opened through (bound to our core). */
+    /** Resolves the live Chronometer in the exact slot this wireless terminal was opened from, without cross-slot fallback. */
+    @Nullable
+    private ItemStack resolveSlotChronometer(Player p) {
+        if (lockedSlot == Chronometers.CURIO) {
+            ItemStack worn = Chronometers.worn(p);
+            return Chronometers.is(worn) ? worn : null;
+        }
+        if (lockedSlot == Inventory.SLOT_OFFHAND) {
+            ItemStack off = p.getOffhandItem();
+            return Chronometers.is(off) ? off : null;
+        }
+        if (lockedSlot >= 0 && lockedSlot < Inventory.INVENTORY_SIZE) {
+            ItemStack stack = p.getInventory().getItem(lockedSlot);
+            return Chronometers.is(stack) ? stack : null;
+        }
+        return null;
+    }
+
+    /** The exact Chronometer instance this terminal was opened through, or null if removed or replaced. */
     @Nullable
     private ItemStack chronometer() {
-        if (lockedSlot >= 0 && lockedSlot < player.getInventory().getContainerSize()
-                && player.getInventory().getItem(lockedSlot).getItem() instanceof PortableChronometerItem) {
-            return player.getInventory().getItem(lockedSlot);
+        return chronometer(this.player);
+    }
+
+    @Nullable
+    private ItemStack chronometer(Player p) {
+        if (!wireless || p == null) {
+            return null;
         }
-        // the inventory, the offhand and the Curios slot: the one bound to this network, or else any
-        List<ItemStack> carried = Chronometers.carried(player);
-        java.util.UUID anchorCoreId = netLevel != null && anchor != null && netLevel.isLoaded(anchor)
-                && netLevel.getBlockEntity(anchor) instanceof com.golemlogix.blockentity.AtlasCoreBlockEntity core
-                ? core.id() : null;
-        for (ItemStack s : carried) {
-            var boundId = PortableChronometerItem.getBoundId(s);
-            if (anchorCoreId != null && anchorCoreId.equals(boundId)) {
-                return s;
-            }
-            var bound = PortableChronometerItem.getBound(s);
-            if (boundId == null && anchor != null && bound != null && anchor.equals(bound.pos())) {
-                return s;
-            }
+        ItemStack live = resolveSlotChronometer(p);
+        if (live == null || live.isEmpty()) {
+            return null;
         }
-        return carried.isEmpty() ? null : carried.get(0);
+        if (netLevel != null && (boundChronometer == null || live != boundChronometer)) {
+            return null;
+        }
+        return live;
     }
 
     /** Once a second while the window is open: the Chronometer spends Source (unless the network's Resonator powers it). */
@@ -1013,6 +1041,9 @@ public class TerminalMenu extends GolemMenu {
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
         if (wireless && index == aspiratorMenuSlot) {
+            if (!player.level().isClientSide() && chronometer(player) == null) {
+                return ItemStack.EMPTY;
+            }
             if (!this.moveItemStackTo(stack, playerStart, playerEnd, true)) {
                 return ItemStack.EMPTY;
             }
@@ -1020,7 +1051,8 @@ public class TerminalMenu extends GolemMenu {
         }
         if (wireless && aspiratorMenuSlot >= 0 && index >= playerStart && index < playerEnd
                 && stack.getItem() instanceof AetherialAspiratorItem
-                && !this.slots.get(aspiratorMenuSlot).hasItem()) {
+                && !this.slots.get(aspiratorMenuSlot).hasItem()
+                && (player.level().isClientSide() || chronometer(player) != null)) {
             if (this.moveItemStackTo(stack, aspiratorMenuSlot, aspiratorMenuSlot + 1, false)) {
                 return finishQuickMove(slot, stack, copy, player);
             }
@@ -1145,11 +1177,7 @@ public class TerminalMenu extends GolemMenu {
     }
 
     private boolean stillValidWireless(Player player) {
-        boolean held = lockedSlot >= 0
-                ? lockedSlot < player.getInventory().getContainerSize()
-                        && player.getInventory().getItem(lockedSlot).getItem() instanceof PortableChronometerItem
-                : !Chronometers.carried(player).isEmpty();
-        return held && PortableChronometerItem.inRange(wirelessTier, player, netLevel, anchor);
+        return chronometer(player) != null && PortableChronometerItem.inRange(wirelessTier, player, netLevel, anchor);
     }
 
     private boolean stillValidWired(Player player) {

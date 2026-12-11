@@ -4,7 +4,9 @@ import com.google.common.base.Suppliers;
 import com.golemlogix.crafting.CraftingJob;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.menu.RecipeMonitorMenu;
+import com.golemlogix.network.CancelCraftingJobPayload;
 import com.golemlogix.network.MonitorPayload;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -93,8 +95,9 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
 
         cancel = addRenderableWidget(new GolemButton(leftPos + DX + 54, topPos + H - 24, 66, 16, LABEL_CANCEL, b -> {
             int idx = selectedIndex();
-            if (idx >= 0) {
-                menuButton(RecipeMonitorMenu.BUTTON_CANCEL_BASE + idx);
+            MonitorPayload.Cpu cpu = selectedCpu();
+            if (idx >= 0 && cpu != null && cpu.jobId() != 0L) {
+                ClientPacketDistributor.sendToServer(new CancelCraftingJobPayload(menu.containerId, idx, cpu.jobId()));
             }
         }));
         cancel.active = false;

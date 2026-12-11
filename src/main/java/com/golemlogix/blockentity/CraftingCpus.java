@@ -2,13 +2,17 @@ package com.golemlogix.blockentity;
 
 import com.golemlogix.crafting.CraftingJob;
 import com.golemlogix.system.GolemNetwork;
+import com.golemlogix.system.ItemKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.Containers;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Shared helpers for autocrafting CPUs ({@link CryoCalculatorBlockEntity} and {@link CryoMainframeBlockEntity}):
@@ -45,14 +49,52 @@ public final class CraftingCpus {
         }
     }
 
-    /** Returns a cancelled or broken job's reserved items to {@code net}, dropping only what does not fit. */
-    static void refundAndDrop(Level level, BlockPos pos, CraftingJob job, GolemNetwork net, double yOffset) {
+    /**
+     * Cancels a job in place: returns fitting items/fluids, drops overflowing items, and leaves unreturned
+     * non-cryo fluids in {@link CraftingJob.Status#DELIVERING}. Returns true when the CPU can go idle now.
+     */
+    static boolean cancelAndDrop(Level level, BlockPos pos, CraftingJob job, @Nullable GolemNetwork net, double yOffset) {
+        GolemNetwork authorized = GolemNetwork.authorizedForJob(level, net, job.coreId());
         double x = pos.getX() + 0.5;
         double y = pos.getY() + yOffset;
         double z = pos.getZ() + 0.5;
-        for (ItemStack overflow : job.refundAll(net)) {
-            Containers.dropItemStack(level, x, y, z, overflow);
+        for (ItemStack overflow : job.cancelAndRefund(authorized)) {
+            dropStackEntity(level, x, y, z, overflow);
         }
+        return job.isDone();
+    }
+
+    /** Returns a broken CPU/core's reserved items to {@code net}, dropping bounded overflow items and preserving leftover items/fluids. */
+    static void refundAndDrop(Level level, BlockPos pos, CraftingJob job, @Nullable GolemNetwork net, double yOffset) {
+        refundAndDrop(level, pos, job, net, yOffset, CraftingJob.MAX_IMMEDIATE_DROP_STACKS);
+    }
+
+    /** Same as {@link #refundAndDrop(Level, BlockPos, CraftingJob, GolemNetwork, double)} with an explicit per-call stack drop cap. */
+    static int refundAndDrop(Level level, BlockPos pos, CraftingJob job, @Nullable GolemNetwork net, double yOffset, int maxDropStacks) {
+        GolemNetwork authorized = GolemNetwork.authorizedForJob(level, net, job.coreId());
+        double x = pos.getX() + 0.5;
+        double y = pos.getY() + yOffset;
+        double z = pos.getZ() + 0.5;
+        Map<ItemKey, Long> leftoverFluids = new LinkedHashMap<>();
+        Map<ItemKey, Long> leftoverItems = new LinkedHashMap<>();
+        var drops = job.refundAll(authorized, leftoverFluids, leftoverItems, maxDropStacks);
+        for (ItemStack overflow : drops) {
+            dropStackEntity(level, x, y, z, overflow);
+        }
+        if (!leftoverFluids.isEmpty() || !leftoverItems.isEmpty()) {
+            GolemNetwork.preserveUnreturnedRefunds(authorized, level, pos, job.coreId(), leftoverFluids, leftoverItems);
+        }
+        return drops.size();
+    }
+
+    /** Spawns one ItemEntity per capped stack (unlike Containers.dropItemStack which splits 64-stacks into ~4 random chunks). */
+    public static void dropStackEntity(Level level, double x, double y, double z, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        ItemEntity entity = new ItemEntity(level, x, y, z, stack);
+        entity.setDefaultPickUpDelay();
+        level.addFreshEntity(entity);
     }
 
     /** Resolves an optional registry item ID used by dev visual scenes. */

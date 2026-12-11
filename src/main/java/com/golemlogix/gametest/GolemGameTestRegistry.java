@@ -395,7 +395,37 @@ public final class GolemGameTestRegistry {
             new Test("interfacemagnetcapabilitiessuspendflushandrestore", AetherialAspiratorGameTests::interfaceMagnetCapabilitiesSuspendFlushAndRestore, 100, 0),
             new Test("interfacemagnetgatherfiltersredstoneandzeroloss", AetherialAspiratorGameTests::interfaceMagnetGatherFiltersRedstoneAndZeroLoss, 120, 0),
             new Test("interfacemagnetmenuworkflowcaliperanddrop", AetherialAspiratorGameTests::interfaceMagnetMenuWorkflowCaliperAndDrop, 100, 0),
-            new Test("aspiratorsimultaneoussmoothglidenomidairteleport", AetherialAspiratorGameTests::aspiratorSimultaneousSmoothGlideNoMidairTeleport, 80, 0)
+            new Test("aspiratorsimultaneoussmoothglidenomidairteleport", AetherialAspiratorGameTests::aspiratorSimultaneousSmoothGlideNoMidairTeleport, 80, 0),
+            // v3.0.1 audit regression & edge-case tests
+            new Test("auditcurioselection", AetherialAspiratorGameTests::auditCurioSelection, 70, 0),
+            new Test("auditcurioandoffhandbindingedges", AetherialAspiratorGameTests::auditCurioAndOffhandBindingEdges, 70, 0),
+            new Test("audittargeteddrop", AetherialAspiratorGameTests::auditTargetedDrop, 80, 0),
+            new Test("audittargeteddropownandstationary", AetherialAspiratorGameTests::auditTargetedDropOwnAndStationary, 80, 0),
+            new Test("auditfilterstarvation", AetherialAspiratorGameTests::auditFilterStarvation, 120, 0),
+            new Test("auditfilterstarvationcontinuousandportable", AetherialAspiratorGameTests::auditFilterStarvationContinuousAndPortable, 120, 0),
+            new Test("auditfluidcancel", GolemGameTests::auditFluidCancel, 80, 0),
+            new Test("auditterminaldisconnect", GolemGameTests::auditTerminalDisconnect, 70, 0),
+            new Test("auditstalemonitor", GolemGameTests::auditStaleMonitor, 70, 0),
+            new Test("auditterminalorderlimit", GolemGameTestsExtra::auditTerminalOrderLimit, 70, 0),
+            new Test("fluidcanceledgecases", GolemGameTests::fluidCancelEdgeCases, 140, 0),
+            new Test("fluiddemolitionandrollbackpersistence", GolemGameTests::fluidDemolitionAndRollbackPersistence, 140, 0),
+            new Test("stalecancelcalculatormenuguard", GolemGameTests::staleCancelCalculatorMenuGuard, 70, 0),
+            new Test("terminalorderlimitboundaries", GolemGameTestsExtra::terminalOrderLimitBoundaries, 80, 0),
+            new Test("terminalsyncreconnectandtelegraph", GolemGameTests::terminalSyncReconnectAndTelegraph, 90, 0),
+            // v3.0.1 round 2 probes & regression tests
+            new Test("probestalemonitor", GolemGameTests::probeStaleMonitor, 120, 0),
+            new Test("probelatemonitor", GolemGameTests::probeLateMonitor, 120, 0),
+            new Test("probelatecalculator", GolemGameTests::probeLateCalculator, 120, 0),
+            new Test("probeforeignrefund", GolemGameTests::probeForeignRefund, 120, 0),
+            new Test("foreignrefunddismantledcoreblocked", GolemGameTests::foreignRefundDismantledCoreBlocked, 120, 0),
+            new Test("corereplacementinheritanceandreloadnodupe", GolemGameTests::coreReplacementInheritanceAndReloadNoDupe, 120, 0),
+            new Test("cancelcraftingjobpayloadvalidation", GolemGameTests::cancelCraftingJobPayloadValidation, 120, 0),
+            new Test("largeofflinecancelanddemolitioncompactconservation", GolemGameTestsExtra::largeOfflineCancelAndDemolitionCompactConservation, 140, 0),
+            // v3.0.1 round 3 owner-lineage & succession tests
+            new Test("reviewrefundreconnectedcpu", GolemGameTests::reviewRefundReconnectedCpu, 140, 0),
+            new Test("reviewdelayedsecondrefund", GolemGameTests::reviewDelayedSecondRefund, 140, 0),
+            new Test("reviewpipeatretiredcore", GolemGameTests::reviewPipeAtRetiredCore, 140, 0),
+            new Test("reconnectedcpucanceldeliverandchainsuccession", GolemGameTests::reconnectedCpuCancelDeliverAndChainSuccession, 200, 0)
     );
 
     private GolemGameTestRegistry() {

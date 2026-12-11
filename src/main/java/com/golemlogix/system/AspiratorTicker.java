@@ -57,6 +57,7 @@ public final class AspiratorTicker {
     public static final int MAX_PULL_TICKS = AspiratorMath.MAX_FLIGHT_TICKS;
     private static final int MAX_ENTITIES_PER_TICK = 64;
     private static final int MAX_INSPECTED_PER_TICK = 192;
+    private static final int MAX_SCANNED_PER_TICK = 1024;
     private static final int PRESENCE_HEARTBEAT_TICKS = 15;
     private static final long PULL_STALE_TICKS = 60L;
     private static final double STALL_MOVE_EPS_SQ = 0.02 * 0.02;
@@ -89,6 +90,8 @@ public final class AspiratorTicker {
     private static final Map<UUID, PullState> PULLS = new HashMap<>();
     private static final Map<UUID, PresenceRecord> PRESENCE = new HashMap<>();
     private static final Map<GlobalPos, PresenceRecord> BLOCK_PRESENCE = new HashMap<>();
+    private static final Map<UUID, Integer> PLAYER_SCAN_CURSOR = new HashMap<>();
+    private static final Map<GlobalPos, Integer> BLOCK_SCAN_CURSOR = new HashMap<>();
     private static long lastPruneTick = -1L;
 
     private AspiratorTicker() {
@@ -102,6 +105,18 @@ public final class AspiratorTicker {
      */
     public static boolean isEligibleItemEntity(@Nullable ItemEntity item) {
         return item != null && item.isAlive() && !item.getItem().isEmpty() && !item.hasPickUpDelay();
+    }
+
+    /**
+     * Ownership-aware eligibility filter: stationary collectors ({@code ownerUuid == null}) skip all drops targeted to a
+     * specific player, while portable collectors accept only untargeted drops or drops targeted to {@code ownerUuid}.
+     */
+    public static boolean isEligibleFor(@Nullable ItemEntity item, @Nullable UUID ownerUuid) {
+        if (!isEligibleItemEntity(item)) {
+            return false;
+        }
+        UUID target = item.getTarget();
+        return target == null || (ownerUuid != null && target.equals(ownerUuid));
     }
 
     /** First carried Chronometer on {@code player} with an installed, enabled Aetherial Aspirator, or null. */
@@ -145,6 +160,7 @@ public final class AspiratorTicker {
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
         PRESENCE.remove(id);
+        PLAYER_SCAN_CURSOR.remove(id);
         PULLS.values().removeIf(ps -> id.equals(ps.ownerId));
     }
 
@@ -153,18 +169,22 @@ public final class AspiratorTicker {
         PULLS.clear();
         PRESENCE.clear();
         BLOCK_PRESENCE.clear();
+        PLAYER_SCAN_CURSOR.clear();
+        BLOCK_SCAN_CURSOR.clear();
         lastPruneTick = -1L;
     }
 
     /** Prunes cached stationary block presence and in-flight pull states inside an unloaded chunk. */
     public static void onChunkUnload(ServerLevel level, ChunkPos chunkPos) {
-        if (BLOCK_PRESENCE.isEmpty() && PULLS.isEmpty()) {
+        if (BLOCK_PRESENCE.isEmpty() && BLOCK_SCAN_CURSOR.isEmpty() && PULLS.isEmpty()) {
             return;
         }
         var dim = level.dimension();
         int cx = chunkPos.getMinBlockX() >> 4;
         int cz = chunkPos.getMinBlockZ() >> 4;
         BLOCK_PRESENCE.keySet().removeIf(gp -> gp.dimension().equals(dim)
+                && (gp.pos().getX() >> 4) == cx && (gp.pos().getZ() >> 4) == cz);
+        BLOCK_SCAN_CURSOR.keySet().removeIf(gp -> gp.dimension().equals(dim)
                 && (gp.pos().getX() >> 4) == cx && (gp.pos().getZ() >> 4) == cz);
         PULLS.values().removeIf(ps -> ps.ownerId instanceof GlobalPos gp
                 && gp.dimension().equals(dim)
@@ -173,11 +193,12 @@ public final class AspiratorTicker {
 
     /** Prunes cached stationary block presence and in-flight pull states for an unloaded level. */
     public static void onLevelUnload(ServerLevel level) {
-        if (BLOCK_PRESENCE.isEmpty() && PULLS.isEmpty()) {
+        if (BLOCK_PRESENCE.isEmpty() && BLOCK_SCAN_CURSOR.isEmpty() && PULLS.isEmpty()) {
             return;
         }
         var dim = level.dimension();
         BLOCK_PRESENCE.keySet().removeIf(gp -> gp.dimension().equals(dim));
+        BLOCK_SCAN_CURSOR.keySet().removeIf(gp -> gp.dimension().equals(dim));
         PULLS.values().removeIf(ps -> ps.ownerId instanceof GlobalPos gp && gp.dimension().equals(dim));
     }
 
@@ -197,6 +218,7 @@ public final class AspiratorTicker {
         }
         GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
         PresenceRecord rec = BLOCK_PRESENCE.remove(key);
+        BLOCK_SCAN_CURSOR.remove(key);
         PULLS.values().removeIf(ps -> key.equals(ps.ownerId));
         if (rec != null && rec.visible && level instanceof ServerLevel serverLevel) {
             PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4),
@@ -218,54 +240,25 @@ public final class AspiratorTicker {
         long gameTime = level.getGameTime();
         maybePruneStalePulls(gameTime);
 
+        GlobalPos ownerKey = GlobalPos.of(level.dimension(), pos.immutable());
         if (!operational || !be.hasAspirator()) {
+            BLOCK_SCAN_CURSOR.remove(ownerKey);
             syncBlockPresence(serverLevel, pos, false, false, 0f, 0f, 0f, gameTime);
             return 0;
         }
         AspiratorConfigData cfg = be.aspiratorConfig();
         if (!cfg.enabled()) {
+            BLOCK_SCAN_CURSOR.remove(ownerKey);
             syncBlockPresence(serverLevel, pos, false, false, 0f, 0f, 0f, gameTime);
             return 0;
         }
 
         AABB scanBox = new AABB(pos).inflate(cfg.radius());
-        List<ItemEntity> nearby = level.getEntitiesOfClass(ItemEntity.class, scanBox, AspiratorTicker::isEligibleItemEntity);
+        List<ItemEntity> nearby = level.getEntitiesOfClass(ItemEntity.class, scanBox,
+                item -> isEligibleFor(item, null));
         List<ItemEntity> candidates = new ArrayList<>();
-        Set<ItemKey> rejected = null;
-        int inspected = 0;
-        double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
-        for (ItemEntity item : nearby) {
-            if (candidates.size() >= MAX_ENTITIES_PER_TICK || inspected >= MAX_INSPECTED_PER_TICK) {
-                break;
-            }
-            inspected++;
-            ItemStack stack = item.getItem();
-            if (!cfg.allows(stack)) {
-                continue;
-            }
-            ItemKey key = ItemKey.of(stack);
-            if (rejected != null && rejected.contains(key)) {
-                continue;
-            }
-            boolean canAccept = net.machineWants(stack) > 0
-                    || net.insertItem(stack, true).getCount() < stack.getCount();
-            if (!canAccept) {
-                if (rejected == null) {
-                    rejected = new HashSet<>();
-                }
-                rejected.add(key);
-                continue;
-            }
-            candidates.add(item);
-            sumX += item.getX();
-            sumY += item.getY() + 0.15;
-            sumZ += item.getZ();
-        }
-
+        Vec3 targetPos = selectCandidates(nearby, cfg, net, true, BLOCK_SCAN_CURSOR, ownerKey, candidates);
         boolean hasTarget = !candidates.isEmpty();
-        Vec3 targetPos = hasTarget
-                ? new Vec3(sumX / candidates.size(), sumY / candidates.size(), sumZ / candidates.size())
-                : Vec3.ZERO;
         final Vec3 focalPos;
         if (cfg.showGolem()) {
             Vec3 golemPos = AspiratorGeometry.blockGolemPosition(level, pos);
@@ -278,14 +271,14 @@ public final class AspiratorTicker {
             focalPos = new Vec3(pos.getX() + 0.5, pos.getY() + 0.65, pos.getZ() + 0.5);
         }
 
-        GlobalPos ownerKey = GlobalPos.of(level.dimension(), pos.immutable());
         List<ItemStack> visualStacks = new ArrayList<>(BlockAspiratorVisualPayload.MAX_STACKS);
         double visSumX = 0.0, visSumY = 0.0, visSumZ = 0.0;
         int visCount = 0;
         int totalIngested = 0;
 
         for (ItemEntity item : candidates) {
-            if (!item.isAlive() || item.getItem().isEmpty()) {
+            if (!isEligibleFor(item, null)) {
+                PULLS.remove(item.getUUID());
                 continue;
             }
             UUID itemId = item.getUUID();
@@ -400,12 +393,14 @@ public final class AspiratorTicker {
         maybePruneStalePulls(gameTime);
 
         if (!sp.isAlive() || sp.isSpectator()) {
+            PLAYER_SCAN_CURSOR.remove(sp.getUUID());
             syncPresence(sp, false, false, 0f, 0f, 0f, gameTime);
             return;
         }
 
         ActiveModule active = findActiveModule(sp);
         if (active == null) {
+            PLAYER_SCAN_CURSOR.remove(sp.getUUID());
             syncPresence(sp, false, false, 0f, 0f, 0f, gameTime);
             return;
         }
@@ -414,12 +409,14 @@ public final class AspiratorTicker {
         AspiratorConfigData cfg = active.config();
         PortableChronometerItem.TargetCore target = PortableChronometerItem.resolveLiveCore(sp, chrono);
         if (target == null) {
+            PLAYER_SCAN_CURSOR.remove(sp.getUUID());
             syncPresence(sp, false, false, 0f, 0f, 0f, gameTime);
             return;
         }
 
         GolemNetwork net = GolemNetwork.get(target.level(), target.pos());
         if (!net.isOnline() || net.accessError(null) != null || !net.hasPermission(sp, SecurityPermission.INSERT)) {
+            PLAYER_SCAN_CURSOR.remove(sp.getUUID());
             syncPresence(sp, false, false, 0f, 0f, 0f, gameTime);
             return;
         }
@@ -435,51 +432,23 @@ public final class AspiratorTicker {
             } else {
                 charge = PortableChronometerItem.getCharge(chrono);
                 if (charge <= 0) {
+                    PLAYER_SCAN_CURSOR.remove(sp.getUUID());
                     syncPresence(sp, false, false, 0f, 0f, 0f, gameTime);
                     return;
                 }
             }
         }
 
+        UUID playerId = sp.getUUID();
         AABB scanBox = sp.getBoundingBox().inflate(cfg.radius());
-        List<ItemEntity> nearby = sp.level().getEntitiesOfClass(ItemEntity.class, scanBox, AspiratorTicker::isEligibleItemEntity);
+        List<ItemEntity> nearby = sp.level().getEntitiesOfClass(ItemEntity.class, scanBox,
+                item -> isEligibleFor(item, playerId));
         List<ItemEntity> candidates = new ArrayList<>();
-        Set<ItemKey> rejected = null;
-        int inspected = 0;
-        double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
-        for (ItemEntity item : nearby) {
-            if (candidates.size() >= MAX_ENTITIES_PER_TICK || inspected >= MAX_INSPECTED_PER_TICK) {
-                break;
-            }
-            inspected++;
-            ItemStack stack = item.getItem();
-            if (!cfg.allows(stack)) {
-                continue;
-            }
-            ItemKey key = ItemKey.of(stack);
-            if (rejected != null && rejected.contains(key)) {
-                continue;
-            }
-            ItemStack simRem = net.insertItem(stack, true);
-            if (simRem.getCount() >= stack.getCount()) {
-                if (rejected == null) {
-                    rejected = new HashSet<>();
-                }
-                rejected.add(key);
-                continue;
-            }
-            candidates.add(item);
-            sumX += item.getX();
-            sumY += item.getY() + 0.15;
-            sumZ += item.getZ();
-        }
+        Vec3 targetPos = selectCandidates(nearby, cfg, net, false, PLAYER_SCAN_CURSOR, playerId, candidates);
 
         Vec3 golemPos = AspiratorGeometry.golemPosition(sp.position(), sp.getYRot());
         Vec3 defaultAim = AspiratorGeometry.defaultAimDirection(sp.getYRot());
         boolean hasTarget = !candidates.isEmpty();
-        Vec3 targetPos = hasTarget
-                ? new Vec3(sumX / candidates.size(), sumY / candidates.size(), sumZ / candidates.size())
-                : Vec3.ZERO;
         Vec3 aimDir = hasTarget ? AspiratorGeometry.aimDirection(golemPos, targetPos, defaultAim) : defaultAim;
         Vec3 focalPos = cfg.showGolem()
                 ? AspiratorGeometry.focalPoint(golemPos, aimDir)
@@ -490,7 +459,8 @@ public final class AspiratorTicker {
         int visCount = 0;
 
         for (ItemEntity item : candidates) {
-            if (!item.isAlive() || item.getItem().isEmpty()) {
+            if (!isEligibleFor(item, playerId)) {
+                PULLS.remove(item.getUUID());
                 continue;
             }
             if (sourceRequired && !resonator && charge <= 0) {
@@ -603,6 +573,61 @@ public final class AspiratorTicker {
                         new AspiratorPresencePayload(sp.getId(), true, hasTarget, tx, ty, tz));
             }
         }
+    }
+
+    /**
+     * Round-robin candidate selector with separate budgets for cheap filter/cache checks ({@link #MAX_SCANNED_PER_TICK})
+     * and network insert simulations ({@link #MAX_INSPECTED_PER_TICK}) so large waves of filtered-out or uninsertable
+     * drops cannot starve eligible items while preserving a hard per-tick work cap.
+     */
+    private static <K> Vec3 selectCandidates(List<ItemEntity> nearby, AspiratorConfigData cfg, GolemNetwork net,
+                                             boolean checkMachineWants, Map<K, Integer> cursors, K ownerKey,
+                                             List<ItemEntity> candidates) {
+        int total = nearby.size();
+        if (total == 0) {
+            cursors.remove(ownerKey);
+            return Vec3.ZERO;
+        }
+        int start = Math.floorMod(cursors.getOrDefault(ownerKey, 0), total);
+        Set<ItemKey> rejected = null;
+        int visited = 0;
+        int simulated = 0;
+        double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
+        for (; visited < total && visited < MAX_SCANNED_PER_TICK
+                && candidates.size() < MAX_ENTITIES_PER_TICK
+                && simulated < MAX_INSPECTED_PER_TICK; visited++) {
+            ItemEntity item = nearby.get((start + visited) % total);
+            ItemStack stack = item.getItem();
+            if (!cfg.allows(stack)) {
+                continue;
+            }
+            ItemKey key = ItemKey.of(stack);
+            if (rejected != null && rejected.contains(key)) {
+                continue;
+            }
+            simulated++;
+            boolean canAccept = (checkMachineWants && net.machineWants(stack) > 0)
+                    || net.insertItem(stack, true).getCount() < stack.getCount();
+            if (!canAccept) {
+                if (rejected == null) {
+                    rejected = new HashSet<>();
+                }
+                rejected.add(key);
+                continue;
+            }
+            candidates.add(item);
+            sumX += item.getX();
+            sumY += item.getY() + 0.15;
+            sumZ += item.getZ();
+        }
+        if (visited >= total) {
+            cursors.remove(ownerKey);
+        } else {
+            cursors.put(ownerKey, (start + visited) % total);
+        }
+        return candidates.isEmpty()
+                ? Vec3.ZERO
+                : new Vec3(sumX / candidates.size(), sumY / candidates.size(), sumZ / candidates.size());
     }
 
     private static float sq(float v) {

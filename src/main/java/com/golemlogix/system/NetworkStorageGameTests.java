@@ -14,6 +14,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.transfer.CombinedResourceHandler;
+import net.neoforged.neoforge.transfer.DelegatingResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
@@ -437,7 +439,505 @@ public final class NetworkStorageGameTests {
         helper.assertTrue(physTotal == 8 && physBacking.getAmountAsInt(0) == 4 && physBacking.getAmountAsInt(1) == 4,
                 "same-physicalOwner faces + 3rd non-worldly alias must count 8 and stay untouched, got " + physTotal);
 
+        verifyCappedExtractControls(helper, sharedPos, largeRepeatedA, largeRepeatedB);
+        verifyFullInsertOnlyMixedDirectionControls(helper, sharedPos);
+
         helper.succeed();
+    }
+
+    private static void verifyCappedExtractControls(GameTestHelper helper, GlobalPos sharedPos,
+                                                    ItemStacksResourceHandler largeRepeatedA,
+                                                    ItemStacksResourceHandler largeRepeatedB) {
+        ItemResource iron = ItemResource.of(Items.IRON_INGOT);
+        ItemResource gold = ItemResource.of(Items.GOLD_INGOT);
+        int largeSlots = largeRepeatedA.size();
+
+        // 10a. Two independent 4,096-slot cap=1 ports -> 65,536, linear cross-reads (<= 4,096 vs 16,777,216)
+        int[] capIndReadsA = new int[1];
+        ResourceHandler<ItemResource> capIndA = cappedExtractWrap(wrap(largeRepeatedA, capIndReadsA), 1);
+        ResourceHandler<ItemResource> capIndB = cappedExtractWrap(largeRepeatedB, 1);
+        long capIndTotal = 0;
+        long capIndStart = System.nanoTime();
+        int capIndCrossReads;
+        try (NetworkStorage.ResourceSlotSeen<ItemResource> seen = new NetworkStorage.ResourceSlotSeen<>()) {
+            for (int i = 0; i < largeSlots; i++) {
+                int amt = capIndA.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, capIndA, i, iron, amt)) {
+                    capIndTotal += amt;
+                }
+            }
+            int readsAfterA = capIndReadsA[0];
+            for (int i = 0; i < largeSlots; i++) {
+                int amt = capIndB.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, capIndB, i, iron, amt)) {
+                    capIndTotal += amt;
+                }
+            }
+            capIndCrossReads = capIndReadsA[0] - readsAfterA;
+        }
+        double capIndMs = (System.nanoTime() - capIndStart) / 1e6;
+        helper.assertTrue(capIndTotal == largeSlots * 16L,
+                "independent 4,096-slot cap=1 ports must sum to " + (largeSlots * 16L) + ", got " + capIndTotal);
+        helper.assertTrue(capIndCrossReads <= largeSlots,
+                "independent 4,096-slot cap=1 pass B must stay linear (<= " + largeSlots
+                        + " cross-reads on A), did " + capIndCrossReads + " in " + capIndMs + " ms");
+        assertUniformSlots(helper, largeRepeatedA, iron, 8, "independent cap=1 A");
+        assertUniformSlots(helper, largeRepeatedB, iron, 8, "independent cap=1 B");
+
+        // 10b. Shared/aliased cap=1 slots in reverse order (slot i <-> N-1-i) -> exact dedup (8 * N)
+        int[] capRevReadsA = new int[1];
+        ResourceHandler<ItemResource> capRevA = cappedExtractWrap(wrap(largeRepeatedA, capRevReadsA), 1);
+        ResourceHandler<ItemResource> capRevB = cappedExtractWrap(reversedWrap(largeRepeatedA), 1);
+        long capRevTotal = 0;
+        int capRevCrossReads;
+        try (NetworkStorage.ResourceSlotSeen<ItemResource> seen = new NetworkStorage.ResourceSlotSeen<>()) {
+            for (int i = 0; i < largeSlots; i++) {
+                int amt = capRevA.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, capRevA, i, iron, amt)) {
+                    capRevTotal += amt;
+                }
+            }
+            int readsAfterA = capRevReadsA[0];
+            for (int i = 0; i < largeSlots; i++) {
+                int amt = capRevB.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, capRevB, i, iron, amt)) {
+                    capRevTotal += amt;
+                }
+            }
+            capRevCrossReads = capRevReadsA[0] - readsAfterA;
+        }
+        helper.assertTrue(capRevTotal == largeSlots * 8L,
+                "reversed-order aliased 4,096-slot cap=1 wrappers must dedup to " + (largeSlots * 8L)
+                        + ", got " + capRevTotal);
+        helper.assertTrue(capRevCrossReads <= largeSlots,
+                "reversed-order aliased 4,096-slot cap=1 pass B must stay linear (<= " + largeSlots
+                        + " cross-reads on A), did " + capRevCrossReads);
+        assertUniformSlots(helper, largeRepeatedA, iron, 8, "reversed cap=1 backing");
+
+        // 10c. Filtered, insert-only, and extract-only wrappers with cap=1
+        // 10c-i. Filtered wrapper (blocks gold extract/insert, caps iron extract at 1) + full cap=1 view in both orders
+        int filterSlots = 16;
+        ItemStacksResourceHandler filterBacking = new ItemStacksResourceHandler(filterSlots);
+        ItemResource[] filterRes = new ItemResource[filterSlots];
+        int[] filterAmt = new int[filterSlots];
+        long expectedFilterTotal = 0;
+        for (int i = 0; i < filterSlots; i++) {
+            filterRes[i] = (i & 1) == 0 ? iron : gold;
+            filterAmt[i] = (i & 1) == 0 ? (i / 2 + 2) : (i / 2 + 3);
+            filterBacking.set(i, filterRes[i], filterAmt[i]);
+            expectedFilterTotal += filterAmt[i];
+        }
+        ResourceHandler<ItemResource> filteredCapA = filteredWrap(cappedExtractWrap(filterBacking, 1), iron);
+        ResourceHandler<ItemResource> fullCapB = cappedExtractWrap(filterBacking, 1);
+        long filterOrderAB = countTwoHandlers(sharedPos, filteredCapA, fullCapB);
+        long filterOrderBA = countTwoHandlers(sharedPos, fullCapB, filteredCapA);
+        helper.assertTrue(filterOrderAB == expectedFilterTotal && filterOrderBA == expectedFilterTotal,
+                "filtered + full cap=1 wrappers over shared backing must equal " + expectedFilterTotal
+                        + " in both orders, got " + filterOrderAB + " / " + filterOrderBA);
+        assertExactSlots(helper, filterBacking, filterRes, filterAmt, "filtered cap=1 backing");
+
+        // 10c-ii. Insert-only + extract-only (cap=1) over ONE shared backing (partial 8/64 AND full 64/64) in both orders
+        ItemStacksResourceHandler ioPartial = new ItemStacksResourceHandler(16);
+        ItemResource[] ioPartialRes = new ItemResource[16];
+        int[] ioPartialAmt = new int[16];
+        long expectedIoPartial = 0;
+        for (int i = 0; i < 16; i++) {
+            ioPartialRes[i] = iron;
+            ioPartialAmt[i] = (i % 7) + 2;
+            ioPartial.set(i, iron, ioPartialAmt[i]);
+            expectedIoPartial += ioPartialAmt[i];
+        }
+        ResourceHandler<ItemResource> ioInsertPartial = Transfers.insertOnly(ioPartial);
+        ResourceHandler<ItemResource> ioExtractPartial = Transfers.extractOnly(cappedExtractWrap(reversedWrap(ioPartial), 1));
+        long ioPartialIE = countTwoHandlers(sharedPos, ioInsertPartial, ioExtractPartial);
+        long ioPartialEI = countTwoHandlers(sharedPos, ioExtractPartial, ioInsertPartial);
+        helper.assertTrue(ioPartialIE == expectedIoPartial && ioPartialEI == expectedIoPartial,
+                "shared insert-only + reversed extract-only cap=1 (partial) must equal " + expectedIoPartial
+                        + " in both orders, got " + ioPartialIE + " / " + ioPartialEI);
+        assertExactSlots(helper, ioPartial, ioPartialRes, ioPartialAmt, "shared insert/extract partial backing");
+
+        ItemStacksResourceHandler ioFull = new ItemStacksResourceHandler(4);
+        for (int i = 0; i < 4; i++) {
+            ioFull.set(i, iron, 64);
+        }
+        ResourceHandler<ItemResource> ioInsertFull = Transfers.insertOnly(ioFull);
+        ResourceHandler<ItemResource> ioExtractFull = Transfers.extractOnly(cappedExtractWrap(reversedWrap(ioFull), 1));
+        long ioFullIE = countTwoHandlers(sharedPos, ioInsertFull, ioExtractFull);
+        long ioFullEI = countTwoHandlers(sharedPos, ioExtractFull, ioInsertFull);
+        helper.assertTrue(ioFullIE == 256 && ioFullEI == 256,
+                "shared insert-only + reversed extract-only cap=1 (full 64/64) must equal 256 in both orders, got "
+                        + ioFullIE + " / " + ioFullEI);
+        assertUniformSlots(helper, ioFull, iron, 64, "shared insert/extract full backing");
+
+        // 10c-iii. Independent insert-only + independent extract-only (cap=1) -> sums both
+        ItemStacksResourceHandler indIoA = new ItemStacksResourceHandler(8);
+        ItemStacksResourceHandler indIoB = new ItemStacksResourceHandler(8);
+        for (int i = 0; i < 8; i++) {
+            indIoA.set(i, iron, 8);
+            indIoB.set(i, iron, 8);
+        }
+        long indIoTotal = countTwoHandlers(sharedPos, Transfers.insertOnly(indIoA),
+                Transfers.extractOnly(cappedExtractWrap(indIoB, 1)));
+        helper.assertTrue(indIoTotal == 128,
+                "independent insert-only + extract-only cap=1 must sum to 128, got " + indIoTotal);
+        assertUniformSlots(helper, indIoA, iron, 8, "independent insert-only backing");
+        assertUniformSlots(helper, indIoB, iron, 8, "independent extract-only cap=1 backing");
+
+        // 10c-iv. Capped-extract (cap=1) followed by normal full-extract over 4,096 slots (independent & reversed aliased)
+        int[] capFullIndReads = new int[1];
+        ResourceHandler<ItemResource> capFirstInd = cappedExtractWrap(wrap(largeRepeatedA, capFullIndReads), 1);
+        ResourceHandler<ItemResource> fullSecondInd = wrap(largeRepeatedB);
+        long capFullIndTotal = 0;
+        int capFullIndCrossReads;
+        try (NetworkStorage.ResourceSlotSeen<ItemResource> seen = new NetworkStorage.ResourceSlotSeen<>()) {
+            for (int i = 0; i < largeSlots; i++) {
+                int amt = capFirstInd.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, capFirstInd, i, iron, amt)) {
+                    capFullIndTotal += amt;
+                }
+            }
+            int afterA = capFullIndReads[0];
+            for (int i = 0; i < largeSlots; i++) {
+                int amt = fullSecondInd.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, fullSecondInd, i, iron, amt)) {
+                    capFullIndTotal += amt;
+                }
+            }
+            capFullIndCrossReads = capFullIndReads[0] - afterA;
+        }
+        helper.assertTrue(capFullIndTotal == largeSlots * 16L && capFullIndCrossReads <= largeSlots,
+                "cap=1 then full-extract independent 4,096 slots must equal " + (largeSlots * 16L)
+                        + " with <= " + largeSlots + " cross-reads, got " + capFullIndTotal + " / " + capFullIndCrossReads);
+        long capFullAliasedTotal = countTwoHandlers(sharedPos,
+                cappedExtractWrap(largeRepeatedA, 1), reversedWrap(largeRepeatedA));
+        helper.assertTrue(capFullAliasedTotal == largeSlots * 8L,
+                "cap=1 then reversed full-extract aliased 4,096 slots must dedup to " + (largeSlots * 8L)
+                        + ", got " + capFullAliasedTotal);
+        assertUniformSlots(helper, largeRepeatedA, iron, 8, "cap=1 + full-extract A");
+        assertUniformSlots(helper, largeRepeatedB, iron, 8, "cap=1 + full-extract B");
+
+        // 10d. Partial slot overlap (half shared in reverse order, half independent) with cap=1
+        int half = 256;
+        ItemStacksResourceHandler sharedHalf = new ItemStacksResourceHandler(half);
+        ItemStacksResourceHandler indHalfA = new ItemStacksResourceHandler(half);
+        ItemStacksResourceHandler indHalfB = new ItemStacksResourceHandler(half);
+        ItemResource[] sharedRes = new ItemResource[half];
+        ItemResource[] indARes = new ItemResource[half];
+        ItemResource[] indBRes = new ItemResource[half];
+        int[] sharedAmt = new int[half];
+        int[] indAAmt = new int[half];
+        int[] indBAmt = new int[half];
+        long expectedPartialTotal = 0;
+        for (int i = 0; i < half; i++) {
+            sharedRes[i] = iron;
+            indARes[i] = iron;
+            indBRes[i] = iron;
+            sharedAmt[i] = (i % 7) + 2;
+            indAAmt[i] = (i % 5) + 3;
+            indBAmt[i] = (i % 6) + 2;
+            sharedHalf.set(i, iron, sharedAmt[i]);
+            indHalfA.set(i, iron, indAAmt[i]);
+            indHalfB.set(i, iron, indBAmt[i]);
+            expectedPartialTotal += sharedAmt[i] + indAAmt[i] + indBAmt[i];
+        }
+        int[] partialReadsA = new int[1];
+        ResourceHandler<ItemResource> partialPortA = cappedExtractWrap(
+                wrap(new CombinedResourceHandler<>(sharedHalf, indHalfA), partialReadsA), 1);
+        ResourceHandler<ItemResource> partialPortB = cappedExtractWrap(
+                new CombinedResourceHandler<>(indHalfB, reversedWrap(sharedHalf)), 1);
+        long partialOverlapTotal = 0;
+        int partialCrossReads;
+        try (NetworkStorage.ResourceSlotSeen<ItemResource> seen = new NetworkStorage.ResourceSlotSeen<>()) {
+            for (int i = 0; i < partialPortA.size(); i++) {
+                ItemResource r = partialPortA.getResource(i);
+                int amt = partialPortA.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, partialPortA, i, r, amt)) {
+                    partialOverlapTotal += amt;
+                }
+            }
+            int afterA = partialReadsA[0];
+            for (int i = 0; i < partialPortB.size(); i++) {
+                ItemResource r = partialPortB.getResource(i);
+                int amt = partialPortB.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, partialPortB, i, r, amt)) {
+                    partialOverlapTotal += amt;
+                }
+            }
+            partialCrossReads = partialReadsA[0] - afterA;
+        }
+        helper.assertTrue(partialOverlapTotal == expectedPartialTotal,
+                "partial-overlap cap=1 ports must equal " + expectedPartialTotal + ", got " + partialOverlapTotal);
+        helper.assertTrue(partialCrossReads <= half * 2,
+                "partial-overlap cap=1 pass B must stay linear (<= " + (half * 2)
+                        + " cross-reads on A), did " + partialCrossReads);
+        assertExactSlots(helper, sharedHalf, sharedRes, sharedAmt, "partial overlap shared");
+        assertExactSlots(helper, indHalfA, indARes, indAAmt, "partial overlap indA");
+        assertExactSlots(helper, indHalfB, indBRes, indBAmt, "partial overlap indB");
+    }
+
+    private static void verifyFullInsertOnlyMixedDirectionControls(GameTestHelper helper, GlobalPos sharedPos) {
+        ItemResource iron = ItemResource.of(Items.IRON_INGOT);
+
+        // 11a. AUDIT_FULL independent 1024/2048/4096-slot insertOnly(64/64) + extractOnly(cap=1) in BOTH orders
+        for (int n : new int[]{1024, 2048, 4096}) {
+            ItemStacksResourceHandler a = new ItemStacksResourceHandler(n);
+            ItemStacksResourceHandler b = new ItemStacksResourceHandler(n);
+            for (int i = 0; i < n; i++) {
+                a.set(i, iron, 64);
+                b.set(i, iron, 64);
+            }
+            int[] reads = new int[1];
+            ResourceHandler<ItemResource> left = Transfers.insertOnly(wrap(a, reads));
+            ResourceHandler<ItemResource> right = Transfers.extractOnly(cappedExtractWrap(b, 1));
+
+            long t1 = System.nanoTime();
+            long countIE = countTwoHandlers(sharedPos, left, right);
+            double msIE = (System.nanoTime() - t1) / 1e6;
+            int readsIE = reads[0];
+            helper.assertTrue(countIE == n * 128L,
+                    "independent full insertOnly->extractOnly(cap=1) n=" + n + " must sum to " + (n * 128L)
+                            + ", got " + countIE);
+            helper.assertTrue(readsIE <= 8 * n,
+                    "AUDIT_FULL insertOnly->extractOnly n=" + n + " exceeded read budget <= " + (8 * n)
+                            + ": got " + readsIE + " reads in " + msIE + " ms");
+
+            reads[0] = 0;
+            long t2 = System.nanoTime();
+            long countEI = countTwoHandlers(sharedPos, right, left);
+            double msEI = (System.nanoTime() - t2) / 1e6;
+            int readsEI = reads[0];
+            helper.assertTrue(countEI == n * 128L,
+                    "independent full extractOnly(cap=1)->insertOnly n=" + n + " must sum to " + (n * 128L)
+                            + ", got " + countEI);
+            helper.assertTrue(readsEI <= 8 * n,
+                    "AUDIT_FULL extractOnly->insertOnly n=" + n + " exceeded read budget <= " + (8 * n)
+                            + ": got " + readsEI + " reads in " + msEI + " ms");
+
+            assertUniformSlots(helper, a, iron, 64, "AUDIT_FULL independent a n=" + n);
+            assertUniformSlots(helper, b, iron, 64, "AUDIT_FULL independent b n=" + n);
+        }
+
+        // 11b. Shared/aliased 4,096-slot insertOnly(64/64) + extractOnly(cap=1) in REVERSE slot order, BOTH directions
+        final int largeN = 4096;
+        ItemStacksResourceHandler sharedFull = new ItemStacksResourceHandler(largeN);
+        for (int i = 0; i < largeN; i++) {
+            sharedFull.set(i, iron, 64);
+        }
+        int[] sharedReads = new int[1];
+        ResourceHandler<ItemResource> sharedInsert = Transfers.insertOnly(wrap(sharedFull, sharedReads));
+        ResourceHandler<ItemResource> sharedExtractRev = Transfers.extractOnly(cappedExtractWrap(reversedWrap(sharedFull), 1));
+        long sharedTotalIE = countTwoHandlers(sharedPos, sharedInsert, sharedExtractRev);
+        int sharedReadsIE = sharedReads[0];
+        helper.assertTrue(sharedTotalIE == largeN * 64L,
+                "shared reversed 4,096-slot insertOnly->extractOnly must dedup to " + (largeN * 64L)
+                        + ", got " + sharedTotalIE);
+        helper.assertTrue(sharedReadsIE <= 100_000,
+                "shared reversed 4,096-slot insertOnly->extractOnly must stay <= 100000 reads, got " + sharedReadsIE);
+
+        sharedReads[0] = 0;
+        long sharedTotalEI = countTwoHandlers(sharedPos, sharedExtractRev, sharedInsert);
+        int sharedReadsEI = sharedReads[0];
+        helper.assertTrue(sharedTotalEI == largeN * 64L,
+                "shared reversed 4,096-slot extractOnly->insertOnly must dedup to " + (largeN * 64L)
+                        + ", got " + sharedTotalEI);
+        helper.assertTrue(sharedReadsEI <= 100_000,
+                "shared reversed 4,096-slot extractOnly->insertOnly must stay <= 100000 reads, got " + sharedReadsEI);
+        assertUniformSlots(helper, sharedFull, iron, 64, "shared reversed 4,096-slot full backing");
+
+        // 11c. Partial overlap (1 shared slot + 4,095 independent slots) with insertOnly(64/64) + extractOnly(cap=1),
+        //      BOTH orders AND shared slot at both tail (4095, leftHit==null) and head (0, leftHit!=null) of extractOnly
+        ItemStacksResourceHandler oneShared = new ItemStacksResourceHandler(1);
+        oneShared.set(0, iron, 64);
+        ItemStacksResourceHandler ind4095A = new ItemStacksResourceHandler(4095);
+        ItemStacksResourceHandler ind4095B = new ItemStacksResourceHandler(4095);
+        for (int i = 0; i < 4095; i++) {
+            ind4095A.set(i, iron, 64);
+            ind4095B.set(i, iron, 64);
+        }
+        int[] oneSharedReads = new int[1];
+        ResourceHandler<ItemResource> oneSharedInsert = Transfers.insertOnly(
+                wrap(new CombinedResourceHandler<>(oneShared, ind4095A), oneSharedReads));
+        ResourceHandler<ItemResource> oneSharedExtractTail = Transfers.extractOnly(
+                cappedExtractWrap(new CombinedResourceHandler<>(ind4095B, oneShared), 1));
+        ResourceHandler<ItemResource> oneSharedExtractHead = Transfers.extractOnly(
+                cappedExtractWrap(new CombinedResourceHandler<>(oneShared, ind4095B), 1));
+        long expectedOneShared = 8191L * 64L;
+        for (int variant = 0; variant < 2; variant++) {
+            ResourceHandler<ItemResource> ext = variant == 0 ? oneSharedExtractTail : oneSharedExtractHead;
+            String posLabel = variant == 0 ? "tail" : "head";
+            oneSharedReads[0] = 0;
+            long oneSharedIE = countTwoHandlers(sharedPos, oneSharedInsert, ext);
+            int oneSharedReadsIE = oneSharedReads[0];
+            helper.assertTrue(oneSharedIE == expectedOneShared,
+                    "1-shared(" + posLabel + ") + 4095-ind insertOnly->extractOnly must equal " + expectedOneShared
+                            + ", got " + oneSharedIE);
+            helper.assertTrue(oneSharedReadsIE <= 8 * largeN,
+                    "1-shared(" + posLabel + ") + 4095-ind insertOnly->extractOnly must stay <= " + (8 * largeN)
+                            + " reads, got " + oneSharedReadsIE);
+
+            oneSharedReads[0] = 0;
+            long oneSharedEI = countTwoHandlers(sharedPos, ext, oneSharedInsert);
+            int oneSharedReadsEI = oneSharedReads[0];
+            helper.assertTrue(oneSharedEI == expectedOneShared,
+                    "1-shared(" + posLabel + ") + 4095-ind extractOnly->insertOnly must equal " + expectedOneShared
+                            + ", got " + oneSharedEI);
+            helper.assertTrue(oneSharedReadsEI <= 8 * largeN,
+                    "1-shared(" + posLabel + ") + 4095-ind extractOnly->insertOnly must stay <= " + (8 * largeN)
+                            + " reads, got " + oneSharedReadsEI);
+        }
+        assertUniformSlots(helper, oneShared, iron, 64, "1-shared full backing");
+        assertUniformSlots(helper, ind4095A, iron, 64, "4095-ind A full backing");
+        assertUniformSlots(helper, ind4095B, iron, 64, "4095-ind B full backing");
+
+        // 11d. Partial overlap (256 shared reversed + 256 independent) with insertOnly(64/64) + extractOnly(cap=1), BOTH orders
+        final int halfN = 256;
+        ItemStacksResourceHandler shared256 = new ItemStacksResourceHandler(halfN);
+        ItemStacksResourceHandler ind256A = new ItemStacksResourceHandler(halfN);
+        ItemStacksResourceHandler ind256B = new ItemStacksResourceHandler(halfN);
+        for (int i = 0; i < halfN; i++) {
+            shared256.set(i, iron, 64);
+            ind256A.set(i, iron, 64);
+            ind256B.set(i, iron, 64);
+        }
+        int[] halfReads = new int[1];
+        ResourceHandler<ItemResource> halfInsert = Transfers.insertOnly(
+                wrap(new CombinedResourceHandler<>(shared256, ind256A), halfReads));
+        ResourceHandler<ItemResource> halfExtract = Transfers.extractOnly(
+                cappedExtractWrap(new CombinedResourceHandler<>(ind256B, reversedWrap(shared256)), 1));
+        long expectedHalf = 768L * 64L;
+        long halfIE = countTwoHandlers(sharedPos, halfInsert, halfExtract);
+        int halfReadsIE = halfReads[0];
+        helper.assertTrue(halfIE == expectedHalf,
+                "256-shared-rev + 256-ind insertOnly->extractOnly must equal " + expectedHalf + ", got " + halfIE);
+        helper.assertTrue(halfReadsIE <= 16_000,
+                "256-shared-rev + 256-ind insertOnly->extractOnly must stay <= 16000 reads, got " + halfReadsIE);
+
+        halfReads[0] = 0;
+        long halfEI = countTwoHandlers(sharedPos, halfExtract, halfInsert);
+        int halfReadsEI = halfReads[0];
+        helper.assertTrue(halfEI == expectedHalf,
+                "256-shared-rev + 256-ind extractOnly->insertOnly must equal " + expectedHalf + ", got " + halfEI);
+        helper.assertTrue(halfReadsEI <= 16_000,
+                "256-shared-rev + 256-ind extractOnly->insertOnly must stay <= 16000 reads, got " + halfReadsEI);
+        assertUniformSlots(helper, shared256, iron, 64, "256-shared full backing");
+        assertUniformSlots(helper, ind256A, iron, 64, "256-ind A full backing");
+        assertUniformSlots(helper, ind256B, iron, 64, "256-ind B full backing");
+
+        // 11e. Symmetric reverse-insert group probe + bisect: locked(8/64) + insertOnly(8/64) partial overlap & independent
+        final int insN = 512;
+        ItemStacksResourceHandler insIndA = new ItemStacksResourceHandler(insN);
+        ItemStacksResourceHandler insIndB = new ItemStacksResourceHandler(insN);
+        for (int i = 0; i < insN; i++) {
+            insIndA.set(i, iron, 64);
+            insIndB.set(i, iron, 8);
+        }
+        int[] insReads = new int[1];
+        ResourceHandler<ItemResource> insFullA = Transfers.insertOnly(wrap(insIndA, insReads));
+        ResourceHandler<ItemResource> insPartB = Transfers.insertOnly(insIndB);
+        long insIndTotal = countTwoHandlers(sharedPos, insFullA, insPartB);
+        helper.assertTrue(insIndTotal == insN * 72L,
+                "independent insertOnly(64/64)->insertOnly(8/64) must equal " + (insN * 72L) + ", got " + insIndTotal);
+        helper.assertTrue(insReads[0] <= 8 * insN,
+                "independent insertOnly(64/64)->insertOnly(8/64) must stay <= " + (8 * insN) + " reads, got " + insReads[0]);
+        assertUniformSlots(helper, insIndA, iron, 64, "reverse-insert independent A");
+        assertUniformSlots(helper, insIndB, iron, 8, "reverse-insert independent B");
+
+        ItemStacksResourceHandler insShared = new ItemStacksResourceHandler(16);
+        ItemStacksResourceHandler insOnlyA = new ItemStacksResourceHandler(16);
+        ItemStacksResourceHandler insOnlyB = new ItemStacksResourceHandler(16);
+        for (int i = 0; i < 16; i++) {
+            insShared.set(i, iron, 8);
+            insOnlyA.set(i, iron, 8);
+            insOnlyB.set(i, iron, 8);
+        }
+        ResourceHandler<ItemResource> lockedViewA = lockedWrap(new CombinedResourceHandler<>(insShared, insOnlyA));
+        ResourceHandler<ItemResource> insertViewB = Transfers.insertOnly(
+                new CombinedResourceHandler<>(insOnlyB, reversedWrap(insShared)));
+        long insOverlapAB = countTwoHandlers(sharedPos, lockedViewA, insertViewB);
+        long insOverlapBA = countTwoHandlers(sharedPos, insertViewB, lockedViewA);
+        helper.assertTrue(insOverlapAB == 48L * 8L && insOverlapBA == 48L * 8L,
+                "partial-overlap locked + insertOnly(8/64) must equal 384 in both orders, got "
+                        + insOverlapAB + " / " + insOverlapBA);
+        assertUniformSlots(helper, insShared, iron, 8, "reverse-insert overlap shared");
+        assertUniformSlots(helper, insOnlyA, iron, 8, "reverse-insert overlap A");
+        assertUniformSlots(helper, insOnlyB, iron, 8, "reverse-insert overlap B");
+
+        // 11f. Prior committed drain on an internally aliased handler must not poison reverseGroupProbe on independent handler B
+        ItemStacksResourceHandler selfAliasBacking = new ItemStacksResourceHandler(1);
+        selfAliasBacking.set(0, iron, 64);
+        ItemStacksResourceHandler independentAfterDrain = new ItemStacksResourceHandler(4);
+        for (int i = 0; i < 4; i++) {
+            independentAfterDrain.set(i, iron, 64);
+        }
+        ResourceHandler<ItemResource> selfAliasedA = new CombinedResourceHandler<>(
+                Transfers.extractOnly(cappedExtractWrap(selfAliasBacking, 1)),
+                selfAliasBacking);
+        ResourceHandler<ItemResource> independentB = Transfers.extractOnly(cappedExtractWrap(independentAfterDrain, 1));
+        long totalB = 0;
+        try (NetworkStorage.ResourceSlotSeen<ItemResource> seen = new NetworkStorage.ResourceSlotSeen<>()) {
+            for (int i = 0; i < selfAliasedA.size(); i++) {
+                int amt = selfAliasedA.getAmountAsInt(i);
+                if (amt > 0) {
+                    seen.markNew(sharedPos, selfAliasedA, i, iron, amt);
+                }
+            }
+            for (int i = 0; i < independentB.size(); i++) {
+                int amt = independentB.getAmountAsInt(i);
+                if (amt > 0 && seen.markNew(sharedPos, independentB, i, iron, amt)) {
+                    totalB += amt;
+                }
+            }
+        }
+        helper.assertTrue(totalB == 256L,
+                "independent handler B (256) must be 100% conserved after self-aliased handler A commits drain, got "
+                        + totalB);
+        assertUniformSlots(helper, selfAliasBacking, iron, 64, "self-aliased A backing");
+        assertUniformSlots(helper, independentAfterDrain, iron, 64, "independent B after drain backing");
+    }
+
+    private static long countTwoHandlers(GlobalPos sharedPos, ResourceHandler<ItemResource> a, ResourceHandler<ItemResource> b) {
+        long total = 0;
+        try (NetworkStorage.ResourceSlotSeen<ItemResource> seen = new NetworkStorage.ResourceSlotSeen<>()) {
+            for (int i = 0; i < a.size(); i++) {
+                ItemResource r = a.getResource(i);
+                int amt = a.getAmountAsInt(i);
+                if (!r.isEmpty() && amt > 0 && seen.markNew(sharedPos, a, i, r, amt)) {
+                    total += amt;
+                }
+            }
+            for (int i = 0; i < b.size(); i++) {
+                ItemResource r = b.getResource(i);
+                int amt = b.getAmountAsInt(i);
+                if (!r.isEmpty() && amt > 0 && seen.markNew(sharedPos, b, i, r, amt)) {
+                    total += amt;
+                }
+            }
+        }
+        return total;
+    }
+
+    private static void assertUniformSlots(GameTestHelper helper, ResourceHandler<ItemResource> handler,
+                                           ItemResource expectedRes, int expectedAmt, String label) {
+        for (int i = 0; i < handler.size(); i++) {
+            ItemResource actualRes = handler.getResource(i);
+            int actualAmt = handler.getAmountAsInt(i);
+            if (!actualRes.equals(expectedRes) || actualAmt != expectedAmt) {
+                helper.fail(label + " slot " + i + " mutated after rollback: expected "
+                        + expectedAmt + "x " + expectedRes + ", got " + actualAmt + "x " + actualRes);
+            }
+        }
+    }
+
+    private static void assertExactSlots(GameTestHelper helper, ResourceHandler<ItemResource> handler,
+                                         ItemResource[] expectedRes, int[] expectedAmt, String label) {
+        for (int i = 0; i < handler.size(); i++) {
+            ItemResource actualRes = handler.getResource(i);
+            int actualAmt = handler.getAmountAsInt(i);
+            if (!actualRes.equals(expectedRes[i]) || actualAmt != expectedAmt[i]) {
+                helper.fail(label + " slot " + i + " mutated after rollback: expected "
+                        + expectedAmt[i] + "x " + expectedRes[i] + ", got " + actualAmt + "x " + actualRes);
+            }
+        }
     }
 
     private static WorldlyContainer unextractableTwoSlotWorldly(ItemStack slot0, ItemStack slot1) {
@@ -634,6 +1134,39 @@ public final class NetworkStorageGameTests {
             @Override
             public int extract(int index, R resource, int amount, TransactionContext tx) {
                 return delegate.extract(index, resource, Math.min(amount, maxPerCall), tx);
+            }
+        };
+    }
+
+    private static <R extends Resource> ResourceHandler<R> filteredWrap(ResourceHandler<R> delegate, R allowed) {
+        return new DelegatingResourceHandler<>(delegate) {
+            @Override
+            public boolean isValid(int index, R resource) {
+                return resource.equals(allowed) && super.isValid(index, resource);
+            }
+
+            @Override
+            public int insert(int index, R resource, int amount, TransactionContext tx) {
+                return resource.equals(allowed) ? super.insert(index, resource, amount, tx) : 0;
+            }
+
+            @Override
+            public int extract(int index, R resource, int amount, TransactionContext tx) {
+                return resource.equals(allowed) ? super.extract(index, resource, amount, tx) : 0;
+            }
+        };
+    }
+
+    private static <R extends Resource> ResourceHandler<R> lockedWrap(ResourceHandler<R> delegate) {
+        return new DelegatingResourceHandler<>(delegate) {
+            @Override
+            public int insert(int index, R resource, int amount, TransactionContext tx) {
+                return 0;
+            }
+
+            @Override
+            public int extract(int index, R resource, int amount, TransactionContext tx) {
+                return 0;
             }
         };
     }

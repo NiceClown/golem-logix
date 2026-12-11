@@ -35,8 +35,10 @@ import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import net.neoforged.neoforge.transfer.resource.Resource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -657,8 +659,10 @@ final class NetworkStorage {
      *   <li>Extractable slots on multi-owner shared targets are drained inside a single rolled-back {@link Transaction},
      *       so aliased handlers (in forward, reversed, or arbitrary slot order) read {@code 0} in O(1) and independent
      *       handlers with identical items each drain their own slot in O(1).</li>
-     *   <li>Only non-extractable or capped-extract slots (e.g. insert-only fluid ports) use per-resource snapshots and
-     *       nested transactional probing.</li>
+     *   <li>Non-extractable or capped-extract slots (e.g. insert-only fluid ports or rate-limited handlers) run
+     *       per-handler rolled-back forward and reverse group probes (with binary narrowing on partial/shared overlap)
+     *       once per resource so subsequent slots resolve in O(1), falling back to per-slot probing only when both
+     *       sides accept neither extraction nor insertion.</li>
      * </ul>
      */
     static final class ResourceSlotSeen<R extends Resource> implements AutoCloseable {
@@ -682,6 +686,51 @@ final class NetworkStorage {
             }
         }
 
+        private static final class ProbeOwnerKey {
+            final GlobalPos canon;
+            final ResourceHandler<?> handler;
+            @Nullable
+            final Object physicalOwner;
+
+            ProbeOwnerKey(GlobalPos canon, ResourceHandler<?> handler, @Nullable Object physicalOwner) {
+                this.canon = canon;
+                this.handler = handler;
+                this.physicalOwner = physicalOwner;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof ProbeOwnerKey k
+                        && k.handler == handler
+                        && k.physicalOwner == physicalOwner
+                        && k.canon.equals(canon);
+            }
+
+            @Override
+            public int hashCode() {
+                int h = canon.hashCode();
+                h = 31 * h + System.identityHashCode(handler);
+                h = 31 * h + System.identityHashCode(physicalOwner);
+                return h;
+            }
+        }
+
+        private static final class ResourceProbe<R extends Resource> {
+            int scannedUpTo;
+            @Nullable
+            BitSet aliasedSlots;
+            @Nullable
+            BitSet verifiedCleanSlots;
+            @Nullable
+            List<SlotSnapshot<R>> unprobed;
+        }
+
+        private static final class HandlerProbe<R extends Resource> {
+            final Map<R, ResourceProbe<R>> byResource = new HashMap<>(4);
+            @Nullable
+            Map<R, IntArrayList> slotsByResource;
+        }
+
         private record SlotSnapshot<R extends Resource>(
                 ResourceHandler<R> handler, int slot, R resource, int amount, @Nullable Object physicalOwner) {
         }
@@ -689,8 +738,11 @@ final class NetworkStorage {
         private final Set<HandlerSlot> seenIdentity = new HashSet<>();
         @Nullable
         private Transaction drainTx;
+        private boolean anyCommittedDrain;
         @Nullable
         private Map<GlobalPos, Map<R, List<SlotSnapshot<R>>>> unextractable;
+        @Nullable
+        private Map<ProbeOwnerKey, HandlerProbe<R>> probes;
 
         boolean markNew(GlobalPos canon, ResourceHandler<R> h, int slot, R r, int amt) {
             return markNew(canon, h, slot, r, amt, null, slot, true);
@@ -718,18 +770,25 @@ final class NetworkStorage {
                 drainTx = Transaction.openRoot();
             }
             List<SlotSnapshot<R>> prevs = unextractableCandidates(canon, r);
+            ResourceProbe<R> probe = prevs != null ? syncGroupProbe(canon, prevs, h, r, physicalOwner) : null;
+            if (probe != null && probe.aliasedSlots != null && probe.aliasedSlots.get(slot)) {
+                return false;
+            }
+            List<SlotSnapshot<R>> unprobed = probe != null ? probe.unprobed : null;
+            boolean verifiedClean = probe != null && probe.verifiedCleanSlots != null && probe.verifiedCleanSlots.get(slot);
             try (Transaction sub = Transaction.open(drainTx)) {
                 int got = h.extract(slot, r, amt, sub);
                 if (got >= amt || (got > 0 && h.getAmountAsInt(slot) == 0)) {
-                    if (prevs != null && droppedAnyCandidate(prevs, h, physicalOwner)) {
+                    if (unprobed != null && !verifiedClean && droppedAnyCandidate(unprobed, h, physicalOwner)) {
                         return false;
                     }
                     sub.commit();
+                    anyCommittedDrain = true;
                     return true;
                 }
             }
             // Rare path: unextractable (e.g. insert-only fluid port) or capped-extract slot.
-            if (prevs != null && isAliasedUnextractable(prevs, h, slot, r, amt, physicalOwner)) {
+            if (unprobed != null && !verifiedClean && isAliasedUnextractable(unprobed, h, slot, r, amt, physicalOwner)) {
                 return false;
             }
             recordUnextractable(canon, new SlotSnapshot<>(h, slot, r, amt, physicalOwner));
@@ -742,6 +801,335 @@ final class NetworkStorage {
                 drainTx.close();
                 drainTx = null;
             }
+        }
+
+        private ResourceProbe<R> syncGroupProbe(GlobalPos canon, List<SlotSnapshot<R>> prevs,
+                                                ResourceHandler<R> h, R r, @Nullable Object physicalOwner) {
+            if (probes == null) {
+                probes = new HashMap<>(4);
+            }
+            HandlerProbe<R> hp = probes.computeIfAbsent(
+                    new ProbeOwnerKey(canon, h, physicalOwner), k -> new HandlerProbe<>());
+            ResourceProbe<R> rp = hp.byResource.computeIfAbsent(r, k -> new ResourceProbe<>());
+            int total = prevs.size();
+            if (rp.scannedUpTo >= total) {
+                return rp;
+            }
+            List<SlotSnapshot<R>> fresh = null;
+            for (int i = rp.scannedUpTo; i < total; i++) {
+                SlotSnapshot<R> prev = prevs.get(i);
+                if (isCandidate(prev, h, physicalOwner)) {
+                    if (fresh == null) {
+                        fresh = new ArrayList<>();
+                    }
+                    fresh.add(prev);
+                }
+            }
+            rp.scannedUpTo = total;
+            if (fresh == null) {
+                return rp;
+            }
+            IntArrayList hSlots = slotsForResource(canon, hp, h, r);
+            int slotCount = hSlots.size();
+            if (slotCount == 0) {
+                if (rp.unprobed == null) {
+                    rp.unprobed = new ArrayList<>(fresh.size());
+                }
+                rp.unprobed.addAll(fresh);
+                rp.verifiedCleanSlots = null;
+                return rp;
+            }
+            int[] baseline = new int[slotCount];
+            for (int i = 0; i < slotCount; i++) {
+                baseline[i] = h.getAmountAsInt(hSlots.getInt(i));
+            }
+            // Probe all extractable candidates together in one rolled-back transaction so h resolves each slot in O(1)
+            List<SlotSnapshot<R>> notExtracted = null;
+            try (Transaction tx = Transaction.open(drainTx)) {
+                boolean anyExtracted = false;
+                for (int i = 0, n = fresh.size(); i < n; i++) {
+                    SlotSnapshot<R> prev = fresh.get(i);
+                    if (probeExtract(prev.handler, prev.slot, r, prev.amount, tx) > 0) {
+                        anyExtracted = true;
+                    } else if ((!anyExtracted && !anyCommittedDrain)
+                            || prev.handler.getAmountAsInt(prev.slot) >= prev.amount) {
+                        if (notExtracted == null) {
+                            notExtracted = new ArrayList<>();
+                        }
+                        notExtracted.add(prev);
+                    }
+                }
+                if (anyExtracted) {
+                    for (int i = 0; i < slotCount; i++) {
+                        int s = hSlots.getInt(i);
+                        if (baseline[i] > 0 && h.getAmountAsInt(s) < baseline[i]) {
+                            markAliased(rp, s);
+                        }
+                    }
+                }
+            }
+            if (notExtracted == null) {
+                return rp;
+            }
+            // Probe remaining insertable candidates (e.g. non-full insert-only ports) together in one rolled-back transaction
+            List<SlotSnapshot<R>> freshUnprobed = null;
+            try (Transaction tx = Transaction.open(drainTx)) {
+                boolean anyInserted = false;
+                for (int i = 0, n = notExtracted.size(); i < n; i++) {
+                    SlotSnapshot<R> prev = notExtracted.get(i);
+                    if (probeInsert(prev.handler, prev.slot, r, prev.amount, tx) > 0) {
+                        anyInserted = true;
+                    } else if (!anyInserted || prev.handler.getAmountAsInt(prev.slot) <= prev.amount) {
+                        if (freshUnprobed == null) {
+                            freshUnprobed = new ArrayList<>();
+                        }
+                        freshUnprobed.add(prev);
+                    }
+                }
+                if (anyInserted) {
+                    for (int i = 0; i < slotCount; i++) {
+                        int s = hSlots.getInt(i);
+                        if (baseline[i] > 0 && h.getAmountAsInt(s) > baseline[i]) {
+                            markAliased(rp, s);
+                        }
+                    }
+                }
+            }
+            if (freshUnprobed == null) {
+                return rp;
+            }
+            boolean hadPriorUnprobed = rp.unprobed != null && !rp.unprobed.isEmpty();
+            if (rp.unprobed == null) {
+                rp.unprobed = new ArrayList<>(freshUnprobed.size());
+            }
+            rp.unprobed.addAll(freshUnprobed);
+            reverseGroupProbe(h, r, hSlots, baseline, freshUnprobed, rp, hadPriorUnprobed);
+            return rp;
+        }
+
+        private void reverseGroupProbe(ResourceHandler<R> h, R r, IntArrayList hSlots, int[] baseline,
+                                       List<SlotSnapshot<R>> freshUnprobed, ResourceProbe<R> rp,
+                                       boolean hadPriorUnprobed) {
+            int slotCount = hSlots.size();
+            IntArrayList extractableIdx = null;
+            IntArrayList nonExtractableIdx = null;
+            List<SlotSnapshot<R>> droppedPrevs = null;
+            // Reverse extract group probe: mutate h's extractable slots together, then scan freshUnprobed once
+            try (Transaction tx = Transaction.open(drainTx)) {
+                for (int i = 0; i < slotCount; i++) {
+                    int s = hSlots.getInt(i);
+                    int amt = baseline[i];
+                    if (amt <= 0 || (rp.aliasedSlots != null && rp.aliasedSlots.get(s))) {
+                        continue;
+                    }
+                    if (probeExtract(h, s, r, amt, tx) > 0) {
+                        if (extractableIdx == null) {
+                            extractableIdx = new IntArrayList();
+                        }
+                        extractableIdx.add(i);
+                    } else {
+                        if (nonExtractableIdx == null) {
+                            nonExtractableIdx = new IntArrayList();
+                        }
+                        nonExtractableIdx.add(i);
+                    }
+                }
+                if (extractableIdx != null) {
+                    droppedPrevs = collectChangedPrevs(freshUnprobed, true);
+                }
+            }
+            BitSet batchClean = null;
+            if (extractableIdx != null) {
+                if (droppedPrevs != null) {
+                    resolveAliasedByBisect(h, r, hSlots, baseline, extractableIdx, 0, extractableIdx.size(),
+                            droppedPrevs, rp, true);
+                }
+                batchClean = markUnaliasedClean(hSlots, extractableIdx, rp, batchClean);
+            }
+            // Symmetric reverse insert group probe for non-extractable slots of h
+            if (nonExtractableIdx != null) {
+                IntArrayList insertableIdx = null;
+                List<SlotSnapshot<R>> raisedPrevs = null;
+                try (Transaction tx = Transaction.open(drainTx)) {
+                    for (int k = 0, n = nonExtractableIdx.size(); k < n; k++) {
+                        int i = nonExtractableIdx.getInt(k);
+                        int s = hSlots.getInt(i);
+                        int amt = baseline[i];
+                        if (probeInsert(h, s, r, amt, tx) > 0) {
+                            if (insertableIdx == null) {
+                                insertableIdx = new IntArrayList();
+                            }
+                            insertableIdx.add(i);
+                        }
+                    }
+                    if (insertableIdx != null) {
+                        raisedPrevs = collectChangedPrevs(freshUnprobed, false);
+                    }
+                }
+                if (insertableIdx != null) {
+                    if (raisedPrevs != null) {
+                        resolveAliasedByBisect(h, r, hSlots, baseline, insertableIdx, 0, insertableIdx.size(),
+                                raisedPrevs, rp, false);
+                    }
+                    batchClean = markUnaliasedClean(hSlots, insertableIdx, rp, batchClean);
+                }
+            }
+            if (!hadPriorUnprobed) {
+                rp.verifiedCleanSlots = batchClean;
+            } else if (rp.verifiedCleanSlots != null) {
+                if (batchClean == null) {
+                    rp.verifiedCleanSlots = null;
+                } else {
+                    rp.verifiedCleanSlots.and(batchClean);
+                }
+            }
+        }
+
+        private void resolveAliasedByBisect(ResourceHandler<R> h, R r, IntArrayList hSlots, int[] baseline,
+                                            IntArrayList idx, int from, int to, List<SlotSnapshot<R>> activePrevs,
+                                            ResourceProbe<R> rp, boolean extract) {
+            int len = to - from;
+            if (len <= 0 || activePrevs.isEmpty()) {
+                return;
+            }
+            if (len == 1) {
+                markAliased(rp, hSlots.getInt(idx.getInt(from)));
+                return;
+            }
+            int mid = from + (len >>> 1);
+            List<SlotSnapshot<R>> leftHit = null;
+            List<SlotSnapshot<R>> leftMiss = null;
+            try (Transaction tx = Transaction.open(drainTx)) {
+                for (int k = from; k < mid; k++) {
+                    int i = idx.getInt(k);
+                    probeSlot(h, hSlots.getInt(i), r, baseline[i], tx, extract);
+                }
+                for (int j = 0, n = activePrevs.size(); j < n; j++) {
+                    SlotSnapshot<R> prev = activePrevs.get(j);
+                    if (prevChanged(prev, extract)) {
+                        if (leftHit == null) {
+                            leftHit = new ArrayList<>();
+                        }
+                        leftHit.add(prev);
+                    } else {
+                        if (leftMiss == null) {
+                            leftMiss = new ArrayList<>();
+                        }
+                        leftMiss.add(prev);
+                    }
+                }
+            }
+            if (leftHit == null) {
+                resolveAliasedByBisect(h, r, hSlots, baseline, idx, mid, to, activePrevs, rp, extract);
+                return;
+            }
+            resolveAliasedByBisect(h, r, hSlots, baseline, idx, from, mid, leftHit, rp, extract);
+            if (to - mid == 1 && leftMiss != null) {
+                markAliased(rp, hSlots.getInt(idx.getInt(mid)));
+                return;
+            }
+            List<SlotSnapshot<R>> rightHit = leftMiss;
+            try (Transaction tx = Transaction.open(drainTx)) {
+                for (int k = mid; k < to; k++) {
+                    int i = idx.getInt(k);
+                    probeSlot(h, hSlots.getInt(i), r, baseline[i], tx, extract);
+                }
+                for (int j = 0, n = leftHit.size(); j < n; j++) {
+                    SlotSnapshot<R> prev = leftHit.get(j);
+                    if (prevChanged(prev, extract)) {
+                        if (rightHit == null) {
+                            rightHit = new ArrayList<>();
+                        }
+                        rightHit.add(prev);
+                    }
+                }
+            }
+            if (rightHit != null) {
+                resolveAliasedByBisect(h, r, hSlots, baseline, idx, mid, to, rightHit, rp, extract);
+            }
+        }
+
+        private void probeSlot(ResourceHandler<R> h, int slot, R r, int amt, Transaction tx, boolean extract) {
+            if (extract) {
+                probeExtract(h, slot, r, amt, tx);
+            } else {
+                probeInsert(h, slot, r, amt, tx);
+            }
+        }
+
+        private static <R extends Resource> boolean prevChanged(SlotSnapshot<R> prev, boolean extract) {
+            int now = prev.handler.getAmountAsInt(prev.slot);
+            return extract ? now < prev.amount : now > prev.amount;
+        }
+
+        @Nullable
+        private static <R extends Resource> List<SlotSnapshot<R>> collectChangedPrevs(
+                List<SlotSnapshot<R>> prevs, boolean extract) {
+            List<SlotSnapshot<R>> changed = null;
+            for (int j = 0, n = prevs.size(); j < n; j++) {
+                SlotSnapshot<R> prev = prevs.get(j);
+                if (prevChanged(prev, extract)) {
+                    if (changed == null) {
+                        changed = new ArrayList<>();
+                    }
+                    changed.add(prev);
+                }
+            }
+            return changed;
+        }
+
+        @Nullable
+        private static <R extends Resource> BitSet markUnaliasedClean(
+                IntArrayList hSlots, IntArrayList probedIdx, ResourceProbe<R> rp, @Nullable BitSet batchClean) {
+            for (int k = 0, n = probedIdx.size(); k < n; k++) {
+                int s = hSlots.getInt(probedIdx.getInt(k));
+                if (rp.aliasedSlots == null || !rp.aliasedSlots.get(s)) {
+                    if (batchClean == null) {
+                        batchClean = new BitSet();
+                    }
+                    batchClean.set(s);
+                }
+            }
+            return batchClean;
+        }
+
+        private IntArrayList slotsForResource(GlobalPos canon, HandlerProbe<R> hp, ResourceHandler<R> h, R r) {
+            if (hp.slotsByResource == null) {
+                Map<R, List<SlotSnapshot<R>>> byRes = unextractable != null ? unextractable.get(canon) : null;
+                hp.slotsByResource = new HashMap<>(byRes != null ? byRes.size() * 2 : 4);
+                if (byRes != null) {
+                    for (R key : byRes.keySet()) {
+                        hp.slotsByResource.put(key, new IntArrayList());
+                    }
+                }
+                for (int s = 0, size = h.size(); s < size; s++) {
+                    if (h.getAmountAsInt(s) <= 0) {
+                        continue;
+                    }
+                    IntArrayList list = hp.slotsByResource.get(h.getResource(s));
+                    if (list != null) {
+                        list.add(s);
+                    }
+                }
+            }
+            IntArrayList slots = hp.slotsByResource.get(r);
+            if (slots == null) {
+                slots = new IntArrayList();
+                for (int s = 0, size = h.size(); s < size; s++) {
+                    if (h.getAmountAsInt(s) > 0 && h.getResource(s).equals(r)) {
+                        slots.add(s);
+                    }
+                }
+                hp.slotsByResource.put(r, slots);
+            }
+            return slots;
+        }
+
+        private static <R extends Resource> void markAliased(ResourceProbe<R> rp, int slot) {
+            if (rp.aliasedSlots == null) {
+                rp.aliasedSlots = new BitSet();
+            }
+            rp.aliasedSlots.set(slot);
         }
 
         @Nullable

@@ -205,8 +205,9 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
         if (job == null || level == null || level.isClientSide()) {
             return;
         }
-        CraftingCpus.refundAndDrop(level, worldPosition, job, GolemNetwork.get(level, worldPosition), 1.0);
-        job = null;
+        if (CraftingCpus.cancelAndDrop(level, worldPosition, job, GolemNetwork.get(level, worldPosition), 1.0)) {
+            job = null;
+        }
         budget.reset();
         setChanged();
         syncToClient();
@@ -303,15 +304,15 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
     }
 
     private boolean tickOwnJob(Level level, BlockPos pos, boolean hasRedstone, boolean powered, long time) {
-        GolemNetwork net = GolemNetwork.get(level, pos);
-        boolean ok = net.isOnline() && net.isDeviceActive(pos);
+        GolemNetwork net = GolemNetwork.authorizedForJob(level, GolemNetwork.get(level, pos), job.coreId());
+        boolean ok = net != null && net.isOnline() && net.isDeviceActive(pos);
         if (!ok) {
             budget.reset();
             active = false;
             return false;
         }
         boolean pulseMode = hasRedstone && redstone.mode() == RedstoneMode.PULSE;
-        boolean allowed = redstone.allows(hasRedstone, powered, ok);
+        boolean allowed = job.isCancelled() || redstone.allows(hasRedstone, powered, ok);
         if (!allowed) {
             budget.reset();
             active = false;
@@ -329,6 +330,7 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
         }
         CraftingJob.Status before = job.status();
         long doneBefore = job.doneExecutions();
+        long invBefore = job.inventoryVersion();
         if (steps > 0) {
             job.tick(net, steps);
         }
@@ -341,16 +343,19 @@ public class CryoCalculatorBlockEntity extends BlockEntity implements CraftingCp
         }
         boolean needSync = hold.show(job.current().stack(), time);
         if (job.isDone()) {
-            if (dings(job)) {
-                level.playSound(null, pos, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 0.7f, 1.8f);
+            if (!job.isCancelled()) {
+                if (dings(job)) {
+                    level.playSound(null, pos, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 0.7f, 1.8f);
+                }
+                notifyFinished(level, job);
             }
-            notifyFinished(level, job);
             job = null;
             budget.reset();
             active = false;
         }
         boolean statusChanged = job == null || job.status() != before;
-        if (done != 0 || statusChanged) {
+        boolean invChanged = job != null && job.inventoryVersion() != invBefore;
+        if (done != 0 || statusChanged || invChanged) {
             setChanged();
         }
         return needSync || statusChanged || currentChanged(time);
