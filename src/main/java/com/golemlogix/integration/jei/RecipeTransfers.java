@@ -145,7 +145,8 @@ final class RecipeTransfers {
                 if ((Screen.hasControlDown() || devCtrl) && !toOrder.isEmpty()) {
                     sendPrecraft(menu, toOrder);
                 } else {
-                    PacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, true, maxTransfer, options, List.of()));
+                    PacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, true, maxTransfer, options,
+                            firstDisplayedOutput(slots)));
                 }
             }
             return missing.isEmpty() ? null : new Missing(missing, !toOrder.isEmpty());
@@ -280,7 +281,8 @@ final class RecipeTransfers {
                 for (IRecipeSlotView view : inputs) {
                     options.add(options(view));
                 }
-                PacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.CRAFTING, false, options, List.of()));
+                PacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.CRAFTING, false,
+                        options, firstDisplayedOutput(slots)));
             }
             return null;
         }
@@ -366,7 +368,7 @@ final class RecipeTransfers {
                     opts.add(i < inputs.size() ? options(inputs.get(i)) : List.of());
                 }
                 PacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.SMITHING,
-                        false, opts, List.of()));
+                        false, opts, firstDisplayedOutput(slots)));
             }
             return null;
         }
@@ -448,5 +450,15 @@ final class RecipeTransfers {
             }
             return outputs;
         }
+    }
+
+    private static List<ItemStack> firstDisplayedOutput(IRecipeSlotsView slots) {
+        for (IRecipeSlotView view : slots.getSlotViews(RecipeIngredientRole.OUTPUT)) {
+            Optional<ItemStack> out = view.getDisplayedItemStack();
+            if (out.isPresent() && !out.get().isEmpty()) {
+                return List.of(out.get().copy());
+            }
+        }
+        return List.of();
     }
 }

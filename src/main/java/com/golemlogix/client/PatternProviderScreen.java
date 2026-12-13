@@ -157,7 +157,7 @@ public class PatternProviderScreen extends GolemScreen<PatternProviderMenu> {
         boolean over = mouseX >= x && mouseX < x + 18 && mouseY >= y
                 && mouseY < y + 18 * PatternProviderBlockEntity.RETURN_SLOTS;
         if (over && (hoveredSlot == null || !hoveredSlot.hasItem()) && menu.getCarried().isEmpty()) {
-            g.renderComponentTooltip(font, java.util.List.of(Component.translatable("gui.golem_logix.provider.returns"),
+            GolemGui.tooltip(g, font, java.util.List.of(Component.translatable("gui.golem_logix.provider.returns"),
                     Component.translatable("gui.golem_logix.provider.returns_hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         }
     }

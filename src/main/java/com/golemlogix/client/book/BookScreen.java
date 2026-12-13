@@ -361,9 +361,9 @@ public class BookScreen extends Screen {
         if (!hoverStack.isEmpty()) {
             g.renderTooltip(font, hoverStack, tipX, tipY);
         } else if (hoverText != null) {
-            g.renderTooltip(font, hoverText, tipX, tipY);
+            GolemGui.tooltip(g, font, hoverText, tipX, tipY);
         } else if (openEntry == null && mapView.hoverTip() != null) {
-            g.renderComponentTooltip(font, mapView.hoverTip(), tipX, tipY);
+            GolemGui.tooltip(g, font, mapView.hoverTip(), tipX, tipY);
         }
     }
 

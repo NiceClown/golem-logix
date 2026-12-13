@@ -236,7 +236,7 @@ public class AetherialAspiratorScreen extends GolemScreen<AetherialAspiratorMenu
         super.render(g, mouseX, mouseY, partialTick);
         if (menu.getCarried().isEmpty() && hoveredSlot != null && !hoveredSlot.hasItem()
                 && menu.isFilterSlot(hoveredSlot.index)) {
-            g.renderTooltip(font, menu.isBlacklist() ? TIP_EMPTY_DENY : TIP_EMPTY_ALLOW, mouseX, mouseY);
+            GolemGui.tooltip(g, font, menu.isBlacklist() ? TIP_EMPTY_DENY : TIP_EMPTY_ALLOW, mouseX, mouseY);
         }
     }
 }

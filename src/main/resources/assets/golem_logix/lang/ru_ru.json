@@ -1204,5 +1204,13 @@
   "jei.golem_logix.cryo_supply.line_gateway": "• Штамповочный шлюз: подаёт по перфокарте",
   "jei.golem_logix.cryo_supply.line_interface": "• Голем-интерфейс: держит запас для труб",
   "jei.golem_logix.cryo_supply.cost": "Расход: %s Source -> 1 000 mB (на лету)",
-  "jei.golem_logix.cryo_supply.filter_tip": "Фильтр: перетащите из JEI или клик Банкой"
+  "jei.golem_logix.cryo_supply.filter_tip": "Фильтр: перетащите из JEI или клик Банкой",
+  "gui.golem_logix.arbiter.title": "Арбитр чертежей",
+  "gui.golem_logix.arbiter.count": "Подходящих чертежей: %s",
+  "gui.golem_logix.arbiter.btn_hint": "ЛКМ: открыть меню (колесо прокручивает)",
+  "gui.golem_logix.arbiter.shift_hint": "Shift+колесо по слоту выхода: сменить сразу",
+  "gui.golem_logix.arbiter.pin_hint": "ПКМ: закрепить открытым",
+  "gui.golem_logix.arbiter.selected": "✓ Выбранный чертёж",
+  "gui.golem_logix.arbiter.click_to_pick": "ЛКМ: выбрать этот чертёж",
+  "gui.golem_logix.arbiter.slot_hint": "⚡ Чертёж [%s/%s] (Shift+колесо - сменить)"
 }

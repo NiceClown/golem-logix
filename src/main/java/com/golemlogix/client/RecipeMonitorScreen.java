@@ -443,7 +443,7 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
             MonitorPayload.Cpu cpu = selectedCpu();
             if (cpu != null && cpu.cpuInDim()) {
                 BlockPos tp = cpu.pos();
-                g.renderComponentTooltip(font, List.of(
+                GolemGui.tooltip(g, font, List.of(
                         Component.translatable("gui.golem_logix.ping.locate", cpuDisplayLabel(cpu)).withStyle(ChatFormatting.AQUA),
                         Component.literal("[" + tp.getX() + ", " + tp.getY() + ", " + tp.getZ() + "]").withStyle(ChatFormatting.GRAY),
                         TIP_PING_CLICK,
@@ -459,11 +459,11 @@ public class RecipeMonitorScreen extends GolemScreen<RecipeMonitorMenu> {
             lines.add(Component.literal("[" + tp.getX() + ", " + tp.getY() + ", " + tp.getZ() + "]").withStyle(ChatFormatting.GRAY));
             lines.add(TIP_PING_CLICK);
             lines.add(TIP_PING_SHIFT);
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            GolemGui.tooltip(g, font, lines, mouseX, mouseY);
         } else if (!hoverStack.isEmpty()) {
             g.renderTooltip(font, hoverStack, mouseX, mouseY);
         } else if (hoverStatusTip != null) {
-            g.renderTooltip(font, hoverStatusTip, mouseX, mouseY);
+            GolemGui.tooltip(g, font, hoverStatusTip, mouseX, mouseY);
         }
     }
 

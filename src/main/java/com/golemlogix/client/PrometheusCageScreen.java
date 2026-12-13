@@ -177,24 +177,24 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
         super.renderTooltip(g, mouseX, mouseY);
         if (hoveredSlot != null && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
             if (hoveredSlot.index == PrometheusCageBlockEntity.SLOT_ACTIVE) {
-                g.renderTooltip(font, Component.translatable("gui.golem_logix.prometheus_cage.active_slot"), mouseX, mouseY);
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.prometheus_cage.active_slot"), mouseX, mouseY);
                 return;
             }
             if (hoveredSlot.index == PrometheusCageBlockEntity.SLOT_QUEUE) {
-                g.renderTooltip(font, Component.translatable("gui.golem_logix.prometheus_cage.queue_slot"), mouseX, mouseY);
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.prometheus_cage.queue_slot"), mouseX, mouseY);
                 return;
             }
         }
         if (mouseX >= leftPos + STATUS_X && mouseX < leftPos + STATUS_X + STATUS_W
                 && mouseY >= topPos + STATUS_Y && mouseY < topPos + STATUS_Y + STATUS_H) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.prometheus_cage.status." + menu.status()), mouseX, mouseY);
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.prometheus_cage.status." + menu.status()), mouseX, mouseY);
             return;
         }
         if (mouseX >= leftPos + RATE_X && mouseX < leftPos + RATE_X + RATE_W
                 && mouseY >= topPos + RATE_Y && mouseY < topPos + RATE_Y + RATE_H) {
             double rate = menu.ratePerSecond();
             String rateNum = String.format(Locale.ROOT, rate == Math.rint(rate) ? "%.0f" : "%.1f", rate);
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.prometheus_cage.source", rateNum)
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.prometheus_cage.source", rateNum)
                     .withStyle(ChatFormatting.AQUA), mouseX, mouseY);
             return;
         }
@@ -204,7 +204,7 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
             int maxDur = menu.activeMaxDurability();
             long remSource = (long) dur * SpiritGemItem.sourcePerDurability();
             int pct = maxDur > 0 ? (int) Math.round(100.0 * dur / maxDur) : 0;
-            g.renderComponentTooltip(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.prometheus_cage.charge", dur, maxDur, remSource)
                             .withStyle(ChatFormatting.AQUA),
                     Component.literal(pct + "%").withStyle(ChatFormatting.GRAY)
@@ -213,7 +213,7 @@ public class PrometheusCageScreen extends GolemScreen<PrometheusCageMenu> {
         }
         if (mouseX >= leftPos + BADGE_X && mouseX < leftPos + BADGE_X + BADGE_W
                 && mouseY >= topPos + BADGE_Y && mouseY < topPos + BADGE_Y + BADGE_H) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.tower.coprocessors",
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.tower.coprocessors",
                     menu.coprocessors(), UpgradeSpec.PROMETHEUS_CAGE.maxSpeed()), mouseX, mouseY);
         }
     }

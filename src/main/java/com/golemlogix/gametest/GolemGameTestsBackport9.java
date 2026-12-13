@@ -267,7 +267,7 @@ public class GolemGameTestsBackport9 {
     }
 
     /** A device whose order lacks ingredients does not plan again at once; the pause grows, and ingredients end it soon. */
-    @GameTest(template = T, timeoutTicks = 200)
+    @GameTest(template = T, batch = "craft_budget_isolated", timeoutTicks = 200)
     public static void failedOrdersWait(GameTestHelper helper) {
         BlockPos bay = hugeRig(helper);
         ItemKey plank = ItemKey.of(new ItemStack(Items.OAK_PLANKS));

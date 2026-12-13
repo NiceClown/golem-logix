@@ -121,11 +121,11 @@ public class CardCatalogScreen extends ScrollSearchScreen<CardCatalogMenu> {
                 lines.add(Component.translatable("gui.golem_logix.catalog.providers", menu.providers(), CardCatalogBlockEntity.MAX_PROVIDERS));
                 lines.add(Component.translatable("gui.golem_logix.catalog.providers.hint", CardCatalogBlockEntity.slotsPerProvider())
                         .withStyle(ChatFormatting.GRAY));
-                g.renderComponentTooltip(font, lines, mouseX, mouseY);
+                GolemGui.tooltip(g, font, lines, mouseX, mouseY);
                 return;
             }
             if (hoveredSlot instanceof CardCatalogMenu.CardSlot s && s.locked() && !s.hasItem()) {
-                g.renderComponentTooltip(font, menu.searching() ? TIP_NOT_FOUND : TIP_LOCKED, mouseX, mouseY);
+                GolemGui.tooltip(g, font, menu.searching() ? TIP_NOT_FOUND : TIP_LOCKED, mouseX, mouseY);
                 return;
             }
         }

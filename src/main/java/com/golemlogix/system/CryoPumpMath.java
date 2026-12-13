@@ -74,9 +74,17 @@ public final class CryoPumpMath {
         return catalystSource(stack) > 0;
     }
 
-    /** Target Source produced per 10-tick batch (2 batches/s). */
+    /** Target Source produced in one 10-tick batch (2 batches/s), alternating floor and ceil on odd rates. */
+    public static int batchTarget(int ratePerSecond, boolean oddStep) {
+        if (ratePerSecond <= 0) {
+            return 0;
+        }
+        return (ratePerSecond + (oddStep ? 1 : 0)) / 2;
+    }
+
+    /** Even-step target Source produced per 10-tick batch (2 batches/s). */
     public static int batchTarget(int ratePerSecond) {
-        return Math.max(1, ratePerSecond / 2);
+        return batchTarget(ratePerSecond, false);
     }
 
     /** Maximum whole Source producible in one batch given rate limit, catalyst charge, and water reserve. */

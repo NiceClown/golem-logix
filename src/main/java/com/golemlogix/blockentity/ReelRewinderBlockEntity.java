@@ -454,6 +454,13 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
             return;
         }
 
+        if (DiskStorage.hasUnknown(disk)) {
+            status = STATUS_IDLE;
+            sleepBackoff(now, interval, STATUS_IDLE);
+            syncVisuals(false);
+            return;
+        }
+
         if (isDone(disk)) {
             handleDoneOrIdleEject(now, interval);
             syncVisuals(false);
@@ -546,6 +553,9 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
     }
 
     private boolean isDone(ItemStack disk) {
+        if (DiskStorage.hasUnknown(disk)) {
+            return false;
+        }
         if (directionMode == REEL_TO_NETWORK) {
             if (DiskStorage.storedItems(disk) > 0) {
                 return false;

@@ -82,11 +82,11 @@ public class DriveBayScreen extends GolemScreen<DriveBayMenu> {
         if (mouseX >= leftPos + INFO_X && mouseX < leftPos + INFO_X + INFO_W) {
             Summary s = frameSummary != null ? frameSummary : summary();
             if (mouseY >= topPos + 46 && mouseY < topPos + 78) {
-                g.renderTooltip(font, Component.translatable("gui.golem_logix.info.items",
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.info.items",
                         String.format(java.util.Locale.ROOT, "%,d", s.itemStored),
                         String.format(java.util.Locale.ROOT, "%,d", s.itemCapacity)), mouseX, mouseY);
             } else if (mouseY >= topPos + 78 && mouseY < topPos + 111) {
-                g.renderTooltip(font, Component.translatable("gui.golem_logix.info.fluids",
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.info.fluids",
                         String.format(java.util.Locale.ROOT, "%,d", s.fluidStored),
                         String.format(java.util.Locale.ROOT, "%,d", s.fluidCapacity)), mouseX, mouseY);
             }

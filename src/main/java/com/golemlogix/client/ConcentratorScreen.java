@@ -211,7 +211,7 @@ public class ConcentratorScreen extends ScrollSearchScreen<ConcentratorMenu> {
                 ConcentratorMenu.RowInfo info = rows.get(idx);
                 if (!info.header() && info.targetPos() != null && isOverPing(r, mouseX, mouseY)) {
                     BlockPos tp = info.targetPos();
-                    g.renderComponentTooltip(font, List.of(
+                    GolemGui.tooltip(g, font, List.of(
                             Component.translatable("gui.golem_logix.ping.locate", info.pingLabel()).withStyle(ChatFormatting.AQUA),
                             Component.literal("[" + tp.getX() + ", " + tp.getY() + ", " + tp.getZ() + "]").withStyle(ChatFormatting.GRAY),
                             TIP_PING_CLICK,
@@ -226,12 +226,12 @@ public class ConcentratorScreen extends ScrollSearchScreen<ConcentratorMenu> {
                     ConcentratorMenu.RowInfo info = rows.get(idx);
                     if (!info.icon().isEmpty()) {
                         if (!info.header() && !info.customName().isEmpty()) {
-                            g.renderComponentTooltip(font, List.of(
+                            GolemGui.tooltip(g, font, List.of(
                                     Component.literal(info.customName()).withStyle(ChatFormatting.AQUA),
                                     info.title().copy().withStyle(ChatFormatting.GRAY)
                             ), mouseX, mouseY);
                         } else {
-                            g.renderTooltip(font, info.title(), mouseX, mouseY);
+                            GolemGui.tooltip(g, font, info.title(), mouseX, mouseY);
                         }
                         return;
                     }

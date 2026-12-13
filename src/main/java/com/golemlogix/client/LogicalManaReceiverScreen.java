@@ -111,7 +111,7 @@ public class LogicalManaReceiverScreen extends GolemScreen<LogicalManaReceiverMe
         super.renderTooltip(g, mouseX, mouseY);
         if (mouseX >= leftPos + TANK_X - 2 && mouseX < leftPos + TANK_X + TANK_W + 2
                 && mouseY >= topPos + TANK_Y - 2 && mouseY < topPos + TANK_Y + TANK_H + 2) {
-            g.renderComponentTooltip(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.mana_receiver.mana", menu.mana(), menu.maxMana())
                             .withStyle(ChatFormatting.AQUA),
                     Component.translatable("gui.golem_logix.mana_receiver.ratio_tip", menu.manaPerSource())

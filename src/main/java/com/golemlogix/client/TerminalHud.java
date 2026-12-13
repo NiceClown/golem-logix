@@ -185,7 +185,7 @@ final class TerminalHud {
                                @Nullable TerminalCatalog.Row hoveredRow, boolean overGearMark, boolean hasChargeGauge,
                                int leftPos, int topPos, int rows, int mouseX, int mouseY) {
         if (overGearMark) {
-            g.renderComponentTooltip(font, GEAR_TOOLTIP, mouseX, mouseY);
+            GolemGui.tooltip(g, font, GEAR_TOOLTIP, mouseX, mouseY);
             return;
         }
         if (hoveredRow != null) {
@@ -197,15 +197,12 @@ final class TerminalHud {
                 && mouseY >= iy && mouseY < iy + 12) {
             TerminalInfoPayload info = menu.clientInfo;
             if (!info.error().isEmpty()) {
-                List<Component> errLines = new ArrayList<>();
-                errLines.add(shortError(info.error()).copy().withStyle(ChatFormatting.RED));
-                for (var part : font.getSplitter().splitLines(fullError(info.error()), 190, net.minecraft.network.chat.Style.EMPTY)) {
-                    errLines.add(Component.literal(part.getString()).withStyle(ChatFormatting.GRAY));
-                }
-                g.renderComponentTooltip(font, errLines, mouseX, mouseY);
+                GolemGui.tooltip(g, font, List.of(
+                        shortError(info.error()).copy().withStyle(ChatFormatting.RED),
+                        fullError(info.error()).copy().withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
                 return;
             }
-            g.renderComponentTooltip(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.info.items", GolemGui.formatCount(info.itemsUsed()), GolemGui.formatCount(info.itemsCapacity())),
                     Component.translatable("gui.golem_logix.info.fluids", GolemGui.formatCount(info.fluidsUsed()), GolemGui.formatCount(info.fluidsCapacity())),
                     Component.translatable("gui.golem_logix.info.channels", info.channelsUsed(), info.channelCapacity()),
@@ -216,7 +213,7 @@ final class TerminalHud {
             int cy = topPos + TerminalMenu.craftY(rows);
             int sx = leftPos + TerminalMenu.GAUGE_X;
             if (mouseX >= sx - 1 && mouseX < sx + 11 && mouseY >= cy - 1 && mouseY < cy + 55) {
-                g.renderComponentTooltip(font, menu.clientInfo.resonator() ? RESONATOR_TIP
+                GolemGui.tooltip(g, font, menu.clientInfo.resonator() ? RESONATOR_TIP
                         : List.of(Component.translatable("tooltip.golem_logix.chronometer.charge", menu.clientInfo.charge(),
                         PortableChronometerItem.MAX_CHARGE).withStyle(ChatFormatting.LIGHT_PURPLE)), mouseX, mouseY);
             }
@@ -246,6 +243,6 @@ final class TerminalHud {
                 lines.add(CRAFTABLE_HINT);
             }
         }
-        g.renderComponentTooltip(font, lines, mouseX, mouseY);
+        GolemGui.tooltip(g, font, lines, mouseX, mouseY);
     }
 }

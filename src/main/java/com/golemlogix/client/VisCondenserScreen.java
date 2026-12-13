@@ -156,7 +156,7 @@ public class VisCondenserScreen extends GolemScreen<VisCondenserMenu> {
         super.renderTooltip(g, mouseX, mouseY);
         if (mouseX >= leftPos + BAR_X && mouseX < leftPos + BAR_X + BAR_W
                 && mouseY >= topPos + BAR_Y && mouseY < topPos + BAR_Y + BAR_H) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.vis_condenser.aura_tip",
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.vis_condenser.aura_tip",
                     fmt1(menu.vis()), menu.base(), fmt1(menu.flux())), mouseX, mouseY);
         }
     }

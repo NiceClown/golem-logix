@@ -74,7 +74,7 @@ public class CalculatorScreen extends GolemScreen<CalculatorMenu> {
             Component stComp = s.helping()
                     ? Component.translatable("gui.golem_logix.calc.helping")
                     : Component.translatable("gui.golem_logix.calc.status." + status(s.state()).name().toLowerCase(Locale.ROOT));
-            g.renderTooltip(font, stComp, mouseX, mouseY);
+            GolemGui.tooltip(g, font, stComp, mouseX, mouseY);
             return;
         }
         // Hover tooltips on contents items inside the calculator frame
@@ -93,7 +93,7 @@ public class CalculatorScreen extends GolemScreen<CalculatorMenu> {
         }
         // tooltip for the speed-up line
         if (mouseX >= leftPos + 8 && mouseX < leftPos + 168 && mouseY >= topPos + 98 && mouseY < topPos + 111) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.calc.power", s.coprocessors(), s.workers()),
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.calc.power", s.coprocessors(), s.workers()),
                     mouseX, mouseY);
         }
     }

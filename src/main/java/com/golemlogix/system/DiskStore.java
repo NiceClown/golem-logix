@@ -44,6 +44,9 @@ public class DiskStore extends SavedData {
 
         public final LinkedHashMap<ItemKey, Integer> items = new LinkedHashMap<>();
         public final List<FluidStack> fluids = new ArrayList<>();
+        /** Raw entries whose item or fluid could not be decoded (for example from a temporarily removed mod). */
+        public final List<CompoundTag> unknownItems = new ArrayList<>(0);
+        public final List<CompoundTag> unknownFluids = new ArrayList<>(0);
         public long storedItems;
         public long storedFluids;
         /** Distinct equipment pieces on this disk: lets small disks check for equipment in O(1). */
@@ -67,7 +70,11 @@ public class DiskStore extends SavedData {
         transient HolderLookup.Provider cachedProvider;
 
         public boolean isEmpty() {
-            return items.isEmpty() && fluids.isEmpty();
+            return items.isEmpty() && fluids.isEmpty() && unknownItems.isEmpty() && unknownFluids.isEmpty();
+        }
+
+        public boolean hasUnknown() {
+            return !unknownItems.isEmpty() || !unknownFluids.isEmpty();
         }
 
         int findFluidIndex(FluidStack fluid) {
@@ -220,25 +227,41 @@ public class DiskStore extends SavedData {
             ListTag items = t.getList("Items", Tag.TAG_COMPOUND);
             for (int j = 0; j < items.size(); j++) {
                 CompoundTag it = items.getCompound(j);
-                ItemStack stack = ItemStack.parse(provider, it.getCompound("Item")).orElse(ItemStack.EMPTY);
                 int count = it.getInt("Count");
-                if (!stack.isEmpty() && count > 0) {
+                if (count <= 0) {
+                    continue;
+                }
+                CompoundTag rawItem = it.getCompound("Item");
+                ItemStack stack = ItemStack.parse(provider, rawItem).orElse(ItemStack.EMPTY);
+                if (!stack.isEmpty()) {
                     disk.items.merge(ItemKey.of(stack), count, Integer::sum);
                     int cost = Gear.cost(stack);
                     disk.storedItems += (long) count * cost;
                     if (cost > 1) {
                         disk.gearItems += count;
                     }
+                } else if (!rawItem.isEmpty() && !"minecraft:air".equals(rawItem.getString("id"))) {
+                    disk.unknownItems.add(it.copy());
                 }
             }
             ListTag fluids = t.getList("Fluids", Tag.TAG_COMPOUND);
             for (int j = 0; j < fluids.size(); j++) {
-                FluidStack.parse(provider, fluids.getCompound(j)).ifPresent(f -> {
+                CompoundTag fl = fluids.getCompound(j);
+                var parsed = FluidStack.parse(provider, fl);
+                if (parsed.isPresent()) {
+                    FluidStack f = parsed.get();
                     if (!f.isEmpty()) {
                         disk.fluids.add(f);
                         disk.storedFluids += f.getAmount();
                     }
-                });
+                } else if (!fl.isEmpty()) {
+                    int rawAmt = fl.contains("amount", Tag.TAG_ANY_NUMERIC) ? fl.getInt("amount")
+                            : (fl.contains("Amount", Tag.TAG_ANY_NUMERIC) ? fl.getInt("Amount") : 1);
+                    String rawId = fl.contains("id", Tag.TAG_STRING) ? fl.getString("id") : fl.getString("FluidName");
+                    if (rawAmt > 0 && !"minecraft:empty".equals(rawId)) {
+                        disk.unknownFluids.add(fl.copy());
+                    }
+                }
             }
             if (!disk.isEmpty()) {
                 store.disks.put(id, disk);
@@ -322,6 +345,9 @@ public class DiskStore extends SavedData {
                         it.getKey().stack().getItem(), it.getValue(), id, ex);
             }
         }
+        for (CompoundTag raw : disk.unknownItems) {
+            items.add(raw.copy());
+        }
         t.put("Items", items);
         ListTag fluids = new ListTag();
         for (FluidStack f : disk.fluids) {
@@ -334,6 +360,9 @@ public class DiskStore extends SavedData {
                 GolemLogixMod.LOGGER.error("Failed to save fluid {} ({} mB) on disk {}; skipping entry",
                         f.getFluid(), f.getAmount(), id, ex);
             }
+        }
+        for (CompoundTag raw : disk.unknownFluids) {
+            fluids.add(raw.copy());
         }
         t.put("Fluids", fluids);
         return (!items.isEmpty() || !fluids.isEmpty()) ? t : null;

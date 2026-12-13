@@ -38,7 +38,7 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
     private int sentLow, sentHigh;
     private final Block[] cachedNeighbourBlocks = new Block[6];
     private final ItemStack[] cachedNeighbourIcons = new ItemStack[6];
-    private java.util.List<Component> offHintLines = java.util.List.of();
+    private static final Component OFF_HINT = Component.translatable("gui.golem_logix.manometer.off.hint");
     private int cachedMode = -1, cachedThreshold = -1, cachedHysteresis = -1, cachedSignal = -1;
     private long cachedStock = Long.MIN_VALUE;
     private boolean cachedFluid;
@@ -72,12 +72,6 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
         low = number(leftPos + 122, topPos + 22, sentLow);
         high = number(leftPos + 122, topPos + 40, sentHigh);
         high.visible = menu.getMode() != StockManometerBlockEntity.MODE_ANALOG;
-        java.util.List<Component> lines = new java.util.ArrayList<>();
-        for (var line : font.getSplitter().splitLines(Component.translatable("gui.golem_logix.manometer.off.hint"), 200,
-                net.minecraft.network.chat.Style.EMPTY)) {
-            lines.add(Component.literal(line.getString()));
-        }
-        offHintLines = lines;
         cachedMode = -1;
     }
 
@@ -247,7 +241,7 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
         super.render(g, mouseX, mouseY, partialTick);
         int x = mouseX - leftPos, y = mouseY - topPos;
         if (menu.getMode() != StockManometerBlockEntity.MODE_ANALOG && x >= 48 && x < 168 && y >= 36 && y < 52) {
-            g.renderComponentTooltip(font, offHintLines, mouseX, mouseY);
+            GolemGui.tooltip(g, font, OFF_HINT, mouseX, mouseY);
         }
     }
 
