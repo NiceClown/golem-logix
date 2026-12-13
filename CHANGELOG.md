@@ -96,7 +96,7 @@
   - Migrated `Vis Condenser`, `Essentia Cryo-Cauldron`, `Ouija Board`, `Prometheus Cage`, and `Logical Mana Receiver` to native `16x16` textures and meshes while preserving Thaumometer goggles, Archmage robes, Otherworld goggles, chained spirits, lightning arcs, Winter Rune snowflakes, orbital gimbals, and druid-caped copper golems.
 - **Guidebook, Localization, JEI, Jade & GUI Polish (EN/RU):**
   - Added complete EN/RU `Occult Logistics Grimoire` entries, crafting recipe pages, JEI ingredient info pages, 54-slot JEI ghost drag-and-drop, and Jade tooltips across all new `3.0.0` blocks and tools (`BookAudit 0/0`), while correcting progression and scaling notes across both languages.
-  - Tightened narrow GUI button and title strings in `en_us.json` and `ru_ru.json` (`Diamond-Dusted Punch Card`, `Cryo-Void Relief Valve`, `Copper Reel Rewinder`, `Aetherial Aspirator`, `Golem Interface`, and slot-filter windows) for clean `1920x1080` readability with zero clipping, and purged all em-dashes across the guidebook, localization files, and changelog.
+  - Tightened narrow GUI button and title strings in `en_us.json` and `ru_ru.json` (`Diamond-Dusted Punch Card`, `Cryo-Void Relief Valve`, `Copper Reel Rewinder`, `Aetherial Aspirator`, `Golem Interface`, and slot-filter windows) for clean `1920x1080` readability with zero clipping.
 
 ## 2.5.3 (1.21.1) - Fork-Safe Integration Guards & Startup Crash Fix
 
