@@ -200,7 +200,7 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
             super.extractContents(g, mouseX, mouseY, partial);
             int cx = getX() + width / 2;
             int cy = getY() + height / 2;
-            int col = !active ? 0xFF6B5C4A : isHoveredOrFocused() ? GolemGui.CYAN : GolemGui.BRASS_L;
+            int col = !active ? 0xFF6B5C4A : GolemGui.isHighlightedHover(this) ? GolemGui.CYAN : GolemGui.BRASS_L;
             g.fill(cx - 1, cy - 4, cx + 1, cy - 3, col);
             g.fill(cx - 1, cy + 3, cx + 1, cy + 4, col);
             g.fill(cx - 4, cy - 1, cx - 3, cy + 1, col);
@@ -300,10 +300,14 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
         return super.mouseClicked(event, doubleClick);
     }
 
+    boolean consumeModScroll() {
+        return !menu.hasAspirator() && hoveredConfig() >= 0;
+    }
+
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
         // the wheel over config slots changes nothing (and keeps scrolling mods from moving the ghosts)
-        if (!menu.hasAspirator() && hoveredConfig() >= 0) {
+        if (consumeModScroll()) {
             return true;
         }
         return super.mouseScrolled(mx, my, scrollX, scrollY);
@@ -517,7 +521,7 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (menu.getCarried().isEmpty() && hoveredSlot != null
                 && hoveredSlot.index == menu.aspiratorMenuSlot() && !hoveredSlot.hasItem()) {
-            g.setTooltipForNextFrame(font, TIP_ASPIRATOR_SLOT, mouseX, mouseY);
+            GolemGui.tooltip(g, font, TIP_ASPIRATOR_SLOT, mouseX, mouseY);
             return;
         }
         if (menu.hasAspirator()) {
@@ -536,24 +540,24 @@ public class InterfaceScreen extends GolemScreen<InterfaceMenu> {
             return;
         }
         if (c >= 0 && menu.getCarried().isEmpty()) {
-            g.setComponentTooltipForNextFrame(font, EMPTY_KEEP_TIP, mouseX, mouseY);
+            GolemGui.tooltip(g, font, EMPTY_KEEP_TIP, mouseX, mouseY);
             return;
         }
         if (hoveredSlot != null && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()
                 && hoveredSlot.index >= 2 * InterfaceBlockEntity.SLOTS && hoveredSlot.index < 3 * InterfaceBlockEntity.SLOTS) {
-            g.setComponentTooltipForNextFrame(font, INBOX_TIP, mouseX, mouseY);
+            GolemGui.tooltip(g, font, INBOX_TIP, mouseX, mouseY);
             return;
         }
         super.extractTooltip(g, mouseX, mouseY);
         if (hoveredGear(mouseX, mouseY) >= 0) {
-            g.setComponentTooltipForNextFrame(font, GEAR_TIP, mouseX, mouseY);
+            GolemGui.tooltip(g, font, GEAR_TIP, mouseX, mouseY);
             return;
         }
         int i = hoveredToggle(mouseX, mouseY);
         if (i >= 0) {
             var fluid = InterfaceBlockEntity.containedFluid(menu.configItem(i));
             boolean fluidMode = !menu.itemMode(i);
-            g.setComponentTooltipForNextFrame(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable(fluidMode ? "gui.golem_logix.interface.mode_fluid" : "gui.golem_logix.interface.mode_item"),
                     Component.translatable(fluidMode ? "gui.golem_logix.interface.mode_fluid.hint" : "gui.golem_logix.interface.mode_item.hint",
                             fluid.getHoverName()).withStyle(ChatFormatting.GRAY),

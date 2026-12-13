@@ -117,11 +117,11 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
         int ty = topPos + TANK_Y - 2;
         if (mouseY >= ty && mouseY < ty + TANK_H + 4) {
             if (mouseX >= leftPos + 8 && mouseX < leftPos + 26) {
-                g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.cauldron.auram_tip",
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.cauldron.auram_tip",
                         menu.auram(), menu.capacity()), mouseX, mouseY);
                 return;
             } else if (mouseX >= leftPos + 28 && mouseX < leftPos + 46) {
-                g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.cauldron.gelum_tip",
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.cauldron.gelum_tip",
                         menu.gelum(), menu.capacity()), mouseX, mouseY);
                 return;
             }
@@ -130,11 +130,11 @@ public class EssentiaCauldronScreen extends GolemScreen<EssentiaCauldronMenu> {
             Component tip = menu.boilOff()
                     ? Component.translatable("gui.golem_logix.cauldron.boil_warn_tip")
                     : Component.translatable("gui.golem_logix.cauldron.status." + menu.status());
-            g.setTooltipForNextFrame(font, tip, mouseX, mouseY);
+            GolemGui.tooltip(g, font, tip, mouseX, mouseY);
             return;
         }
         if (mouseX >= leftPos + 50 && mouseX < leftPos + 169 && mouseY >= topPos + 62 && mouseY < topPos + 84) {
-            g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.cauldron.ice_tip"), mouseX, mouseY);
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.cauldron.ice_tip"), mouseX, mouseY);
         }
     }
 }

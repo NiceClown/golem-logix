@@ -326,11 +326,11 @@ Breaking any block splits stored Source evenly among the remaining jars up to th
 
 #### Standalone Cryo-Source
 
-Active when **no magic Source mod** is installed, or when **Cryo-Pump ON/OFF** (`cryoPumpForceOn = true` under `[pump]`) is turned on. In **AUTO** mode, magic Source mods put the pump to sleep.
+Active when **no magic Source mod** is installed, or **Cryo-Pump ON/OFF** (`cryoPumpForceOn`) is on in config; otherwise magic mods put it to sleep.
 
-Aim its **rear intake** at a 1x3 or 2x2 water pool to fill its 8 000 mB tank (pipes and buckets also work).
+Aim its **rear intake** at a 1x3 or 2x2 water pool to fill its 8 000 mB tank (pipes/buckets work too).
 
-It spends **10 mB** of water per Source, up to **20 Source/s**, into touching [Cryo-Source Jars](src_jars) or networked [Giga Jars & Reactors](src_multiblocks). Redstone pauses it cleanly.
+Spends **10 mB** water per Source (up to **20 Source/s**) into touching [Cryo-Source Jars](src_jars) or networked [Giga Jars & Reactors](src_multiblocks). Redstone pauses it.
 
 <!-- {"type": "crafting", "recipe": "golem_logix:cryo_pump"} -->
 
@@ -1504,6 +1504,16 @@ Press **Ctrl + “+”** to queue all missing intermediates in a single order (a
 
 Once finished, an **“Order ready”** toast chimes in the corner of your view; hit **+** again to assemble the craft.
 
+#### Blueprint Arbiter
+
+When two or more mods register **conflicting recipes** for the exact same 3x3 layout, a small brass split-arrow button lights up above the output slot (**Blueprint Arbiter**); when there is no conflict, it stays hidden.
+
+- **Click the Arbiter button** to open a floating brass strip of all matching results. Move your mouse onto the strip, **scroll the wheel** if there are many variants, and **left-click** any icon to pick it (right-click the button to pin the strip open).
+
+- Hold **Shift** and **scroll the mouse wheel** directly over the output slot to cycle variants on the fly.
+
+- Pressing **+** in JEI automatically locks the Arbiter onto the exact output you chose, and your choice holds across network auto-refills.
+
 ### Gatekeeper's Vault Booth
 <!-- {"id": "st_security", "icon": "golem_logix:security_terminal", "x": 3, "y": 1, "parents": ["st_terminal"]} -->
 
@@ -2086,6 +2096,16 @@ An input matches the item regardless of NBT/components when **≈** is active on
 **Middle-click** opens the slot window with a list of item tags (`#`) to pick from, such as `#c:glass_blocks` for any glass, while **Ctrl+click** cycles tags right on the slot.
 
 The card's tooltip shows every active tag override.
+
+#### Blueprint Arbiter
+
+When multiple mods share the same input layout in **Crafting**, **Smithing**, or single-input **Furnace / Blast / Smoker / Campfire** recipes (in **Processing** mode), the **Blueprint Arbiter** brass split-arrow button appears beside the primary output slot.
+
+- Click the button to open the floating recipe strip, **scroll with the mouse wheel** through long conflict lists, and **left-click** the blueprint you want (or **Shift+scroll** right over the output slot).
+
+- Transferring a recipe with **+** from JEI selects its exact output automatically.
+
+- Stamped punch cards record the chosen output, so **Cryo-Arithmometers** and **Cryo-Counting Halls** craft that exact variant even with **Fuzzy (`≈`)** tag substitutes.
 
 ### Diamond-Dusted Punch Card
 <!-- {"id": "ac_diamond_card", "icon": "golem_logix:diamond_punch_card", "x": 1, "y": -2, "parents": ["ac_cards"]} -->

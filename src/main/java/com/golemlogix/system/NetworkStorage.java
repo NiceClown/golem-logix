@@ -1741,8 +1741,12 @@ final class NetworkStorage {
         return fluid ? idx.fluidsStored() : idx.itemsStored();
     }
 
-    @SuppressWarnings("unchecked")
     static ItemStack insertItem(GolemNetwork net, ItemStack input, boolean simulate, @Nullable BlockPos skipTarget) {
+        return insertItem(net, input, simulate, skipTarget, true);
+    }
+
+    @SuppressWarnings("unchecked")
+    static ItemStack insertItem(GolemNetwork net, ItemStack input, boolean simulate, @Nullable BlockPos skipTarget, boolean allowVoid) {
         if (input.isEmpty()) {
             return ItemStack.EMPTY;
         }
@@ -1751,7 +1755,7 @@ final class NetworkStorage {
         ItemStack remaining = input.copy();
         int cost = Gear.cost(remaining);
         if (simulate) {
-            return simulateInsertItem(net, st, idx, remaining, cost, skipTarget);
+            return simulateInsertItem(net, st, idx, remaining, cost, skipTarget, allowVoid);
         }
 
         ItemKey itemKey = ItemKey.of(remaining);
@@ -1782,8 +1786,10 @@ final class NetworkStorage {
                     if (!remaining.isEmpty()) {
                         CryoVoidValveBlockEntity valve = findItemVoidValve(tier.itemDisks, itemKey);
                         if (valve != null) {
-                            valve.onVoided(remaining.getCount());
-                            remaining = ItemStack.EMPTY;
+                            if (allowVoid) {
+                                valve.onVoided(remaining.getCount());
+                                remaining = ItemStack.EMPTY;
+                            }
                             break;
                         }
                     }
@@ -1852,7 +1858,7 @@ final class NetworkStorage {
     private static CryoVoidValveBlockEntity findItemVoidValve(List<DiskEntry> disks, ItemKey key) {
         for (int i = 0, n = disks.size(); i < n; i++) {
             DiskEntry d = disks.get(i);
-            if (d.whitelist && DiskStorage.voidsOverflowItem(d.disk, key)) {
+            if (d.whitelist && (d.data == null || !d.data.hasUnknown()) && DiskStorage.voidsOverflowItem(d.disk, key)) {
                 CryoVoidValveBlockEntity valve = d.bay.attachedVoidValve();
                 if (valve != null) {
                     return valve;
@@ -1866,7 +1872,7 @@ final class NetworkStorage {
     private static CryoVoidValveBlockEntity findFluidVoidValve(List<DiskEntry> disks, FluidStack fluid) {
         for (int i = 0, n = disks.size(); i < n; i++) {
             DiskEntry d = disks.get(i);
-            if (d.whitelist && DiskStorage.voidsOverflowFluid(d.disk, fluid)) {
+            if (d.whitelist && (d.data == null || !d.data.hasUnknown()) && DiskStorage.voidsOverflowFluid(d.disk, fluid)) {
                 CryoVoidValveBlockEntity valve = d.bay.attachedVoidValve();
                 if (valve != null) {
                     return valve;
@@ -1906,7 +1912,7 @@ final class NetworkStorage {
     }
 
     private static ItemStack simulateInsertItem(GolemNetwork net, @Nullable DiskStore st, DiskIndex idx,
-                                                ItemStack remaining, int cost, @Nullable BlockPos skipTarget) {
+                                                ItemStack remaining, int cost, @Nullable BlockPos skipTarget, boolean allowVoid) {
         if (!idx.hasPartitionedItemDisks) {
             if (st != null && !idx.itemDisks.isEmpty()) {
                 if (cost > 1) {
@@ -1922,6 +1928,9 @@ final class NetworkStorage {
                     int need = remaining.getCount();
                     long free = 0;
                     for (DiskEntry d : idx.itemDisks) {
+                        if (d.data != null && d.data.hasUnknown()) {
+                            continue;
+                        }
                         long stored = d.data == null ? 0L : d.data.storedItems;
                         free += Math.max(0L, d.capacity - stored);
                         if (free >= need) {
@@ -1971,7 +1980,7 @@ final class NetworkStorage {
                             remaining.shrink(n);
                         }
                         if (!remaining.isEmpty() && findItemVoidValve(tier.itemDisks, itemKey) != null) {
-                            return ItemStack.EMPTY;
+                            return allowVoid ? ItemStack.EMPTY : remaining;
                         }
                     }
                     for (int i = 0; i < tier.itemDisks.size() && !remaining.isEmpty(); i++) {
@@ -2338,6 +2347,10 @@ final class NetworkStorage {
     }
 
     static int insertFluid(GolemNetwork net, FluidStack input, boolean simulate, @Nullable BlockPos skipTarget) {
+        return insertFluid(net, input, simulate, skipTarget, true);
+    }
+
+    static int insertFluid(GolemNetwork net, FluidStack input, boolean simulate, @Nullable BlockPos skipTarget, boolean allowVoid) {
         // Liquid Cryo-Source is never stored: it only exists while automation pumps it out of the network
         if (input.isEmpty() || CryoSource.is(input)) {
             return 0;
@@ -2350,6 +2363,9 @@ final class NetworkStorage {
             if (st != null) {
                 long free = 0;
                 for (DiskEntry d : idx.fluidDisks) {
+                    if (d.data != null && d.data.hasUnknown()) {
+                        continue;
+                    }
                     long stored = d.data == null ? 0L : d.data.storedFluids;
                     free += Math.max(0L, d.capacity - stored);
                     if (free >= left) {
@@ -2409,10 +2425,12 @@ final class NetworkStorage {
                         if (left > 0) {
                             CryoVoidValveBlockEntity valve = findFluidVoidValve(tier.fluidDisks, input);
                             if (valve != null) {
-                                if (!simulate) {
-                                    valve.onVoided(left);
+                                if (allowVoid) {
+                                    if (!simulate) {
+                                        valve.onVoided(left);
+                                    }
+                                    left = 0;
                                 }
-                                left = 0;
                                 break;
                             }
                         }

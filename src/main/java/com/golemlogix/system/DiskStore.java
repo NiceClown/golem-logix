@@ -47,6 +47,9 @@ public class DiskStore extends SavedData {
 
         public final LinkedHashMap<ItemKey, Integer> items = new LinkedHashMap<>();
         public final List<FluidStack> fluids = new ArrayList<>();
+        /** Raw entries whose item or fluid could not be decoded (for example from a temporarily removed mod). */
+        public final List<CompoundTag> unknownItems = new ArrayList<>(0);
+        public final List<CompoundTag> unknownFluids = new ArrayList<>(0);
         public long storedItems;
         public long storedFluids;
         /** Distinct equipment pieces on this disk: lets small disks check for equipment in O(1). */
@@ -68,7 +71,11 @@ public class DiskStore extends SavedData {
         transient HolderLookup.Provider cachedProvider;
 
         public boolean isEmpty() {
-            return items.isEmpty() && fluids.isEmpty();
+            return items.isEmpty() && fluids.isEmpty() && unknownItems.isEmpty() && unknownFluids.isEmpty();
+        }
+
+        public boolean hasUnknown() {
+            return !unknownItems.isEmpty() || !unknownFluids.isEmpty();
         }
 
         int findFluidIndex(FluidStack fluid) {
@@ -251,25 +258,38 @@ public class DiskStore extends SavedData {
             ListTag items = t.getListOrEmpty("Items");
             for (int j = 0; j < items.size(); j++) {
                 CompoundTag it = items.getCompoundOrEmpty(j);
-                ItemStack stack = NbtBridge.loadItem(provider, it.getCompoundOrEmpty("Item")).orElse(ItemStack.EMPTY);
                 int count = it.getIntOr("Count", 0);
-                if (!stack.isEmpty() && count > 0) {
+                if (count <= 0) {
+                    continue;
+                }
+                CompoundTag rawItem = it.getCompoundOrEmpty("Item");
+                ItemStack stack = NbtBridge.loadItem(provider, rawItem).orElse(ItemStack.EMPTY);
+                if (!stack.isEmpty()) {
                     disk.items.merge(ItemKey.of(stack), count, Integer::sum);
                     int cost = Gear.cost(stack);
                     disk.storedItems += (long) count * cost;
                     if (cost > 1) {
                         disk.gearItems += count;
                     }
+                } else if (!rawItem.isEmpty() && !"minecraft:air".equals(rawItem.getStringOr("id", ""))) {
+                    disk.unknownItems.add(it.copy());
                 }
             }
             ListTag fluids = t.getListOrEmpty("Fluids");
             for (int j = 0; j < fluids.size(); j++) {
-                NbtBridge.loadFluid(provider, fluids.getCompoundOrEmpty(j)).ifPresent(f -> {
+                CompoundTag fl = fluids.getCompoundOrEmpty(j);
+                var parsed = NbtBridge.loadFluid(provider, fl);
+                if (parsed.isPresent()) {
+                    FluidStack f = parsed.get();
                     if (!f.isEmpty()) {
                         disk.fluids.add(f);
                         disk.storedFluids += f.getAmount();
                     }
-                });
+                } else if (!fl.isEmpty()
+                        && fl.getIntOr("amount", fl.getIntOr("Amount", 1)) > 0
+                        && !"minecraft:empty".equals(fl.getStringOr("id", fl.getStringOr("FluidName", "")))) {
+                    disk.unknownFluids.add(fl.copy());
+                }
             }
             if (!disk.isEmpty()) {
                 store.disks.put(id, disk);
@@ -349,6 +369,9 @@ public class DiskStore extends SavedData {
                 GolemLogixMod.LOGGER.error("Golem Logix: failed to save item on disk {}", id, ex);
             }
         }
+        for (CompoundTag raw : disk.unknownItems) {
+            items.add(raw.copy());
+        }
         t.put("Items", items);
         ListTag fluids = new ListTag();
         for (FluidStack f : disk.fluids) {
@@ -360,6 +383,9 @@ public class DiskStore extends SavedData {
             } catch (RuntimeException ex) {
                 GolemLogixMod.LOGGER.error("Golem Logix: failed to save fluid on disk {}", id, ex);
             }
+        }
+        for (CompoundTag raw : disk.unknownFluids) {
+            fluids.add(raw.copy());
         }
         t.put("Fluids", fluids);
         return t;

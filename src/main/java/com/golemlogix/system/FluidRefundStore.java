@@ -36,10 +36,6 @@ import java.util.UUID;
  * replacement core at the retired core's position) as soon as an Atlas Core ticks online.
  */
 public final class FluidRefundStore extends SavedData {
-    private static final int MAX_RETIRED_CORES = 512;
-    private static final int MAX_CORE_SUCCESSORS = 512;
-    private static final int MAX_SUCCESSOR_HOPS = 16;
-
     private record ServerCache(MinecraftServer server, FluidRefundStore store) {
     }
 
@@ -105,9 +101,6 @@ public final class FluidRefundStore extends SavedData {
         GlobalPos prev = store.retiredCores.put(coreId, brokenPos);
         boolean clearedOldEdge = store.coreSuccessors.remove(coreId) != null;
         if (!brokenPos.equals(prev) || clearedOldEdge) {
-            if (store.retiredCores.size() > MAX_RETIRED_CORES) {
-                trimRetiredCores(store);
-            }
             store.setDirty();
         }
     }
@@ -137,9 +130,10 @@ public final class FluidRefundStore extends SavedData {
         FluidRefundStore store = get(server);
         UUID cur = ownerId;
         Set<UUID> visited = null;
-        for (int hop = 0; hop < MAX_SUCCESSOR_HOPS; hop++) {
+        int maxHops = store.coreSuccessors.size() + 2;
+        for (int hop = 0; hop < maxHops; hop++) {
             if (AtlasCoreBlockEntity.findLive(cur) != null) {
-                return cur;
+                break;
             }
             UUID next = store.coreSuccessors.get(cur);
             if (next == null) {
@@ -165,6 +159,18 @@ public final class FluidRefundStore extends SavedData {
                 break;
             }
             cur = next;
+        }
+        if (visited != null && visited.size() > 2 && !cur.equals(ownerId)) {
+            boolean compressed = false;
+            for (UUID v : visited) {
+                if (!v.equals(cur) && store.coreSuccessors.containsKey(v) && !cur.equals(store.coreSuccessors.get(v))) {
+                    store.coreSuccessors.put(v, cur);
+                    compressed = true;
+                }
+            }
+            if (compressed) {
+                store.setDirty();
+            }
         }
         return cur;
     }
@@ -196,19 +202,36 @@ public final class FluidRefundStore extends SavedData {
         if (oldId.equals(newId)) {
             return;
         }
-        UUID walk = newId;
-        for (int hop = 0; hop < MAX_SUCCESSOR_HOPS && walk != null; hop++) {
-            if (walk.equals(oldId)) {
+        UUID target = newId;
+        Set<UUID> seen = null;
+        int maxHops = store.coreSuccessors.size() + 2;
+        for (int hop = 0; hop < maxHops; hop++) {
+            if (target.equals(oldId)) {
                 return;
             }
-            walk = store.coreSuccessors.get(walk);
+            UUID next = store.coreSuccessors.get(target);
+            if (next == null || next.equals(target)) {
+                break;
+            }
+            if (seen == null) {
+                seen = new HashSet<>(4);
+                seen.add(target);
+            }
+            if (!seen.add(next)) {
+                break;
+            }
+            target = next;
         }
         boolean removedRetired = store.retiredCores.remove(oldId) != null;
-        UUID prev = store.coreSuccessors.put(oldId, newId);
-        if (removedRetired || !newId.equals(prev)) {
-            if (store.coreSuccessors.size() > MAX_CORE_SUCCESSORS) {
-                trimCoreSuccessors(store);
+        UUID prev = store.coreSuccessors.put(oldId, target);
+        boolean compressed = false;
+        for (Map.Entry<UUID, UUID> e : store.coreSuccessors.entrySet()) {
+            if (oldId.equals(e.getValue()) && !target.equals(e.getKey())) {
+                e.setValue(target);
+                compressed = true;
             }
+        }
+        if (removedRetired || compressed || !target.equals(prev)) {
             store.setDirty();
         }
     }
@@ -231,40 +254,6 @@ public final class FluidRefundStore extends SavedData {
         if (promoted != null) {
             for (UUID oldId : promoted) {
                 recordSuccessor(store, oldId, liveCoreId);
-            }
-        }
-    }
-
-    private static Set<UUID> referencedCoreIds(FluidRefundStore store) {
-        Set<UUID> referenced = new HashSet<>();
-        for (Entry e : store.entries) {
-            UUID cur = e.coreId;
-            for (int hop = 0; hop < MAX_SUCCESSOR_HOPS && cur != null; hop++) {
-                if (!referenced.add(cur)) {
-                    break;
-                }
-                cur = store.coreSuccessors.get(cur);
-            }
-        }
-        return referenced;
-    }
-
-    private static void trimRetiredCores(FluidRefundStore store) {
-        Set<UUID> referenced = referencedCoreIds(store);
-        Iterator<UUID> it = store.retiredCores.keySet().iterator();
-        while (store.retiredCores.size() > MAX_RETIRED_CORES && it.hasNext()) {
-            if (!referenced.contains(it.next())) {
-                it.remove();
-            }
-        }
-    }
-
-    private static void trimCoreSuccessors(FluidRefundStore store) {
-        Set<UUID> referenced = referencedCoreIds(store);
-        Iterator<UUID> it = store.coreSuccessors.keySet().iterator();
-        while (store.coreSuccessors.size() > MAX_CORE_SUCCESSORS && it.hasNext()) {
-            if (!referenced.contains(it.next())) {
-                it.remove();
             }
         }
     }

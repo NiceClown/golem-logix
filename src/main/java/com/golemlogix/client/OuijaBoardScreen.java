@@ -172,7 +172,7 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
         boolean overPipe = mouseX >= leftPos + OuijaBoardMenu.IGNITER_X && mouseX < leftPos + OuijaBoardMenu.IGNITER_X + 16
                 && mouseY >= topPos + OuijaBoardMenu.IGNITER_Y + 17 && mouseY < topPos + OuijaBoardMenu.CATALYST_Y;
         if (overFireBar || overPipe) {
-            g.setComponentTooltipForNextFrame(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.ouija_board.fire", menu.fireCharges(), menu.maxFireCharges())
                             .withStyle(ChatFormatting.AQUA),
                     Component.translatable("gui.golem_logix.ouija_board.catalyst_tip", menu.maxFireCharges())
@@ -186,7 +186,7 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
                     ? (GolemConfig.SPEC.isLoaded() ? GolemConfig.OUIJA_SOURCE_PER_CRAFT.get() : 200)
                     : 0;
             String paceSec = String.format(Locale.ROOT, "%.1f", menu.maxProgress() / 20.0);
-            g.setComponentTooltipForNextFrame(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.ouija_board.source_cost", sourceCost).withStyle(ChatFormatting.AQUA),
                     Component.translatable("gui.golem_logix.ouija_board.pace", paceSec).withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
@@ -195,7 +195,7 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
         if (mouseX >= leftPos + ARROW_X && mouseX < leftPos + ARROW_X + ARROW_W
                 && mouseY >= topPos + ARROW_Y && mouseY < topPos + ARROW_Y + ARROW_H) {
             int pct = (int) Math.round(100.0 * Math.clamp(menu.progress() / (double) Math.max(1, menu.maxProgress()), 0.0, 1.0));
-            g.setComponentTooltipForNextFrame(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.ouija_board.status." + menu.status()).withStyle(ChatFormatting.GOLD),
                     Component.literal(pct + "%").withStyle(ChatFormatting.AQUA)
             ), mouseX, mouseY);
@@ -214,7 +214,7 @@ public class OuijaBoardScreen extends GolemScreen<OuijaBoardMenu> {
                 default -> null;
             };
             if (tip != null) {
-                g.setTooltipForNextFrame(font, tip, mouseX, mouseY);
+                GolemGui.tooltip(g, font, tip, mouseX, mouseY);
             }
         }
     }

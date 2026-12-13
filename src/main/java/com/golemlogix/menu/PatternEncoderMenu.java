@@ -55,11 +55,14 @@ public class PatternEncoderMenu extends GolemMenu {
     public static final int BUTTON_FUZZY = 4;
     public static final int BUTTON_MULTIPLY_2 = 5;
     public static final int BUTTON_DIVIDE_2 = 6;
+    public static final int BUTTON_CYCLE_CONFLICT_PREV = 18;
+    public static final int BUTTON_CYCLE_CONFLICT_NEXT = 19;
     public static final int BUTTON_MODE_CRAFTING = 20;
     public static final int BUTTON_MODE_PROCESSING = 21;
     public static final int BUTTON_MODE_STONECUTTING = 22;
     public static final int BUTTON_MODE_SMITHING = 23;
     public static final int BUTTON_SELECT_STONECUT_BASE = 30;
+    public static final int BUTTON_SELECT_CONFLICT_BASE = 10_000;
 
     public static final int SLOT_COUNT = 14;
     public static final int MAX_ITEM_GHOST = PatternBatchMath.MAX_ITEM_GHOST;
@@ -223,6 +226,62 @@ public class PatternEncoderMenu extends GolemMenu {
             return List.of();
         }
         return CraftingJob.stonecutOptions(level, container.getItem(STONECUT_SLOT));
+    }
+
+    /** Conflicting outputs for the current Crafting, Smithing, or single-input Cooking layout (2+ entries when conflicted). */
+    public List<ItemStack> conflictOptions() {
+        return switch (mode()) {
+            case CRAFTING -> {
+                List<ItemStack> grid = new ArrayList<>(9);
+                for (int i = 0; i < 9; i++) {
+                    grid.add(container.getItem(i));
+                }
+                List<ItemStack> opts = com.golemlogix.system.RecipeConflicts.craftingOptions(level, grid);
+                yield opts.size() > 1 ? opts : List.of();
+            }
+            case SMITHING -> {
+                List<ItemStack> cells = List.of(
+                        container.getItem(SMITH_TEMPLATE),
+                        container.getItem(SMITH_BASE),
+                        container.getItem(SMITH_ADDITION));
+                List<ItemStack> opts = com.golemlogix.system.RecipeConflicts.smithingOptions(level, cells);
+                yield opts.size() > 1 ? opts : List.of();
+            }
+            case PROCESSING -> processingCookingConflictOptions();
+            case STONECUTTING -> List.of();
+        };
+    }
+
+    private List<ItemStack> processingCookingConflictOptions() {
+        if (!container.getItem(OUT_START + 1).isEmpty() || !container.getItem(OUT_START + 2).isEmpty()) {
+            return List.of();
+        }
+        ItemStack single = ItemStack.EMPTY;
+        for (int i = 0; i < 9; i++) {
+            ItemStack s = container.getItem(i);
+            if (!s.isEmpty()) {
+                if (!single.isEmpty() || FluidGhostItem.is(s)) {
+                    return List.of();
+                }
+                single = s;
+            }
+        }
+        if (single.isEmpty()) {
+            return List.of();
+        }
+        List<ItemStack> base = com.golemlogix.system.RecipeConflicts.cookingOptions(level, Fuzzy.plain(single));
+        if (base.size() <= 1) {
+            return List.of();
+        }
+        int mult = Math.max(1, single.getCount());
+        List<ItemStack> scaled = new ArrayList<>(base.size());
+        for (ItemStack opt : base) {
+            long count = (long) opt.getCount() * mult;
+            if (count >= 1 && count <= MAX_ITEM_GHOST) {
+                scaled.add(opt.copyWithCount((int) count));
+            }
+        }
+        return scaled.size() > 1 ? List.copyOf(scaled) : List.of();
     }
 
     /** Fuzzy mode: an internal-CPU recipe takes what the recipe accepts; a processing input takes its chosen tag or any components. */
@@ -471,8 +530,10 @@ public class PatternEncoderMenu extends GolemMenu {
                 for (int i = 0; i < 9; i++) {
                     grid.add(container.getItem(i));
                 }
-                List<ItemStack> result = CraftingJob.craftResult(level, grid);
-                out = result == null ? ItemStack.EMPTY : result.get(0);
+                ItemStack cur = container.getItem(OUT_START);
+                var match = com.golemlogix.system.RecipeConflicts.resolveCrafting(
+                        level, com.golemlogix.system.RecipeConflicts.craftingInput(grid), cur);
+                out = match.map(v -> v.output().copy()).orElse(ItemStack.EMPTY);
             } else if (m == PatternData.Mode.STONECUTTING) {
                 List<ItemStack> opts = CraftingJob.stonecutOptions(level, container.getItem(STONECUT_SLOT));
                 if (!opts.isEmpty()) {
@@ -493,8 +554,10 @@ public class PatternEncoderMenu extends GolemMenu {
                         container.getItem(SMITH_TEMPLATE),
                         container.getItem(SMITH_BASE),
                         container.getItem(SMITH_ADDITION));
-                List<ItemStack> result = CraftingJob.smithResult(level, cells);
-                out = result == null ? ItemStack.EMPTY : result.get(0);
+                ItemStack cur = container.getItem(OUT_START);
+                var match = com.golemlogix.system.RecipeConflicts.resolveSmithing(
+                        level, com.golemlogix.system.RecipeConflicts.smithingInput(cells), cur);
+                out = match.map(v -> v.output().copy()).orElse(ItemStack.EMPTY);
             }
             if (!ItemStack.matches(container.getItem(OUT_START), out)) {
                 container.setItem(OUT_START, out);
@@ -607,6 +670,19 @@ public class PatternEncoderMenu extends GolemMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id >= BUTTON_SELECT_CONFLICT_BASE) {
+            selectConflict(id - BUTTON_SELECT_CONFLICT_BASE);
+            return true;
+        }
+        if (id == BUTTON_CYCLE_CONFLICT_PREV || id == BUTTON_CYCLE_CONFLICT_NEXT) {
+            int delta = id == BUTTON_CYCLE_CONFLICT_NEXT ? 1 : -1;
+            if (mode() == PatternData.Mode.STONECUTTING) {
+                cycleStonecut(delta);
+            } else {
+                cycleConflict(delta);
+            }
+            return true;
+        }
         if (id >= BUTTON_SELECT_STONECUT_BASE) {
             selectStonecut(id - BUTTON_SELECT_STONECUT_BASE);
             return true;
@@ -679,6 +755,27 @@ public class PatternEncoderMenu extends GolemMenu {
         fillFromRecipe(craftingRecipe ? PatternData.Mode.CRAFTING : PatternData.Mode.PROCESSING, inputs, outputs);
     }
 
+    private void selectConflict(int idx) {
+        if (level.isClientSide()) {
+            return;
+        }
+        List<ItemStack> opts = conflictOptions();
+        if (idx >= 0 && idx < opts.size()) {
+            withUpdating(() -> container.setItem(OUT_START, opts.get(idx).copy()));
+            broadcastChanges();
+        }
+    }
+
+    private void cycleConflict(int delta) {
+        List<ItemStack> opts = conflictOptions();
+        if (opts.size() <= 1) {
+            return;
+        }
+        int cur = com.golemlogix.system.RecipeConflicts.indexOfChoice(opts, container.getItem(OUT_START));
+        int next = Math.floorMod((cur < 0 ? 0 : cur) + delta, opts.size());
+        selectConflict(next);
+    }
+
     /**
      * A recipe from JEI ("+"): populates the encoder in the recipe's mode without consuming real items.
      */
@@ -687,7 +784,12 @@ public class PatternEncoderMenu extends GolemMenu {
             clearRecipeSlots();
             data.set(0, targetMode.ordinal());
             switch (targetMode) {
-                case CRAFTING -> fillCraftingInputs(inputs);
+                case CRAFTING -> {
+                    fillCraftingInputs(inputs);
+                    if (!outputs.isEmpty() && !outputs.get(0).isEmpty() && !FluidGhostItem.is(outputs.get(0))) {
+                        container.setItem(OUT_START, outputs.get(0).copy());
+                    }
+                }
                 case PROCESSING -> fillProcessingRecipe(inputs, outputs);
                 case STONECUTTING -> {
                     ItemStack first = inputs.isEmpty() ? ItemStack.EMPTY : firstOf(inputs.get(0));
@@ -704,6 +806,9 @@ public class PatternEncoderMenu extends GolemMenu {
                         if (!first.isEmpty() && !FluidGhostItem.is(first)) {
                             container.setItem(SMITH_TEMPLATE + i, first.copyWithCount(1));
                         }
+                    }
+                    if (!outputs.isEmpty() && !outputs.get(0).isEmpty() && !FluidGhostItem.is(outputs.get(0))) {
+                        container.setItem(OUT_START, outputs.get(0).copy());
                     }
                 }
             }
@@ -881,7 +986,7 @@ public class PatternEncoderMenu extends GolemMenu {
                     inputs.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
                     fuzzy.add(isFuzzy() && !s.isEmpty() ? Fuzzy.RECIPE : Fuzzy.EXACT);
                 }
-                List<ItemStack> result = CraftingJob.craftResult(level, inputs);
+                List<ItemStack> result = CraftingJob.craftResult(level, inputs, container.getItem(OUT_START));
                 if (result == null) {
                     player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.no_recipe"));
                     return null;
@@ -907,7 +1012,7 @@ public class PatternEncoderMenu extends GolemMenu {
                     inputs.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
                     fuzzy.add(isFuzzy() && !s.isEmpty() ? Fuzzy.RECIPE : Fuzzy.EXACT);
                 }
-                List<ItemStack> result = CraftingJob.smithResult(level, inputs);
+                List<ItemStack> result = CraftingJob.smithResult(level, inputs, container.getItem(OUT_START));
                 if (result == null) {
                     player.sendOverlayMessage(Component.translatable("message.golem_logix.encoder.no_recipe"));
                     return null;

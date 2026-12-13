@@ -56,6 +56,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     private final boolean crafting;
     private final TerminalCatalog catalog = new TerminalCatalog();
     private final TerminalHud hud = new TerminalHud();
+    private final BlueprintArbiterOverlay arbiter;
 
     private EditBox search;
     @Nullable
@@ -71,6 +72,19 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     public TerminalScreen(TerminalMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, TerminalMenu.WIDTH, TerminalMenu.imageHeight(menu.crafting, menu.rows));
         this.crafting = menu.crafting;
+        this.arbiter = new BlueprintArbiterOverlay(
+                menu::craftConflictOptions,
+                () -> menu.crafting && !menu.slots.isEmpty() ? menu.getSlot(0).getItem() : ItemStack.EMPTY,
+                idx -> clickTerminalButton(TerminalMenu.BUTTON_SELECT_CRAFT_CONFLICT_BASE + idx),
+                dir -> clickTerminalButton(dir > 0 ? TerminalMenu.BUTTON_CYCLE_CRAFT_CONFLICT_NEXT
+                        : TerminalMenu.BUTTON_CYCLE_CRAFT_CONFLICT_PREV),
+                true);
+    }
+
+    private void clickTerminalButton(int id) {
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        }
     }
 
     private int rows() {
@@ -190,12 +204,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         }
         if (crafting) {
             int cy = topPos + TerminalMenu.craftY(rows());
+            arbiter.place(leftPos + TerminalMenu.RESULT_X + 1, cy + 2, leftPos + imageWidth - 3);
             addRenderableWidget(new ClearGridButton(leftPos + TerminalMenu.LIST_X, cy + 36, 18, 16,
-                    b -> {
-                        if (minecraft != null && minecraft.gameMode != null) {
-                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, TerminalMenu.BUTTON_CLEAR_GRID);
-                        }
-                    }));
+                    b -> clickTerminalButton(TerminalMenu.BUTTON_CLEAR_GRID)));
         }
         aspiratorConfigButton = null;
         aspiratorToggleButton = null;
@@ -257,7 +268,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             super.extractContents(g, mouseX, mouseY, partial);
             int cx = getX() + width / 2;
             int cy = getY() + height / 2;
-            int col = !active ? 0xFF6B5C4A : isHoveredOrFocused() ? GolemGui.CYAN : GolemGui.BRASS_L;
+            int col = !active ? 0xFF6B5C4A : GolemGui.isHighlightedHover(this) ? GolemGui.CYAN : GolemGui.BRASS_L;
             // 9x9 pixel clockwork gear silhouette
             g.fill(cx - 1, cy - 4, cx + 1, cy - 3, col);
             g.fill(cx - 1, cy + 3, cx + 1, cy + 4, col);
@@ -284,7 +295,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             super.extractContents(g, mouseX, mouseY, partial);
             int cx = getX() + width / 2;
             int cy = getY() + height / 2;
-            int col = isHoveredOrFocused() && active ? GolemGui.CYAN : GolemGui.PARCHMENT;
+            int col = GolemGui.isHighlightedHover(this) && active ? GolemGui.CYAN : GolemGui.PARCHMENT;
             g.fill(cx - 1, cy - 4, cx + 1, cy + 1, col);
             g.fill(cx - 3, cy, cx + 3, cy + 1, col);
             g.fill(cx - 2, cy + 1, cx + 2, cy + 2, col);
@@ -322,12 +333,19 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
     /** The sort and view buttons sit to the right of the window: JEI must avoid them, not cover them with its panel. */
     public List<Rect2i> extraAreas() {
-        return cachedExtraAreas;
+        Rect2i pop = crafting ? arbiter.popupBounds() : null;
+        if (pop == null) {
+            return cachedExtraAreas;
+        }
+        List<Rect2i> out = new java.util.ArrayList<>(cachedExtraAreas.size() + 1);
+        out.addAll(cachedExtraAreas);
+        out.add(pop);
+        return out;
     }
 
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop) {
-        for (Rect2i r : cachedExtraAreas) {
+        for (Rect2i r : extraAreas()) {
             if (r.contains((int) mouseX, (int) mouseY)) {
                 return false;
             }
@@ -373,6 +391,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         if (crafting) {
             int cy = topPos + TerminalMenu.craftY(rows());
             GolemGui.craftingArrow(g, leftPos + 98, cy + 21, 22, 12, 1.0);
+            arbiter.renderButton(g, mouseX, mouseY);
             if (hasChargeGauge()) {
                 TerminalHud.renderChargeGauge(g, minecraft, menu.clientInfo, leftPos + TerminalMenu.GAUGE_X, cy, 54);
             }
@@ -477,18 +496,39 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     }
 
     @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = super.getTooltipFromContainerItem(stack);
+        if (crafting && !arbiter.isPopupOpen() && hoveredSlot != null && hoveredSlot.index == 0 && hoveredSlot.getItem() == stack) {
+            List<ItemStack> opts = menu.craftConflictOptions();
+            if (opts.size() > 1) {
+                int selIdx = com.golemlogix.system.RecipeConflicts.indexOfChoice(opts, stack);
+                lines = new java.util.ArrayList<>(lines);
+                lines.add(BlueprintArbiterOverlay.slotConflictHint(selIdx, opts.size()));
+            }
+        }
+        return lines;
+    }
+
+    @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         updateAspiratorButtons();
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        boolean masked = crafting && arbiter.blocksMouse(mouseX, mouseY);
+        super.extractRenderState(g, masked ? -1000 : mouseX, masked ? -1000 : mouseY, partialTick);
+        if (crafting) {
+            arbiter.renderPopupAndTooltips(g, font, mouseX, mouseY, menu.getCarried().isEmpty());
+            if (masked || arbiter.overButton(mouseX, mouseY)) {
+                return;
+            }
+        }
         if (menu.wireless && menu.getCarried().isEmpty() && hoveredSlot != null
                 && hoveredSlot.index == menu.aspiratorMenuSlot() && !hoveredSlot.hasItem()) {
-            g.setTooltipForNextFrame(font, TIP_ASPIRATOR_SLOT, mouseX, mouseY);
+            GolemGui.tooltip(g, font, TIP_ASPIRATOR_SLOT, mouseX, mouseY);
             return;
         }
         if (font.width(title) > TITLE_MAX_W
                 && mouseX >= leftPos + titleLabelX && mouseX < leftPos + titleLabelX + TITLE_MAX_W
                 && mouseY >= topPos + titleLabelY && mouseY < topPos + titleLabelY + 10) {
-            g.setTooltipForNextFrame(font, title, mouseX, mouseY);
+            GolemGui.tooltip(g, font, title, mouseX, mouseY);
             return;
         }
         int idx = hoveredIndex(mouseX, mouseY);
@@ -553,6 +593,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y();
         int button = event.button();
+        if (crafting && arbiter.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
         // a right-click on the search field clears it
         if (button == 1 && search.isMouseOver(mouseX, mouseY)) {
             search.setValue("");
@@ -671,6 +714,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
     @Override
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (crafting && arbiter.mouseDragged(event.x())) {
+            return true;
+        }
         if (draggingScroll) {
             dragScroll(event.y());
             return true;
@@ -680,21 +726,50 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
     @Override
     public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        arbiter.mouseReleased();
         draggingScroll = false;
         return super.mouseReleased(event);
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    boolean consumeArbiterMouseClickPre(double mouseX, double mouseY, int button) {
+        return crafting && arbiter.mouseClicked(mouseX, mouseY, button);
+    }
+
+    boolean consumeArbiterMouseDragPre(double mouseX, double mouseY) {
+        return crafting && (arbiter.mouseDragged(mouseX) || arbiter.blocksMouse(mouseX, mouseY));
+    }
+
+    boolean consumeModScroll(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (crafting && arbiter.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
+            return true;
+        }
+        double shiftDelta = scrollY != 0 ? scrollY : scrollX;
+        if (crafting && shiftDelta != 0 && Minecraft.getInstance().hasShiftDown() && !menu.slots.isEmpty()) {
+            Slot outSlot = menu.getSlot(0);
+            if (mouseX >= leftPos + outSlot.x - 1 && mouseX < leftPos + outSlot.x + 17
+                    && mouseY >= topPos + outSlot.y - 1 && mouseY < topPos + outSlot.y + 17
+                    && menu.craftConflictOptions().size() > 1) {
+                clickTerminalButton(shiftDelta < 0 ? TerminalMenu.BUTTON_CYCLE_CRAFT_CONFLICT_NEXT
+                        : TerminalMenu.BUTTON_CYCLE_CRAFT_CONFLICT_PREV);
+                BlueprintArbiterOverlay.playCycleTick();
+                return true;
+            }
+        }
         if (scrollY != 0 && mouseX >= leftPos && mouseX < leftPos + imageWidth
                 && mouseY >= topPos + TerminalMenu.LIST_Y && mouseY < topPos + TerminalMenu.LIST_Y + rows() * 18) {
             int max = maxScroll();
             if (max > 0) {
                 scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
-                return true;
             }
+            return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return consumeModScroll(mouseX, mouseY, scrollX, scrollY)
+                || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override

@@ -95,7 +95,8 @@ public record RecipeFillPayload(int containerId, int mode, boolean max, List<Lis
                 return;
             }
             if (player.containerMenu instanceof TerminalMenu menu) {
-                menu.fillGrid(player, payload.inputs, payload.max);
+                ItemStack preferred = payload.outputs.isEmpty() ? ItemStack.EMPTY : payload.outputs.get(0);
+                menu.fillGrid(player, payload.inputs, payload.max, preferred);
             } else if (player.containerMenu instanceof PatternEncoderMenu menu) {
                 menu.fillFromRecipe(PatternData.Mode.byOrdinal(payload.mode), payload.inputs, payload.outputs);
             }
