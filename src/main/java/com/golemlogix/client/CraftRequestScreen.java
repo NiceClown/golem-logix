@@ -283,7 +283,7 @@ public class CraftRequestScreen extends Screen {
         if (hovered.missing() > 0) {
             tip.add(Component.translatable("gui.golem_logix.plan.tip.missing", hovered.missing() + unit).withStyle(ChatFormatting.RED));
         }
-        g.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+        GolemGui.tooltip(g, font, tip, mouseX, mouseY);
     }
 
     /** Two lines for a cell: the shortage first, then crafting, then what is taken from the network. */

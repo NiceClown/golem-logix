@@ -68,6 +68,7 @@ public final class Recipes {
     @SubscribeEvent
     public static void onDatapackSync(OnDatapackSyncEvent event) {
         event.sendRecipes(RecipeType.CRAFTING, RecipeType.STONECUTTING, RecipeType.SMITHING,
+                RecipeType.SMELTING, RecipeType.BLASTING, RecipeType.SMOKING, RecipeType.CAMPFIRE_COOKING,
                 ModRecipes.SATURATOR_TYPE.get(), ModRecipes.ANVIL_CRUSHING_TYPE.get());
         BuiltInRegistries.RECIPE_TYPE.getOptional(ARS_IMBUEMENT).ifPresent(event::sendRecipes);
     }

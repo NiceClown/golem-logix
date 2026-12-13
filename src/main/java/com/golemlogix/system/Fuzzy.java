@@ -214,9 +214,9 @@ public final class Fuzzy {
     /** Per-cell recipe ingredients for any internal-CPU pattern (crafting, stonecutting, smithing). */
     public static List<Optional<Ingredient>> recipeSubstitutes(Level level, PatternData pattern) {
         return switch (pattern.mode()) {
-            case CRAFTING -> craftingSubstitutes(level, pattern.inputs());
+            case CRAFTING -> craftingSubstitutes(level, pattern.inputs(), pattern.primaryOutput());
             case STONECUTTING -> stonecutSubstitutes(level, pattern.inputs(), pattern.primaryOutput());
-            case SMITHING -> smithingSubstitutes(level, pattern.inputs());
+            case SMITHING -> smithingSubstitutes(level, pattern.inputs(), pattern.primaryOutput());
             case PROCESSING -> List.of();
         };
     }
@@ -236,16 +236,19 @@ public final class Fuzzy {
         return List.of(Optional.empty());
     }
 
-    private static List<Optional<Ingredient>> smithingSubstitutes(Level level, List<ItemStack> inputs) {
+    private static List<Optional<Ingredient>> smithingSubstitutes(Level level, List<ItemStack> inputs,
+                                                                  @Nullable ItemStack targetOutput) {
         ItemStack t = !inputs.isEmpty() ? inputs.get(0) : ItemStack.EMPTY;
         ItemStack b = inputs.size() > 1 ? inputs.get(1) : ItemStack.EMPTY;
         ItemStack a = inputs.size() > 2 ? inputs.get(2) : ItemStack.EMPTY;
         SmithingRecipeInput in = new SmithingRecipeInput(t, b, a);
-        Optional<RecipeHolder<SmithingRecipe>> found = Recipes.find(level, RecipeType.SMITHING, in);
+        Optional<RecipeConflicts.Match<SmithingRecipe>> found = targetOutput != null && !targetOutput.isEmpty()
+                ? RecipeConflicts.resolveSmithingStrict(level, in, targetOutput)
+                : RecipeConflicts.resolveSmithing(level, in, null);
         if (found.isEmpty()) {
             return List.of(Optional.empty(), Optional.empty(), Optional.empty());
         }
-        SmithingRecipe r = found.get().value();
+        SmithingRecipe r = found.get().holder().value();
         return List.of(
                 t.isEmpty() ? Optional.empty() : r.templateIngredient(),
                 b.isEmpty() ? Optional.empty() : Optional.of(r.baseIngredient()),
@@ -258,6 +261,11 @@ public final class Fuzzy {
      * the recipe is of a special kind: then only the encoded item). Like AE2's substitutions: the recipe still works with them.
      */
     public static List<Optional<Ingredient>> craftingSubstitutes(Level level, List<ItemStack> grid) {
+        return craftingSubstitutes(level, grid, null);
+    }
+
+    public static List<Optional<Ingredient>> craftingSubstitutes(Level level, List<ItemStack> grid,
+                                                                 @Nullable ItemStack targetOutput) {
         Map<List<Object>, List<Optional<Ingredient>>> cache = SUBSTITUTES.computeIfAbsent(Recipes.map(level),
                 m -> Collections.synchronizedMap(new HashMap<>()));
         List<ItemStack> nine = new ArrayList<>();
@@ -267,16 +275,21 @@ public final class Fuzzy {
             nine.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
             key.add(s.isEmpty() ? "-" : ItemKey.of(s));
         }
+        key.add(targetOutput == null || targetOutput.isEmpty() ? "*" : ItemKey.of(targetOutput));
+        key.add(targetOutput == null || targetOutput.isEmpty() ? 0 : targetOutput.getCount());
+        boolean bypassCache = RecipeConflicts.hasTestExtraRecipes();
         List<Optional<Ingredient>> cached = cache.get(key);
-        if (cached != null) {
+        if (cached != null && !bypassCache) {
             return cached;
         }
         List<Optional<Ingredient>> out = new ArrayList<>(Collections.nCopies(9, Optional.empty()));
         CraftingInput.Positioned pos = CraftingInput.ofPositioned(3, 3, nine);
         CraftingInput in = pos.input();
-        Optional<RecipeHolder<CraftingRecipe>> found = Recipes.find(level, RecipeType.CRAFTING, in);
+        Optional<RecipeConflicts.Match<CraftingRecipe>> found = targetOutput != null && !targetOutput.isEmpty()
+                ? RecipeConflicts.resolveCraftingStrict(level, in, targetOutput)
+                : RecipeConflicts.resolveCrafting(level, in, null);
         if (found.isPresent()) {
-            CraftingRecipe recipe = found.get().value();
+            CraftingRecipe recipe = found.get().holder().value();
             if (recipe instanceof ShapedRecipe shaped && in.width() == shaped.getWidth() && in.height() == shaped.getHeight()) {
                 List<Optional<Ingredient>> ings = shaped.getIngredients();
                 int w = shaped.getWidth(), h = shaped.getHeight();

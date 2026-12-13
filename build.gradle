@@ -77,7 +77,7 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             systemProperty 'neoforge.enabledGameTestNamespaces', 'golem_logix'
-            programArguments.addAll '--tests', 'golem_logix:*'
+            programArguments.addAll '--tests', (project.findProperty('gametestFilter') ?: 'golem_logix:*').toString()
         }
     }
 

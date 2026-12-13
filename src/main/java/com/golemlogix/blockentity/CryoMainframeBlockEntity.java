@@ -69,6 +69,8 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     private final RedstoneControl redstone = new RedstoneControl();
     private final ViewerTracker viewerTracker = new ViewerTracker();
     private final List<Core> cores = new ArrayList<>();
+    /** Jobs loaded for core slots trimmed by a reduced {@code coresPerCalculator} config; refunded once a level ticks. */
+    private final List<CraftingJob> orphanJobs = new ArrayList<>(0);
     private boolean active = false;
     private boolean boosted = false;
     private long boostUntil = 0;
@@ -362,6 +364,10 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                 c.job = null;
             }
         }
+        for (CraftingJob orphan : orphanJobs) {
+            CraftingCpus.refundAndDrop(level, worldPosition, orphan, refundTo, 0.5, 0);
+        }
+        orphanJobs.clear();
         double x = worldPosition.getX() + 0.5, y = worldPosition.getY() + 0.5, z = worldPosition.getZ() + 0.5;
         dropContainer(calculators, x, y, z);
         dropContainer(upgrades, x, y, z);
@@ -375,6 +381,7 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
             c.job = null;
         }
         cores.clear();
+        orphanJobs.clear();
         BlockEntities.clearContainers(calculators, upgrades);
     }
 
@@ -389,6 +396,9 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
     // ------------------------------------------------------------------------------------------------ work
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CryoMainframeBlockEntity be) {
+        if (!be.orphanJobs.isEmpty()) {
+            be.flushOrphanJobs(level, pos);
+        }
         long time = level.getGameTime();
         if ((time + pos.asLong()) % 20 == 0) {
             be.checkStructure(level, pos, state.getValue(CryoMainframeBlock.FACING));
@@ -433,6 +443,15 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         for (Core c : cores) {
             c.budget.reset();
         }
+    }
+
+    private void flushOrphanJobs(Level level, BlockPos pos) {
+        GolemNetwork net = GolemNetwork.get(level, pos);
+        for (CraftingJob orphan : orphanJobs) {
+            CraftingCpus.refundAndDrop(level, pos, orphan, net, 1.0, 0);
+        }
+        orphanJobs.clear();
+        setChanged();
     }
 
     private boolean tickCycle(Level level, BlockPos pos, boolean hasRedstone, boolean powered, long time) {
@@ -698,12 +717,20 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                 jobs.add(e);
             }
         }
+        int orphanIdx = cores.size();
+        for (CraftingJob orphan : orphanJobs) {
+            CompoundTag e = new CompoundTag();
+            e.putInt("Core", orphanIdx++);
+            e.put("Job", orphan.save(registries));
+            jobs.add(e);
+        }
         tag.put("Jobs", jobs);
         redstone.save(tag);
     }
 
     protected void loadTag(CompoundTag tag, HolderLookup.Provider registries) {
         cores.clear();
+        orphanJobs.clear();
         calculators.fromTag(tag.getListOrEmpty("Calculators"), registries);
         upgrades.fromTag(tag.getListOrEmpty("Upgrades"), registries);
         syncCores(false);
@@ -711,9 +738,15 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
         var defaultDim = level != null ? level.dimension() : null;
         for (int i = 0; i < jobs.size(); i++) {
             CompoundTag e = jobs.getCompoundOrEmpty(i);
+            CraftingJob loaded = CraftingJob.load(e.getCompoundOrEmpty("Job"), registries, defaultDim);
+            if (loaded == null) {
+                continue;
+            }
             int idx = e.getIntOr("Core", 0);
-            if (idx >= 0 && idx < cores.size()) {
-                cores.get(idx).job = CraftingJob.load(e.getCompoundOrEmpty("Job"), registries, defaultDim);
+            if (idx >= 0 && idx < cores.size() && cores.get(idx).job == null) {
+                cores.get(idx).job = loaded;
+            } else {
+                orphanJobs.add(loaded);
             }
         }
         redstone.load(tag);
@@ -728,6 +761,9 @@ public class CryoMainframeBlockEntity extends BlockEntity implements Clearable {
                 if (c.job != null) {
                     c.job.resolveLegacyDimension(dim);
                 }
+            }
+            for (CraftingJob orphan : orphanJobs) {
+                orphan.resolveLegacyDimension(dim);
             }
         }
     }

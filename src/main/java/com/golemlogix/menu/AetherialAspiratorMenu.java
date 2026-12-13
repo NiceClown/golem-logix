@@ -67,6 +67,8 @@ public class AetherialAspiratorMenu extends GolemMenu {
     private final Player player;
     private final SimpleContainer filters = new SimpleContainer(FILTER_COUNT);
     private final ContainerData data;
+    @Nullable
+    private final ItemStack boundContainerStack;
     private int lockedMenuSlot = -1;
 
     private boolean enabled = true;
@@ -110,8 +112,10 @@ public class AetherialAspiratorMenu extends GolemMenu {
         lockTargetSlot(inv);
 
         if (clientData != null) {
+            this.boundContainerStack = null;
             this.data = clientData;
         } else {
+            this.boundContainerStack = resolveSlotContainer();
             loadFromTarget();
             this.data = new ContainerData() {
                 @Override
@@ -223,29 +227,51 @@ public class AetherialAspiratorMenu extends GolemMenu {
     }
 
     @Nullable
-    private ItemStack resolveChronometer() {
-        if (!fromChronometer) {
+    private ItemStack resolveSlotContainer() {
+        if (interfacePos != null) {
             return null;
         }
-        if (lockedSlot >= 0 && lockedSlot < player.getInventory().getContainerSize()) {
-            ItemStack s = player.getInventory().getItem(lockedSlot);
-            if (s.getItem() instanceof PortableChronometerItem) {
-                return s;
+        if (fromChronometer) {
+            if (lockedSlot == Chronometers.CURIO) {
+                ItemStack worn = Chronometers.worn(player);
+                return Chronometers.is(worn) ? worn : null;
+            }
+            if (lockedSlot == Inventory.SLOT_OFFHAND) {
+                ItemStack off = player.getOffhandItem();
+                return Chronometers.is(off) ? off : null;
+            }
+            if (lockedSlot >= 0 && lockedSlot < Inventory.INVENTORY_SIZE) {
+                ItemStack s = player.getInventory().getItem(lockedSlot);
+                return Chronometers.is(s) ? s : null;
             }
             return null;
         }
-        if (lockedSlot == Chronometers.CURIO) {
-            ItemStack worn = Chronometers.worn(player);
-            if (!worn.isEmpty()) {
-                return worn;
-            }
+        if (lockedSlot == Inventory.SLOT_OFFHAND) {
+            ItemStack off = player.getOffhandItem();
+            return off.getItem() instanceof AetherialAspiratorItem ? off : null;
         }
-        for (ItemStack c : Chronometers.carried(player)) {
-            if (!PortableChronometerItem.getAspirator(c).isEmpty()) {
-                return c;
-            }
+        if (lockedSlot >= 0 && lockedSlot < Inventory.INVENTORY_SIZE) {
+            ItemStack held = player.getInventory().getItem(lockedSlot);
+            return held.getItem() instanceof AetherialAspiratorItem ? held : null;
         }
         return null;
+    }
+
+    @Nullable
+    private ItemStack resolveBoundContainer() {
+        ItemStack live = resolveSlotContainer();
+        if (live == null || live.isEmpty()) {
+            return null;
+        }
+        if (!player.level().isClientSide() && (boundContainerStack == null || live != boundContainerStack)) {
+            return null;
+        }
+        return live;
+    }
+
+    @Nullable
+    private ItemStack resolveChronometer() {
+        return fromChronometer ? resolveBoundContainer() : null;
     }
 
     private ItemStack resolveTargetModule() {
@@ -257,13 +283,8 @@ public class AetherialAspiratorMenu extends GolemMenu {
             ItemStack chrono = resolveChronometer();
             return chrono != null ? PortableChronometerItem.getAspirator(chrono) : ItemStack.EMPTY;
         }
-        if (lockedSlot >= 0 && lockedSlot < player.getInventory().getContainerSize()) {
-            ItemStack held = player.getInventory().getItem(lockedSlot);
-            if (held.getItem() instanceof AetherialAspiratorItem) {
-                return held;
-            }
-        }
-        return ItemStack.EMPTY;
+        ItemStack held = resolveBoundContainer();
+        return held != null ? held : ItemStack.EMPTY;
     }
 
     private void loadFromTarget() {

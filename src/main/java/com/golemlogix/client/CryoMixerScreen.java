@@ -101,10 +101,10 @@ public class CryoMixerScreen extends GolemScreen<CryoMixerMenu> {
         int y = topPos + TANK_Y - 2;
         if (mouseY >= y && mouseY < y + TANK_H + 4) {
             if (mouseX >= leftPos + 8 && mouseX < leftPos + 26) {
-                g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.mixer.water_tip", menu.water(),
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.mixer.water_tip", menu.water(),
                         CryoMixerBlockEntity.WATER_TANK), mouseX, mouseY);
             } else if (mouseX >= leftPos + 28 && mouseX < leftPos + 46) {
-                g.setTooltipForNextFrame(font, Component.translatable("gui.golem_logix.mixer.cryo_tip", menu.cryo(),
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.mixer.cryo_tip", menu.cryo(),
                         CryoMixerBlockEntity.CRYO_TANK), mouseX, mouseY);
             }
         }

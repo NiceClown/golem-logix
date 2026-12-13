@@ -75,6 +75,9 @@ public class TerminalMenu extends GolemMenu {
     public static final int BUTTON_CLEAR_GRID = 0;
     public static final int BUTTON_OPEN_ASPIRATOR = 1;
     public static final int BUTTON_TOGGLE_ASPIRATOR = 2;
+    public static final int BUTTON_CYCLE_CRAFT_CONFLICT_PREV = 18;
+    public static final int BUTTON_CYCLE_CRAFT_CONFLICT_NEXT = 19;
+    public static final int BUTTON_SELECT_CRAFT_CONFLICT_BASE = 10_000;
 
     /** Default number of list rows of the window. */
     public static int defaultRows(boolean crafting) {
@@ -145,6 +148,9 @@ public class TerminalMenu extends GolemMenu {
     private final Player player;
     private boolean updatingGrid;
     private ItemStack lastCraftResult = ItemStack.EMPTY;
+    @Nullable
+    private ItemStack preferredCraftOutput;
+    private final java.util.Map<List<ItemKey>, ItemStack> rememberedCraftOutputs = new java.util.HashMap<>();
 
     // --- client side
     private final ArrayList<TerminalListPayload.Entry> clientEntryList = new ArrayList<>();
@@ -595,9 +601,14 @@ public class TerminalMenu extends GolemMenu {
      * that is in the network (or, if not, in the player's inventory). max = by full stacks, otherwise one each.
      */
     public void fillGrid(ServerPlayer sp, List<List<ItemStack>> options, boolean max) {
+        fillGrid(sp, options, max, ItemStack.EMPTY);
+    }
+
+    public void fillGrid(ServerPlayer sp, List<List<ItemStack>> options, boolean max, ItemStack preferredOutput) {
         if (!crafting || netLevel == null) {
             return;
         }
+        preferredCraftOutput = preferredOutput.isEmpty() ? null : preferredOutput.copy();
         GolemNetwork net = network();
         boolean netOnline = accessError(net) == null;
         // returning items from the grid requires INSERT; pulling ingredients requires EXTRACT
@@ -612,6 +623,9 @@ public class TerminalMenu extends GolemMenu {
             }
             inv.setChanged();
         });
+        if (preferredCraftOutput != null && !craftSlots.isEmpty()) {
+            rememberedCraftOutputs.put(craftGridSignature(), preferredCraftOutput.copy());
+        }
         updateCraftResult();
         sync.markDirty();
     }
@@ -688,7 +702,47 @@ public class TerminalMenu extends GolemMenu {
                     cur.enabled() ? 1.05f : 1.45f);
             return true;
         }
+        if (crafting && id >= BUTTON_SELECT_CRAFT_CONFLICT_BASE && player instanceof ServerPlayer) {
+            return selectCraftConflict(id - BUTTON_SELECT_CRAFT_CONFLICT_BASE);
+        }
+        if (crafting && (id == BUTTON_CYCLE_CRAFT_CONFLICT_PREV || id == BUTTON_CYCLE_CRAFT_CONFLICT_NEXT)
+                && player instanceof ServerPlayer) {
+            return cycleCraftConflict(id == BUTTON_CYCLE_CRAFT_CONFLICT_NEXT ? 1 : -1);
+        }
         return false;
+    }
+
+    private List<ItemKey> craftGridSignature() {
+        List<ItemKey> sig = new ArrayList<>(9);
+        for (int i = 0; i < 9; i++) {
+            ItemStack s = craftSlots.getItem(i);
+            sig.add(s.isEmpty() ? null : ItemKey.of(s));
+        }
+        return sig;
+    }
+
+    private boolean selectCraftConflict(int idx) {
+        List<ItemStack> opts = com.golemlogix.system.RecipeConflicts.craftingOptions(player.level(), craftSlots.asCraftInput());
+        if (idx < 0 || idx >= opts.size()) {
+            return false;
+        }
+        ItemStack chosen = opts.get(idx).copy();
+        preferredCraftOutput = chosen;
+        if (!craftSlots.isEmpty()) {
+            rememberedCraftOutputs.put(craftGridSignature(), chosen.copy());
+        }
+        updateCraftResult();
+        return true;
+    }
+
+    private boolean cycleCraftConflict(int delta) {
+        List<ItemStack> opts = com.golemlogix.system.RecipeConflicts.craftingOptions(player.level(), craftSlots.asCraftInput());
+        if (opts.size() <= 1) {
+            return false;
+        }
+        int cur = com.golemlogix.system.RecipeConflicts.indexOfChoice(opts, resultSlots.getItem(0));
+        int next = Math.floorMod((cur < 0 ? 0 : cur) + delta, opts.size());
+        return selectCraftConflict(next);
     }
 
     private void refillGrid(ItemStack[] before) {
@@ -762,6 +816,10 @@ public class TerminalMenu extends GolemMenu {
         updateCraftResult();
     }
 
+    public List<ItemStack> craftConflictOptions() {
+        return crafting ? com.golemlogix.system.RecipeConflicts.craftingOptions(player.level(), craftSlots.asCraftInput()) : List.of();
+    }
+
     private void updateCraftResult() {
         Level level = player.level();
         if (level.isClientSide() || !(player instanceof ServerPlayer sp)) {
@@ -769,15 +827,26 @@ public class TerminalMenu extends GolemMenu {
         }
         CraftingInput input = craftSlots.asCraftInput();
         ItemStack result = ItemStack.EMPTY;
-        Optional<RecipeHolder<CraftingRecipe>> recipe = Recipes.find(level, RecipeType.CRAFTING, input);
-        if (recipe.isPresent()) {
-            RecipeHolder<CraftingRecipe> holder = recipe.get();
-            if (resultSlots.setRecipeUsed(sp, holder)) {
-                ItemStack assembled = holder.value().assemble(input);
-                if (assembled.isItemEnabled(level.enabledFeatures())) {
-                    result = assembled;
+        List<ItemKey> sig = input.isEmpty() ? null : craftGridSignature();
+        ItemStack preferred = preferredCraftOutput != null ? preferredCraftOutput
+                : (sig != null ? rememberedCraftOutputs.get(sig) : null);
+        var match = com.golemlogix.system.RecipeConflicts.resolveCrafting(level, input, preferred);
+        if (match.isPresent()) {
+            ItemStack matchedOut = match.get().output();
+            if (preferredCraftOutput != null
+                    && !ItemStack.isSameItemSameComponents(matchedOut, preferredCraftOutput)) {
+                preferredCraftOutput = null;
+                ItemStack remembered = sig != null ? rememberedCraftOutputs.get(sig) : null;
+                if (remembered != null) {
+                    match = com.golemlogix.system.RecipeConflicts.resolveCrafting(level, input, remembered);
                 }
             }
+            RecipeHolder<CraftingRecipe> holder = match.get().holder();
+            if (resultSlots.setRecipeUsed(sp, holder)) {
+                result = match.get().output().copy();
+            }
+        } else {
+            preferredCraftOutput = null;
         }
         if (!result.isEmpty()) {
             lastCraftResult = result.copyWithCount(1);

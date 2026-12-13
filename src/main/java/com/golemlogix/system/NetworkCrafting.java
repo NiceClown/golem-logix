@@ -423,13 +423,14 @@ final class NetworkCrafting {
         return amount - left;
     }
 
-    /** Puts an ingredient back into storage; returns how much did not fit (Liquid Cryo-Source never fits). */
+    /** Puts an ingredient back into storage without voiding overflow; returns how much did not fit (Liquid Cryo-Source never fits). */
     static long giveBack(GolemNetwork net, ItemKey key, long amount) {
         long n = amount;
         while (n > 0) {
             int chunk = (int) Math.min(n, 1_000_000_000L);
-            int stored = Ingredients.isFluid(key) ? net.insertFluid(Ingredients.fluid(key, chunk), false)
-                    : chunk - net.insertItem(key.toStack(chunk), false).getCount();
+            int stored = Ingredients.isFluid(key)
+                    ? NetworkStorage.insertFluid(net, Ingredients.fluid(key, chunk), false, null, false)
+                    : chunk - NetworkStorage.insertItem(net, key.toStack(chunk), false, null, false).getCount();
             n -= stored;
             if (stored < chunk) {
                 break;

@@ -75,6 +75,16 @@ final class RecipeTransfers {
         return false;
     }
 
+    private static List<ItemStack> firstDisplayedOutput(IRecipeSlotsView slots) {
+        for (IRecipeSlotView out : slots.getSlotViews(RecipeIngredientRole.OUTPUT)) {
+            Optional<ItemStack> stack = out.getDisplayedItemStack();
+            if (stack.isPresent() && !stack.get().isEmpty()) {
+                return List.of(stack.get().copy());
+            }
+        }
+        return List.of();
+    }
+
     // ---------------------------------------------------------------------------------- crafting terminal
 
     static final class CraftingTerminal implements IRecipeTransferHandler<TerminalMenu, RecipeHolder<CraftingRecipe>> {
@@ -146,7 +156,8 @@ final class RecipeTransfers {
                 if ((Minecraft.getInstance().hasControlDown() || devCtrl) && !toOrder.isEmpty()) {
                     sendPrecraft(menu, toOrder);
                 } else {
-                    ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, true, maxTransfer, options, List.of()));
+                    ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, true, maxTransfer,
+                            options, firstDisplayedOutput(slots)));
                 }
             }
             return missing.isEmpty() ? null : new Missing(missing, !toOrder.isEmpty());
@@ -280,7 +291,8 @@ final class RecipeTransfers {
                 for (IRecipeSlotView view : inputs) {
                     options.add(options(view));
                 }
-                ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.CRAFTING, false, options, List.of()));
+                ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.CRAFTING,
+                        false, options, firstDisplayedOutput(slots)));
             }
             return null;
         }
@@ -366,7 +378,7 @@ final class RecipeTransfers {
                     opts.add(i < inputs.size() ? options(inputs.get(i)) : List.of());
                 }
                 ClientPacketDistributor.sendToServer(new RecipeFillPayload(menu.containerId, PatternData.Mode.SMITHING,
-                        false, opts, List.of()));
+                        false, opts, firstDisplayedOutput(slots)));
             }
             return null;
         }

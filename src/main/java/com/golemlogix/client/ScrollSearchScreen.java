@@ -127,14 +127,19 @@ abstract class ScrollSearchScreen<T extends AbstractContainerMenu> extends Golem
         return super.mouseReleased(event);
     }
 
-    @Override
-    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-        if (sy != 0 && isOverScrollArea(mx, my)) {
+    boolean consumeModScroll(double mx, double my, double sx, double sy) {
+        double delta = sy != 0 ? sy : (Minecraft.getInstance().hasShiftDown() ? sx : 0);
+        if (delta != 0 && isOverScrollArea(mx, my)) {
             int step = Minecraft.getInstance().hasShiftDown() ? visibleRows() : 1;
-            scrollTo(row - (int) Math.signum(sy) * step);
+            scrollTo(row - (int) Math.signum(delta) * step);
             return true;
         }
-        return super.mouseScrolled(mx, my, sx, sy);
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        return consumeModScroll(mx, my, sx, sy) || super.mouseScrolled(mx, my, sx, sy);
     }
 
     @Override

@@ -134,7 +134,7 @@ public class TelegraphScreen extends GolemScreen<TelegraphMenu> {
             if (menu.blocked(i)) {
                 lines.add(LABEL_BLOCKED);
             }
-            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+            GolemGui.tooltip(g, font, lines, mouseX, mouseY);
         }
     }
 
@@ -146,7 +146,7 @@ public class TelegraphScreen extends GolemScreen<TelegraphMenu> {
 
         @Override
         protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-            boolean hover = isHoveredOrFocused() && active;
+            boolean hover = GolemGui.isHighlightedHover(this) && active;
             g.fill(getX(), getY(), getX() + width, getY() + height, GolemGui.WOOD_DARK);
             g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, hover ? GolemGui.BRASS_L : GolemGui.BRASS);
             g.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, hover ? 0xFF9A2E24 : 0xFF6E1F18);

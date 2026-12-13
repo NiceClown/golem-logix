@@ -26,6 +26,52 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 @SuppressWarnings("removal")
 @EventBusSubscriber(modid = GolemLogixMod.MOD_ID, value = Dist.CLIENT)
 public class GolemLogixClientEvents {
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    public static void onScreenMouseScrolledPre(net.neoforged.neoforge.client.event.ScreenEvent.MouseScrolled.Pre event) {
+        net.minecraft.client.gui.screens.Screen s = event.getScreen();
+        double mx = event.getMouseX(), my = event.getMouseY();
+        double sx = event.getScrollDeltaX(), sy = event.getScrollDeltaY();
+        boolean consumed = switch (s) {
+            case TerminalScreen ts -> ts.consumeModScroll(mx, my, sx, sy);
+            case PatternEncoderScreen pes -> pes.consumeModScroll(mx, my, sx, sy);
+            case ScrollSearchScreen<?> sss -> sss.consumeModScroll(mx, my, sx, sy);
+            case InterfaceScreen ifs -> ifs.consumeModScroll();
+            default -> false;
+        };
+        if (consumed) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    public static void onScreenMouseClickedPre(net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre event) {
+        net.minecraft.client.gui.screens.Screen s = event.getScreen();
+        double mx = event.getMouseX(), my = event.getMouseY();
+        int btn = event.getButton();
+        boolean consumed = switch (s) {
+            case TerminalScreen ts -> ts.consumeArbiterMouseClickPre(mx, my, btn);
+            case PatternEncoderScreen pes -> pes.consumeArbiterMouseClickPre(mx, my, btn);
+            default -> false;
+        };
+        if (consumed) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    public static void onScreenMouseDraggedPre(net.neoforged.neoforge.client.event.ScreenEvent.MouseDragged.Pre event) {
+        net.minecraft.client.gui.screens.Screen s = event.getScreen();
+        double mx = event.getMouseX(), my = event.getMouseY();
+        boolean consumed = switch (s) {
+            case TerminalScreen ts -> ts.consumeArbiterMouseDragPre(mx, my);
+            case PatternEncoderScreen pes -> pes.consumeArbiterMouseDragPre(mx, my);
+            default -> false;
+        };
+        if (consumed) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         com.golemlogix.client.render.BerBuffers.clientTick();

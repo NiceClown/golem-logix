@@ -109,7 +109,7 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (hoveredSlot != null && hoveredSlot.index < StockRequesterBlockEntity.FILTER_SLOTS
                 && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
-            g.setComponentTooltipForNextFrame(font, EMPTY_SLOT_TIP, mouseX, mouseY);
+            GolemGui.tooltip(g, font, EMPTY_SLOT_TIP, mouseX, mouseY);
             return;
         }
         super.extractTooltip(g, mouseX, mouseY);

@@ -314,6 +314,37 @@ public final class GolemGui {
         }
     }
 
+    /** True when the widget is hovered by the pointer, or focused specifically via keyboard navigation. */
+    public static boolean isHighlightedHover(net.minecraft.client.gui.components.AbstractWidget w) {
+        return w.isHovered() || (w.isFocused() && net.minecraft.client.Minecraft.getInstance().getLastInputType().isKeyboard());
+    }
+
+    /** Schedules a single-Component hover tooltip auto-wrapped to fit the current GUI width without clipping off-screen. */
+    public static void tooltip(GuiGraphicsExtractor g, Font font, Component line, int mouseX, int mouseY) {
+        tooltip(g, font, List.of(line), mouseX, mouseY);
+    }
+
+    /** Schedules a multi-Component hover tooltip auto-wrapped to fit the current GUI width while preserving all text styles. */
+    public static void tooltip(GuiGraphicsExtractor g, Font font, List<Component> lines, int mouseX, int mouseY) {
+        g.setTooltipForNextFrame(font, wrapTooltipLines(font, lines), mouseX, mouseY);
+    }
+
+    /** Splits tooltip lines so long localized strings never overflow off-screen even at GUI Scale 4 (480px width). */
+    public static List<FormattedCharSequence> wrapTooltipLines(Font font, List<Component> lines) {
+        int guiW = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int maxW = Math.max(130, Math.min(196, guiW > 0 ? guiW / 2 - 18 : 196));
+        List<FormattedCharSequence> out = new java.util.ArrayList<>(lines.size() + 2);
+        for (Component c : lines) {
+            List<FormattedCharSequence> parts = font.split(c, maxW);
+            if (parts.isEmpty()) {
+                out.add(FormattedCharSequence.EMPTY);
+            } else {
+                out.addAll(parts);
+            }
+        }
+        return out;
+    }
+
     public static String formatCount(long n) {
         if (n < 1000) {
             return Long.toString(n);

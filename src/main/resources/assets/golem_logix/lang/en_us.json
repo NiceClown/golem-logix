@@ -1197,5 +1197,13 @@
   "jei.golem_logix.cryo_supply.line_gateway": "• Stamping Gateway: pushes punch-card mB",
   "jei.golem_logix.cryo_supply.line_interface": "• Golem Interface: Fluid-mode pipe stock",
   "jei.golem_logix.cryo_supply.cost": "Cost: %s Source -> 1 000 mB (on the fly)",
-  "jei.golem_logix.cryo_supply.filter_tip": "Set filter: drag from JEI or click slot with Jar"
+  "jei.golem_logix.cryo_supply.filter_tip": "Set filter: drag from JEI or click slot with Jar",
+  "gui.golem_logix.arbiter.title": "Blueprint Arbiter",
+  "gui.golem_logix.arbiter.count": "Matching blueprints: %s",
+  "gui.golem_logix.arbiter.btn_hint": "Left-click: open menu (wheel scrolls)",
+  "gui.golem_logix.arbiter.shift_hint": "Shift+Scroll output slot: switch in place",
+  "gui.golem_logix.arbiter.pin_hint": "Right-click: pin open",
+  "gui.golem_logix.arbiter.selected": "✓ Active blueprint",
+  "gui.golem_logix.arbiter.click_to_pick": "Left-click to select",
+  "gui.golem_logix.arbiter.slot_hint": "⚡ Blueprint [%s/%s] (Shift+Scroll to switch)"
 }

@@ -101,7 +101,7 @@ public class LogicalManaReceiverScreen extends GolemScreen<LogicalManaReceiverMe
             int ratio = GolemConfig.SPEC.isLoaded()
                     ? GolemConfig.BOTANIA_MANA_PER_SOURCE.get()
                     : LogicalManaReceiverMath.DEFAULT_MANA_PER_SOURCE;
-            g.setComponentTooltipForNextFrame(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.mana_receiver.mana_tip", menu.mana(), menu.maxMana())
                             .withStyle(ChatFormatting.AQUA),
                     Component.translatable("gui.golem_logix.mana_receiver.ratio_tip", ratio)
@@ -118,7 +118,7 @@ public class LogicalManaReceiverScreen extends GolemScreen<LogicalManaReceiverMe
                     ? GolemConfig.BOTANIA_RECEIVER_BASE_SOURCE_PER_SECOND.get()
                     : LogicalManaReceiverMath.DEFAULT_BASE_SOURCE_PER_SECOND;
             int maxRate = LogicalManaReceiverMath.ratePerSecond(base, bonus, LogicalManaReceiverMath.MAX_COPROCESSORS);
-            g.setComponentTooltipForNextFrame(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.mana_receiver.coprocessors",
                                     menu.coprocessors(), LogicalManaReceiverMath.MAX_COPROCESSORS)
                             .withStyle(ChatFormatting.AQUA),
@@ -130,7 +130,7 @@ public class LogicalManaReceiverScreen extends GolemScreen<LogicalManaReceiverMe
         }
         if (mouseX >= leftPos + SPARK_X && mouseX < leftPos + SPARK_X + SPARK_W
                 && mouseY >= topPos + SPARK_Y && mouseY < topPos + SPARK_Y + SPARK_H) {
-            g.setTooltipForNextFrame(font, Component.translatable(menu.hasSpark()
+            GolemGui.tooltip(g, font, Component.translatable(menu.hasSpark()
                             ? "gui.golem_logix.mana_receiver.spark_attached"
                             : "gui.golem_logix.mana_receiver.spark_none")
                     .withStyle(menu.hasSpark() ? ChatFormatting.GREEN : ChatFormatting.GRAY), mouseX, mouseY);

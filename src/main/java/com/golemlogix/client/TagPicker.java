@@ -152,10 +152,10 @@ final class TagPicker {
         if (hover >= 1) {
             int ti = hover - 1;
             TagKey<Item> t = tags.get(ti);
-            g.setComponentTooltipForNextFrame(font, List.of(tagNames[ti], Component.literal("#" + t.location()).withStyle(ChatFormatting.DARK_GRAY),
+            GolemGui.tooltip(g, font, List.of(tagNames[ti], Component.literal("#" + t.location()).withStyle(ChatFormatting.DARK_GRAY),
                     Component.translatable("gui.golem_logix.bus.tag_items", tagSizes[ti]).withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         } else if (hover == 0) {
-            g.setTooltipForNextFrame(font, TAG_ANY_HINT, mouseX, mouseY);
+            GolemGui.tooltip(g, font, TAG_ANY_HINT, mouseX, mouseY);
         }
     }
 

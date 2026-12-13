@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.0.2 (26.1.2) - Blueprint Arbiter (Built-in Polymorph), Modpack Storage & Autocrafting Fixes, GUI Polish
+
+### Added
+- **Blueprint Arbiter - Built-in Recipe Conflict Resolution:**
+  - Native Polymorph-style conflict resolver with no external mods or addons required whenever two or more recipes share the same inputs across **Crafting** (Cryo-Forge Workbench, Portable Chronometer, and Copper Card Perforator), **Smithing** (Copper Card Perforator), and single-input **Furnace / Blast Furnace / Smoker / Campfire** cooking recipes (Copper Card Perforator in Processing mode, including `x2` / `/2` batch scaling).
+  - Displays a compact brass split-arrow button only when a real conflict exists: Left-Click opens a mouse-wheel scrollable popup strip to pick any variant in one click (Right-Click pins it open), while **`Shift + Mouse Wheel`** directly over the output slot switches between conflicting outputs in place.
+  - Pressing **`+` in JEI** automatically locks onto the exact recipe output viewed in JEI; active choices persist across network auto-refills, and stamped punch cards craft that exact recipe on Cryo-Calculators and Cryo-Counting Halls (including with **Fuzzy (`≈`)** tag substitutions).
+  - Added full English and Russian documentation in the **Occult Logistics Grimoire**.
+
+### Fixed
+- **Magnetic Cassette Mod-Removal Safety:** Items and fluids from temporarily removed or updated mods are now preserved intact on magnetic cassettes across world saves instead of being dropped, and automatically reappear when the mod is restored. Known contents remain readable and extractable while new writes, overflow voiding, and Copper Reel Rewinder transfers pause safely on affected cassettes to prevent overflow or false-empty ejection.
+- **Autocrafting Reserve & Mod-Removal Protection:** Lowering the CPU core limit in config, breaking a Cryo-Counting Hall before its first tick, or loading an unfinished crafting order whose output came from a removed mod no longer drops items on the floor, vents refunds through Cryo-Void Relief Valves, or discards surviving ingredients; all remaining items and fluids return safely to network storage (or wait in persistent core refund storage while the network is full or offline).
+- **Unloaded CPU & Replaced Atlas Core Recovery:** Fixed distant unloaded crafting CPUs losing refund authorization after repeated Atlas Core replacements at the same network hub.
+- **Portable Chronometer & Aetherial Aspirator Isolation:** Fixed an issue where unequipping or swapping a Portable Chronometer (including from Curios or offhand) while configuring an Aetherial Aspirator could redirect settings to a second Chronometer in inventory.
+- **Exact Odd-Numbered Cryo-Pump Output:** Fixed odd Cryo-Pump generation rates rounding to even numbers (such as `1 Source/s` outputting `2`, or `21 Source/s` outputting `20`), eliminating status flicker and premature catalyst consumption.
+- **MouseTweaks Compatibility & GUI Visual Polish:** Fixed `Shift + Mouse Wheel` conflict cycling and scrollable mod screens conflicting with MouseTweaks wheel-crafting and OS horizontal-scroll translation; docked Blueprint Arbiter item tooltips cleanly outside the popup, moved the Copper Card Perforator popup above the recipe grid, cleared stuck button focus highlights after mouse clicks, auto-wrapped long localized tooltips across all screens at `GUI Scale 4`, and fixed a widow line in the English Cryo-Pump Grimoire entry.
+
+### Optimizations
+- **Path-Compressed Core Lineage & Conflict Lookup Caching:** Compressed multi-hop Atlas Core replacement chains for constant-time lookup without history eviction loss, and cached recipe conflict queries per input layout so terminals and encoders add zero idle tick overhead when no conflict is active.
+
 ## 3.0.1 (26.1.2) - Ars Nouveau Jar Siphoning, JEI Cryo-Source Guide, Config Screen & Hardening Fixes
 
 - **Ars Nouveau `Cryo-Source Jar`, `Giga Jar` & `Antigravity Reactor` Siphoning + Pipe Docking:**

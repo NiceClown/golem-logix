@@ -425,7 +425,21 @@ public final class GolemGameTestRegistry {
             new Test("reviewrefundreconnectedcpu", GolemGameTests::reviewRefundReconnectedCpu, 140, 0),
             new Test("reviewdelayedsecondrefund", GolemGameTests::reviewDelayedSecondRefund, 140, 0),
             new Test("reviewpipeatretiredcore", GolemGameTests::reviewPipeAtRetiredCore, 140, 0),
-            new Test("reconnectedcpucanceldeliverandchainsuccession", GolemGameTests::reconnectedCpuCancelDeliverAndChainSuccession, 200, 0)
+            new Test("reconnectedcpucanceldeliverandchainsuccession", GolemGameTests::reconnectedCpuCancelDeliverAndChainSuccession, 200, 0),
+            // Post-3.0.1 six-item code review regression tests
+            new Test("review302diskstorepreservesunknownentries", Review302GameTests::diskStorePreservesUnknownEntries, 40, 0),
+            new Test("review302mainframecorelimitdroprefunds", Review302GameTests::mainframeCoreLimitDropRefunds, 80, 0),
+            new Test("review302craftingjobunknowntargetrefundsvanilla", Review302GameTests::craftingJobUnknownTargetRefundsVanilla, 80, 0),
+            new Test("review302aspiratormenunocrosscurioswitch", Review302GameTests::aspiratorMenuNoCrossChronometerSwitch, 40, 0),
+            new Test("review302corelineageexceeds16replacements", Review302GameTests::coreLineageExceeds16Replacements, 80, 0),
+            new Test("review302cryopumpoddratesexactpersecond", Review302GameTests::cryoPumpOddRatesExactPerSecond, 120, 0),
+            new Test("review302followupdiskunknownlocks", Review302GameTests::followupDiskUnknownLocksWritesAndRewinder, 60, 0),
+            new Test("review302followupmainframeorphanzerodrops", Review302GameTests::followupMainframeOrphanOfflineZeroDrops, 80, 0),
+            new Test("review302followupcorelineage600", Review302GameTests::followupCoreLineageExceeds512Replacements, 60, 0),
+            new Test("review302followupvoidvalverefundandpretickbreak", Review302GameTests::followupVoidValveRefundAndPreTickDemolition, 100, 0),
+            // Blueprint Arbiter (native recipe conflict resolution across Crafting, Smithing, Cooking, JEI, Fuzzy & CPUs)
+            new Test("arbiterterminalcraftingconflictsrefillandjei", BlueprintArbiterGameTests::terminalCraftingConflictsRefillAndJei, 60, 0),
+            new Test("arbiterencoderandcpuconflictsallmodes", BlueprintArbiterGameTests::encoderAndCpuConflictsAllModes, 80, 0)
     );
 
     private GolemGameTestRegistry() {
@@ -452,6 +466,10 @@ public final class GolemGameTestRegistry {
         Holder<TestEnvironmentDefinition<?>> aspiratorIface2Env = event.registerEnvironment(id("aspirator_iface_2"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> aspiratorIface3Env = event.registerEnvironment(id("aspirator_iface_3"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> aspiratorGlideEnv = event.registerEnvironment(id("aspirator_glide_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> reviewMainframeCfgEnv = event.registerEnvironment(id("review302_mainframe_cfg"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> reviewPumpCfgEnv = event.registerEnvironment(id("review302_pump_cfg"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> arbiterEnv1 = event.registerEnvironment(id("arbiter_isolated_1"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> arbiterEnv2 = event.registerEnvironment(id("arbiter_isolated_2"), new TestEnvironmentDefinition.AllOf(List.of()));
         for (Test t : TESTS) {
             Holder<TestEnvironmentDefinition<?>> targetEnv = switch (t.name()) {
                 case "thaumviscondenserdrainjarsfloorsandflux" -> fluxCondenserEnv;
@@ -464,6 +482,12 @@ public final class GolemGameTestRegistry {
                 case "interfacemagnetgatherfiltersredstoneandzeroloss" -> aspiratorIface2Env;
                 case "interfacemagnetmenuworkflowcaliperanddrop" -> aspiratorIface3Env;
                 case "aspiratorsimultaneoussmoothglidenomidairteleport" -> aspiratorGlideEnv;
+                case "review302mainframecorelimitdroprefunds",
+                     "review302followupmainframeorphanzerodrops",
+                     "review302followupvoidvalverefundandpretickbreak" -> reviewMainframeCfgEnv;
+                case "review302cryopumpoddratesexactpersecond" -> reviewPumpCfgEnv;
+                case "arbiterterminalcraftingconflictsrefillandjei" -> arbiterEnv1;
+                case "arbiterencoderandcpuconflictsallmodes" -> arbiterEnv2;
                 default -> env;
             };
             ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id(t.name()));

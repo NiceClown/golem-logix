@@ -107,7 +107,7 @@ public class ReelRewinderScreen extends GolemScreen<ReelRewinderMenu> {
             int cap = menu.activeCapacity();
             if (cap > 0) {
                 boolean fluid = DiskStorage.isFluidDisk(menu.activeDisk());
-                g.setTooltipForNextFrame(font, Component.translatable(
+                GolemGui.tooltip(g, font, Component.translatable(
                         fluid ? "gui.golem_logix.rewinder.bar_fluid" : "gui.golem_logix.rewinder.bar_item",
                         menu.activeStored(), cap).withStyle(ChatFormatting.AQUA), mouseX, mouseY);
             }
