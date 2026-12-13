@@ -35,11 +35,19 @@ public class IconButton extends Button {
     }
 
     @Override
+    public void onClick(double mouseX, double mouseY) {
+        super.onClick(mouseX, mouseY);
+        if (!net.minecraft.client.Minecraft.getInstance().getLastInputType().isKeyboard()) {
+            setFocused(false);
+        }
+    }
+
+    @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
         if (!visible) {
             return;
         }
-        boolean hover = isHoveredOrFocused();
+        boolean hover = GolemGui.isHighlightedHover(this);
         if (hover && tip != null) {
             Component t = tip.get();
             if (t == null) {

@@ -237,14 +237,14 @@ public class DiamondCardScreen extends GolemScreen<DiamondCardMenu> {
                     lines.add(Component.translatable("gui.golem_logix.diamond_card.processing_only_tip")
                             .withStyle(ChatFormatting.GRAY));
                 }
-                g.renderComponentTooltip(font, lines, mouseX, mouseY);
+                GolemGui.tooltip(g, font, lines, mouseX, mouseY);
                 return;
             }
             int outIdx = outputSlotAt(mouseX, mouseY);
             List<ItemStack> outputs = menu.outputs();
             if (outIdx >= 0 && outIdx < outputs.size() && !outputs.get(outIdx).isEmpty()) {
                 ItemStack out = outputs.get(outIdx);
-                g.renderComponentTooltip(font, List.of(previewHeader(out)), mouseX, mouseY);
+                GolemGui.tooltip(g, font, List.of(previewHeader(out)), mouseX, mouseY);
                 return;
             }
         }

@@ -261,6 +261,18 @@ public class CryoPumpBlockEntity extends BlockEntity implements Clearable {
             return;
         }
 
+        boolean oddStep = (Math.floorDiv(now + worldPosition.asLong(), PERIOD) & 1L) != 0L;
+        int batchMax = CryoPumpMath.batchTarget(GolemConfig.CRYO_PUMP_RATE.get(), oddStep);
+        if (batchMax <= 0) {
+            if (catalystCharge <= 0 && !CryoPumpMath.isCatalyst(catalyst.getItem(0))) {
+                setStatus(STATUS_NO_CATALYST);
+                return;
+            }
+            setStatus(STATUS_WORKING);
+            lastWork = now;
+            return;
+        }
+
         if (catalystCharge <= 0) {
             ItemStack slot = catalyst.getItem(0);
             int val = CryoPumpMath.catalystSource(slot);
@@ -274,7 +286,6 @@ public class CryoPumpBlockEntity extends BlockEntity implements Clearable {
             catalystMax = val;
         }
 
-        int batchMax = CryoPumpMath.batchTarget(GolemConfig.CRYO_PUMP_RATE.get());
         int canMake = CryoPumpMath.maxBatchSource(batchMax, catalystCharge, waterAvail, waterPerSource);
         if (canMake <= 0) {
             setStatus(STATUS_NO_WATER);

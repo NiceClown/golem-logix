@@ -307,12 +307,12 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
         super.render(g, mouseX, mouseY, partialTick);
         if (menu.getCarried().isEmpty() && hoveredSlot != null && !hoveredSlot.hasItem()) {
             if (hoveredSlot.index == CryoVoidValveMenu.DISK_SLOT) {
-                g.renderTooltip(font, TIP_DISK_SLOT, mouseX, mouseY);
+                GolemGui.tooltip(g, font, TIP_DISK_SLOT, mouseX, mouseY);
             } else if (menu.isFilterSlot(hoveredSlot.index) && menu.hasDisk()) {
                 Component tip = menu.isBlacklist()
                         ? (menu.isFluidDisk() ? TIP_EMPTY_FLUID_DENY : TIP_EMPTY_ITEM_DENY)
                         : (menu.isFluidDisk() ? TIP_EMPTY_FLUID : TIP_EMPTY_ITEM);
-                g.renderTooltip(font, tip, mouseX, mouseY);
+                GolemGui.tooltip(g, font, tip, mouseX, mouseY);
             }
         }
     }

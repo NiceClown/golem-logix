@@ -73,9 +73,9 @@ public class CraftingJob {
                 return lastResult;
             }
             List<ItemStack> result = switch (pattern.mode()) {
-                case CRAFTING -> craftResult(level, cells);
+                case CRAFTING -> craftResult(level, cells, pattern.primaryOutput());
                 case STONECUTTING -> stonecutResult(level, cells, pattern.primaryOutput());
-                case SMITHING -> smithResult(level, cells);
+                case SMITHING -> smithResult(level, cells, pattern.primaryOutput());
                 case PROCESSING -> null;
             };
             lastRecipes = result == null ? null : recipes;
@@ -878,28 +878,28 @@ public class CraftingJob {
     /** Crafting table recipe result + the remaining items (buckets and the like), or null if there is no recipe. */
     @Nullable
     public static List<ItemStack> craftResult(Level level, PatternData pattern) {
-        return craftResult(level, pattern.inputs());
+        return craftResult(level, pattern.inputs(), pattern.primaryOutput());
     }
 
     /** The same for the items actually in the grid (a fuzzy pattern's substitutes). */
     @Nullable
     public static List<ItemStack> craftResult(Level level, List<ItemStack> cells) {
-        List<ItemStack> grid = new ArrayList<>(cells);
-        while (grid.size() < 9) {
-            grid.add(ItemStack.EMPTY);
-        }
-        CraftingInput input = CraftingInput.of(3, 3, grid);
-        Optional<RecipeHolder<CraftingRecipe>> recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
-        if (recipe.isEmpty()) {
+        return craftResult(level, cells, null);
+    }
+
+    /** Crafting table result matching {@code target} when non-empty (Blueprint Arbiter conflict resolution), or default winner. */
+    @Nullable
+    public static List<ItemStack> craftResult(Level level, List<ItemStack> cells, @Nullable ItemStack target) {
+        CraftingInput input = com.golemlogix.system.RecipeConflicts.craftingInput(cells);
+        var match = target != null && !target.isEmpty()
+                ? com.golemlogix.system.RecipeConflicts.resolveCraftingStrict(level, input, target)
+                : com.golemlogix.system.RecipeConflicts.resolveCrafting(level, input, null);
+        if (match.isEmpty()) {
             return null;
         }
         List<ItemStack> out = new ArrayList<>();
-        ItemStack result = recipe.get().value().assemble(input, level.registryAccess());
-        if (result.isEmpty()) {
-            return null;
-        }
-        out.add(result);
-        for (ItemStack rem : recipe.get().value().getRemainingItems(input)) {
+        out.add(match.get().output().copy());
+        for (ItemStack rem : match.get().holder().value().getRemainingItems(input)) {
             if (!rem.isEmpty()) {
                 out.add(rem);
             }
@@ -956,16 +956,17 @@ public class CraftingJob {
     /** Smithing table result for {@code [template, base, addition]} (preserving components via vanilla assemble), or null. */
     @Nullable
     public static List<ItemStack> smithResult(Level level, List<ItemStack> cells) {
-        ItemStack template = !cells.isEmpty() ? cells.get(0) : ItemStack.EMPTY;
-        ItemStack base = cells.size() > 1 ? cells.get(1) : ItemStack.EMPTY;
-        ItemStack addition = cells.size() > 2 ? cells.get(2) : ItemStack.EMPTY;
-        SmithingRecipeInput in = new SmithingRecipeInput(template, base, addition);
-        Optional<RecipeHolder<SmithingRecipe>> recipe = level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, in, level);
-        if (recipe.isEmpty()) {
-            return null;
-        }
-        ItemStack result = recipe.get().value().assemble(in, level.registryAccess());
-        return result.isEmpty() ? null : List.of(result);
+        return smithResult(level, cells, null);
+    }
+
+    /** Smithing table result matching {@code target} when non-empty (Blueprint Arbiter conflict resolution), or default winner. */
+    @Nullable
+    public static List<ItemStack> smithResult(Level level, List<ItemStack> cells, @Nullable ItemStack target) {
+        SmithingRecipeInput in = com.golemlogix.system.RecipeConflicts.smithingInput(cells);
+        var match = target != null && !target.isEmpty()
+                ? com.golemlogix.system.RecipeConflicts.resolveSmithingStrict(level, in, target)
+                : com.golemlogix.system.RecipeConflicts.resolveSmithing(level, in, null);
+        return match.map(m -> List.of(m.output().copy())).orElse(null);
     }
 
     // ------------------------------------------------------------ persistence
@@ -1070,10 +1071,9 @@ public class CraftingJob {
         loadMap(tag.getList("Targets", Tag.TAG_COMPOUND), job.targets, provider);
         if (job.targets.isEmpty()) {
             ItemStack target = ItemStack.parse(provider, tag.getCompound("Target")).orElse(ItemStack.EMPTY);
-            if (target.isEmpty()) {
-                return null;
+            if (!target.isEmpty()) {
+                job.targets.put(ItemKey.of(target), tag.getLong("Amount"));
             }
-            job.targets.put(ItemKey.of(target), tag.getLong("Amount"));
         }
         job.totalExecutions = tag.getLong("Total");
         job.doneExecutions = tag.getLong("Done");
@@ -1101,10 +1101,16 @@ public class CraftingJob {
         }
         ListTag stepList = tag.getList("Steps", Tag.TAG_COMPOUND);
         var ops = provider.createSerializationContext(NbtOps.INSTANCE);
+        boolean missingActiveStep = false;
         for (int i = 0; i < stepList.size(); i++) {
             CompoundTag t = stepList.getCompound(i);
-            PatternData.CODEC.parse(ops, t.get("Pattern"))
-                    .result().ifPresent(p -> job.steps.add(new StepState(p, t.getLong("Remaining"))));
+            long rem = t.getLong("Remaining");
+            Optional<PatternData> parsed = PatternData.CODEC.parse(ops, t.get("Pattern")).result();
+            if (parsed.isPresent()) {
+                job.steps.add(new StepState(parsed.get(), rem));
+            } else if (rem > 0L) {
+                missingActiveStep = true;
+            }
         }
         loadMap(tag.getList("Inventory", Tag.TAG_COMPOUND), job.inventory, provider);
         loadMap(tag.getList("Awaiting", Tag.TAG_COMPOUND), job.awaiting, provider);
@@ -1119,6 +1125,16 @@ public class CraftingJob {
             loadMap(t.getList("Left", Tag.TAG_COMPOUND), f.left, provider);
             if (!f.left.isEmpty()) {
                 job.inFlight.add(f);
+            }
+        }
+        if (job.targets.isEmpty() || missingActiveStep) {
+            job.cancelAndRefund(null);
+            if (job.inventory.isEmpty()) {
+                return null;
+            }
+            if (job.targets.isEmpty()) {
+                Map.Entry<ItemKey, Long> first = job.inventory.entrySet().iterator().next();
+                job.targets.put(first.getKey(), first.getValue());
             }
         }
         return job;

@@ -131,19 +131,19 @@ public class CryoPumpScreen extends GolemScreen<CryoPumpMenu> {
         super.renderTooltip(g, mouseX, mouseY);
         if (mouseX >= leftPos + TANK_X - 2 && mouseX < leftPos + TANK_X + TANK_W + 2
                 && mouseY >= topPos + TANK_Y - 2 && mouseY < topPos + TANK_Y + TANK_H + 2) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.cryo_pump.water_tip",
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.cryo_pump.water_tip",
                     menu.water(), menu.waterCapacity()), mouseX, mouseY);
             return;
         }
         if (mouseX >= leftPos + STATUS_X && mouseX < leftPos + STATUS_X + STATUS_W
                 && mouseY >= topPos + STATUS_Y && mouseY < topPos + STATUS_Y + STATUS_H) {
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.cryo_pump.status." + menu.status()), mouseX, mouseY);
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.cryo_pump.status." + menu.status()), mouseX, mouseY);
             return;
         }
         if (mouseX >= leftPos + RATE_X && mouseX < leftPos + RATE_X + RATE_W
                 && mouseY >= topPos + RATE_Y && mouseY < topPos + RATE_Y + RATE_H) {
             int rate = menu.isWorking() ? menu.ratePerSecond() : 0;
-            g.renderTooltip(font, Component.translatable("gui.golem_logix.cryo_pump.source", rate)
+            GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.cryo_pump.source", rate)
                     .withStyle(ChatFormatting.AQUA), mouseX, mouseY);
             return;
         }
@@ -152,7 +152,7 @@ public class CryoPumpScreen extends GolemScreen<CryoPumpMenu> {
         boolean overEmptySlot = hoveredSlot != null && hoveredSlot.index == 0
                 && !hoveredSlot.hasItem() && menu.getCarried().isEmpty();
         if (overFrostBar || overEmptySlot) {
-            g.renderComponentTooltip(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.cryo_pump.catalyst_tip",
                             menu.catalystCharge(), menu.catalystMax()).withStyle(ChatFormatting.AQUA),
                     Component.translatable("gui.golem_logix.cryo_pump.catalyst_values").withStyle(ChatFormatting.GRAY)

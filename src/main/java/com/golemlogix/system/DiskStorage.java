@@ -317,6 +317,12 @@ public final class DiskStorage {
         return isFluidDisk(disk) ? d.storedFluids : d.storedItems;
     }
 
+    /** True when this disk holds undecodable entries from a temporarily absent mod (writes and rewinding pause until restored). */
+    public static boolean hasUnknown(ItemStack disk) {
+        DiskStore.Disk d = read(disk);
+        return d != null && d.hasUnknown();
+    }
+
     public static boolean containsItem(ItemStack disk, ItemStack stack) {
         return containsItem(disk, ItemKey.of(stack));
     }
@@ -345,7 +351,7 @@ public final class DiskStorage {
     /** Hot-path item insert for NetworkStorage: avoids redundant store/capacity/Gear/ItemKey lookups across disks. */
     static int insertItemDirect(@Nullable DiskStore st, ItemStack disk, @Nullable DiskStore.Disk d, int cap,
                                 @Nullable ItemKey key, int cost, int count, boolean simulate) {
-        if (st == null || count <= 0) {
+        if (st == null || count <= 0 || (d != null && d.hasUnknown())) {
             return 0;
         }
         DiskPartitionData part = partition(disk);
@@ -510,7 +516,7 @@ public final class DiskStorage {
 
     static int insertFluidDirect(@Nullable DiskStore st, ItemStack disk, @Nullable DiskStore.Disk d, int cap,
                                  FluidStack fluid, int amount, boolean simulate) {
-        if (st == null || amount <= 0 || !isFluidDisk(disk) || fluid.isEmpty()) {
+        if (st == null || amount <= 0 || !isFluidDisk(disk) || fluid.isEmpty() || (d != null && d.hasUnknown())) {
             return 0;
         }
         DiskPartitionData part = partition(disk);

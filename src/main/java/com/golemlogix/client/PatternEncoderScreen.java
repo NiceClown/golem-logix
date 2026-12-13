@@ -34,14 +34,24 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
     private int stonecutPage = 0;
     private GolemButton multiply2Button;
     private GolemButton divide2Button;
+    private final BlueprintArbiterOverlay arbiter;
 
     public PatternEncoderScreen(PatternEncoderMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, 176, PatternEncoderMenu.IMAGE_HEIGHT);
+        this.arbiter = new BlueprintArbiterOverlay(
+                menu::conflictOptions,
+                () -> menu.getContainer().getItem(PatternEncoderMenu.OUT_START),
+                idx -> menuButton(PatternEncoderMenu.BUTTON_SELECT_CONFLICT_BASE + idx),
+                dir -> menuButton(dir > 0
+                        ? PatternEncoderMenu.BUTTON_CYCLE_CONFLICT_NEXT
+                        : PatternEncoderMenu.BUTTON_CYCLE_CONFLICT_PREV),
+                true);
     }
 
     @Override
     protected void init() {
         super.init();
+        arbiter.place(leftPos + 99, topPos + 19, Math.min(width - 4, leftPos + imageWidth + 24));
         addModeButton(28, PatternData.Mode.CRAFTING, ICON_CRAFTING,
                 "gui.golem_logix.encoder.mode_crafting", "gui.golem_logix.encoder.mode_crafting_tooltip",
                 PatternEncoderMenu.BUTTON_MODE_CRAFTING);
@@ -104,6 +114,20 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
     protected void containerTick() {
         super.containerTick();
         updateBatchButtons();
+        arbiter.place(leftPos + 99, topPos + 19, Math.min(width - 4, leftPos + imageWidth + 24));
+    }
+
+    @Override
+    public List<net.minecraft.client.renderer.Rect2i> extraAreas() {
+        List<net.minecraft.client.renderer.Rect2i> base = super.extraAreas();
+        net.minecraft.client.renderer.Rect2i pop = arbiter.popupBounds();
+        if (pop == null) {
+            return base;
+        }
+        List<net.minecraft.client.renderer.Rect2i> out = new java.util.ArrayList<>(base.size() + 1);
+        out.addAll(base);
+        out.add(pop);
+        return out;
     }
 
     private void addModeButton(int x, PatternData.Mode target, Supplier<ItemStack> icon,
@@ -132,7 +156,7 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
 
         @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
-            boolean hover = isHoveredOrFocused() && active;
+            boolean hover = GolemGui.isHighlightedHover(this) && active;
             if (hover && tip != null) {
                 Component t = tip.get();
                 if (t != null && !t.equals(lastTip)) {
@@ -194,6 +218,7 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
         if (menu.mode() == PatternData.Mode.STONECUTTING) {
             renderStonecutPicker(g, mouseX, mouseY);
         }
+        arbiter.renderButton(g, mouseX, mouseY);
     }
 
     private void drawSlotHint(GuiGraphics g, int slotId, ItemStack hint) {
@@ -270,6 +295,9 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (arbiter.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
         if (button == 0 && menu.mode() == PatternData.Mode.STONECUTTING) {
             List<ItemStack> opts = menu.stonecutOptions();
             if (!opts.isEmpty()) {
@@ -298,8 +326,47 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (menu.mode() == PatternData.Mode.STONECUTTING) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (arbiter.mouseDragged(mouseX)) {
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        arbiter.mouseReleased();
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    boolean consumeArbiterMouseClickPre(double mouseX, double mouseY, int button) {
+        return arbiter.mouseClicked(mouseX, mouseY, button);
+    }
+
+    boolean consumeArbiterMouseDragPre(double mouseX, double mouseY) {
+        return arbiter.mouseDragged(mouseX) || arbiter.blocksMouse(mouseX, mouseY);
+    }
+
+    boolean consumeModScroll(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (arbiter.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
+            return true;
+        }
+        double shiftDelta = scrollY != 0 ? scrollY : scrollX;
+        if (shiftDelta != 0 && hasShiftDown()) {
+            Slot outSlot = menu.getSlot(PatternEncoderMenu.OUT_START);
+            if (mouseX >= leftPos + outSlot.x - 1 && mouseX < leftPos + outSlot.x + 17
+                    && mouseY >= topPos + outSlot.y - 1 && mouseY < topPos + outSlot.y + 17) {
+                int count = menu.mode() == PatternData.Mode.STONECUTTING
+                        ? menu.stonecutOptions().size() : menu.conflictOptions().size();
+                if (count > 1) {
+                    menuButton(shiftDelta < 0 ? PatternEncoderMenu.BUTTON_CYCLE_CONFLICT_NEXT
+                            : PatternEncoderMenu.BUTTON_CYCLE_CONFLICT_PREV);
+                    BlueprintArbiterOverlay.playCycleTick();
+                    return true;
+                }
+            }
+        }
+        if (scrollY != 0 && menu.mode() == PatternData.Mode.STONECUTTING) {
             List<ItemStack> opts = menu.stonecutOptions();
             if (opts.size() > PICKER_PAGE_SIZE) {
                 int px = leftPos + PICKER_X, py = topPos + PICKER_Y;
@@ -311,11 +378,42 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
                 }
             }
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return consumeModScroll(mouseX, mouseY, scrollX, scrollY)
+                || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = super.getTooltipFromContainerItem(stack);
+        if (!arbiter.isPopupOpen() && hoveredSlot != null && hoveredSlot.index == PatternEncoderMenu.OUT_START
+                && hoveredSlot.getItem() == stack) {
+            List<ItemStack> opts = menu.conflictOptions();
+            if (opts.size() > 1) {
+                int selIdx = com.golemlogix.system.RecipeConflicts.indexOfChoice(opts, stack);
+                lines = new java.util.ArrayList<>(lines);
+                lines.add(BlueprintArbiterOverlay.slotConflictHint(selIdx, opts.size()));
+            }
+        }
+        return lines;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        boolean masked = arbiter.blocksMouse(mouseX, mouseY);
+        super.render(g, masked ? -1000 : mouseX, masked ? -1000 : mouseY, partialTick);
+        arbiter.renderPopupAndTooltips(g, font, mouseX, mouseY, menu.getCarried().isEmpty());
     }
 
     @Override
     protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
+        if (arbiter.blocksMouse(mouseX, mouseY) || arbiter.overButton(mouseX, mouseY)) {
+            return;
+        }
         if (menu.getCarried().isEmpty()) {
             if (menu.mode() == PatternData.Mode.STONECUTTING) {
                 List<ItemStack> opts = menu.stonecutOptions();
@@ -331,7 +429,7 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
             if (!menu.isProcessingMode()
                     && mouseX >= leftPos + 117 && mouseX < leftPos + 135
                     && mouseY >= topPos + 35 && mouseY < topPos + 71) {
-                g.renderTooltip(font, Component.translatable("gui.golem_logix.encoder.crafting_out_disabled")
+                GolemGui.tooltip(g, font, Component.translatable("gui.golem_logix.encoder.crafting_out_disabled")
                         .withStyle(ChatFormatting.GRAY), mouseX, mouseY);
                 return;
             }
@@ -343,7 +441,7 @@ public class PatternEncoderScreen extends GolemScreen<PatternEncoderMenu> {
                     default -> null;
                 };
                 if (key != null) {
-                    g.renderTooltip(font, Component.translatable(key).withStyle(ChatFormatting.GRAY), mouseX, mouseY);
+                    GolemGui.tooltip(g, font, Component.translatable(key).withStyle(ChatFormatting.GRAY), mouseX, mouseY);
                     return;
                 }
             }

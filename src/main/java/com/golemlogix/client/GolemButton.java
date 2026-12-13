@@ -48,9 +48,17 @@ public class GolemButton extends Button {
     }
 
     @Override
+    public void onClick(double mouseX, double mouseY) {
+        super.onClick(mouseX, mouseY);
+        if (!Minecraft.getInstance().getLastInputType().isKeyboard()) {
+            setFocused(false);
+        }
+    }
+
+    @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
         setMessage(label.get());
-        boolean hoveredOrFocused = isHoveredOrFocused();
+        boolean hoveredOrFocused = GolemGui.isHighlightedHover(this);
         if (tooltip != null && hoveredOrFocused) {
             Component t = tooltip.get();
             if (t == null) {

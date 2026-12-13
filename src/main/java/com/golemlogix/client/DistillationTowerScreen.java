@@ -69,7 +69,7 @@ public class DistillationTowerScreen extends GolemScreen<DistillationTowerMenu> 
     protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
         super.renderTooltip(g, mouseX, mouseY);
         if (mouseX >= leftPos + 8 && mouseX < leftPos + 30 && mouseY >= topPos + 16 && mouseY < topPos + 78) {
-            g.renderComponentTooltip(font, List.of(
+            GolemGui.tooltip(g, font, List.of(
                     Component.translatable("gui.golem_logix.tower.blood", menu.blood(), menu.capacity()).withStyle(ChatFormatting.RED),
                     Component.translatable("gui.golem_logix.tower.tank_tip").withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
@@ -80,7 +80,7 @@ public class DistillationTowerScreen extends GolemScreen<DistillationTowerMenu> 
             Component tip = status == 2
                     ? Component.translatable("gui.golem_logix.tower.status.2.tip")
                     : Component.translatable("gui.golem_logix.tower.status." + status);
-            g.renderTooltip(font, tip, mouseX, mouseY);
+            GolemGui.tooltip(g, font, tip, mouseX, mouseY);
         }
     }
 }

@@ -48,9 +48,19 @@ class CryoPumpMathTest {
 
     @Test
     void batchTargetAndWaterLimitedProduction() {
-        assertEquals(10, CryoPumpMath.batchTarget(20));
-        assertEquals(1, CryoPumpMath.batchTarget(1));
-        assertEquals(1, CryoPumpMath.batchTarget(0));
+        assertEquals(10, CryoPumpMath.batchTarget(20, false));
+        assertEquals(10, CryoPumpMath.batchTarget(20, true));
+        assertEquals(0, CryoPumpMath.batchTarget(1, false));
+        assertEquals(1, CryoPumpMath.batchTarget(1, true));
+        assertEquals(10, CryoPumpMath.batchTarget(21, false));
+        assertEquals(11, CryoPumpMath.batchTarget(21, true));
+        assertEquals(0, CryoPumpMath.batchTarget(0, false));
+        assertEquals(0, CryoPumpMath.batchTarget(0, true));
+
+        for (int rate : new int[]{0, 1, 2, 3, 19, 20, 21, 99, 10000}) {
+            assertEquals(rate, CryoPumpMath.batchTarget(rate, false) + CryoPumpMath.batchTarget(rate, true),
+                    "two half-second batches must sum to exact ratePerSecond=" + rate);
+        }
 
         assertEquals(10, CryoPumpMath.maxBatchSource(10, 80, 1000, 10));
         assertEquals(4, CryoPumpMath.maxBatchSource(10, 80, 45, 10));
