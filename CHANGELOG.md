@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.3a (26.1.2) - Smaller Grimoire Illustrations
+
+- Re-encoded all 22 Grimoire illustrations as indexed PNGs with individual palettes, saving about 3.44 MB per download while keeping the original 512 x 512 resolution.
+
 ## 3.0.3 (26.1.2) - Workshop Visual Rework, Shader Z-Fighting Polish & Clockwork Music Disc
 
 ### Added
