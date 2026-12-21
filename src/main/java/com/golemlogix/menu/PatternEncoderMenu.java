@@ -469,6 +469,11 @@ public class PatternEncoderMenu extends GolemMenu {
     }
 
     @Override
+    public boolean countsGhostStack(int slotId) {
+        return isProcessingMode();
+    }
+
+    @Override
     public void clicked(int slotId, int button, ContainerInput clickType, Player player) {
         if (isGhost(slotId) && !isProcessingMode()) {
             if (slotId == OUT_START && mode() == PatternData.Mode.STONECUTTING && clickType == ContainerInput.PICKUP) {

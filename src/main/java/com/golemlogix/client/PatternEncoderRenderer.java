@@ -30,7 +30,7 @@ import static com.golemlogix.client.render.PixelMesh.modBlock;
 /**
  * Dynamic 16x16 Dark Occult-Victorian renderer for {@code golem_logix:pattern_encoder}:
  * original living {@link CopperGolemPuppet} turning the rear dark-bronze/aged-brass crank wheel under the
- * enclosed booth roof, 6x2x2 runic carriage roller with glowing cyan runes, 6x1x4 Copper Punch Card,
+ * enclosed booth roof, low roller with glowing cyan runes, thin Copper Punch Card,
  * 4 tapping aged-brass punch keys, and a side cogwheel in the pedestal recess.
  */
 public class PatternEncoderRenderer extends LegacyBer<PatternEncoderBlockEntity> {
@@ -43,13 +43,13 @@ public class PatternEncoderRenderer extends LegacyBer<PatternEncoderBlockEntity>
 
     private static final int WHITE = 0xFFFFFFFF;
 
-    private static final Vector3f GOLEM_POS = new Vector3f(8.6f * PIXEL, 7.0f * PIXEL, 11.2f * PIXEL);
-    private static final Vector3f GOLEM_FWD = new Vector3f(-0.92f, 0f, -0.39f);
+    private static final Vector3f GOLEM_POS = new Vector3f(8.6f * PIXEL, 8.55f * PIXEL, 10.95f * PIXEL);
+    private static final Vector3f GOLEM_FWD = new Vector3f(-0.72f, 0f, -0.70f);
     private static final Vector3f UP        = new Vector3f(0f, 1f, 0f);
 
-    private static final float CRANK_X = 4.5f, CRANK_Y = 10.5f, CRANK_Z = 11.0f;
+    private static final float CRANK_X = 5.35f, CRANK_Y = 10.4f, CRANK_Z = 10.1f;
     private static final float SIDE_GEAR_X = 15.0f, SIDE_GEAR_Y = 3.5f, SIDE_GEAR_Z = 9.5f;
-    private static final float ROLLER_X = 8.0f, ROLLER_Y = 11.0f, ROLLER_Z = 7.0f;
+    private static final float ROLLER_X = 8.0f, ROLLER_Y = 9.25f, ROLLER_Z = 6.7f;
     private static final float[] KEY_X = {3.0f, 6.0f, 10.0f, 13.0f};
 
     private static final Direction[] DIRS = Direction.values();
@@ -88,7 +88,7 @@ public class PatternEncoderRenderer extends LegacyBer<PatternEncoderBlockEntity>
         if (meshes == null || meshes.atlasEpoch() != epoch) {
             meshes = new Meshes(
                     epoch,
-                    BerBuffers.bake((vc, p) -> bakeCogwheelX(vc, p, BRASS_TEX, IRON_TEX, 2.4f, 1.0f)),
+                    BerBuffers.bake((vc, p) -> bakeCogwheelX(vc, p, BRASS_TEX, IRON_TEX, 1.96f, 0.86f)),
                     BerBuffers.bake((vc, p) -> bakeCogwheelX(vc, p, BRONZE_TEX, IRON_TEX, 2.2f, 1.0f)),
                     BerBuffers.bake(PatternEncoderRenderer::bakeRoller),
                     BerBuffers.bake(PatternEncoderRenderer::bakeRollerGlow),
@@ -103,7 +103,7 @@ public class PatternEncoderRenderer extends LegacyBer<PatternEncoderBlockEntity>
                                       float outerRadiusPx, float thicknessPx) {
         float halfT = thicknessPx * 0.5f;
         float coreR = Math.max(1.0f, outerRadiusPx - 0.8f);
-        box(vc, pose.last(), -halfT, -coreR, -coreR, halfT, coreR, coreR, toothTex, WHITE, 0);
+        box(vc, pose.last(), -halfT - 0.085f, -coreR, -coreR, halfT + 0.085f, coreR, coreR, toothTex, WHITE, 0);
         box(vc, pose.last(), -halfT, -0.75f, -outerRadiusPx, halfT, 0.75f, outerRadiusPx, toothTex, WHITE, 0);
         box(vc, pose.last(), -halfT + 0.02f, -outerRadiusPx, -0.75f, halfT - 0.02f, outerRadiusPx, 0.75f, toothTex, WHITE, 0);
         pose.pushPose();
@@ -196,7 +196,7 @@ public class PatternEncoderRenderer extends LegacyBer<PatternEncoderBlockEntity>
         );
         CopperGolemPuppet.Anim anim = new CopperGolemPuppet.Anim(
                 time * 0.08f, false, false, 0.12f + 0.10f * activeMix + crankCos * 0.06f);
-        CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.215f, anim, 0, null, arms);
+        CopperGolemPuppet.render(pose, buffers, frontLight, GOLEM_POS, GOLEM_FWD, UP, 0.249f, anim, 0, null, arms);
 
         // 2. Chunky 1px-thick aged-brass crank wheel in upper-rear alcove
         pose.pushPose();
@@ -214,7 +214,9 @@ public class PatternEncoderRenderer extends LegacyBer<PatternEncoderBlockEntity>
 
         // 4. Chunky 6x2x2 horizontal runic carriage roller + glowing cyan runes
         pose.pushPose();
-        pose.translate(ROLLER_X * PIXEL, ROLLER_Y * PIXEL, ROLLER_Z * PIXEL);
+        // Keep the crank operator in sight above the roller, even from the front.
+        pose.translate(ROLLER_X * PIXEL, (ROLLER_Y - 0.23f * be.clientStampBurst) * PIXEL, ROLLER_Z * PIXEL);
+        pose.scale(1f, 0.585f, 0.585f);
         pose.mulPose(Axis.XP.rotationDegrees(crankDeg * 0.60f));
         m.roller().draw(buffers, cutout, pose.last(), frontLight, 0);
         m.rollerGlow().draw(buffers, cutout, pose.last(), LightCoordsUtil.FULL_BRIGHT, 0);
@@ -224,7 +226,8 @@ public class PatternEncoderRenderer extends LegacyBer<PatternEncoderBlockEntity>
         if (hasIn || hasOut) {
             float slideZ = hasOut ? (3.2f - 0.8f * (1f - be.clientStampBurst)) : 4.2f;
             pose.pushPose();
-            pose.translate(8.0f * PIXEL, 9.0f * PIXEL, slideZ * PIXEL);
+            pose.translate(8.0f * PIXEL, 8.03f * PIXEL, slideZ * PIXEL);
+            pose.scale(1f, 0.31f, 1f);
             m.punchCard().draw(buffers, cutout, pose.last(), frontLight, 0);
             pose.popPose();
         }

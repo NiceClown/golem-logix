@@ -38,7 +38,7 @@ import java.util.function.Consumer;
  */
 public class CryoVoidValveMenu extends GolemMenu {
     public static final int IMAGE_WIDTH = 212;
-    public static final int IMAGE_HEIGHT = 246;
+    public static final int IMAGE_HEIGHT = 238;
 
     public static final int DISK_SLOT = 0;
     public static final int FILTER_START = 1;
@@ -46,9 +46,9 @@ public class CryoVoidValveMenu extends GolemMenu {
     public static final int FILTER_END = FILTER_START + FILTER_COUNT;
 
     public static final int GRID_X = 25;
-    public static final int GRID_Y = 47;
+    public static final int GRID_Y = 42;
     public static final int DISK_X = 10;
-    public static final int DISK_Y = 27;
+    public static final int DISK_Y = 24;
 
     public static final int BUTTON_FUZZY = 0;
     public static final int BUTTON_FROM_DISK = 1;
@@ -110,7 +110,7 @@ public class CryoVoidValveMenu extends GolemMenu {
         }
 
         this.containerSlotCount = FILTER_END;
-        addPlayerSlots(inv, GRID_X, 166);
+        addPlayerSlots(inv, GRID_X, 159);
 
         if (clientData != null) {
             this.data = clientData;

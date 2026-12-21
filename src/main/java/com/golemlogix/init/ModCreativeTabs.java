@@ -20,17 +20,22 @@ public class ModCreativeTabs {
                     .displayItems((params, output) -> {
                         // Guidebook
                         output.accept(ModItems.GUIDE_BOOK.get());
+                        output.accept(ModItems.MUSIC_DISC_CLOCKWORK.get());
 
                         // Ritual & Core materials
                         output.accept(ModItems.FLATTENED_IRON_CORE.get());
                         output.accept(ModItems.FLATTENED_COPPER_MATRIX.get());
                         output.accept(ModItems.FLATTENED_CRYO_SUBSTRATE.get());
-                        output.accept(ModItems.RAW_IRON_MIND.get());
-                        output.accept(ModItems.RAW_COPPER_MIND.get());
-                        output.accept(ModItems.RAW_SNOW_MIND.get());
-                        output.accept(ModItems.TORN_IRON_MIND.get());
-                        output.accept(ModItems.TORN_COPPER_MIND.get());
-                        output.accept(ModItems.TORN_SNOW_MIND.get());
+                        if (com.golemlogix.integration.ars.ArsCompat.isLoaded()) {
+                            output.accept(ModItems.RAW_IRON_MIND.get());
+                            output.accept(ModItems.RAW_COPPER_MIND.get());
+                            output.accept(ModItems.RAW_SNOW_MIND.get());
+                        }
+                        if (com.golemlogix.integration.create.CreateCompat.isLoaded()) {
+                            output.accept(ModItems.TORN_IRON_MIND.get());
+                            output.accept(ModItems.TORN_COPPER_MIND.get());
+                            output.accept(ModItems.TORN_SNOW_MIND.get());
+                        }
                         output.accept(ModItems.IMPLODED_WITHER_PLASMA.get());
                         output.accept(ModItems.INTERDIMENSIONAL_OCCULT_MATRIX.get());
                         output.accept(ModItems.PLASMA_TEMPER.get());

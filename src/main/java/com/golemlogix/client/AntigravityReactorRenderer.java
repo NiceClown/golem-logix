@@ -188,7 +188,7 @@ final class AntigravityReactorRenderer {
             pose.pushPose();
             pose.rotateAround(Axis.YP.rotationDegrees(side * 90f), 1.5f, 0f, 1.5f);
             PoseStack.Pose p = pose.last();
-            box(vc, p, 11.4f, 12.8f, 0.5f, 36.6f, 27.6f, 0.82f, Sc16Tex.IRON, WHITE, light);
+            box(vc, p, 11.6f, 12.9f, 0.5f, 36.4f, 27.5f, 0.82f, Sc16Tex.IRON, WHITE, light);
             box(vc, p, 10.8f, 12.2f, 0.3f, 37.2f, 12.9f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
             box(vc, p, 10.8f, 27.5f, 0.3f, 37.2f, 28.2f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
             box(vc, p, 10.8f, 12.9f, 0.3f, 11.6f, 27.5f, 0.82f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);

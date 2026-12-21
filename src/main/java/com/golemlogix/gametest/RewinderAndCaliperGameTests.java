@@ -700,4 +700,156 @@ public final class RewinderAndCaliperGameTests {
 
         helper.succeed();
     }
+
+    /**
+     * Verifies Copper Reel Rewinder overwrites a standard Music Disc into the Clockwork master disc for Source,
+     * refuses re-inserting an already-recorded Clockwork disc into input, and CopperTankBlock GAUGE_AXIS rotates
+     * cleanly via CaliperRotations while preserving stored fluid.
+     */
+    public static void rewinderRecordsClockworkDiscAndTankRotates(GameTestHelper helper) {
+        GolemGameTests.buildArray(helper, 0, 0);
+        GolemGameTests.powered(helper);
+        BlockPos rewPos = GolemGameTests.BUS_IN;
+        helper.setBlock(rewPos, ModBlocks.COPPER_REEL_REWINDER.get());
+
+        ReelRewinderBlockEntity rew = helper.getBlockEntity(rewPos, ReelRewinderBlockEntity.class);
+        helper.assertTrue(ReelRewinderBlockEntity.isRecordableDisc(new ItemStack(Items.MUSIC_DISC_13)),
+                "vanilla music disc must be accepted as recordable");
+        helper.assertTrue(!ReelRewinderBlockEntity.isRecordableDisc(new ItemStack(ModItems.MUSIC_DISC_CLOCKWORK.get())),
+                "already-recorded Clockwork disc must not be re-accepted as recordable input");
+
+        rew.getUpgrades().setItem(0, new ItemStack(ModItems.COMPRESSED_COPROCESSOR.get(), 14));
+        rew.getInput().setItem(0, new ItemStack(Items.MUSIC_DISC_13));
+
+        // Also verify CopperTankBlock GAUGE_AXIS default & Caliper rotation preserving fluid
+        BlockPos tankPos = new BlockPos(6, 1, 2);
+        helper.setBlock(tankPos, ModBlocks.COPPER_TANK.get());
+        helper.assertTrue(helper.getBlockState(tankPos)
+                        .getValue(com.golemlogix.blocks.CopperTankBlock.GAUGE_AXIS) == Direction.Axis.Z,
+                "CopperTankBlock default GAUGE_AXIS must be Z for save compatibility");
+        var tankBe = helper.getBlockEntity(tankPos, com.golemlogix.blockentity.CopperTankBlockEntity.class);
+        try (var tx = Transaction.openRoot()) {
+            tankBe.tank().insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(Fluids.WATER), 4_000, tx);
+            tx.commit();
+        }
+        Player player = positionedCaliperPlayer(helper, new BlockPos(5, 1, 2));
+        BlockPos tankAbs = helper.absolutePos(tankPos);
+        List<CaliperRotations.RotationCandidate> cands = CaliperRotations.candidates(helper.getLevel(), tankAbs);
+        helper.assertTrue(cands.size() == 2, "CopperTankBlock exposes 2 HORIZONTAL_AXIS candidates");
+        int xIdx = findCandidateIndex(cands,
+                s -> s.getValue(com.golemlogix.blocks.CopperTankBlock.GAUGE_AXIS) == Direction.Axis.X);
+        helper.assertTrue(CaliperRotations.apply(helper.getLevel(), tankAbs, player, xIdx), "CopperTank rotated to X");
+        helper.assertTrue(helper.getBlockEntity(tankPos, com.golemlogix.blockentity.CopperTankBlockEntity.class)
+                .fluid().getAmount() == 4_000, "CopperTank preserved 4000 mB fluid across axis rotation");
+
+        helper.runAfterDelay(20, () -> {
+            ItemStack out = rew.getOutput().getItem(0);
+            helper.assertTrue(out.is(ModItems.MUSIC_DISC_CLOCKWORK.get()),
+                    "Rewinder must output Clockwork music disc, got " + out);
+            helper.assertTrue(rew.getActive().getItem(0).isEmpty(), "Active slot must be empty after ejection");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Verifies Export Bus / Import Bus / Periscope [Fluid / Container Item] toggle on buckets, per-slot KEEP_AMOUNT
+     * stock regulation of filled Water Buckets in a chest vs fluid mB in a Copper Tank, Fuzzy.plain stripping
+     * FILTER_ITEM_MODE, and unit filter ghost clicks never inflating dummy stack count > 1.
+     */
+    public static void exportBusBucketItemModeStockAndGhostUx(GameTestHelper helper) {
+        BlockPos bay = GolemGameTests.baseNetwork(helper);
+        helper.getBlockEntity(bay, CopperDriveBayBlockEntity.class).getContainer()
+                .setItem(1, new ItemStack(ModItems.FLUID_DISK_16K.get()));
+        BlockPos busPos = GolemGameTests.BUS_OUT;
+        BlockPos front = new BlockPos(6, 1, 2);
+        helper.setBlock(busPos, ModBlocks.INJECTOR_EXPORT_BUS.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DirectionalBlock.FACING, Direction.NORTH));
+        helper.setBlock(front, Blocks.CHEST);
+
+        BusBlockEntity bus = helper.getBlockEntity(busPos, BusBlockEntity.class);
+        var player = GolemGameTests.testPlayer(helper);
+        BusMenu menu = new BusMenu(88, player.getInventory(), bus.getFilters(), bus.getUpgrades(),
+                BusMenu.KIND_EXPORT, bus.menuData());
+
+        // 1. Bare-handed left-click on a filled unit filter slot keeps count == 1; bare-handed right-click clears
+        bus.getFilters().setItem(1, new ItemStack(Items.COAL));
+        menu.clicked(1, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(bus.getFilters().getItem(1).getCount() == 1,
+                "bare-handed left-click on unit filter ghost must not inflate count > 1");
+        menu.clicked(1, 1, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(bus.getFilters().getItem(1).isEmpty(),
+                "bare-handed right-click on unit filter ghost must still clear the slot");
+
+        // 2. FluidGhostItem (Water 2000 mB, keep=2000) toggles to Water Bucket in Item mode (keep=2)
+        ItemStack fluidGhost = com.golemlogix.items.FluidGhostItem.of(new FluidStack(Fluids.WATER, 1000));
+        fluidGhost.set(ModDataComponents.KEEP_AMOUNT.get(), 2000);
+        bus.getFilters().setItem(0, fluidGhost);
+        helper.assertTrue(BusMenu.isFluidFilter(bus.getFilters().getItem(0)) && BusMenu.fluidSwitchable(bus.getFilters().getItem(0)),
+                "Water fluid ghost starts as switchable fluid filter");
+
+        menu.setKeep(0, com.golemlogix.menu.StockRequesterMenu.TOGGLE_FLUID);
+        ItemStack toggledItem = bus.getFilters().getItem(0);
+        helper.assertTrue(toggledItem.is(Items.WATER_BUCKET) && BusMenu.isItemMode(toggledItem) && !BusMenu.isFluidFilter(toggledItem),
+                "toggled Water ghost becomes Water Bucket in Item mode, got " + toggledItem);
+        helper.assertTrue(BusMenu.keep(toggledItem) == 2,
+                "keep amount scaled from 2000 mB to 2 buckets, got " + BusMenu.keep(toggledItem));
+        helper.assertTrue(com.golemlogix.system.Fuzzy.matches(toggledItem, new ItemStack(Items.WATER_BUCKET), false),
+                "Fuzzy.matches must match plain Water Bucket after stripping FILTER_ITEM_MODE");
+
+        // Periscope & Import Bus also respect FILTER_ITEM_MODE as item filter rather than fluid filter
+        BlockPos periPos = new BlockPos(2, 1, 5);
+        helper.setBlock(periPos, ModBlocks.PERISCOPE_STORAGE_BUS.get());
+        PeriscopeBlockEntity peri = helper.getBlockEntity(periPos, PeriscopeBlockEntity.class);
+        peri.getFilters().setItem(0, toggledItem.copy());
+        helper.assertTrue(peri.passes(new ItemStack(Items.WATER_BUCKET)) && !peri.passes(new FluidStack(Fluids.WATER, 1000)),
+                "Periscope with item-mode Water Bucket passes bucket items and rejects raw water fluid");
+
+        // 3. Stock-keeping 2 Water Buckets as items inside the adjacent chest
+        net.minecraft.world.Container chest = (net.minecraft.world.Container) helper.getBlockEntity(
+                front, net.minecraft.world.level.block.entity.BlockEntity.class);
+        helper.runAfterDelay(5, () -> {
+            GolemGameTests.net(helper, bay).insertItem(new ItemStack(Items.WATER_BUCKET, 6), false);
+            GolemGameTests.net(helper, bay).insertFluid(new FluidStack(Fluids.WATER, 8000), false);
+        });
+        java.util.function.IntSupplier bucketsInChest = () -> {
+            int n = 0;
+            for (int i = 0; i < chest.getContainerSize(); i++) {
+                if (chest.getItem(i).is(Items.WATER_BUCKET)) {
+                    n += chest.getItem(i).getCount();
+                }
+            }
+            return n;
+        };
+
+        helper.runAfterDelay(55, () -> {
+            helper.assertTrue(bucketsInChest.getAsInt() == 2,
+                    "Export Bus in Item mode must keep exactly 2 Water Buckets in chest, got " + bucketsInChest.getAsInt());
+            // Remove 1 bucket -> bus should top back up to 2
+            for (int i = 0; i < chest.getContainerSize(); i++) {
+                if (chest.getItem(i).is(Items.WATER_BUCKET)) {
+                    chest.setItem(i, ItemStack.EMPTY);
+                    break;
+                }
+            }
+        });
+
+        helper.runAfterDelay(105, () -> {
+            helper.assertTrue(bucketsInChest.getAsInt() == 2,
+                    "Export Bus topped chest back up to 2 Water Buckets, got " + bucketsInChest.getAsInt());
+            // 4. Toggle back to Fluid mode -> scales keep=2 back to 2000 mB and regulates a Copper Fluid Tank
+            menu.setKeep(0, com.golemlogix.menu.StockRequesterMenu.TOGGLE_FLUID);
+            ItemStack backToFluid = bus.getFilters().getItem(0);
+            helper.assertTrue(BusMenu.isFluidFilter(backToFluid) && !BusMenu.isItemMode(backToFluid) && BusMenu.keep(backToFluid) == 2000,
+                    "toggling back restores Fluid mode with keep=2000 mB, got keep=" + BusMenu.keep(backToFluid));
+            chest.clearContent();
+            helper.setBlock(front, ModBlocks.COPPER_TANK.get());
+        });
+
+        helper.runAfterDelay(160, () -> {
+            var tank = helper.getBlockEntity(front, com.golemlogix.blockentity.CopperTankBlockEntity.class);
+            helper.assertTrue(tank.fluid().getFluid() == Fluids.WATER && tank.fluid().getAmount() == 2000,
+                    "Export Bus in Fluid mode must keep exactly 2000 mB Water in Copper Tank, got " + tank.fluid().getAmount());
+            helper.succeed();
+        });
+    }
 }

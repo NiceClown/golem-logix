@@ -1,6 +1,7 @@
 package com.golemlogix.client;
 
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -35,6 +36,19 @@ final class SlotAmountHelper {
             box.setValue(initial);
             return box;
         }
+
+        /** Right-aligned compact keep-amount label scaled cleanly inside a 16x16 slot cell. */
+        static void drawKeepCount(GuiGraphicsExtractor g, Font font, String text, int x, int y) {
+            int tw = font.width(text);
+            float scale = tw > 12 ? Math.min(0.68f, 15f / tw) : 1.0f;
+            g.pose().pushMatrix();
+            g.pose().translate(x + 16f - tw * scale, y + 16f - 8f * scale);
+            if (scale < 1.0f) {
+                g.pose().scale(scale, scale);
+            }
+            g.text(font, text, 0, 0, 0xFFFFFFFF, true);
+            g.pose().popMatrix();
+        }
     }
 
     private SlotAmountHelper() {
@@ -51,6 +65,39 @@ final class SlotAmountHelper {
     static int stepAmount(int current, int delta, boolean fluid, int min, int max) {
         long raw = !fluid && current == 1 && delta > 1 ? delta : (long) current + delta;
         return (int) Math.max(min, Math.min(max, raw));
+    }
+
+    /** Mouse-wheel step over a keep-limit filter slot (0 = Off; Shift jumps by stack / 10 buckets). */
+    static int wheelKeepStep(int current, int dir, boolean fluid, boolean shift, int maxStack) {
+        return wheelKeepStep(current, dir, fluid, shift, maxStack, 0);
+    }
+
+    /** Mouse-wheel step over a keep-limit or threshold filter slot with an explicit lower bound. */
+    static int wheelKeepStep(int current, int dir, boolean fluid, boolean shift, int maxStack, int min) {
+        if (dir == 0) {
+            return current;
+        }
+        int sign = dir > 0 ? 1 : -1;
+        int step = fluid ? (shift ? 10_000 : 1000) : (shift ? (maxStack <= 1 ? 10 : maxStack) : 1);
+        return stepAmount(current, sign * step, fluid, min, Integer.MAX_VALUE);
+    }
+
+    /** Non-repeating item keep-limit presets: {0, 1, 4, 16, 64} for unstackables, {0, stack/4, stack, 4x, 16x} otherwise. */
+    static int[] itemKeepPresets(int maxStack) {
+        int s = Math.max(1, maxStack);
+        return s <= 1
+                ? new int[]{0, 1, 4, 16, 64}
+                : new int[]{0, Math.max(1, s / 4), s, s * 4, s * 16};
+    }
+
+    /** Strictly positive non-repeating item threshold presets (min = 1, used by Stock Manometer). */
+    static int[] itemThresholdPresets(int maxStack) {
+        int s = Math.max(1, maxStack);
+        return s <= 1
+                ? new int[]{1, 4, 16, 64, 256}
+                : s < 64
+                ? new int[]{1, Math.max(2, s / 4), s, s * 4, s * 16}
+                : new int[]{1, 16, 64, 256, 1024};
     }
 
     /** Formats a fluid volume in mB as buckets ("1B", "1.5B"). */

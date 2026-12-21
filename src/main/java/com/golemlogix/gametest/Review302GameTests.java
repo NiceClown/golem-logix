@@ -644,7 +644,8 @@ public final class Review302GameTests {
             }
         });
 
-        h.runAfterDelay(45, () -> {
+        // The mainframe queues the refund on its next tick. A core that already ticked then needs a full 20-tick cycle.
+        h.runAfterDelay(25 + 1 + 20, () -> {
             AABB box = new AABB(mfAbs).inflate(6.0);
             List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class, box);
             h.assertTrue(drops.isEmpty(),

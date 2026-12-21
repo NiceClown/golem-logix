@@ -5547,9 +5547,19 @@ public class GolemGameTests {
             holder.cancelJob();
             h.assertTrue(!holder.isIdle() && holder.getJob() != null, "second cancel keeps unreturned fluid");
             invVerBeforePartial[0] = holder.getJob().inventoryVersion();
-            h.getLevel().getChunkAt(holder.cpuPos()).tryMarkSaved();
-            // Free only 1000mB -> next tick partially drains 1000mB while staying DELIVERING
-            n.extractFluid(new FluidStack(Fluids.LAVA, 1), 1000, false);
+            h.assertTrue(n.extractFluid(new FluidStack(Fluids.LAVA, 1), 1000, false).getAmount() == 1000, "free 1000mB for a partial refund");
+            // Check the actual refund tick before an intervening chunk save can clear the dirty flag.
+            BlockPos pos = holder.cpuPos();
+            var chunk = h.getLevel().getChunkAt(pos);
+            chunk.tryMarkSaved();
+            if (holder == calc) {
+                CryoCalculatorBlockEntity.serverTick(h.getLevel(), pos, calc.getBlockState(), calc);
+            } else {
+                com.golemlogix.blockentity.CryoMainframeBlockEntity.serverTick(h.getLevel(), pos, mf.getBlockState(), mf);
+            }
+            h.assertTrue(holder.getJob() != null && holder.getJob().inventoryVersion() > invVerBeforePartial[0],
+                    "partial refund changed the job inventory");
+            h.assertTrue(chunk.isUnsaved(), "chunk marked dirty on partial DELIVERING drain");
         });
 
         h.runAfterDelay(45, () -> {
@@ -5562,7 +5572,6 @@ public class GolemGameTests {
                     && holder.getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING,
                     "remaining 1000mB still in DELIVERING");
             h.assertTrue(holder.getJob().inventoryVersion() > invVerBeforePartial[0], "inventoryVersion bumped on partial drain");
-            h.assertTrue(h.getLevel().getChunkAt(holder.cpuPos()).isUnsaved(), "chunk marked dirty on partial DELIVERING drain");
             // Free remaining 3000mB lava so remaining 1000mB water drains
             n.extractFluid(new FluidStack(Fluids.LAVA, 1), 3000, false);
         });

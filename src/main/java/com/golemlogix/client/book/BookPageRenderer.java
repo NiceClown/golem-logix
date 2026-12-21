@@ -210,6 +210,7 @@ final class BookPageRenderer {
             case TASKS -> drawTasks(g, font, v, x, y);
             case LINKS -> drawLinks(g, font, v, x, y, mx, my, openUrl);
         }
+        drawLoreBoxes(g, v.lines(), x, y);
         for (BookLayout.Line l : v.lines()) {
             int lx = x + l.x();
             int ly = y + l.y();
@@ -218,6 +219,39 @@ final class BookPageRenderer {
         }
         String no = Integer.toString(pageNo);
         g.text(font, no, x + (pageNo % 2 == 1 ? 8 : PAGE_W - 8 - font.width(no)), y + PAGE_H - 11, INK_DIM, false);
+    }
+
+    private static void drawLoreBoxes(GuiGraphicsExtractor g, List<BookLayout.Line> lines, int x, int y) {
+        int i = 0;
+        while (i < lines.size()) {
+            if (lines.get(i).lore() == 0) {
+                i++;
+                continue;
+            }
+            int firstY = lines.get(i).y();
+            int lastY = firstY;
+            int j = i;
+            while (j < lines.size() && lines.get(j).lore() != 0) {
+                lastY = lines.get(j).y();
+                j++;
+            }
+            int bx0 = x + 4, bx1 = x + PAGE_W - 4;
+            int by0 = y + firstY - 3, by1 = y + lastY + LINE_H + 2;
+            g.fill(bx0, by0, bx1, by1, 0x1E5E3A66);
+            g.fill(bx0, by0, bx1, by0 + 1, 0x487B4B82);
+            g.fill(bx0, by1 - 1, bx1, by1, 0x487B4B82);
+            g.fill(bx0, by0, bx0 + 2, by1, 0xFF7B4B82);
+            for (int k = i; k < j; k++) {
+                if (lines.get(k).lore() == 1) {
+                    int px = x + 8, py = y + lines.get(k).y() + 2;
+                    g.fill(px + 2, py, px + 3, py + 5, 0xFF7B4B82);
+                    g.fill(px, py + 2, px + 5, py + 3, 0xFF7B4B82);
+                    g.fill(px + 1, py + 1, px + 4, py + 4, 0xFF7B4B82);
+                    g.fill(px + 2, py + 2, px + 3, py + 3, 0xFFD9A648);
+                }
+            }
+            i = j;
+        }
     }
 
     private void drawInlineLinks(GuiGraphicsExtractor g, Font font, FormattedCharSequence seq, int lx, int ly,

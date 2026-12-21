@@ -4,7 +4,6 @@ import com.golemlogix.blockentity.StockRequesterBlockEntity;
 import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.menu.BusMenu;
 import com.golemlogix.menu.StockRequesterMenu;
-import com.golemlogix.system.Transfers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -56,12 +55,10 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
         if (slot.index < StockRequesterBlockEntity.FILTER_SLOTS && slot.hasItem()) {
             ItemStack stack = slot.getItem();
             int keep = BusMenu.keep(stack);
-            boolean fluid = FluidGhostItem.is(stack) || !Transfers.fluidOf(stack).isEmpty();
+            boolean fluid = FluidGhostItem.is(stack);
             if (keep > 0) {
-                String text = fluid ? InterfaceSlotScreen.bucketText(keep) : keep >= 1000 ? GolemGui.formatCount(keep) : Integer.toString(keep);
-                drawKeepCount(g, text, slot.x, slot.y);
-            } else if (FluidGhostItem.is(stack)) {
-                drawKeepCount(g, FluidIcons.label(FluidGhostItem.amount(stack)), slot.x, slot.y);
+                String text = fluid ? SlotAmountHelper.bucketText(keep) : keep >= 1000 ? GolemGui.formatCount(keep) : Integer.toString(keep);
+                SlotAmountHelper.Ui.drawKeepCount(g, font, text, slot.x, slot.y);
             }
             int st = menu.getSlotStatus(slot.index);
             int color = switch (st) {
@@ -73,19 +70,6 @@ public class StockRequesterScreen extends GolemScreen<StockRequesterMenu> {
             // Small status dot in top-left corner of the slot
             g.fill(slot.x + 1, slot.y + 1, slot.x + 4, slot.y + 4, color);
         }
-    }
-
-    /** Right-aligned compact keep-amount label scaled cleanly inside the 16x16 slot cell. */
-    private void drawKeepCount(GuiGraphicsExtractor g, String text, int x, int y) {
-        int tw = font.width(text);
-        float scale = tw > 12 ? Math.min(0.68f, 15f / tw) : 1.0f;
-        g.pose().pushMatrix();
-        g.pose().translate(x + 16f - tw * scale, y + 16f - 8f * scale);
-        if (scale < 1.0f) {
-            g.pose().scale(scale, scale);
-        }
-        g.text(font, text, 0, 0, 0xFFFFFFFF, true);
-        g.pose().popMatrix();
     }
 
     @Override

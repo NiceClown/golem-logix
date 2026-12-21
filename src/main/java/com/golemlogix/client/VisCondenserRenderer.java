@@ -423,11 +423,11 @@ public class VisCondenserRenderer extends LegacyBer<VisCondenserBlockEntity> {
         TextureAtlasSprite glowSprite = sprite(GLOW);
 
         // Strap wrapping cleanly outside head bounds (-4..4, -5..5) with 0.15 px clearance (zero Z-fighting)
-        box(vc, p, -4.35f, -3.55f, -5.05f, -4.12f, -2.25f, 5.25f, darkSprite, 0xFF6A482A, light);
-        box(vc, p, 4.12f, -3.55f, -5.05f, 4.35f, -2.25f, 5.25f, darkSprite, 0xFF6A482A, light);
+        box(vc, p, -4.35f, -3.55f, -5.05f, -4.12f, -2.25f, 5.12f, darkSprite, 0xFF6A482A, light);
+        box(vc, p, 4.12f, -3.55f, -5.05f, 4.35f, -2.25f, 5.12f, darkSprite, 0xFF6A482A, light);
         box(vc, p, -4.35f, -3.55f, 5.12f, 4.35f, -2.25f, 5.38f, darkSprite, 0xFF6A482A, light);
         // Brass nose bridge connecting the twin lenses
-        box(vc, p, -1.1f, -3.35f, -5.65f, 1.1f, -2.45f, -5.12f, brassSprite, Sc16Tex.BRASS_HI, light);
+        box(vc, p, -0.95f, -3.35f, -5.65f, 0.95f, -2.45f, -5.12f, brassSprite, Sc16Tex.BRASS_HI, light);
 
         // Left lens bezel (+X in head frame) with glowing cyan Thaumometer lens
         box(vc, p, 0.95f, -4.05f, -6.05f, 3.85f, -1.55f, -5.12f, brassSprite, 0xFFE6C068, light);
@@ -517,9 +517,9 @@ public class VisCondenserRenderer extends LegacyBer<VisCondenserBlockEntity> {
         box(vc, p, -5f, 16.8f, 4f, 1f, 17.6f, 10f, Sc16Tex.WALNUT, WHITE, 0);
         box(vc, p, -5.2f, 16.5f, 3.8f, 1.2f, 17.7f, 4.3f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
         box(vc, p, -5.2f, 16.5f, 9.7f, 1.2f, 17.7f, 10.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
-        box(vc, p, -5.3f, 17.6f, 3.8f, -4.6f, 20f, 4.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
-        box(vc, p, -5.3f, 17.6f, 9.6f, -4.6f, 20f, 10.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
-        box(vc, p, -5.2f, 19.5f, 4f, -4.7f, 20f, 10f, Sc16Tex.BRASS, WHITE, 0);
+        box(vc, p, -5.3f, 17.7f, 3.8f, -4.6f, 20f, 4.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, -5.3f, 17.7f, 9.6f, -4.6f, 20f, 10.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, -5.2f, 19.5f, 4.4f, -4.7f, 20f, 9.6f, Sc16Tex.BRASS, WHITE, 0);
     }
 
     /** Overhead brass-and-ice outlet pipes auto-connecting from the frost collar to adjacent Cryo-Source Jars. */

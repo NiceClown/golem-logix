@@ -1,4 +1,9 @@
 {
+  "music_disc.clockwork": {
+    "sounds": [
+      { "name": "golem_logix:records/clockwork", "stream": true }
+    ]
+  },
   "anvil_crush": {
     "subtitle": "subtitles.golem_logix.anvil_crush",
     "sounds": [

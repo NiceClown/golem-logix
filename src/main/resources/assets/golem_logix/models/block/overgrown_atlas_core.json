@@ -39,8 +39,7 @@
         "north": {"uv": [2, 6, 14, 13], "texture": "#rune", "neoforge_data": {"block_light": 13, "sky_light": 13}},
         "south": {"uv": [2, 6, 14, 13], "texture": "#rune", "neoforge_data": {"block_light": 13, "sky_light": 13}},
         "east": {"uv": [2, 6, 14, 13], "texture": "#rune", "neoforge_data": {"block_light": 13, "sky_light": 13}},
-        "west": {"uv": [2, 6, 14, 13], "texture": "#rune", "neoforge_data": {"block_light": 13, "sky_light": 13}},
-        "up": {"uv": [2, 2, 14, 14], "texture": "#rune", "neoforge_data": {"block_light": 13, "sky_light": 13}}
+        "west": {"uv": [2, 6, 14, 13], "texture": "#rune", "neoforge_data": {"block_light": 13, "sky_light": 13}}
       }
     },
     {
@@ -296,27 +295,23 @@
       }
     },
     {
-      "from": [3, 21, 3],
-      "to": [13, 22, 4],
+      "from": [4, 21, 3],
+      "to": [12, 22, 4],
       "faces": {
-        "north": {"uv": [3, 0, 13, 1], "texture": "#brass"},
-        "south": {"uv": [3, 0, 13, 1], "texture": "#brass"},
-        "east": {"uv": [3, 0, 4, 1], "texture": "#brass"},
-        "west": {"uv": [3, 0, 4, 1], "texture": "#brass"},
-        "up": {"uv": [3, 3, 13, 4], "texture": "#brass"},
-        "down": {"uv": [3, 3, 13, 4], "texture": "#brass"}
+        "north": {"uv": [4, 0, 12, 1], "texture": "#brass"},
+        "south": {"uv": [4, 0, 12, 1], "texture": "#brass"},
+        "up": {"uv": [4, 3, 12, 4], "texture": "#brass"},
+        "down": {"uv": [4, 3, 12, 4], "texture": "#brass"}
       }
     },
     {
-      "from": [3, 21, 12],
-      "to": [13, 22, 13],
+      "from": [4, 21, 12],
+      "to": [12, 22, 13],
       "faces": {
-        "north": {"uv": [3, 0, 13, 1], "texture": "#brass"},
-        "south": {"uv": [3, 0, 13, 1], "texture": "#brass"},
-        "east": {"uv": [12, 0, 13, 1], "texture": "#brass"},
-        "west": {"uv": [12, 0, 13, 1], "texture": "#brass"},
-        "up": {"uv": [3, 12, 13, 13], "texture": "#brass"},
-        "down": {"uv": [3, 12, 13, 13], "texture": "#brass"}
+        "north": {"uv": [4, 0, 12, 1], "texture": "#brass"},
+        "south": {"uv": [4, 0, 12, 1], "texture": "#brass"},
+        "up": {"uv": [4, 12, 12, 13], "texture": "#brass"},
+        "down": {"uv": [4, 12, 12, 13], "texture": "#brass"}
       }
     },
     {
@@ -445,6 +440,13 @@
       "to": [13.1, 22, 13],
       "faces": {
         "east": {"uv": [0, 0, 16, 14], "texture": "#vines"}
+      }
+    },
+    {
+      "from": [3, 10, 3],
+      "to": [13, 10, 13],
+      "faces": {
+        "up": {"uv": [3, 3, 13, 13], "texture": "#rune", "neoforge_data": {"block_light": 13, "sky_light": 13}}
       }
     }
   ]

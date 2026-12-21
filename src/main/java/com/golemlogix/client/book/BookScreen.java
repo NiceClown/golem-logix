@@ -63,11 +63,35 @@ public class BookScreen extends Screen {
     private float k = 1f;
     private int ox, oy;
     private Component tabHoverText = null;
+    private final boolean devShowAll;
 
     public BookScreen() {
+        this(false);
+    }
+
+    private BookScreen(boolean devShowAll) {
         super(Component.translatable("item.golem_logix.guide_book"));
+        this.devShowAll = devShowAll;
         loadVisited();
-        restoreState();
+        boolean prev = BookModel.showAll;
+        if (devShowAll) {
+            BookModel.showAll = true;
+        }
+        try {
+            restoreState();
+        } finally {
+            BookModel.showAll = prev;
+        }
+    }
+
+    /** For the developer screenshot rig: opens an entry/spread directly (revealing hidden or mod-conditional pages if needed). */
+    public static BookScreen openForDevShots(int category, String entryId, int spread) {
+        BookModel model = BookModel.get();
+        String id = entryId == null ? "" : entryId;
+        lastState = new String[]{Integer.toString(category), id, Integer.toString(spread)};
+        BookModel.Entry e = id.isEmpty() ? null : model.byId.get(id);
+        boolean forceReveal = e != null && (!e.visible() || e.pages.stream().anyMatch(p -> p.has("when")));
+        return new BookScreen(forceReveal);
     }
 
     static MutableComponent styled(String s) {
@@ -207,7 +231,15 @@ public class BookScreen extends Screen {
         addWidget(search);
         syncSearchVisibility();
         if (openEntry != null) {
-            views = BookLayout.buildViews(font, openEntry);
+            boolean prev = BookModel.showAll;
+            if (devShowAll) {
+                BookModel.showAll = true;
+            }
+            try {
+                views = BookLayout.buildViews(font, openEntry);
+            } finally {
+                BookModel.showAll = prev;
+            }
             spread = Mth.clamp(spread, 0, spreads() - 1);
         }
     }

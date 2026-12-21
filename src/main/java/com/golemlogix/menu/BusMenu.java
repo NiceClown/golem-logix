@@ -3,7 +3,9 @@ package com.golemlogix.menu;
 import com.golemlogix.blockentity.BusBlockEntity;
 import com.golemlogix.init.ModDataComponents;
 import com.golemlogix.init.ModMenus;
+import com.golemlogix.items.FluidGhostItem;
 import com.golemlogix.items.UpgradeItem;
+import com.golemlogix.system.Transfers;
 import com.golemlogix.upgrade.RedstoneMode;
 import com.golemlogix.upgrade.UpgradeSpec;
 import com.golemlogix.upgrade.UpgradeType;
@@ -89,6 +91,76 @@ public class BusMenu extends GolemMenu {
         return kind == KIND_FORMATION;
     }
 
+    /** True when a fluid-bearing container in a bus filter slot is explicitly set to match the container item itself. */
+    public static boolean isItemMode(ItemStack filter) {
+        return !filter.isEmpty() && !FluidGhostItem.is(filter)
+                && filter.getOrDefault(ModDataComponents.FILTER_ITEM_MODE.get(), false);
+    }
+
+    /** True when a bus filter slot filters a fluid (a JEI fluid ghost, or a filled container not toggled into item mode). */
+    public static boolean isFluidFilter(ItemStack filter) {
+        return !filter.isEmpty() && !isItemMode(filter)
+                && (FluidGhostItem.is(filter) || !Transfers.fluidOf(filter).isEmpty());
+    }
+
+    /** True when a bus filter ghost can switch between Fluid (mB) and Container Item mode (excludes bucketless fluids). */
+    public static boolean fluidSwitchable(ItemStack filter) {
+        if (filter.isEmpty()) {
+            return false;
+        }
+        if (FluidGhostItem.is(filter)) {
+            var fluid = FluidGhostItem.fluid(filter);
+            if (fluid.isEmpty()) {
+                return false;
+            }
+            ItemStack bucket = new ItemStack(fluid.getFluid().getBucket());
+            return !bucket.isEmpty() && !Transfers.fluidOf(bucket).isEmpty();
+        }
+        return !Transfers.fluidOf(filter).isEmpty();
+    }
+
+    /** Switches a bus filter ghost between Fluid mode and Container Item mode, scaling any Export Bus keep amount. */
+    public static ItemStack toggleFluidMode(ItemStack filter, boolean scaleKeep) {
+        int keep = keep(filter);
+        if (FluidGhostItem.is(filter)) {
+            var fluid = FluidGhostItem.fluid(filter);
+            ItemStack bucket = new ItemStack(fluid.getFluid().getBucket());
+            if (bucket.isEmpty() || Transfers.fluidOf(bucket).isEmpty()) {
+                return filter;
+            }
+            int unit = Math.max(1, Transfers.fluidOf(bucket).getAmount());
+            ItemStack out = bucket.copyWithCount(1);
+            out.set(ModDataComponents.FILTER_ITEM_MODE.get(), true);
+            if (scaleKeep && keep > 0) {
+                out.set(ModDataComponents.KEEP_AMOUNT.get(), Math.max(1, keep / unit));
+            }
+            return out;
+        }
+        var fluid = Transfers.fluidOf(filter);
+        if (fluid.isEmpty()) {
+            return filter;
+        }
+        int unit = Math.max(1, fluid.getAmount());
+        ItemStack out = filter.copyWithCount(1);
+        if (isItemMode(filter)) {
+            out.remove(ModDataComponents.FILTER_ITEM_MODE.get());
+            out.remove(ModDataComponents.FUZZY_TAG.get());
+            if (scaleKeep && keep > 0) {
+                out.set(ModDataComponents.KEEP_AMOUNT.get(), (int) Math.min(Integer.MAX_VALUE, (long) keep * unit));
+            } else {
+                out.remove(ModDataComponents.KEEP_AMOUNT.get());
+            }
+        } else {
+            out.set(ModDataComponents.FILTER_ITEM_MODE.get(), true);
+            if (scaleKeep && keep > 0) {
+                out.set(ModDataComponents.KEEP_AMOUNT.get(), Math.max(1, keep / unit));
+            } else {
+                out.remove(ModDataComponents.KEEP_AMOUNT.get());
+            }
+        }
+        return out;
+    }
+
     /** How much the container in front should hold of what a filter ghost names (0: export without a limit). */
     public static int keep(ItemStack filter) {
         return filter.getOrDefault(ModDataComponents.KEEP_AMOUNT.get(), 0);
@@ -102,13 +174,22 @@ public class BusMenu extends GolemMenu {
         return slot >= 0 && slot < filters.getContainerSize() ? filters.getItem(slot) : ItemStack.EMPTY;
     }
 
-    /** The Export Bus slot window: how much to keep in the container (0: no limit), or a negative amount to clear the slot. */
+    /** The bus slot window: keep limit on Export Bus (0: no limit), TOGGLE_FLUID on fluid-capable buses, or <0 to clear. */
     public void setKeep(int slot, int amount) {
-        if (!isExport() || slot < 0 || slot >= filters.getContainerSize() || filters.getItem(slot).isEmpty()) {
+        if (slot < 0 || slot >= filters.getContainerSize() || filters.getItem(slot).isEmpty()) {
+            return;
+        }
+        if (amount == StockRequesterMenu.TOGGLE_FLUID) {
+            if (!isFormation()) {
+                filters.setItem(slot, toggleFluidMode(filters.getItem(slot), isExport()));
+            }
             return;
         }
         if (amount < 0) {
             filters.setItem(slot, ItemStack.EMPTY);
+            return;
+        }
+        if (!isExport()) {
             return;
         }
         ItemStack f = filters.getItem(slot).copy();
@@ -221,6 +302,11 @@ public class BusMenu extends GolemMenu {
     @Override
     public boolean stillValid(Player player) {
         return filters.stillValid(player);
+    }
+
+    @Override
+    protected boolean itemGhost(int slotId) {
+        return super.itemGhost(slotId) && !isFluidFilter(this.slots.get(slotId).getItem());
     }
 
     /** With a Fuzzy Card the item filters match fuzzily, and a middle-click chooses a filter's tag. */

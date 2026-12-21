@@ -214,7 +214,7 @@ final class JarWholeRenderer {
         float edge = right ? x1 : x0;
         box(vc, p, edge - 0.3f, y - 0.4f, z0 - 0.2f, edge + 0.3f, y + 0.6f, z1 + 0.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
         for (float z : new float[]{z0 + 0.4f, z1 - 0.4f}) {
-            box(vc, p, edge - 0.25f, y + 0.5f, z - 0.25f, edge + 0.25f, y + 4.4f, z + 0.25f, Sc16Tex.BRASS, WHITE, light);
+            box(vc, p, edge - 0.25f, y + 0.5f, z - 0.25f, edge + 0.25f, y + 4.2f, z + 0.25f, Sc16Tex.BRASS, WHITE, light);
             limb(vc, pose, edge, y, z, strutX, strutY, z, 0.6f, Sc16Tex.BRASS, light);
         }
         box(vc, p, edge - 0.25f, y + 4.2f, z0, edge + 0.25f, y + 4.7f, z1, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);

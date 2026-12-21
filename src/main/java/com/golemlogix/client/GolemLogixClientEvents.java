@@ -36,6 +36,7 @@ public class GolemLogixClientEvents {
             case PatternEncoderScreen pes -> pes.consumeModScroll(mx, my, sx, sy);
             case ScrollSearchScreen<?> sss -> sss.consumeModScroll(mx, my, sx, sy);
             case InterfaceScreen ifs -> ifs.consumeModScroll();
+            case GolemScreen<?> gs -> gs.consumeModScroll(mx, my, sx, sy);
             default -> false;
         };
         if (consumed) {

@@ -38,8 +38,12 @@ public record FilterSlotPayload(int containerId, int slot, int amount) implement
         ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player && player.containerMenu instanceof GolemMenu menu
                     && menu.containerId == p.containerId && menu.stillValid(player) && menu.isGhost(p.slot)) {
-                if (p.amount == StockRequesterMenu.TOGGLE_FLUID && menu instanceof StockRequesterMenu req) {
-                    req.setKeep(p.slot, p.amount);
+                if (p.amount == StockRequesterMenu.TOGGLE_FLUID) {
+                    if (menu instanceof StockRequesterMenu req) {
+                        req.setKeep(p.slot, p.amount);
+                    } else if (menu instanceof BusMenu bus) {
+                        bus.setKeep(p.slot, p.amount);
+                    }
                 } else if (p.amount < 0) {
                     menu.setGhost(player, p.slot, ItemStack.EMPTY);
                 } else if (menu instanceof BusMenu bus) {

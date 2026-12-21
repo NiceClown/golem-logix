@@ -35,6 +35,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import javax.annotation.Nullable;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -62,28 +63,184 @@ public class CraftingJob {
             this.remaining = remaining;
         }
 
-        // Cached crafting-grid lookup per RecipeMap: recipe lookup is the costliest part of a crafting step
-        private RecipeMap lastRecipes;
+        // A paused job can outlive multiple reloads. Only the identity of the recipe map matters for cache hits.
+        @Nullable
+        private WeakReference<RecipeMap> lastRecipes;
         private List<ItemStack> lastCells;
         private List<ItemStack> lastResult;
+        @Nullable
+        private CraftingInput encodedCraftInput;
+        @Nullable
+        private SmithingRecipeInput encodedSmithInput;
+        @Nullable
+        private WeakReference<RecipeMap> verifiedSnapshot;
+        @Nullable
+        private List<ItemStack> verifiedCells;
+        @Nullable
+        private List<ItemStack> verifiedResult;
 
         /** The internal-CPU recipe result for these cells, or null if there is no such recipe. */
         @Nullable
         public List<ItemStack> craft(Level level, List<ItemStack> cells) {
             RecipeMap recipes = Recipes.map(level);
-            if (lastRecipes == recipes && lastCells != null && ItemStack.listMatches(lastCells, cells)) {
+            if (lastRecipes != null && lastRecipes.refersTo(recipes) && lastCells != null && ItemStack.listMatches(lastCells, cells)) {
                 return lastResult;
             }
             List<ItemStack> result = switch (pattern.mode()) {
-                case CRAFTING -> craftResult(level, cells, pattern.primaryOutput());
+                case CRAFTING -> craftResultPreferred(level, cells, pattern.primaryOutput());
                 case STONECUTTING -> stonecutResult(level, cells, pattern.primaryOutput());
-                case SMITHING -> smithResult(level, cells, pattern.primaryOutput());
+                case SMITHING -> smithResultPreferred(level, cells, pattern.primaryOutput());
                 case PROCESSING -> null;
             };
-            lastRecipes = result == null ? null : recipes;
+            lastRecipes = result == null ? null : new WeakReference<>(recipes);
             lastCells = result == null ? null : cells;
             lastResult = result;
             return result;
+        }
+
+        /**
+         * Resolves the exact recipe strictly from the pattern's encoded inputs + output (rejecting stale cards),
+         * then executes that verified recipe on {@code cells} (preserving component transfers on fuzzy substitutes).
+         * Pure data recipes cache across identical cell runs per RecipeMap; dynamic recipes re-evaluate every execution.
+         */
+        @Nullable
+        List<ItemStack> craftForPattern(Level level, List<ItemStack> cells) {
+            ItemStack target = pattern.primaryOutput();
+            if (target.isEmpty()) {
+                return null;
+            }
+            RecipeMap snap = Recipes.map(level);
+            boolean canCache = !com.golemlogix.system.RecipeConflicts.hasTestExtraRecipes();
+            boolean sameMap = verifiedSnapshot != null && verifiedSnapshot.refersTo(snap);
+            if (canCache && sameMap && verifiedResult != null
+                    && verifiedCells != null && ItemStack.listMatches(verifiedCells, cells)) {
+                return verifiedResult;
+            }
+            boolean[] pureOut = {false};
+            List<ItemStack> result = switch (pattern.mode()) {
+                case CRAFTING -> executeVerifiedCrafting(level, cells, target, pureOut);
+                case STONECUTTING -> executeVerifiedStonecutting(level, cells, target, pureOut);
+                case SMITHING -> executeVerifiedSmithing(level, cells, target, pureOut);
+                case PROCESSING -> null;
+            };
+            if (canCache && pureOut[0] && result != null) {
+                if (!sameMap) {
+                    verifiedSnapshot = new WeakReference<>(snap);
+                }
+                verifiedCells = cells;
+                verifiedResult = result;
+            } else {
+                verifiedSnapshot = null;
+                verifiedCells = null;
+                verifiedResult = null;
+            }
+            return result;
+        }
+
+        @Nullable
+        private List<ItemStack> executeVerifiedCrafting(Level level, List<ItemStack> cells, ItemStack target, boolean[] pureOut) {
+            if (encodedCraftInput == null) {
+                encodedCraftInput = com.golemlogix.system.RecipeConflicts.craftingInput(pattern.inputs());
+            }
+            var verified = com.golemlogix.system.RecipeConflicts.resolveCraftingStrict(level, encodedCraftInput, target);
+            if (verified.isEmpty()) {
+                return null;
+            }
+            CraftingRecipe recipe = verified.get().holder().value();
+            CraftingInput actualIn = com.golemlogix.system.RecipeConflicts.craftingInput(cells);
+            if (!recipe.matches(actualIn, level)) {
+                return null;
+            }
+            ItemStack assembled;
+            try {
+                assembled = recipe.assemble(actualIn);
+            } catch (RuntimeException ex) {
+                return null;
+            }
+            if (!matchesPatternOutput(level, assembled, target, pattern.isFuzzy())) {
+                return null;
+            }
+            pureOut[0] = com.golemlogix.system.RecipeConflicts.isPureDataRecipe(recipe);
+            List<ItemStack> out = new ArrayList<>();
+            out.add(assembled.copy());
+            for (ItemStack rem : recipe.getRemainingItems(actualIn)) {
+                if (!rem.isEmpty()) {
+                    out.add(rem);
+                }
+            }
+            return out;
+        }
+
+        @Nullable
+        private List<ItemStack> executeVerifiedStonecutting(Level level, List<ItemStack> cells, ItemStack target, boolean[] pureOut) {
+            ItemStack encIn = firstNonEmpty(pattern.inputs());
+            ItemStack actIn = firstNonEmpty(cells);
+            if (encIn.isEmpty() || actIn.isEmpty()) {
+                return null;
+            }
+            SingleRecipeInput encSingle = new SingleRecipeInput(encIn.copyWithCount(1));
+            for (RecipeHolder<StonecutterRecipe> holder : Recipes.map(level).getRecipesFor(RecipeType.STONECUTTING, encSingle, level).toList()) {
+                StonecutterRecipe recipe = holder.value();
+                if (!com.golemlogix.system.RecipeConflicts.sameChoice(recipe.assemble(encSingle), target)) {
+                    continue;
+                }
+                SingleRecipeInput actSingle = new SingleRecipeInput(actIn.copyWithCount(1));
+                if (!recipe.matches(actSingle, level)) {
+                    continue;
+                }
+                ItemStack assembled = recipe.assemble(actSingle);
+                if (matchesPatternOutput(level, assembled, target, pattern.isFuzzy())) {
+                    pureOut[0] = com.golemlogix.system.RecipeConflicts.isPureDataRecipe(recipe);
+                    return List.of(assembled.copy());
+                }
+            }
+            return null;
+        }
+
+        @Nullable
+        private List<ItemStack> executeVerifiedSmithing(Level level, List<ItemStack> cells, ItemStack target, boolean[] pureOut) {
+            if (encodedSmithInput == null) {
+                encodedSmithInput = com.golemlogix.system.RecipeConflicts.smithingInput(pattern.inputs());
+            }
+            var verified = com.golemlogix.system.RecipeConflicts.resolveSmithingStrict(level, encodedSmithInput, target);
+            if (verified.isEmpty()) {
+                return null;
+            }
+            SmithingRecipe recipe = verified.get().holder().value();
+            SmithingRecipeInput actualIn = com.golemlogix.system.RecipeConflicts.smithingInput(cells);
+            if (!recipe.matches(actualIn, level)) {
+                return null;
+            }
+            ItemStack assembled;
+            try {
+                assembled = recipe.assemble(actualIn);
+            } catch (RuntimeException ex) {
+                return null;
+            }
+            if (!matchesPatternOutput(level, assembled, target, pattern.isFuzzy())) {
+                return null;
+            }
+            pureOut[0] = com.golemlogix.system.RecipeConflicts.isPureDataRecipe(recipe);
+            return List.of(assembled.copy());
+        }
+
+        private static ItemStack firstNonEmpty(List<ItemStack> cells) {
+            for (ItemStack s : cells) {
+                if (!s.isEmpty()) {
+                    return s;
+                }
+            }
+            return ItemStack.EMPTY;
+        }
+
+        private static boolean matchesPatternOutput(Level level, @Nullable ItemStack assembled,
+                                                    ItemStack target, boolean fuzzy) {
+            if (assembled == null || assembled.isEmpty() || !assembled.isItemEnabled(level.enabledFeatures())) {
+                return false;
+            }
+            return fuzzy
+                    ? assembled.is(target.getItem()) && assembled.getCount() == target.getCount()
+                    : com.golemlogix.system.RecipeConflicts.sameChoice(assembled, target);
         }
     }
 
@@ -501,8 +658,8 @@ public class CraftingJob {
 
     @Nullable
     private Status runCraftingStep(StepState s, Taken taken, GolemNetwork net, Level level, int stepSource) {
-        List<ItemStack> result = s.craft(level, taken.stacks());
-        if (result == null) {
+        List<ItemStack> result = s.craftForPattern(level, taken.stacks());
+        if (result == null || result.isEmpty()) {
             return Status.INVALID_PATTERN;
         }
         if (!net.consumeSource(stepSource)) {
@@ -886,6 +1043,23 @@ public class CraftingJob {
         return craftResult(level, cells, null);
     }
 
+    @Nullable
+    private static List<ItemStack> craftResultPreferred(Level level, List<ItemStack> cells, @Nullable ItemStack preferred) {
+        CraftingInput input = com.golemlogix.system.RecipeConflicts.craftingInput(cells);
+        var match = com.golemlogix.system.RecipeConflicts.resolveCrafting(level, input, preferred);
+        if (match.isEmpty()) {
+            return null;
+        }
+        List<ItemStack> out = new ArrayList<>();
+        out.add(match.get().output().copy());
+        for (ItemStack rem : match.get().holder().value().getRemainingItems(input)) {
+            if (!rem.isEmpty()) {
+                out.add(rem);
+            }
+        }
+        return out;
+    }
+
     /** Crafting table result matching {@code target} when non-empty (Blueprint Arbiter conflict resolution), or default winner. */
     @Nullable
     public static List<ItemStack> craftResult(Level level, List<ItemStack> cells, @Nullable ItemStack target) {
@@ -943,10 +1117,9 @@ public class CraftingJob {
             return null;
         }
         SingleRecipeInput in = new SingleRecipeInput(inStack.copyWithCount(1));
-        ItemKey wanted = ItemKey.of(target);
         for (RecipeHolder<StonecutterRecipe> holder : Recipes.map(level).getRecipesFor(RecipeType.STONECUTTING, in, level).toList()) {
             ItemStack out = holder.value().assemble(in);
-            if (!out.isEmpty() && ItemKey.of(out).equals(wanted)) {
+            if (com.golemlogix.system.RecipeConflicts.sameChoice(out, target)) {
                 return List.of(out);
             }
         }
@@ -957,6 +1130,14 @@ public class CraftingJob {
     @Nullable
     public static List<ItemStack> smithResult(Level level, List<ItemStack> cells) {
         return smithResult(level, cells, null);
+    }
+
+    @Nullable
+    private static List<ItemStack> smithResultPreferred(Level level, List<ItemStack> cells, @Nullable ItemStack preferred) {
+        SmithingRecipeInput in = com.golemlogix.system.RecipeConflicts.smithingInput(cells);
+        return com.golemlogix.system.RecipeConflicts.resolveSmithing(level, in, preferred)
+                .map(m -> List.of(m.output().copy()))
+                .orElse(null);
     }
 
     /** Smithing table result matching {@code target} when non-empty (Blueprint Arbiter conflict resolution), or default winner. */

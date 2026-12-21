@@ -38,12 +38,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import javax.annotation.Nullable;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -148,6 +150,11 @@ public class TerminalMenu extends GolemMenu {
     private final Player player;
     private boolean updatingGrid;
     private ItemStack lastCraftResult = ItemStack.EMPTY;
+    @Nullable
+    private RecipeHolder<CraftingRecipe> activeCraftRecipe;
+    /** Also track a nonempty grid with no match so a reload can make a new recipe visible. */
+    @Nullable
+    private WeakReference<RecipeMap> previewRecipes;
     @Nullable
     private ItemStack preferredCraftOutput;
     private final java.util.Map<List<ItemKey>, ItemStack> rememberedCraftOutputs = new java.util.HashMap<>();
@@ -382,6 +389,10 @@ public class TerminalMenu extends GolemMenu {
         }
         if (wireless && slotId >= 0 && slotId == aspiratorMenuSlot && !player.level().isClientSide()
                 && chronometer(player) == null) {
+            return;
+        }
+        if (crafting && slotId == 0 && !player.level().isClientSide() && !verifyLiveCraftResult()) {
+            broadcastFullState();
             return;
         }
         super.clicked(slotId, button, clickType, player);
@@ -775,9 +786,11 @@ public class TerminalMenu extends GolemMenu {
             for (int i = 0; i < 9; i++) {
                 before[i] = craftSlots.getItem(i).copy();
             }
-            ItemStack craftedSample = !stack.isEmpty() ? stack.copyWithCount(1) : lastCraftResult;
+            ItemStack craftedOutput = !stack.isEmpty() ? stack.copy() : lastCraftResult;
+            ItemStack craftedSample = !craftedOutput.isEmpty() ? craftedOutput.copyWithCount(1) : ItemStack.EMPTY;
             withUpdatingGrid(() -> {
-                super.onTake(player, stack);
+                checkTakeAchievements(stack);
+                consumeCraftInputs(player, craftedOutput);
                 refillGrid(before);
             });
             if (!player.level().isClientSide() && !craftedSample.isEmpty()) {
@@ -785,6 +798,108 @@ public class TerminalMenu extends GolemMenu {
             }
             updateCraftResult();
         }
+    }
+
+    private void consumeCraftInputs(Player player, ItemStack craftedOutput) {
+        CraftingInput.Positioned positioned = craftSlots.asPositionedCraftInput();
+        CraftingInput input = positioned.input();
+        if (input.isEmpty()) {
+            return;
+        }
+        Level level = player.level();
+        net.minecraft.core.NonNullList<ItemStack> remaining;
+        if (!level.isClientSide()) {
+            RecipeHolder<CraftingRecipe> used = activeCraftRecipe;
+            if (used == null || !used.value().matches(input, level)) {
+                ItemStack preferred = preferredCraftOutput != null ? preferredCraftOutput
+                        : rememberedCraftOutputs.get(craftGridSignature());
+                used = com.golemlogix.system.RecipeConflicts.resolveCraftingLive(level, input, preferred)
+                        .map(com.golemlogix.system.RecipeConflicts.Match::holder)
+                        .orElse(null);
+            }
+            if (used == null) {
+                return;
+            }
+            net.neoforged.neoforge.common.CommonHooks.setCraftingPlayer(player);
+            try {
+                remaining = used.value().getRemainingItems(input);
+            } finally {
+                net.neoforged.neoforge.common.CommonHooks.setCraftingPlayer(null);
+            }
+        } else {
+            RecipeHolder<CraftingRecipe> clientUsed = com.golemlogix.system.RecipeConflicts
+                    .resolveCrafting(level, input, craftedOutput)
+                    .map(com.golemlogix.system.RecipeConflicts.Match::holder)
+                    .orElse(null);
+            remaining = clientUsed != null
+                    ? clientUsed.value().getRemainingItems(input)
+                    : CraftingRecipe.defaultCraftingReminder(input);
+        }
+        int left = positioned.left();
+        int top = positioned.top();
+        for (int y = 0; y < input.height(); y++) {
+            for (int x = 0; x < input.width(); x++) {
+                int slotIdx = x + left + (y + top) * craftSlots.getWidth();
+                ItemStack gridStack = craftSlots.getItem(slotIdx);
+                int remIdx = x + y * input.width();
+                ItemStack remStack = remIdx < remaining.size() ? remaining.get(remIdx).copy() : ItemStack.EMPTY;
+                if (!gridStack.isEmpty()) {
+                    craftSlots.removeItem(slotIdx, 1);
+                    gridStack = craftSlots.getItem(slotIdx);
+                }
+                if (!remStack.isEmpty()) {
+                    if (gridStack.isEmpty()) {
+                        craftSlots.setItem(slotIdx, remStack);
+                    } else if (ItemStack.isSameItemSameComponents(gridStack, remStack)) {
+                        remStack.grow(gridStack.getCount());
+                        craftSlots.setItem(slotIdx, remStack);
+                    } else if (!player.getInventory().add(remStack)) {
+                        player.drop(remStack, false);
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean refreshPreviewAfterReload() {
+        if (previewRecipes == null || previewRecipes.refersTo(Recipes.map(player.level()))) {
+            return false;
+        }
+        updateCraftResult();
+        return true;
+    }
+
+    private boolean verifyLiveCraftResult() {
+        // A click can arrive before the next broadcast. Never spend inputs on a replacement the player hasn't seen.
+        if (refreshPreviewAfterReload()) {
+            return false;
+        }
+        Level level = player.level();
+        ItemStack current = resultSlots.getItem(0);
+        if (current.isEmpty() || activeCraftRecipe == null) {
+            if (!current.isEmpty()) {
+                updateCraftResult();
+            }
+            return false;
+        }
+        CraftingInput input = craftSlots.asCraftInput();
+        if (input.isEmpty() || !activeCraftRecipe.value().matches(input, level)) {
+            updateCraftResult();
+            return false;
+        }
+        ItemStack fresh;
+        try {
+            fresh = activeCraftRecipe.value().assemble(input);
+        } catch (RuntimeException ex) {
+            updateCraftResult();
+            return false;
+        }
+        if (fresh == null || !fresh.isItemEnabled(level.enabledFeatures())
+                || !com.golemlogix.system.RecipeConflicts.sameChoice(fresh, current)) {
+            updateCraftResult();
+            return false;
+        }
+        return true;
     }
 
     private void recordCraft(ItemStack[] grid, ItemStack result) {
@@ -826,11 +941,21 @@ public class TerminalMenu extends GolemMenu {
             return;
         }
         CraftingInput input = craftSlots.asCraftInput();
+        if (input.isEmpty()) {
+            previewRecipes = null;
+        } else {
+            RecipeMap recipes = Recipes.map(level);
+            if (previewRecipes == null || !previewRecipes.refersTo(recipes)) {
+                previewRecipes = new WeakReference<>(recipes);
+            }
+        }
+        resultSlots.setRecipeUsed(null);
         ItemStack result = ItemStack.EMPTY;
+        RecipeHolder<CraftingRecipe> selectedHolder = null;
         List<ItemKey> sig = input.isEmpty() ? null : craftGridSignature();
         ItemStack preferred = preferredCraftOutput != null ? preferredCraftOutput
                 : (sig != null ? rememberedCraftOutputs.get(sig) : null);
-        var match = com.golemlogix.system.RecipeConflicts.resolveCrafting(level, input, preferred);
+        var match = com.golemlogix.system.RecipeConflicts.resolveCraftingLive(level, input, preferred);
         if (match.isPresent()) {
             ItemStack matchedOut = match.get().output();
             if (preferredCraftOutput != null
@@ -838,16 +963,18 @@ public class TerminalMenu extends GolemMenu {
                 preferredCraftOutput = null;
                 ItemStack remembered = sig != null ? rememberedCraftOutputs.get(sig) : null;
                 if (remembered != null) {
-                    match = com.golemlogix.system.RecipeConflicts.resolveCrafting(level, input, remembered);
+                    match = com.golemlogix.system.RecipeConflicts.resolveCraftingLive(level, input, remembered);
                 }
             }
             RecipeHolder<CraftingRecipe> holder = match.get().holder();
             if (resultSlots.setRecipeUsed(sp, holder)) {
+                selectedHolder = holder;
                 result = match.get().output().copy();
             }
         } else {
             preferredCraftOutput = null;
         }
+        activeCraftRecipe = selectedHolder;
         if (!result.isEmpty()) {
             lastCraftResult = result.copyWithCount(1);
             recordCraftPreview(result);
@@ -970,6 +1097,7 @@ public class TerminalMenu extends GolemMenu {
 
     @Override
     public void broadcastChanges() {
+        refreshPreviewAfterReload();
         super.broadcastChanges();
         if (!(player instanceof ServerPlayer sp) || netLevel == null) {
             return;
@@ -1144,6 +1272,9 @@ public class TerminalMenu extends GolemMenu {
         int limit = first.getMaxStackSize();
         int crafted = 0;
         while (slot.hasItem()) {
+            if (!player.level().isClientSide() && !verifyLiveCraftResult()) {
+                break;
+            }
             ItemStack stack = slot.getItem();
             if (crafted > 0 && (!ItemStack.isSameItemSameComponents(stack, first) || crafted + stack.getCount() > limit)) {
                 break;

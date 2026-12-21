@@ -75,6 +75,10 @@ public class ModDataComponents {
     public static final Supplier<DataComponentType<Integer>> KEEP_AMOUNT = COMPONENTS.registerComponentType(
             "keep_amount", b -> b.persistent(Codec.intRange(1, Integer.MAX_VALUE)).networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /** On a bus filter ghost holding a fluid container (bucket, tank, cell): true = match the container item itself instead of its fluid. */
+    public static final Supplier<DataComponentType<Boolean>> FILTER_ITEM_MODE = COMPONENTS.registerComponentType(
+            "filter_item_mode", b -> b.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+
     /** The fluid in a Copper Tank (as an item; the block keeps it in its block entity). */
     public static final Supplier<DataComponentType<net.neoforged.neoforge.fluids.SimpleFluidContent>> TANK_FLUID = COMPONENTS.registerComponentType(
             "tank_fluid", b -> b.persistent(net.neoforged.neoforge.fluids.SimpleFluidContent.CODEC)

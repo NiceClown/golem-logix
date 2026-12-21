@@ -63,14 +63,17 @@ public final class Fuzzy {
         return ghost.get(ModDataComponents.FUZZY_TAG.get());
     }
 
-    /** The ghost without its fuzzy tag and its keep amount: the item it stands for (exact matching, extraction templates, keys). */
+    /** The ghost without its filter metadata (fuzzy tag, keep amount, item-mode flag): the real item it stands for. */
     public static ItemStack plain(ItemStack ghost) {
-        if (!ghost.has(ModDataComponents.FUZZY_TAG.get()) && !ghost.has(ModDataComponents.KEEP_AMOUNT.get())) {
+        if (!ghost.has(ModDataComponents.FUZZY_TAG.get())
+                && !ghost.has(ModDataComponents.KEEP_AMOUNT.get())
+                && !ghost.has(ModDataComponents.FILTER_ITEM_MODE.get())) {
             return ghost;
         }
         ItemStack copy = ghost.copy();
         copy.remove(ModDataComponents.FUZZY_TAG.get());
         copy.remove(ModDataComponents.KEEP_AMOUNT.get());
+        copy.remove(ModDataComponents.FILTER_ITEM_MODE.get());
         return copy;
     }
 

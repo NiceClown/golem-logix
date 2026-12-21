@@ -71,7 +71,7 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
                     BerBuffers.bake(CryoMixerRenderer::bakeUpper),
                     BerBuffers.bake(CryoMixerRenderer::bakeGear),
                     BerBuffers.bake((vc, p) -> {
-                        box(vc, p.last(), 0f, 6f, 3f, 1f, 15f, 4f, Sc16Tex.COPPER, WHITE, 0);
+                        box(vc, p.last(), 0f, 7f, 3f, 1f, 15f, 4f, Sc16Tex.COPPER, WHITE, 0);
                         box(vc, p.last(), -4f, 6f, 2f, 1f, 7f, 6f, Sc16Tex.IRON, WHITE, 0);
                     }),
                     BerBuffers.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.0f, 0f, 0)));
@@ -234,7 +234,7 @@ public class CryoMixerRenderer extends LegacyBer<CryoMixerBlockEntity> {
         box(vc, p, 5f, 6f, 2f, 11f, 16f, 14f, Sc16Tex.FRAME, WHITE, 0);
         fitWall(vc, p, 6f, 11f, 10f, 15f, 1.8f, Sc16Tex.GAUGE, WHITE, 0);
         box(vc, p, 7f, 16f, 7f, 9f, 17f, 9f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
-        box(vc, p, 9f, 5f, -2f, 15f, 6f, 2f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 9f, 5f, -2f, 15f, 6f, 1f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
         box(vc, p, 9f, 6f, -2f, 15f, 7f, -1f, Sc16Tex.BRASS, WHITE, 0);
         box(vc, p, 9f, 6f, -1f, 10f, 7f, 2f, Sc16Tex.BRASS, WHITE, 0);
         box(vc, p, 14f, 6f, -1f, 15f, 7f, 2f, Sc16Tex.BRASS, WHITE, 0);

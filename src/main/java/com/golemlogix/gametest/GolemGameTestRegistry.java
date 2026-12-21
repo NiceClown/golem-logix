@@ -378,6 +378,7 @@ public final class GolemGameTestRegistry {
             new Test("caliperrotaterewinderpreservesstateandupgrades", RewinderAndCaliperGameTests::caliperRotateRewinderPreservesStateAndUpgrades, 60, 0),
             new Test("caliperrotategolemandvanillablocks", RewinderAndCaliperGameTests::caliperRotateGolemAndVanillaBlocks, 60, 0),
             new Test("caliperrotaterefusesunsafeblocks", RewinderAndCaliperGameTests::caliperRotateRefusesUnsafeBlocks, 60, 0),
+            new Test("rewinderrecordsclockworkdiscandtankrotates", RewinderAndCaliperGameTests::rewinderRecordsClockworkDiscAndTankRotates, 60, 0),
             // Cross-feature v2.6.0 integration synergies
             new Test("v260rewinderpartitionhonorandnovoid", CrossFeatureV260GameTests::rewinderPartitionHonorAndNoVoid, 80, 0),
             new Test("v260caliperrewinderandprovidersynergy", CrossFeatureV260GameTests::caliperRewinderAndProviderSynergy, 60, 0),
@@ -439,7 +440,11 @@ public final class GolemGameTestRegistry {
             new Test("review302followupvoidvalverefundandpretickbreak", Review302GameTests::followupVoidValveRefundAndPreTickDemolition, 100, 0),
             // Blueprint Arbiter (native recipe conflict resolution across Crafting, Smithing, Cooking, JEI, Fuzzy & CPUs)
             new Test("arbiterterminalcraftingconflictsrefillandjei", BlueprintArbiterGameTests::terminalCraftingConflictsRefillAndJei, 60, 0),
-            new Test("arbiterencoderandcpuconflictsallmodes", BlueprintArbiterGameTests::encoderAndCpuConflictsAllModes, 80, 0)
+            new Test("arbiterencoderandcpuconflictsallmodes", BlueprintArbiterGameTests::encoderAndCpuConflictsAllModes, 80, 0),
+            new Test("audit303counteddynamicremaindersandstalepatterns", BlueprintArbiterGameTests::audit303CountedDynamicRemaindersAndStalePatterns, 100, 0),
+            new Test("openterminalrecipereload", BlueprintArbiterGameTests::openTerminalRecipeReload, 60, 0),
+            // Export Bus Stock Limit QoL & Bucket [Fluid / Item] mode
+            new Test("exportbusbucketitemmodestockandghostux", RewinderAndCaliperGameTests::exportBusBucketItemModeStockAndGhostUx, 200, 0)
     );
 
     private GolemGameTestRegistry() {
@@ -470,6 +475,7 @@ public final class GolemGameTestRegistry {
         Holder<TestEnvironmentDefinition<?>> reviewPumpCfgEnv = event.registerEnvironment(id("review302_pump_cfg"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> arbiterEnv1 = event.registerEnvironment(id("arbiter_isolated_1"), new TestEnvironmentDefinition.AllOf(List.of()));
         Holder<TestEnvironmentDefinition<?>> arbiterEnv2 = event.registerEnvironment(id("arbiter_isolated_2"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> audit303Env = event.registerEnvironment(id("audit303_isolated"), new TestEnvironmentDefinition.AllOf(List.of()));
         for (Test t : TESTS) {
             Holder<TestEnvironmentDefinition<?>> targetEnv = switch (t.name()) {
                 case "thaumviscondenserdrainjarsfloorsandflux" -> fluxCondenserEnv;
@@ -488,6 +494,7 @@ public final class GolemGameTestRegistry {
                 case "review302cryopumpoddratesexactpersecond" -> reviewPumpCfgEnv;
                 case "arbiterterminalcraftingconflictsrefillandjei" -> arbiterEnv1;
                 case "arbiterencoderandcpuconflictsallmodes" -> arbiterEnv2;
+                case "audit303counteddynamicremaindersandstalepatterns", "openterminalrecipereload" -> audit303Env;
                 default -> env;
             };
             ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id(t.name()));

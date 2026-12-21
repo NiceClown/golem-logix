@@ -1,0 +1,8 @@
+{
+  "sound_event": "golem_logix:music_disc.clockwork",
+  "description": {
+    "translate": "jukebox_song.golem_logix.music_disc_clockwork"
+  },
+  "length_in_seconds": 74.66667,
+  "comparator_output": 12
+}

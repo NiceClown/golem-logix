@@ -2,6 +2,7 @@ package com.golemlogix.client;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.CopperTankBlockEntity;
+import com.golemlogix.blocks.CopperTankBlock;
 import com.golemlogix.client.render.LegacyBer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -11,6 +12,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -18,7 +20,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /**
  * Copper Tank (native 16x16): the fluid behind the glass, as high as the tank is full (the copper frame and the glass are
  * the baked model). A fluid lighter than air (a gas) hangs from the lid instead; a glowing one (lava) is drawn at full
- * brightness. The needle of the gauge on the front post shows how full it is: from the dial's lower left (empty) round to
+ * brightness. The needle of the gauge on the front pane shows how full it is: from the dial's lower left (empty) round to
  * its lower right (full).
  */
 public class CopperTankRenderer extends LegacyBer<CopperTankBlockEntity> {
@@ -36,7 +38,7 @@ public class CopperTankRenderer extends LegacyBer<CopperTankBlockEntity> {
         return 48;
     }
 
-    /** Needles on both north and south dials: from empty (lower left) around top to full (lower right). */
+    /** Needles on both opposing dials: from empty (lower left) around top to full (lower right). */
     private static void needle(PoseStack.Pose p, MultiBufferSource buffers, float fill, int light) {
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(WHITE));
         double a = Math.toRadians(150 + 240 * fill);
@@ -69,7 +71,12 @@ public class CopperTankRenderer extends LegacyBer<CopperTankBlockEntity> {
     public void render(CopperTankBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         FluidStack fluid = be.fluid();
         float fill = fluid.isEmpty() ? 0f : Math.min(1f, fluid.getAmount() / (float) Math.max(1, be.capacity()));
+        pose.pushPose();
+        if (be.getBlockState().getValue(CopperTankBlock.GAUGE_AXIS) == Direction.Axis.X) {
+            Quads.faceModel(pose, Direction.EAST);
+        }
         needle(pose.last(), buffers, fill, light);
+        pose.popPose();
         if (fluid.isEmpty()) {
             return;
         }

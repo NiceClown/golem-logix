@@ -81,6 +81,10 @@ public class ModItems {
     public static final DeferredItem<GuideBookItem> GUIDE_BOOK = item("guide_book",
             () -> new GuideBookItem(props().stacksTo(1)));
 
+    public static final DeferredItem<Item> MUSIC_DISC_CLOCKWORK = item("music_disc_clockwork",
+            () -> new Item(props().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)
+                    .jukeboxPlayable(ResourceKey.create(Registries.JUKEBOX_SONG, ModItems.building))));
+
     // Logistics & Autocrafting Items
     public static final DeferredItem<CopperPunchCardItem> COPPER_PUNCH_CARD = item("copper_punch_card",
             () -> new CopperPunchCardItem(props()));

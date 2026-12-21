@@ -1,6 +1,7 @@
 package com.golemlogix.blockentity;
 
 import com.golemlogix.init.ModBlockEntities;
+import com.golemlogix.init.ModItems;
 import com.golemlogix.init.ModSounds;
 import com.golemlogix.system.BusLoad;
 import com.golemlogix.system.CryoSource;
@@ -17,11 +18,14 @@ import com.golemlogix.upgrade.UpgradeSpec;
 import com.golemlogix.upgrade.UpgradeType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Clearable;
@@ -32,6 +36,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.CombinedResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
@@ -73,9 +78,9 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
     private static final int VISUAL_HOLD_TICKS = 8;
     private static final int SOUND_COOLDOWN = 16;
 
-    private final OwnedContainer input = diskContainer(INPUT_SLOTS);
-    private final OwnedContainer active = diskContainer(1);
-    private final OwnedContainer output = diskContainer(OUTPUT_SLOTS);
+    private final OwnedContainer input = slotContainer(INPUT_SLOTS, ReelRewinderBlockEntity::isValidInput, false);
+    private final OwnedContainer active = slotContainer(1, ReelRewinderBlockEntity::isValidDeckOrOutput, true);
+    private final OwnedContainer output = slotContainer(OUTPUT_SLOTS, ReelRewinderBlockEntity::isValidDeckOrOutput, false);
     private final UpgradeContainer upgrades = new UpgradeContainer(UpgradeSpec.REEL_REWINDER, this, this::onUpgradesChanged);
     private final RedstoneControl redstone = new RedstoneControl();
 
@@ -87,6 +92,7 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
     private int directionMode = REEL_TO_NETWORK;
     private int completionPolicy = WHEN_DONE;
     private int status = STATUS_NO_DISK;
+    private int discProgress = 0;
 
     private boolean upgradesDirty = true;
     private boolean cachedHasRedstone = false;
@@ -132,8 +138,31 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
         super(ModBlockEntities.REEL_REWINDER.get(), pos, state);
     }
 
-    private OwnedContainer diskContainer(int size) {
-        return new OwnedContainer(size, this, DiskStorage::isDisk) {
+    /** Any playable music disc except an already-recorded Clockwork disc. */
+    public static boolean isRecordableDisc(ItemStack stack) {
+        return !stack.isEmpty()
+                && !stack.is(ModItems.MUSIC_DISC_CLOCKWORK.get())
+                && (stack.is(Tags.Items.MUSIC_DISCS) || stack.has(DataComponents.JUKEBOX_PLAYABLE));
+    }
+
+    /** Any playable music disc (including finished Clockwork discs waiting to eject). */
+    public static boolean isAnyMusicDisc(ItemStack stack) {
+        return !stack.isEmpty()
+                && (stack.is(ModItems.MUSIC_DISC_CLOCKWORK.get())
+                || stack.is(Tags.Items.MUSIC_DISCS)
+                || stack.has(DataComponents.JUKEBOX_PLAYABLE));
+    }
+
+    public static boolean isValidInput(ItemStack stack) {
+        return DiskStorage.isDisk(stack) || isRecordableDisc(stack);
+    }
+
+    public static boolean isValidDeckOrOutput(ItemStack stack) {
+        return DiskStorage.isDisk(stack) || isAnyMusicDisc(stack);
+    }
+
+    private OwnedContainer slotContainer(int size, java.util.function.Predicate<ItemStack> filter, boolean resetDiscOnEdit) {
+        return new OwnedContainer(size, this, filter) {
             @Override
             public int getMaxStackSize() {
                 return 1;
@@ -147,9 +176,20 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
             @Override
             public void setChanged() {
                 super.setChanged();
+                if (resetDiscOnEdit) {
+                    discProgress = 0;
+                }
                 wake();
             }
         };
+    }
+
+    public int activeDiscProgress() {
+        ItemStack disk = active.getItem(0);
+        if (disk.is(ModItems.MUSIC_DISC_CLOCKWORK.get())) {
+            return ReelRewinderMath.DISC_RECORD_SOURCE;
+        }
+        return isRecordableDisc(disk) ? Mth.clamp(discProgress, 0, ReelRewinderMath.DISC_RECORD_SOURCE) : 0;
     }
 
     public OwnedContainer getInput() {
@@ -253,7 +293,10 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
         if (outSlot < 0) {
             return false;
         }
-        DiskStorage.syncStored(disk);
+        if (DiskStorage.isDisk(disk)) {
+            DiskStorage.syncStored(disk);
+        }
+        discProgress = 0;
         active.setItem(0, ItemStack.EMPTY);
         output.setItem(outSlot, disk);
         promoteFromInput();
@@ -287,9 +330,10 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
         }
         for (int i = 0; i < INPUT_SLOTS; i++) {
             ItemStack queued = input.getItem(i);
-            if (!queued.isEmpty() && DiskStorage.isDisk(queued)) {
+            if (!queued.isEmpty() && isValidInput(queued)) {
                 input.setItem(i, ItemStack.EMPTY);
                 active.setItem(0, queued);
+                discProgress = 0;
                 return true;
             }
         }
@@ -323,8 +367,9 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
             @Override
             public int get(int index) {
                 ItemStack disk = active.getItem(0);
-                long stored = DiskStorage.isDisk(disk) ? DiskStorage.storedItems(disk) : 0L;
-                int cap = DiskStorage.isDisk(disk) ? DiskStorage.capacity(disk) : 0;
+                boolean musicDisc = isAnyMusicDisc(disk);
+                long stored = musicDisc ? activeDiscProgress() : (DiskStorage.isDisk(disk) ? DiskStorage.storedItems(disk) : 0L);
+                int cap = musicDisc ? ReelRewinderMath.DISC_RECORD_SOURCE : (DiskStorage.isDisk(disk) ? DiskStorage.capacity(disk) : 0);
                 int clampedStored = (int) Math.min(stored, Integer.MAX_VALUE);
                 return switch (index) {
                     case 0 -> directionMode;
@@ -394,7 +439,7 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
             promoteFromInput();
         }
         ItemStack disk = active.getItem(0);
-        if (disk.isEmpty() || !DiskStorage.isDisk(disk)) {
+        if (disk.isEmpty() || !isValidDeckOrOutput(disk)) {
             status = STATUS_NO_DISK;
             sleepBackoff(now, ReelRewinderMath.BASE_INTERVAL, STATUS_NO_DISK);
             syncVisuals(false);
@@ -416,6 +461,11 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
             status = STATUS_REDSTONE;
             sleepBackoff(now, interval, STATUS_REDSTONE);
             syncVisuals(false);
+            return;
+        }
+
+        if (isAnyMusicDisc(disk)) {
+            tickMusicDisc(level, pos, now, disk, net, speed, interval, hasRedstone, powered);
             return;
         }
 
@@ -498,6 +548,79 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
             sleepBackoff(now, interval, STATUS_IDLE);
         }
         syncVisuals(false);
+    }
+
+    private void tickMusicDisc(Level level, BlockPos pos, long now, ItemStack disk, GolemNetwork net,
+                               int speed, int interval, boolean hasRedstone, boolean powered) {
+        if (disk.is(ModItems.MUSIC_DISC_CLOCKWORK.get()) || discProgress >= ReelRewinderMath.DISC_RECORD_SOURCE) {
+            if (!disk.is(ModItems.MUSIC_DISC_CLOCKWORK.get())) {
+                active.setItem(0, new ItemStack(ModItems.MUSIC_DISC_CLOCKWORK.get()));
+                discProgress = 0;
+            }
+            handleDoneOrIdleEject(now, interval);
+            syncVisuals(false);
+            return;
+        }
+        int need = ReelRewinderMath.DISC_RECORD_SOURCE - Math.max(0, discProgress);
+        int want = Math.min(need, ReelRewinderMath.discSourcePerOperation(speed));
+        int afford = affordableSource(net, want);
+        if (afford <= 0) {
+            status = STATUS_NO_SOURCE;
+            sleepBackoff(now, interval, STATUS_NO_SOURCE);
+            syncVisuals(false);
+            return;
+        }
+        net.consumeSource(afford);
+        discProgress += afford;
+        operations++;
+        redstone.allows(hasRedstone, powered, true);
+        lastActiveTick = now;
+        status = STATUS_WORKING;
+        idleSteps = 0;
+        sleeping = false;
+        setChanged();
+        if (now - lastSoundTick >= SOUND_COOLDOWN) {
+            lastSoundTick = now;
+            level.playSound(null, pos, ModSounds.RELAY_CLICK.get(), SoundSource.BLOCKS, 0.25f, 1.25f);
+            if (level instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.NOTE, pos.getX() + 0.5, pos.getY() + 0.95, pos.getZ() + 0.5,
+                        1, 0.12, 0.05, 0.12, (discProgress % 24) / 24.0);
+            }
+        }
+        if (discProgress >= ReelRewinderMath.DISC_RECORD_SOURCE) {
+            active.setItem(0, new ItemStack(ModItems.MUSIC_DISC_CLOCKWORK.get()));
+            discProgress = 0;
+            if (level instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.NOTE, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                        3, 0.18, 0.08, 0.18, 0.45);
+            }
+            handleDoneOrIdleEject(now, interval);
+        } else {
+            nextRun = now + interval;
+        }
+        syncVisuals(true);
+    }
+
+    private static int affordableSource(GolemNetwork net, int want) {
+        if (want <= 0) {
+            return 0;
+        }
+        if (net.hasSource(want)) {
+            return want;
+        }
+        if (!net.hasSource(1)) {
+            return 0;
+        }
+        int lo = 1, hi = want - 1;
+        while (lo < hi) {
+            int mid = (lo + hi + 1) >>> 1;
+            if (net.hasSource(mid)) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        return lo;
     }
 
     private void handleDoneOrIdleEject(long now, int interval) {
@@ -727,6 +850,13 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
                 return true;
             }
         }
+        if (sleepStatus == STATUS_NO_SOURCE) {
+            GolemNetwork net = GolemNetwork.get(level, pos);
+            if (net.isOnline() && net.isDeviceActive(pos) && net.hasSource(1)) {
+                wake();
+                return true;
+            }
+        }
         return false;
     }
 
@@ -761,11 +891,13 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
         }
         boolean holdWorking = workingNow || (level.getGameTime() - lastActiveTick <= VISUAL_HOLD_TICKS);
         ItemStack disk = active.getItem(0);
-        boolean hasActive = DiskStorage.isDisk(disk);
-        boolean fluidDisk = hasActive && DiskStorage.isFluidDisk(disk);
+        boolean musicDisc = isAnyMusicDisc(disk);
+        boolean hasActive = musicDisc || DiskStorage.isDisk(disk);
+        boolean fluidDisk = !musicDisc && hasActive && DiskStorage.isFluidDisk(disk);
         boolean hasOutput = hasAnyOutputDisk();
-        int cap = hasActive ? DiskStorage.capacity(disk) : 0;
-        int fillPermille = cap > 0 ? (int) Math.min(1000L, DiskStorage.storedItems(disk) * 1000L / cap) : 0;
+        int cap = musicDisc ? ReelRewinderMath.DISC_RECORD_SOURCE : (hasActive ? DiskStorage.capacity(disk) : 0);
+        long stored = musicDisc ? activeDiscProgress() : (hasActive ? DiskStorage.storedItems(disk) : 0L);
+        int fillPermille = cap > 0 ? (int) Math.min(1000L, stored * 1000L / cap) : 0;
         int fillBucket = fillPermille / 50; // 20 discrete visual steps to avoid spamming chunk updates
         int speed = speedCount();
 
@@ -788,13 +920,15 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
         CompoundTag tag = new CompoundTag();
         boolean workingNow = level != null && (level.getGameTime() - lastActiveTick <= VISUAL_HOLD_TICKS);
         ItemStack disk = active.getItem(0);
-        boolean hasActive = DiskStorage.isDisk(disk);
-        int cap = hasActive ? DiskStorage.capacity(disk) : 0;
-        int fillPermille = cap > 0 ? (int) Math.min(1000L, DiskStorage.storedItems(disk) * 1000L / cap) : 0;
+        boolean musicDisc = isAnyMusicDisc(disk);
+        boolean hasActive = musicDisc || DiskStorage.isDisk(disk);
+        int cap = musicDisc ? ReelRewinderMath.DISC_RECORD_SOURCE : (hasActive ? DiskStorage.capacity(disk) : 0);
+        long stored = musicDisc ? activeDiscProgress() : (hasActive ? DiskStorage.storedItems(disk) : 0L);
+        int fillPermille = cap > 0 ? (int) Math.min(1000L, stored * 1000L / cap) : 0;
         tag.putBoolean("W", workingNow);
         tag.putInt("D", directionMode);
         tag.putBoolean("A", hasActive);
-        tag.putBoolean("F", hasActive && DiskStorage.isFluidDisk(disk));
+        tag.putBoolean("F", !musicDisc && hasActive && DiskStorage.isFluidDisk(disk));
         tag.putBoolean("O", hasAnyOutputDisk());
         tag.putInt("P", fillPermille);
         tag.putInt("S", speedCount());
@@ -836,6 +970,9 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
         tag.put("Upgrades", upgrades.createTag(registries));
         tag.putInt("Direction", directionMode);
         tag.putInt("Policy", completionPolicy);
+        if (discProgress > 0) {
+            tag.putInt("DiscProgress", discProgress);
+        }
         redstone.save(tag);
     }
 
@@ -846,6 +983,9 @@ public class ReelRewinderBlockEntity extends BlockEntity implements Clearable {
         upgrades.fromTag(tag.getListOrEmpty("Upgrades"), registries);
         directionMode = Math.floorMod(tag.getIntOr("Direction", REEL_TO_NETWORK), 2);
         completionPolicy = Math.floorMod(tag.getIntOr("Policy", WHEN_DONE), 2);
+        discProgress = isRecordableDisc(active.getItem(0))
+                ? Mth.clamp(tag.getIntOr("DiscProgress", 0), 0, ReelRewinderMath.DISC_RECORD_SOURCE)
+                : 0;
         redstone.load(tag);
         upgradesDirty = true;
         wake();

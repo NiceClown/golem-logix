@@ -476,8 +476,8 @@ public class TelegraphRenderer extends LegacyBer<TelegraphBlockEntity> {
         }
         box(vc, p, -16.2f, 9.5f, -0.2f, 16.2f, 10.5f, 32.2f, BRASS, 0xFFD8C090, light);
         // frosted rim and hanging icicles
-        box(vc, p, -16.2f, 14.6f, -0.4f, 16.2f, 15.6f, 1.0f, ICE, OPAQUE_WHITE, light);
-        box(vc, p, -16.2f, 14.6f, 31f, 16.2f, 15.6f, 32.4f, ICE, OPAQUE_WHITE, light);
+        box(vc, p, -15f, 14.6f, -0.4f, 15f, 15.6f, 1.0f, ICE, OPAQUE_WHITE, light);
+        box(vc, p, -15f, 14.6f, 31f, 15f, 15.6f, 32.4f, ICE, OPAQUE_WHITE, light);
         box(vc, p, -16.4f, 14.6f, -0.4f, -15f, 15.6f, 32.4f, ICE, OPAQUE_WHITE, light);
         box(vc, p, 15f, 14.6f, -0.4f, 16.4f, 15.6f, 32.4f, ICE, OPAQUE_WHITE, light);
         for (float[] i : BASE_ICICLES) {

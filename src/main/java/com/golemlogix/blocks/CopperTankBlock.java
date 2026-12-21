@@ -8,6 +8,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -29,10 +34,30 @@ import org.jetbrains.annotations.Nullable;
  * it keeps its fluid as an item; tanks joined in a crafting grid hold as much as all of them; the item has a bucket mode.
  */
 public class CopperTankBlock extends Block implements EntityBlock {
+    public static final EnumProperty<Direction.Axis> GAUGE_AXIS = BlockStateProperties.HORIZONTAL_AXIS;
     private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 16, 15);
 
     public CopperTankBlock(Properties properties) {
         super(properties.sound(SoundType.COPPER).strength(2.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion());
+        registerDefaultState(stateDefinition.any().setValue(GAUGE_AXIS, Direction.Axis.Z));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(GAUGE_AXIS);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(GAUGE_AXIS, context.getHorizontalDirection().getAxis());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return switch (rotation) {
+            case CLOCKWISE_90, COUNTERCLOCKWISE_90 -> state.cycle(GAUGE_AXIS);
+            default -> state;
+        };
     }
 
     @Override

@@ -83,4 +83,55 @@ public final class BookColumnLayout {
     public static boolean shouldBreakBeforeParagraph(int wrappedLines, int y, int limit, int lineHeight) {
         return wrappedLines >= 2 && y + 2 * lineHeight > limit;
     }
+
+    /**
+     * Prevents orphaning a Lore Box header or splitting a short self-contained lore card (up to 6 lines) mid-card across
+     * a page boundary when starting below existing page content ({@code y > 28}).
+     */
+    public static boolean shouldBreakBeforeLoreBlock(int wrappedLines, int y, int topGap, int headerStep, int loreLimit, int lineHeight) {
+        return shouldBreakBeforeLoreBlock(wrappedLines, y, topGap, headerStep, loreLimit, lineHeight, false);
+    }
+
+    /**
+     * Widow-aware overload of {@link #shouldBreakBeforeLoreBlock(int, int, int, int, int, int)}: when {@code lastParagraph}
+     * is true (an end-of-article Old Master's Note), also breaks before 7+ line cards that fit on a single fresh page if
+     * starting on the current page would spill only 1 or 2 widow lines onto the continuation page.
+     */
+    public static boolean shouldBreakBeforeLoreBlock(int wrappedLines, int y, int topGap, int headerStep, int loreLimit,
+                                                     int lineHeight, boolean lastParagraph) {
+        int clamped = Math.max(1, wrappedLines);
+        int minBody = (y > 28 && clamped <= 6) ? clamped : Math.min(2, clamped);
+        int firstBodyY = y + topGap + headerStep;
+        if (firstBodyY + minBody * lineHeight > loreLimit) {
+            return true;
+        }
+        if (lastParagraph && topGap > 2 && y > 28) {
+            int fitNow = (loreLimit - firstBodyY) / lineHeight;
+            int rem = clamped - fitNow;
+            int freshPageCap = (loreLimit - (10 + headerStep)) / lineHeight;
+            if (rem > 0 && rem <= 2 && clamped <= freshPageCap) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Counts rendered visual text rows from monotonically ordered line Y coordinates so separate bullet-lead glyphs
+     * ({@code "•"}) sharing the first line's Y coordinate do not inflate continuation-page widow checks.
+     */
+    public static int countVisualRows(int[] lineYs) {
+        if (lineYs == null || lineYs.length == 0) {
+            return 0;
+        }
+        int rows = 0;
+        int prevY = Integer.MIN_VALUE;
+        for (int y : lineYs) {
+            if (y != prevY) {
+                rows++;
+                prevY = y;
+            }
+        }
+        return rows;
+    }
 }

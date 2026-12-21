@@ -206,8 +206,8 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
 
         VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
         PoseStack.Pose bp = pose.last();
-        quad(vc, bp, 2.0f, y, 14.0f, 14.0f, y, 14.0f, 14.0f, y, 2.0f, 2.0f, y, 2.0f,
-                pool.getU0(), pool.getV0(), pool.getU1(), pool.getV1(), tint, poolLight, 0f, 1f, 0f);
+        float angle = time * (Mth.TWO_PI / 240f) + manaFill * 0.35f;
+        BasinSurface.draw(vc, bp, pool, y, 6f, angle, tint, poolLight);
     }
 
     private static void renderDialNeedle(VertexConsumer vc, PoseStack pose, float manaFill, int light) {
@@ -263,9 +263,9 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
                 pose.mulPose(Axis.YP.rotationDegrees(i * 60f));
             }
             PoseStack.Pose sp = pose.last();
-            quad(vc, sp, -half, -half, 0f, half, -half, 0f, half, half, 0f, -half, half, 0f,
+            quad(vc, sp, -half, -half, 0.01f, half, -half, 0.01f, half, half, 0.01f, -half, half, 0.01f,
                     rune.getU0(), rune.getV0(), rune.getU1(), rune.getV1(), col, LightCoordsUtil.FULL_BRIGHT, 0f, 0f, 1f);
-            quad(vc, sp, half, -half, 0f, -half, -half, 0f, -half, half, 0f, half, half, 0f,
+            quad(vc, sp, half, -half, -0.01f, -half, -half, -0.01f, -half, half, -0.01f, half, half, -0.01f,
                     rune.getU0(), rune.getV0(), rune.getU1(), rune.getV1(), col, LightCoordsUtil.FULL_BRIGHT, 0f, 0f, -1f);
             pose.popPose();
         }
@@ -384,7 +384,7 @@ public class LogicalManaReceiverRenderer extends LegacyBer<LogicalManaReceiverBl
         float z = -0.95f;
         quad(vc, cp, -hw, -h, z, hw, -h, z, hw * 0.85f, 0.1f, z + 0.15f, -hw * 0.85f, 0.1f, z + 0.15f,
                 cape.getU0(), cape.getV1(), cape.getU1(), cape.getV0(), WHITE, light, 0f, 0f, -1f);
-        quad(vc, cp, hw, -h, z, -hw, -h, z, -hw * 0.85f, 0.1f, z + 0.15f, hw * 0.85f, 0.1f, z + 0.15f,
+        quad(vc, cp, hw, -h, z + 0.03f, -hw, -h, z + 0.03f, -hw * 0.85f, 0.1f, z + 0.18f, hw * 0.85f, 0.1f, z + 0.18f,
                 cape.getU0(), cape.getV1(), cape.getU1(), cape.getV0(), 0xFFD8E8D8, light, 0f, 0f, 1f);
         box(vc, cp, -1.10f, -0.25f, -1.10f, 1.10f, 0.35f, 0.25f, Sc16Tex.DRUID_CAPE, WHITE, light);
         pose.popPose();

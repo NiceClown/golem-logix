@@ -158,6 +158,29 @@ public final class GolemGui {
         g.pose().popMatrix();
     }
 
+    /** Draws word-wrapped text inside {@code maxWidth x maxHeight}, scaling down cleanly if wrapped lines exceed {@code maxHeight}. */
+    public static void drawWrappedBounded(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int maxWidth, int maxHeight, int color) {
+        if (maxWidth <= 0 || maxHeight <= 0) {
+            return;
+        }
+        int textH = font.wordWrapHeight(text, maxWidth);
+        if (textH <= maxHeight) {
+            g.textWithWordWrap(font, text, x, y, maxWidth, color);
+            return;
+        }
+        float s = maxHeight / (float) textH;
+        int wrapW = Math.max(40, (int) (maxWidth / s));
+        int wrappedH = font.wordWrapHeight(text, wrapW);
+        if (wrappedH * s > maxHeight) {
+            s = maxHeight / (float) wrappedH;
+        }
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(s, s);
+        g.textWithWordWrap(font, text, 0, 0, wrapW, color);
+        g.pose().popMatrix();
+    }
+
     /**
      * Beveled brass scrollbar with sunken walnut channel and riveted brass thumb.
      * {@code x, y, w, h} are the outer bounds of the track inset (typical width 7 or 8).

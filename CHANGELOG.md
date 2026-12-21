@@ -1,5 +1,39 @@
 # Changelog
 
+## 3.0.3 (26.1.2) - Workshop Visual Rework, Shader Z-Fighting Polish & Clockwork Music Disc
+
+### Added
+- **Clockwork Master Music Disc (`Golem Logix - Clockwork`):**
+  - Insert any playable Music Disc into a powered **Copper Reel Rewinder** (manually or via pipes/hoppers) to overwrite it into the workshop's `Clockwork` master record for **1 000 Source**, complete with a brass progress bar in the Rewinder GUI, Jade status readout, JEI **Music Disc Recording** recipe category and info tab, `#c:music_discs` tag support, and Occult Logistics Grimoire documentation.
+- **Rotatable Copper Tank Gauge Axis:**
+  - **Copper Fluid Tanks** now align their front and rear pressure dials along your placement axis and support lossless in-place axis rotation (`Z` / `X`) via the **Brass Setting Caliper** (`[R]`) while preserving stored fluid.
+- **Export Bus Stock-Limit Regulator UX & Container `[Fluid / Item]` Mode:**
+  - Upgraded per-slot stock-keeping on the **Pneumatic Injector Export Bus** (and **Stock Requester**): bare-handed **Left-Click** (as well as Middle-Click) on any filled filter slot now opens the slot settings dialog directly instead of inflating an unused ghost stack count, and scrolling the **Mouse Wheel** directly over a slot adjusts its target stock limit in place (`±1` item / `±1B`, or `Shift` for `±stack` / `±10B`, MouseTweaks-safe).
+  - Added a **`[Fluid / Item]`** toggle inside the slot settings dialog across **Export**, **Import**, and **Periscope Storage** buses so buckets and fluid containers can either pump/filter raw fluid in `mB` (default) or stock/filter the filled container items themselves.
+  - Added live stock-limit and container-mode lines to bus slot tooltips, fixed overlapping bucket labels on JEI fluid ghosts in Export Bus slots, and fixed cross-domain allow-lists on the **Periscope Storage Bus**.
+- **Practical Grimoire Rewrite, Old Master's Notes & Illustrated Schematics:**
+  - Rewrote the entire **Occult Logistics Grimoire** (`ru_ru` & `en_us`, over 100 entries) into a concise, scannable practical-guide format: every article now opens immediately with a 1-2 line functional summary, bold key specs (channels, Source cost, capacity, speed), and numbered step-by-step wiring and usage instructions, while separating in-world design notes and diorama observations into a dedicated shaded **Old Master's Notes** callout block written from the workshop founder's perspective at the end of the article.
+  - Added 16 annotated `16x16` isometric 3D setup diagrams and refreshed all 6 legacy book illustrations across 20 entries.
+
+### Visual & Shader Polish
+- **16x16 Block & Renderer Rework:**
+  - Added inlaid brass-and-cyan roof medallions across workshop terminals and benches (`Golem Smith`, `Copper Card Perforator`, `Hoist Order Terminal`, `Cryo-Void Relief Valve`, `Security Terminal`, `Stock Requester`), spoked copper-and-brass tape reels on the **Copper Reel Rewinder**, a clearer **Stock Manometer** dial with corrected left-to-right needle sweep, omnidirectional card and lamp readability on the **Stamping Gateway**, a brass coupling collar on the **Cryo-Diode**, a crystal seat on the **Creative Source Jar**, and raised operator visibility on the **Copper Card Perforator**.
+  - Added smooth UV-swirling liquid surfaces (`BasinSurface`) on the **Logical Mana Receiver** and **Essentia Cryo-Cauldron**, and eliminated coplanar Z-fighting across more than 20 dynamic block renderers for clean rendering under Iris and Complementary Shaders.
+
+### Optimizations & Mega-Modpack Hardening
+- **Blueprint Arbiter Mega-Modpack LRU Cache (`85,000+` Recipes):**
+  - Added a 512-entry LRU lookup cache (`RecipeConflicts`) with a single-scan fast path for non-conflicting inputs, per-slot stack-count keys, live dynamic-recipe revalidation, automatic invalidation on `/reload`, and fault isolation around third-party custom `Recipe.assemble(...)` implementations, cutting repeated conflict checks on 1,500+ mod packs from `~33 ms` down to `~6.5 us`.
+
+### Fixed
+- **Copper Reel Rewinder recipe & optional mind items:** replaced the Ars Nouveau-only `Raw Copper Mind` in the Copper Reel Rewinder recipe with a `1k Magnetic Copper Disk` (`golem_logix:copper_disk_1k`), hid Ars Nouveau (`Raw * Mind`) and Create (`Torn * Mind`) integration intermediates from the Creative tab and JEI when their mod is absent, and added a JEI info page explaining how to obtain `Raw * Mind` via Ars Nouveau Dispel when Ars Nouveau is installed.
+- **Crafting Terminal & Blueprint Arbiter Dynamic Recipes and Container Remainders:**
+  - Open Crafting Terminals and Portable Chronometers now refresh their crafting previews after a data pack reload. A click on a stale preview leaves the ingredients untouched. Recipe caches and paused crafting jobs release old recipe maps.
+  - Verified live server recipe validity and output counts before dispensing from the Crafting Terminal result slot (preventing extra crafts or remainder duplication on stack-count-gated and state-gated dynamic recipes), and resolved container remainders from the exact variant selected in **Blueprint Arbiter** rather than the default first match.
+- **Strict Autocrafting Punch Card Output Verification:**
+  - Internal-CPU crafting, stonecutting, and smithing steps on Cryo-Calculators and Cryo-Counting Halls now verify the encoded recipe output before consuming ingredients (halting stale cards with `Invalid Pattern` after modpack recipe changes instead of crafting a different item), while preserving component transfers on **Fuzzy (`≈`)** upgrades such as damaged or named smithing gear.
+- **720p GUI Scale 3 Fit & Filter Dialog Polish:**
+  - Compacted the **Cryo-Void Relief Valve** window (`238 px` height) and bounded localized bus hint wrapping so every panel and label fits cleanly at `1280x720` (`GUI Scale 3`), fixed mouse-wheel threshold scrolling and positive presets on the **Stock Manometer**, supported 10-digit `mB` limits and rapid multi-notch wheel scrolling in filter slots, and hid the `250 mB` sample badge/tooltip line on unit fluid filter ghosts.
+
 ## 3.0.2 (26.1.2) - Blueprint Arbiter (Built-in Polymorph), Modpack Storage & Autocrafting Fixes, GUI Polish
 
 ### Added

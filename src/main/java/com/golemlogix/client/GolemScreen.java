@@ -50,6 +50,12 @@ public abstract class GolemScreen<T extends AbstractContainerMenu> extends Abstr
     private com.golemlogix.upgrade.UpgradeSpec cachedHintsSpec;
     private boolean cachedHintsSecrets;
     private List<ItemStack> cachedHints = List.of();
+    private int pendingScrollSlot = -1;
+    private int pendingScrollAmount = -1;
+    private int pendingScrollBase = -1;
+    private int pendingScrollTicks = 0;
+    private boolean pendingScrollFluid = false;
+    private ItemStack pendingScrollPlain = ItemStack.EMPTY;
 
     /**
      * Priority panel (label, number, buttons -10 -1 +1 +10 and reset). Coordinates are from the top left corner of the window;
@@ -136,6 +142,21 @@ public abstract class GolemScreen<T extends AbstractContainerMenu> extends Abstr
     protected void containerTick() {
         super.containerTick();
         updateSideButtons();
+        if (pendingScrollSlot >= 0) {
+            if (pendingScrollSlot >= menu.slots.size() || !menu.getSlot(pendingScrollSlot).hasItem()) {
+                clearPendingScroll();
+            } else {
+                ItemStack slotStack = menu.getSlot(pendingScrollSlot).getItem();
+                boolean slotFluid = isFluidScrollFilter(slotStack);
+                int synced = currentSlotKeep(pendingScrollSlot, slotStack);
+                if (!matchesPendingScrollTarget(pendingScrollSlot, slotStack, slotFluid)
+                        || synced == pendingScrollAmount
+                        || synced != pendingScrollBase
+                        || --pendingScrollTicks <= 0) {
+                    clearPendingScroll();
+                }
+            }
+        }
     }
 
     /** The upgrade column (to the right of the window), if the menu has one: x, y, width, height in screen coordinates. */
@@ -241,7 +262,9 @@ public abstract class GolemScreen<T extends AbstractContainerMenu> extends Abstr
     /** Fluid ghosts in ghost slots are drawn as their fluid; their mB label unless the screen labels slots itself. */
     @Override
     protected void extractSlot(GuiGraphicsExtractor g, net.minecraft.world.inventory.Slot slot, int mouseX, int mouseY) {
-        if (FluidIcons.drawGhost(g, font, slot.getItem(), slot.x, slot.y, labelFluidGhosts())) {
+        boolean labelGhost = labelFluidGhosts()
+                && (!(menu instanceof com.golemlogix.menu.GolemMenu gm) || gm.countsGhostStack(slot.index));
+        if (FluidIcons.drawGhost(g, font, slot.getItem(), slot.x, slot.y, labelGhost)) {
             return;
         }
         super.extractSlot(g, slot, mouseX, mouseY);
@@ -291,12 +314,101 @@ public abstract class GolemScreen<T extends AbstractContainerMenu> extends Abstr
     }
 
     protected boolean slotWindowClick(double x, double y, int button) {
-        int i = button == 2 ? filterSlotAt(x, y) : -1;
-        if (i >= 0 && menu.getSlot(i).hasItem() && minecraft != null && menu instanceof com.golemlogix.menu.GolemMenu gm) {
+        if (!(menu instanceof com.golemlogix.menu.GolemMenu gm) || minecraft == null) {
+            return false;
+        }
+        boolean bareLeft = button == 0 && menu.getCarried().isEmpty()
+                && !net.minecraft.client.Minecraft.getInstance().hasShiftDown()
+                && !net.minecraft.client.Minecraft.getInstance().hasControlDown();
+        if (button != 2 && !bareLeft) {
+            return false;
+        }
+        int i = filterSlotAt(x, y);
+        if (i >= 0 && menu.getSlot(i).hasItem() && (button == 2 || !gm.countsGhostStack(i))) {
             minecraft.setScreen(slotWindow(gm, i));
             return true;
         }
         return false;
+    }
+
+    private void clearPendingScroll() {
+        pendingScrollSlot = -1;
+        pendingScrollAmount = -1;
+        pendingScrollBase = -1;
+        pendingScrollTicks = 0;
+        pendingScrollFluid = false;
+        pendingScrollPlain = ItemStack.EMPTY;
+    }
+
+    private boolean isFluidScrollFilter(ItemStack stack) {
+        return menu instanceof com.golemlogix.menu.BusMenu
+                ? com.golemlogix.menu.BusMenu.isFluidFilter(stack)
+                : com.golemlogix.items.FluidGhostItem.is(stack);
+    }
+
+    private boolean matchesPendingScrollTarget(int slot, ItemStack stack, boolean fluid) {
+        return pendingScrollSlot == slot
+                && pendingScrollTicks > 0
+                && pendingScrollFluid == fluid
+                && ItemStack.isSameItemSameComponents(pendingScrollPlain, com.golemlogix.system.Fuzzy.plain(stack));
+    }
+
+    protected int currentSlotKeep(int slot, ItemStack stack) {
+        if (menu instanceof com.golemlogix.menu.StockManometerMenu mano) {
+            return mano.getThreshold();
+        }
+        return com.golemlogix.menu.BusMenu.keep(stack);
+    }
+
+    protected void onSlotKeepScrolled(int slot, int nextAmount) {
+    }
+
+    boolean consumeModScroll(double mx, double my, double sx, double sy) {
+        if (!keepsAmounts()) {
+            return false;
+        }
+        double delta = sy != 0 ? sy : sx;
+        if (delta == 0) {
+            return false;
+        }
+        int i = filterSlotAt(mx, my);
+        if (i < 0 || !menu.getSlot(i).hasItem()) {
+            return false;
+        }
+        ItemStack stack = menu.getSlot(i).getItem();
+        boolean fluid = isFluidScrollFilter(stack);
+        int synced = currentSlotKeep(i, stack);
+        boolean samePending = matchesPendingScrollTarget(i, stack, fluid);
+        if (samePending && synced != pendingScrollBase && synced != pendingScrollAmount) {
+            samePending = false;
+        }
+        int current = samePending ? pendingScrollAmount : synced;
+        boolean shift = net.minecraft.client.Minecraft.getInstance().hasShiftDown();
+        int min = menu instanceof com.golemlogix.menu.StockManometerMenu ? 1 : 0;
+        int maxStack = Math.max(1, stack.getMaxStackSize());
+        int dir = delta > 0 ? 1 : -1;
+        int steps = Math.clamp((int) Math.round(Math.abs(delta)), 1, 64);
+        int next = current;
+        for (int step = 0; step < steps; step++) {
+            next = SlotAmountHelper.wheelKeepStep(next, dir, fluid, shift, maxStack, min);
+        }
+        if (next != current) {
+            pendingScrollSlot = i;
+            pendingScrollAmount = next;
+            pendingScrollBase = synced;
+            pendingScrollTicks = 10;
+            pendingScrollFluid = fluid;
+            pendingScrollPlain = com.golemlogix.system.Fuzzy.plain(stack).copyWithCount(1);
+            onSlotKeepScrolled(i, next);
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                    new com.golemlogix.network.FilterSlotPayload(menu.containerId, i, next));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        return consumeModScroll(mx, my, sx, sy) || super.mouseScrolled(mx, my, sx, sy);
     }
 
     /** A middle-click (or Ctrl+left-click) on a fuzzy ghost slot asks the server for its next tag. True if it was such a click. */
@@ -312,9 +424,15 @@ public abstract class GolemScreen<T extends AbstractContainerMenu> extends Abstr
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        clearPendingScroll();
         double mouseX = event.x(), mouseY = event.y();
         int button = event.button();
         return slotWindowClick(mouseX, mouseY, button) || fuzzyClick(button) || super.mouseClicked(event, doubleClick);
+    }
+
+    static boolean isFluidGhostAmountLine(Component c) {
+        return c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc
+                && "tooltip.golem_logix.fluid_ghost.amount".equals(tc.getKey());
     }
 
     /** The item tooltip of a fuzzy ghost slot says what it takes, and how to change it. */
@@ -322,11 +440,15 @@ public abstract class GolemScreen<T extends AbstractContainerMenu> extends Abstr
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = super.getTooltipFromContainerItem(stack);
         if (menu instanceof com.golemlogix.menu.GolemMenu gm && hoveredSlot != null && hoveredSlot.getItem() == stack) {
+            boolean stripSampleAmount = com.golemlogix.items.FluidGhostItem.is(stack) && !gm.countsGhostStack(hoveredSlot.index);
             Component line = gm.fuzzyLine(hoveredSlot.index);
             boolean canCycle = gm.canCycleFuzzy(hoveredSlot.index);
-            boolean slotWindowHint = hoveredSlot.index < filterSlots() && !canCycle;
-            if (line != null || slotWindowHint) {
+            boolean slotWindowHint = hoveredSlot.index < filterSlots();
+            if (stripSampleAmount || line != null || slotWindowHint) {
                 lines = new java.util.ArrayList<>(lines);
+                if (stripSampleAmount) {
+                    lines.removeIf(GolemScreen::isFluidGhostAmountLine);
+                }
                 if (line != null) {
                     lines.add(line);
                     if (canCycle) {

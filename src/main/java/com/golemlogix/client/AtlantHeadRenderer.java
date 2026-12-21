@@ -43,7 +43,7 @@ public class AtlantHeadRenderer extends LegacyBer<AtlantHeadBlockEntity> {
 
     private static void bakeHead(VertexConsumer vc, PoseStack.Pose p, boolean formed) {
         // 16x16 ancient mossy golem-stone Atlant head [5,6,3]..[11,13,9] + carved stone nose & copper brow crown
-        PixelMesh.box(vc, p, 5f, 6f, 3.05f, 11f, 13f, 9f, STONE_TEX, WHITE, 0);
+        PixelMesh.box(vc, p, 5f, 6f, 3.05f, 11f, 12.5f, 9f, STONE_TEX, WHITE, 0);
         PixelMesh.fitWall(vc, p, 5f, 6f, 11f, 13f, 3.0f, formed ? HEAD_FORMED_TEX : HEAD_TEX, WHITE, 0);
         // Sculpted mossy livingrock stone nose bridge [7,7,1.5]..[9,9.5,3]
         PixelMesh.box(vc, p, 7f, 7f, 1.5f, 9f, 9.5f, 3f, STONE_TEX, WHITE, 0);

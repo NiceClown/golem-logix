@@ -27,7 +27,7 @@ import static com.golemlogix.client.render.PixelMesh.modBlock;
 /**
  * Native 16x16 Dark Occult-Victorian BlockEntityRenderer for {@code golem_logix:copper_reel_rewinder}:
  * <ul>
- *   <li>Two chunky 4x1x4-texel dark-copper/aged-brass cross-reels spinning on the -22.5° slanted tape deck with glowing cyan tape cores.</li>
+ *   <li>Two copper flanges with brass spokes spinning on the -22.5° slanted tape deck with glowing cyan tape cores.</li>
  *   <li>Rear rotating 1x1-texel aged-brass L-crank handle atop the gearbox housing.</li>
  *   <li>Original living {@link CopperGolemPuppet} perched behind the crank turning it (distance-culled).</li>
  *   <li>Chunky 8x2x3-texel dark-copper/aged-brass cassette sliding out of the front slot bezel with two 2x1 glowing tape windows.</li>
@@ -38,6 +38,9 @@ public class ReelRewinderRenderer extends LegacyBer<ReelRewinderBlockEntity> {
     private static final Identifier J16_BRASS = modBlock("j16_brass");
     private static final Identifier J16_FROST_GLOW = modBlock("j16_frost_glow");
 
+    private static final Identifier REEL = modBlock("rew16_reel");
+    private static final Identifier HUB = modBlock("rew16_hub");
+    private static final Identifier RIM = modBlock("rew16_rim");
     private static final int WHITE = 0xFFFFFFFF;
     private static final int DIM_CYAN = 0xFF285866;
     private static final int BRIGHT_CYAN = 0xFF76ECFA;
@@ -96,7 +99,7 @@ public class ReelRewinderRenderer extends LegacyBer<ReelRewinderBlockEntity> {
         pose.pushPose();
         Quads.faceModel(pose, facing);
 
-        // 1. Two chunky 4x1x4-texel dark-copper/aged-brass cross-reels on the -22.5° slanted tape deck
+        // 1. Two copper flanges with brass spokes on the -22.5° slanted tape deck
         pose.pushPose();
         pose.translate(DECK_PIVOT_X * PIXEL, DECK_PIVOT_Y * PIXEL, DECK_PIVOT_Z * PIXEL);
         pose.mulPose(Axis.XP.rotationDegrees(DECK_SLOPE_DEG));
@@ -156,12 +159,16 @@ public class ReelRewinderRenderer extends LegacyBer<ReelRewinderBlockEntity> {
         pose.translate(cx * PIXEL, cy * PIXEL, cz * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(angleDeg));
         PoseStack.Pose rp = pose.last();
-        box(vc, rp, -2.0f, 0.0f, -1.0f, 2.0f, 1.0f, 1.0f, J16_COPPER, WHITE, light);
-        box(vc, rp, -1.0f, 0.02f, -2.0f, 1.0f, 0.98f, 2.0f, J16_COPPER, WHITE, light);
-        box(vc, rp, -1.0f, 0.0f, -1.0f, 1.0f, 1.5f, 1.0f, J16_BRASS, WHITE, light);
-        if (showTape) {
-            box(vc, rp, -1.5f, 0.08f, -1.5f, 1.5f, 0.88f, 1.5f, J16_FROST_GLOW, glowColor, glowLight);
-        }
+        // Thin copper reel flanges and a recessed centre band. Keep the spokes legible at rest.
+        box(vc, rp, -2.15f, 0.04f, -1.35f, 2.15f, 0.40f, 1.35f, REEL, WHITE, light);
+        box(vc, rp, -1.35f, 0.04f, -2.15f, 1.35f, 0.40f, -1.35f, REEL, WHITE, light);
+        box(vc, rp, -1.35f, 0.04f, 1.35f, 1.35f, 0.40f, 2.15f, REEL, WHITE, light);
+        box(vc, rp, -1.38f, 0.40f, -1.38f, 1.38f, 0.82f, 1.38f,
+                showTape ? J16_FROST_GLOW : HUB, showTape ? glowColor : WHITE, showTape ? glowLight : light);
+        box(vc, rp, -1.98f, 0.82f, -0.4f, 1.98f, 1.15f, 0.4f, RIM, WHITE, light);
+        box(vc, rp, -0.4f, 0.82f, -1.98f, 0.4f, 1.15f, -0.4f, RIM, WHITE, light);
+        box(vc, rp, -0.4f, 0.82f, 0.4f, 0.4f, 1.15f, 1.98f, RIM, WHITE, light);
+        box(vc, rp, -0.64f, 1.15f, -0.64f, 0.64f, 1.54f, 0.64f, REEL, WHITE, light);
         pose.popPose();
     }
 }

@@ -676,14 +676,14 @@ public final class PhantomAspiratorGolemRenderer {
                                           TextureAtlasSprite brass, TextureAtlasSprite dark, TextureAtlasSprite white,
                                           int light, float time, float suction) {
         box(vc, p, -5.0f, 5.1f, 5.4f, 5.0f, 8.7f, 8.6f, walnut, OPAQUE_WHITE, light);
-        box(vc, p, -5.2f, 5.0f, 5.3f, 5.2f, 5.6f, 8.7f, brass, OPAQUE_WHITE, light);
-        box(vc, p, -5.2f, 8.3f, 5.3f, 5.2f, 8.9f, 8.7f, brass, BRASS_BRIGHT, light);
+        box(vc, p, -5.2f, 5.0f, 5.3f, 5.2f, 5.6f, 8.45f, brass, OPAQUE_WHITE, light);
+        box(vc, p, -5.2f, 8.3f, 5.3f, 5.2f, 8.9f, 8.45f, brass, BRASS_BRIGHT, light);
         box(vc, p, -6.1f, 5.5f, 6.0f, -4.9f, 7.6f, 8.1f, brass, BRASS_BRIGHT, light);
 
         box(vc, p, -7.2f, 8.9f, 8.5f, 7.2f, 9.75f, 12.3f, brass, BRASS_BRIGHT, light);
         box(vc, p, -7.2f, 4.15f, 8.5f, 7.2f, 5.0f, 12.3f, brass, OPAQUE_WHITE, light);
-        box(vc, p, -7.2f, 4.9f, 8.5f, -6.35f, 9.0f, 12.3f, brass, BRASS_BRIGHT, light);
-        box(vc, p, 6.35f, 4.9f, 8.5f, 7.2f, 9.0f, 12.3f, brass, BRASS_BRIGHT, light);
+        box(vc, p, -7.2f, 5.0f, 8.5f, -6.35f, 8.9f, 12.3f, brass, BRASS_BRIGHT, light);
+        box(vc, p, 6.35f, 5.0f, 8.5f, 7.2f, 8.9f, 12.3f, brass, BRASS_BRIGHT, light);
         box(vc, p, -7.35f, 5.4f, 8.8f, -6.95f, 8.5f, 11.4f, walnut, OPAQUE_WHITE, light);
         box(vc, p, 6.95f, 5.4f, 8.8f, 7.35f, 8.5f, 11.4f, walnut, OPAQUE_WHITE, light);
         box(vc, p, -6.35f, 5.0f, 8.45f, 6.35f, 8.9f, 9.0f, dark, OPAQUE_WHITE, light);

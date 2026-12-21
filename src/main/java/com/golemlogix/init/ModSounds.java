@@ -19,6 +19,8 @@ public class ModSounds {
     public static final Supplier<SoundEvent> VACUUM_SUCTION = registerSound("vacuum_suction");
     public static final Supplier<SoundEvent> PNEUMATIC_INJECT = registerSound("pneumatic_inject");
 
+    public static final Supplier<SoundEvent> MUSIC_DISC_CLOCKWORK = registerSound("music_disc.clockwork");
+
     private static Supplier<SoundEvent> registerSound(String name) {
         return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(
                 Identifier.fromNamespaceAndPath(GolemLogixMod.MOD_ID, name)));

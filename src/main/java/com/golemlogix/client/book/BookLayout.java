@@ -44,10 +44,12 @@ final class BookLayout {
     static final int INK_EMPHASIS = 0xFF8E2F12;
     static final int INK_CODE = 0xFF284E5A;
     static final int INK_LINK = 0xFF106878;
+    static final int INK_LORE_TITLE = 0xFF632F6B;
+    static final int INK_LORE = 0xFF4D364A;
 
     enum Kind {TEXT, CRAFTING, IMAGE, RITUAL, BLUEPRINT, TABLE, SPOTLIGHT, CHECKLIST, TASKS, LINKS}
 
-    record Line(FormattedCharSequence seq, int x, int y, int color) {
+    record Line(FormattedCharSequence seq, int x, int y, int color, byte lore) {
     }
 
     record Grid(ItemStack[][] cells, ItemStack result) {
@@ -156,6 +158,8 @@ final class BookLayout {
                     ChatFormatting f = ChatFormatting.getByCode(Character.toLowerCase(text.charAt(++i)));
                     if (f == ChatFormatting.BOLD) {
                         style = style.withColor(INK_EMPHASIS);
+                    } else if (f == ChatFormatting.GOLD) {
+                        style = style.withColor(INK_GOLD);
                     } else if (f != null) {
                         style = f == ChatFormatting.RESET ? resetStyle : style.applyLegacyFormat(f);
                     }
@@ -171,13 +175,103 @@ final class BookLayout {
         return style;
     }
 
-    /** Splits paragraphs into page lines; returns the portions that fit by height. */
+    private static int countRows(List<Line> lines) {
+        return BookColumnLayout.countVisualRows(lines.stream().mapToInt(Line::y).toArray());
+    }
+
+    private static int chunkLimitFor(int chunkIndex, int firstLimitY, int limitY, int tightenChunkIndex, int tightenedLimitY) {
+        int base = chunkIndex == 0 ? firstLimitY : limitY;
+        return chunkIndex == tightenChunkIndex ? tightenedLimitY : base;
+    }
+
+    /** Splits paragraphs into page lines; balances 1-2 line continuation-page widows when needed. */
     private static List<List<Line>> flow(Font font, List<String> paras, int startY, int limitY, int firstLimitY) {
+        List<List<Line>> base = flowPass(font, paras, startY, limitY, firstLimitY, -1, limitY);
+        if (base.size() >= 2) {
+            int tailRows = countRows(base.get(base.size() - 1));
+            if (tailRows == 1 || tailRows == 2) {
+                int penIdx = base.size() - 2;
+                int basePenLimit = penIdx == 0 ? firstLimitY : limitY;
+                for (int step = 1; step <= 6; step++) {
+                    int candidateLimit = basePenLimit - step * LINE_H;
+                    if (candidateLimit < 28) {
+                        break;
+                    }
+                    List<List<Line>> cand = flowPass(font, paras, startY, limitY, firstLimitY, penIdx, candidateLimit);
+                    if (cand.size() == base.size()
+                            && !cand.get(penIdx).isEmpty()
+                            && (penIdx == 0 || countRows(cand.get(penIdx)) >= 3)
+                            && countRows(cand.get(cand.size() - 1)) >= 3) {
+                        return cand;
+                    }
+                }
+            }
+        }
+        return base;
+    }
+
+    private static List<List<Line>> flowPass(Font font, List<String> paras, int startY, int limitY, int firstLimitY,
+                                             int tightenChunkIndex, int tightenedLimitY) {
         List<List<Line>> chunks = new ArrayList<>();
         List<Line> cur = new ArrayList<>();
         int y = startY;
-        int limit = firstLimitY;
-        for (String raw : paras) {
+        int limit = chunkLimitFor(0, firstLimitY, limitY, tightenChunkIndex, tightenedLimitY);
+        boolean inLore = false;
+        for (int pIdx = 0; pIdx < paras.size(); pIdx++) {
+            String raw = paras.get(pIdx);
+            if (raw.startsWith("~ ")) {
+                String para = translateCodes(raw.substring(2));
+                List<FormattedCharSequence> wrapped = font.split(styled(para), PAGE_W - 22);
+                int loreLimit = limit - 2;
+                if (!inLore) {
+                    List<FormattedCharSequence> headerWrapped = font.split(
+                            Component.translatable("gui.golem_logix.book.lore"), PAGE_W - 22);
+                    if (headerWrapped.isEmpty()) {
+                        headerWrapped = List.of(FormattedCharSequence.EMPTY);
+                    }
+                    int headerStep = headerWrapped.size() * LINE_H + 2;
+                    boolean lastPara = pIdx == paras.size() - 1;
+                    int topGap = cur.isEmpty() ? 2 : 5;
+                    if (BookColumnLayout.shouldBreakBeforeLoreBlock(wrapped.size(), y, topGap, headerStep, loreLimit, LINE_H, lastPara)) {
+                        chunks.add(cur);
+                        cur = new ArrayList<>();
+                        y = 8;
+                        limit = chunkLimitFor(chunks.size(), firstLimitY, limitY, tightenChunkIndex, tightenedLimitY);
+                        loreLimit = limit - 2;
+                        topGap = 2;
+                    }
+                    y += topGap;
+                    for (int hi = 0; hi < headerWrapped.size(); hi++) {
+                        cur.add(new Line(headerWrapped.get(hi), 16, y, INK_LORE_TITLE, (byte) (hi == 0 ? 1 : 3)));
+                        y += LINE_H;
+                    }
+                    y += 2;
+                    inLore = true;
+                } else if (BookColumnLayout.shouldBreakBeforeParagraph(wrapped.size(), y, loreLimit, LINE_H)) {
+                    chunks.add(cur);
+                    cur = new ArrayList<>();
+                    y = 10;
+                    limit = chunkLimitFor(chunks.size(), firstLimitY, limitY, tightenChunkIndex, tightenedLimitY);
+                    loreLimit = limit - 2;
+                }
+                for (int i = 0; i < wrapped.size(); i++) {
+                    if (y + LINE_H > loreLimit) {
+                        chunks.add(cur);
+                        cur = new ArrayList<>();
+                        y = 10;
+                        limit = chunkLimitFor(chunks.size(), firstLimitY, limitY, tightenChunkIndex, tightenedLimitY);
+                        loreLimit = limit - 2;
+                    }
+                    cur.add(new Line(wrapped.get(i), 10, y, INK_LORE, (byte) 2));
+                    y += LINE_H;
+                }
+                y += 3;
+                continue;
+            }
+            if (inLore) {
+                inLore = false;
+                y += 4;
+            }
             String para = translateCodes(raw);
             int indent = 0;
             int color = INK;
@@ -196,19 +290,19 @@ final class BookLayout {
                 chunks.add(cur);
                 cur = new ArrayList<>();
                 y = 8;
-                limit = limitY;
+                limit = chunkLimitFor(chunks.size(), firstLimitY, limitY, tightenChunkIndex, tightenedLimitY);
             }
             for (int i = 0; i < wrapped.size(); i++) {
                 if (y + LINE_H > limit) {
                     chunks.add(cur);
                     cur = new ArrayList<>();
                     y = 8;
-                    limit = limitY;
+                    limit = chunkLimitFor(chunks.size(), firstLimitY, limitY, tightenChunkIndex, tightenedLimitY);
                 }
                 if (lead != null && i == 0) {
-                    cur.add(new Line(Component.literal(lead).getVisualOrderText(), 6, y, INK_GOLD));
+                    cur.add(new Line(Component.literal(lead).getVisualOrderText(), 6, y, INK_GOLD, (byte) 0));
                 }
-                cur.add(new Line(wrapped.get(i), 6 + indent, y, color));
+                cur.add(new Line(wrapped.get(i), 6 + indent, y, color, (byte) 0));
                 y += LINE_H;
             }
             y += 3;
@@ -543,8 +637,27 @@ final class BookLayout {
                         if (!continuation && v.kind() == Kind.RITUAL) {
                             out.addAll(auditRitual(e.id, i + 1, (RitualData) v.extra()));
                         }
-                        if (continuation && v.lines().size() <= 2) {
-                            out.add(e.id + " page " + (i + 1) + " " + which + ": only " + v.lines().size() + " line(s) carried over");
+                        boolean prevMovedAllText = continuation && views.get(i - 1).lines().isEmpty()
+                                && (views.get(i - 1).kind() == Kind.CHECKLIST || views.get(i - 1).kind() == Kind.IMAGE);
+                        int visualRows = countRows(v.lines());
+                        if (continuation && !prevMovedAllText && visualRows <= 2) {
+                            out.add(e.id + " page " + (i + 1) + " " + which + ": only " + visualRows + " line(s) carried over");
+                        }
+                        if (!v.lines().isEmpty()) {
+                            for (Line l : v.lines()) {
+                                if ((l.lore() == 1 || l.lore() == 3) && l.x() + font.width(l.seq()) > PAGE_W - 6) {
+                                    out.add(e.id + " page " + (i + 1) + " " + which + ": lore header width "
+                                            + (l.x() + font.width(l.seq())) + " exceeds " + (PAGE_W - 6));
+                                }
+                            }
+                            Line last = v.lines().get(v.lines().size() - 1);
+                            if (last.lore() == 1 || last.lore() == 3) {
+                                out.add(e.id + " page " + (i + 1) + " " + which + ": orphaned lore header at bottom of page");
+                            }
+                            int bottomY = last.y() + LINE_H + (last.lore() != 0 ? 2 : 0);
+                            if (bottomY > PAGE_H - 14) {
+                                out.add(e.id + " page " + (i + 1) + " " + which + ": bottom " + bottomY + " exceeds " + (PAGE_H - 14));
+                            }
                         }
                         // the array's material list takes a whole page, and tall images with < 2 lines of room move multi-line captions cleanly to the next page
                         int imageTextStart = v.kind() == Kind.IMAGE ? textStartY(v.kind(), v.hh(), v.extra()) : 0;

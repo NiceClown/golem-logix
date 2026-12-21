@@ -77,6 +77,11 @@ def parseBook = { File md ->
             attrTarget = category
         } else if (line.startsWith('# ')) {
             book.title = line.substring(2)
+        } else if (line.startsWith('>> ')) {
+            if (page == null) {
+                throw new GradleException("${where()}: lore block outside a page")
+            }
+            page.text = (page.text ?: []) + ['~ ' + fromMd(line.substring(3))]
         } else if (line.startsWith('> ')) {
             if (page != null) {
                 page.condition = fromMd(line.substring(2))

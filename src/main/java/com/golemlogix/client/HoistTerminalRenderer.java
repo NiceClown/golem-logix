@@ -124,8 +124,8 @@ public final class HoistTerminalRenderer {
         box(vc, p, -1.5f, 0.5f, 1.1f, 1.5f, 1.7f, 1.5f, J16_WALNUT, WHITE, 0);
         box(vc, p, -1.5f, 0.5f, -1.1f, -1.1f, 1.7f, 1.1f, J16_WALNUT, WHITE, 0);
         box(vc, p, 1.1f, 0.5f, -1.1f, 1.5f, 1.7f, 1.1f, J16_WALNUT, WHITE, 0);
-        box(vc, p, -1.5f, 1.7f, -0.3f, -1.1f, 4.0f, 0.3f, J16_COPPER, WHITE, 0);
-        box(vc, p, 1.1f, 1.7f, -0.3f, 1.5f, 4.0f, 0.3f, J16_COPPER, WHITE, 0);
+        box(vc, p, -1.5f, 1.7f, -0.3f, -1.1f, 3.7f, 0.3f, J16_COPPER, WHITE, 0);
+        box(vc, p, 1.1f, 1.7f, -0.3f, 1.5f, 3.7f, 0.3f, J16_COPPER, WHITE, 0);
         box(vc, p, -1.5f, 3.7f, -0.35f, 1.5f, 4.3f, 0.35f, J16_BRASS, WHITE, 0);
         box(vc, p, -0.45f, 4.3f, -0.45f, 0.45f, 4.8f, 0.45f, J16_IRON, WHITE, 0);
     }

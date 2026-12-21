@@ -150,7 +150,7 @@ public class ReelRewinderMenu extends GolemMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return allowInsert && DiskStorage.isDisk(stack);
+            return allowInsert && ReelRewinderBlockEntity.isValidInput(stack);
         }
 
         @Override
