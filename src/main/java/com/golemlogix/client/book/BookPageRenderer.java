@@ -7,6 +7,7 @@ import com.golemlogix.client.ghost.GhostProjection;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.system.AtlasBlueprint;
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -676,6 +677,13 @@ final class BookPageRenderer {
         }
         int ix = x + (PAGE_W - size) / 2;
         g.fill(ix - 2, top - 2, ix + size + 2, top + size + 2, 0x30301808);
-        g.blit(img.texture(), ix, top, size, size, 0, 0, 288, 288, 288, 288);
+        // The plain texture blit in 1.21.1 needs blending for antialiased edges over parchment.
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        try {
+            g.blit(img.texture(), ix, top, size, size, 0, 0, 288, 288, 288, 288);
+        } finally {
+            RenderSystem.disableBlend();
+        }
     }
 }
