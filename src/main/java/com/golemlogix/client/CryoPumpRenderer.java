@@ -239,7 +239,7 @@ public class CryoPumpRenderer implements BlockEntityRenderer<CryoPumpBlockEntity
         box(vc, p, 4f, 5f, 15f, 12f, 6f, 16f, Sc16Tex.BRASS, WHITE, 0);
         box(vc, p, 11f, 6f, 15f, 12f, 11f, 16f, Sc16Tex.BRASS, WHITE, 0);
         box(vc, p, 4f, 6f, 15f, 5f, 11f, 16f, Sc16Tex.BRASS, WHITE, 0);
-        box(vc, p, 5f, 6f, 14.5f, 11f, 11f, 15.5f, Sc16Tex.IRON, WHITE, 0);
+        box(vc, p, 5f, 6f, 15f, 11f, 11f, 15.5f, Sc16Tex.IRON, WHITE, 0);
 
         box(vc, p, 7f, 5f, 2f, 15f, 6f, 13f, Sc16Tex.FRAME, WHITE, 0);
         box(vc, p, 7f, 13f, 2f, 15f, 14f, 13f, Sc16Tex.FRAME, WHITE, 0);
@@ -254,7 +254,7 @@ public class CryoPumpRenderer implements BlockEntityRenderer<CryoPumpBlockEntity
         box(vc, p, 2f, 6f, 5f, 6f, 12f, 10f, Sc16Tex.COPPER, WHITE, 0);
         box(vc, p, 1.5f, 8f, 4.8f, 6.2f, 9f, 10.2f, Sc16Tex.BRASS, WHITE, 0);
         box(vc, p, 2f, 12f, 6f, 6f, 13f, 9f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
-        box(vc, p, 6f, 7f, 7f, 7f, 9f, 8f, Sc16Tex.COPPER, WHITE, 0);
+        box(vc, p, 6f, 7f, 7f, 7f, 8.85f, 8f, Sc16Tex.COPPER, WHITE, 0);
         box(vc, p, 6f, 12f, 7f, 7f, 15f, 8f, Sc16Tex.IRON, WHITE, 0);
     }
 

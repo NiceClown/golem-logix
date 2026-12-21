@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Large walnut-and-brass GUI for the Cryo-Void Relief Valve &amp; Cassette Partition Workbench (212x246).
+ * Large walnut-and-brass GUI for the Cryo-Void Relief Valve &amp; Cassette Partition Workbench (212x238).
  */
 public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
     private static final int VOID_BORDER = 0xFFB44CFF;
@@ -73,13 +73,13 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
     protected void init() {
         super.init();
         this.titleLabelX = 10;
-        this.titleLabelY = 5;
+        this.titleLabelY = 4;
         this.inventoryLabelX = CryoVoidValveMenu.GRID_X;
-        this.inventoryLabelY = 156;
+        this.inventoryLabelY = 150;
 
-        int by = topPos + 27;
+        int by = topPos + 24;
         modeButton = addRenderableWidget(new GolemButton(
-                leftPos + 29, by, 29, 16,
+                leftPos + 29, by, 29, 15,
                 () -> menu.isBlacklist() ? BTN_DENY : BTN_ALLOW,
                 () -> menu.isBlacklist() ? TIP_MODE_DENY : TIP_MODE_ALLOW,
                 menu::hasDisk,
@@ -101,33 +101,33 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
         });
 
         equalButton = addRenderableWidget(new GolemButton(
-                leftPos + 59, by, 28, 16,
+                leftPos + 59, by, 28, 15,
                 () -> BTN_EQUAL,
                 () -> menu.isBlacklist() ? TIP_EQUAL_LOCKED : TIP_EQUAL,
                 () -> !menu.isBlacklist() && menu.isEqual(),
                 b -> { menuButton(CryoVoidValveMenu.BUTTON_EQUAL); setFocused(null); }));
 
         fuzzyButton = addRenderableWidget(new GolemButton(
-                leftPos + 88, by, 28, 16,
+                leftPos + 88, by, 28, 15,
                 () -> BTN_FUZZY, () -> TIP_FUZZY,
                 () -> menu.isItemDisk() && menu.isFuzzy(),
                 b -> { menuButton(CryoVoidValveMenu.BUTTON_FUZZY); setFocused(null); }));
 
         fromDiskButton = addRenderableWidget(new GolemButton(
-                leftPos + 117, by, 33, 16,
+                leftPos + 117, by, 33, 15,
                 () -> BTN_FROM_DISK, () -> TIP_FROM_DISK,
                 () -> false,
                 b -> { menuButton(CryoVoidValveMenu.BUTTON_FROM_DISK); setFocused(null); }));
 
         voidAllButton = addRenderableWidget(new GolemButton(
-                leftPos + 151, by, 26, 16,
+                leftPos + 151, by, 26, 15,
                 () -> BTN_VOID_ALL,
                 () -> menu.isBlacklist() ? TIP_VOID_LOCKED : TIP_VOID_ALL,
                 menu::allFilledVoid,
                 b -> { menuButton(CryoVoidValveMenu.BUTTON_TOGGLE_VOID_ALL); setFocused(null); }));
 
         clearButton = addRenderableWidget(new GolemButton(
-                leftPos + 178, by, 24, 16,
+                leftPos + 178, by, 24, 15,
                 () -> BTN_CLEAR, () -> TIP_CLEAR,
                 () -> false,
                 b -> { menuButton(CryoVoidValveMenu.BUTTON_CLEAR); setFocused(null); }));
@@ -135,8 +135,8 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
         nameEditor = new InlineNameEditor(
                 font,
                 menu.containerId,
-                leftPos + imageWidth - 24, topPos + 3, 14, 10,
-                leftPos + 10, topPos + 13, imageWidth - 20, 12,
+                leftPos + imageWidth - 24, topPos + 3, 14, 9,
+                leftPos + 10, topPos + 12, imageWidth - 20, 11,
                 () -> {
                     String cur = menu.currentDiskCustomName();
                     return cur.isEmpty() ? TIP_RENAME_DISK
@@ -184,7 +184,7 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
             nameEditor.renderBackground(g);
         } else {
             int sx = leftPos + 10;
-            int sy = topPos + 14;
+            int sy = topPos + 13;
             int sw = imageWidth - 20;
             GolemGui.inset(g, sx, sy, sw, 10);
             boolean attached = menu.isAttached();
@@ -195,7 +195,7 @@ public class CryoVoidValveScreen extends GolemScreen<CryoVoidValveMenu> {
         }
 
         GolemGui.inset(g, leftPos + CryoVoidValveMenu.GRID_X - 1, topPos + CryoVoidValveMenu.GRID_Y - 1,
-                DiskPartitionData.COLS * 18 + 2, DiskPartitionData.ROWS * 18 + 2);
+                DiskPartitionData.COLS * 18, DiskPartitionData.ROWS * 18);
     }
 
     @Override

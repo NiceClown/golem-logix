@@ -10,7 +10,8 @@
     "brass": "golem_logix:block/ap16_brass",
     "iron": "golem_logix:block/ap16_iron",
     "gh": "golem_logix:block/ap16_glass_basic_h_lit",
-    "gv": "golem_logix:block/ap16_glass_basic_v_lit"
+    "gv": "golem_logix:block/ap16_glass_basic_v_lit",
+    "port": "golem_logix:block/ap16_diode_port"
   },
   "elements": [
     {
@@ -37,7 +38,7 @@
       "from": [2, 2, 2],
       "to": [14, 14, 4],
       "faces": {
-        "north": {"uv": [2, 2, 14, 14], "texture": "#brass"},
+        "north": {"uv": [2, 2, 14, 14], "texture": "#port"},
         "south": {"uv": [2, 2, 14, 14], "texture": "#brass"},
         "east": {"uv": [2, 2, 4, 14], "texture": "#brass"},
         "west": {"uv": [2, 2, 4, 14], "texture": "#brass"},
@@ -50,7 +51,7 @@
       "to": [14, 14, 14],
       "faces": {
         "north": {"uv": [2, 2, 14, 14], "texture": "#brass"},
-        "south": {"uv": [2, 2, 14, 14], "texture": "#brass"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#port"},
         "east": {"uv": [12, 2, 14, 14], "texture": "#brass"},
         "west": {"uv": [12, 2, 14, 14], "texture": "#brass"},
         "up": {"uv": [2, 12, 14, 14], "texture": "#brass"},

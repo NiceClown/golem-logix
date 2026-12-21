@@ -15,34 +15,49 @@ import net.minecraft.world.item.ItemStack;
  * finished cassettes on the right, upgrade column outside right, redstone button on the left.
  */
 public class ReelRewinderScreen extends GolemScreen<ReelRewinderMenu> {
-    private static final int BAR_X = 36, BAR_Y = 41, BAR_W = 104, BAR_H = 6;
+    public static final int BAR_X = 36, BAR_Y = 41, BAR_W = 104, BAR_H = 6;
     private static final int BAR_FILL_ITEM = 0xFF38C8D6;
     private static final int BAR_FILL_FLUID = 0xFF3E8BE8;
+    private static final int BAR_FILL_DISC = 0xFFE6A84C;
     private static final int BAR_HIGHLIGHT = 0xFFB8F4FA;
+    private static final int BAR_HIGHLIGHT_DISC = 0xFFFFE6A8;
+
+    private GolemButton directionButton;
+    private GolemButton policyButton;
 
     public ReelRewinderScreen(ReelRewinderMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, ReelRewinderMenu.IMAGE_WIDTH, ReelRewinderMenu.IMAGE_HEIGHT);
     }
 
+    private boolean isMusicDiscActive() {
+        return ReelRewinderBlockEntity.isAnyMusicDisc(menu.activeDisk());
+    }
+
     @Override
     protected void init() {
         super.init();
-        addRenderableWidget(new GolemButton(leftPos + 34, topPos + 60, 108, 14,
-                () -> Component.translatable(menu.directionMode() == ReelRewinderBlockEntity.REEL_TO_NETWORK
-                        ? "gui.golem_logix.rewinder.dir.reel_to_net"
-                        : "gui.golem_logix.rewinder.dir.net_to_reel"),
-                () -> Component.translatable("gui.golem_logix.rewinder.dir.tip"),
+        directionButton = addRenderableWidget(new GolemButton(leftPos + 34, topPos + 60, 108, 14,
+                () -> isMusicDiscActive()
+                        ? Component.translatable("gui.golem_logix.rewinder.dir.disc_record")
+                        : Component.translatable(menu.directionMode() == ReelRewinderBlockEntity.REEL_TO_NETWORK
+                                ? "gui.golem_logix.rewinder.dir.reel_to_net"
+                                : "gui.golem_logix.rewinder.dir.net_to_reel"),
+                () -> Component.translatable(isMusicDiscActive()
+                        ? "gui.golem_logix.rewinder.dir.disc_tip"
+                        : "gui.golem_logix.rewinder.dir.tip"),
                 () -> false,
                 b -> menuButton(ReelRewinderMenu.BUTTON_DIRECTION)));
 
-        addRenderableWidget(new GolemButton(leftPos + 34, topPos + 77, 64, 14,
+        policyButton = addRenderableWidget(new GolemButton(leftPos + 34, topPos + 77, 64, 14,
                 () -> Component.translatable(menu.completionPolicy() == ReelRewinderBlockEntity.WHEN_DONE
                         ? "gui.golem_logix.rewinder.policy.when_done"
                         : "gui.golem_logix.rewinder.policy.when_idle"),
-                () -> Component.translatable(menu.completionPolicy() == ReelRewinderBlockEntity.WHEN_DONE
-                        ? "gui.golem_logix.rewinder.policy.when_done.tip"
-                        : "gui.golem_logix.rewinder.policy.when_idle.tip"),
-                () -> menu.completionPolicy() == ReelRewinderBlockEntity.WHEN_IDLE,
+                () -> Component.translatable(isMusicDiscActive()
+                        ? "gui.golem_logix.rewinder.dir.disc_tip"
+                        : (menu.completionPolicy() == ReelRewinderBlockEntity.WHEN_DONE
+                                ? "gui.golem_logix.rewinder.policy.when_done.tip"
+                                : "gui.golem_logix.rewinder.policy.when_idle.tip")),
+                () -> !isMusicDiscActive() && menu.completionPolicy() == ReelRewinderBlockEntity.WHEN_IDLE,
                 b -> menuButton(ReelRewinderMenu.BUTTON_POLICY)));
 
         addRenderableWidget(new GolemButton(leftPos + 100, topPos + 77, 42, 14,
@@ -52,6 +67,29 @@ public class ReelRewinderScreen extends GolemScreen<ReelRewinderMenu> {
                 b -> menuButton(ReelRewinderMenu.BUTTON_EJECT)));
 
         addRedstoneButton(menu::redstoneMode);
+        updateButtonStates();
+    }
+
+    private void updateButtonStates() {
+        boolean disc = isMusicDiscActive();
+        if (directionButton != null) {
+            directionButton.active = !disc;
+        }
+        if (policyButton != null) {
+            policyButton.active = !disc;
+        }
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        updateButtonStates();
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        updateButtonStates();
+        super.render(g, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -61,9 +99,11 @@ public class ReelRewinderScreen extends GolemScreen<ReelRewinderMenu> {
         int fillW = Math.clamp(Math.round(BAR_W * (menu.fillPermille() / 1000.0f)), 0, BAR_W);
         if (fillW > 0) {
             ItemStack disk = menu.activeDisk();
-            int color = DiskStorage.isFluidDisk(disk) ? BAR_FILL_FLUID : BAR_FILL_ITEM;
+            boolean musicDisc = ReelRewinderBlockEntity.isAnyMusicDisc(disk);
+            int color = musicDisc ? BAR_FILL_DISC : (DiskStorage.isFluidDisk(disk) ? BAR_FILL_FLUID : BAR_FILL_ITEM);
+            int hi = musicDisc ? BAR_HIGHLIGHT_DISC : BAR_HIGHLIGHT;
             g.fill(leftPos + BAR_X, topPos + BAR_Y, leftPos + BAR_X + fillW, topPos + BAR_Y + BAR_H, color);
-            g.fill(leftPos + BAR_X, topPos + BAR_Y, leftPos + BAR_X + fillW, topPos + BAR_Y + 1, BAR_HIGHLIGHT);
+            g.fill(leftPos + BAR_X, topPos + BAR_Y, leftPos + BAR_X + fillW, topPos + BAR_Y + 1, hi);
         }
     }
 
@@ -77,17 +117,23 @@ public class ReelRewinderScreen extends GolemScreen<ReelRewinderMenu> {
             case ReelRewinderBlockEntity.STATUS_REDSTONE, ReelRewinderBlockEntity.STATUS_OUTPUT_FULL -> GolemGui.COPPER;
             default -> GolemGui.RED;
         };
-        Component statusText = Component.translatable("gui.golem_logix.rewinder.status." + status);
+        ItemStack disk = menu.activeDisk();
+        boolean musicDisc = ReelRewinderBlockEntity.isAnyMusicDisc(disk);
+        String statusKey = musicDisc && status == ReelRewinderBlockEntity.STATUS_WORKING
+                ? "gui.golem_logix.rewinder.status.disc_working"
+                : "gui.golem_logix.rewinder.status." + status;
+        Component statusText = Component.translatable(statusKey);
         GolemGui.drawFitted(g, font, statusText, 36, 49, 104, color);
 
         int speed = menu.speedCount();
-        ItemStack disk = menu.activeDisk();
-        boolean isFluid = DiskStorage.isFluidDisk(disk);
-        int perOp = isFluid ? ReelRewinderMath.fluidPerOperation(speed) : ReelRewinderMath.itemsPerOperation(speed);
+        boolean isFluid = !musicDisc && DiskStorage.isFluidDisk(disk);
+        int perOp = musicDisc ? ReelRewinderMath.discSourcePerOperation(speed)
+                : (isFluid ? ReelRewinderMath.fluidPerOperation(speed) : ReelRewinderMath.itemsPerOperation(speed));
         int interval = ReelRewinderMath.interval(speed);
-        int perTick = Math.max(1, perOp / interval);
-        String rate = isFluid ? formatCompact(perTick) + " mB/t" : formatCompact(perTick) + "/t";
-        GolemGui.drawFitted(g, font, Component.literal(rate), 35, 25, 42, GolemGui.CYAN);
+        String formattedRate = ReelRewinderMath.formatPerTick(perOp, interval);
+        String rate = musicDisc ? formattedRate + " Src/t"
+                : (isFluid ? formattedRate + " mB/t" : formattedRate + "/t");
+        GolemGui.drawFitted(g, font, Component.literal(rate), 35, 25, 42, musicDisc ? BAR_FILL_DISC : GolemGui.CYAN);
 
         int cap = menu.activeCapacity();
         if (cap > 0) {
@@ -103,18 +149,14 @@ public class ReelRewinderScreen extends GolemScreen<ReelRewinderMenu> {
                 && mouseY >= topPos + BAR_Y - 1 && mouseY < topPos + BAR_Y + BAR_H + 1) {
             int cap = menu.activeCapacity();
             if (cap > 0) {
-                boolean fluid = DiskStorage.isFluidDisk(menu.activeDisk());
-                GolemGui.tooltip(g, font, Component.translatable(
-                        fluid ? "gui.golem_logix.rewinder.bar_fluid" : "gui.golem_logix.rewinder.bar_item",
-                        menu.activeStored(), cap).withStyle(ChatFormatting.AQUA), mouseX, mouseY);
+                ItemStack disk = menu.activeDisk();
+                boolean musicDisc = ReelRewinderBlockEntity.isAnyMusicDisc(disk);
+                boolean fluid = !musicDisc && DiskStorage.isFluidDisk(disk);
+                String tipKey = musicDisc ? "gui.golem_logix.rewinder.bar_disc"
+                        : (fluid ? "gui.golem_logix.rewinder.bar_fluid" : "gui.golem_logix.rewinder.bar_item");
+                GolemGui.tooltip(g, font, Component.translatable(tipKey, menu.activeStored(), cap)
+                        .withStyle(musicDisc ? ChatFormatting.GOLD : ChatFormatting.AQUA), mouseX, mouseY);
             }
         }
-    }
-
-    private static String formatCompact(int v) {
-        if (v >= 1000) {
-            return String.format(java.util.Locale.ROOT, "%.1fk", v / 1000.0);
-        }
-        return Integer.toString(v);
     }
 }

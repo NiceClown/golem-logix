@@ -118,4 +118,8 @@ public class ModDataComponents {
     /** Installed Aetherial Aspirator module stored inside a Portable Chronometer's external upgrade tab. */
     public static final Supplier<DataComponentType<AspiratorSlotData>> CHRONO_ASPIRATOR = COMPONENTS.registerComponentType(
             "chrono_aspirator", b -> b.persistent(AspiratorSlotData.CODEC).networkSynchronized(AspiratorSlotData.STREAM_CODEC));
+
+    /** On a bus filter ghost holding a fluid container (e.g. Water Bucket): true = match/export the container item itself, not its fluid. */
+    public static final Supplier<DataComponentType<Boolean>> FILTER_ITEM_MODE = COMPONENTS.registerComponentType(
+            "filter_item_mode", b -> b.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
 }

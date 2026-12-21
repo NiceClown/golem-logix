@@ -126,11 +126,11 @@ public class AtlasCoreRenderer implements BlockEntityRenderer<AtlasCoreBlockEnti
                 PoseStack.Pose lp = p.last();
                 TextureAtlasSprite brass = PixelMesh.sprite(RIM_BRASS);
                 TextureAtlasSprite iron = PixelMesh.sprite(RIM_IRON);
-                // Four 1x10x1 integer-voxel aged-brass corner posts
-                PixelMesh.box(vc, lp, 3f, 12f, 3f, 4f, 22f, 4f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 3f, 12f, 12f, 4f, 22f, 13f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 12f, 12f, 3f, 13f, 22f, 4f, brass, WHITE, 0);
-                PixelMesh.box(vc, lp, 12f, 12f, 12f, 13f, 22f, 13f, brass, WHITE, 0);
+                // Four 1x9x1 integer-voxel aged-brass corner posts
+                PixelMesh.box(vc, lp, 3f, 12f, 3f, 4f, 21f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 3f, 12f, 12f, 4f, 21f, 13f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 12f, 3f, 13f, 21f, 4f, brass, WHITE, 0);
+                PixelMesh.box(vc, lp, 12f, 12f, 12f, 13f, 21f, 13f, brass, WHITE, 0);
                 // Top aged-brass frame rails
                 PixelMesh.box(vc, lp, 3f, 21f, 3f, 13f, 22f, 4f, brass, WHITE, 0);
                 PixelMesh.box(vc, lp, 3f, 21f, 12f, 13f, 22f, 13f, brass, WHITE, 0);

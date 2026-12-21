@@ -304,7 +304,14 @@ public class InterfaceBlockEntity extends BlockEntity implements Clearable {
 
     /** Fluid of the container (or fluid ghost) in a config slot, or empty. */
     public static FluidStack containedFluid(ItemStack cfg) {
-        return BlockEntities.ghostFluid(cfg);
+        if (cfg.isEmpty()) {
+            return FluidStack.EMPTY;
+        }
+        FluidStack ghost = FluidGhostItem.fluid(cfg);
+        if (!ghost.isEmpty()) {
+            return ghost;
+        }
+        return net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(cfg).filter(f -> !f.isEmpty()).orElse(FluidStack.EMPTY);
     }
 
     private void ensureConfigCache() {

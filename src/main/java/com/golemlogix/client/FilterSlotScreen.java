@@ -13,7 +13,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -66,10 +65,9 @@ public class FilterSlotScreen extends Screen {
         return menu.getSlot(slot).getItem();
     }
 
-    /** Export/import buses treat filled fluid containers as fluid filters; other menus use FluidGhostItem exclusively. */
+    /** Buses support switching filled fluid containers between Fluid mode and Item mode; other menus use FluidGhostItem exclusively. */
     private boolean isFluid(ItemStack f) {
-        return FluidGhostItem.is(f) || (menu instanceof BusMenu
-                && FluidUtil.getFluidContained(f).filter(x -> !x.isEmpty()).isPresent());
+        return menu instanceof BusMenu ? BusMenu.isFluidFilter(f) : FluidGhostItem.is(f);
     }
 
     private int currentAmount(ItemStack f) {
@@ -83,7 +81,7 @@ public class FilterSlotScreen extends Screen {
     }
 
     private boolean fuzzy() {
-        return menu.canCycleFuzzy(slot) && !FluidGhostItem.is(filter());
+        return menu.canCycleFuzzy(slot) && !isFluid(filter());
     }
 
     /** The rows: the item (top 20), the keep amount (46..102, when enabled), the tag list (with a Fuzzy Card). */
@@ -108,12 +106,19 @@ public class FilterSlotScreen extends Screen {
         if (keep) {
             initAmountControls(f, modeChanged);
         }
-        if (keep && menu instanceof StockRequesterMenu && StockRequesterMenu.fluidSwitchable(f)) {
-            // keep the filled containers themselves or the fluid in them (in mB), as the Interface's mode button does
+        boolean canSwitchFluid = (keep && menu instanceof StockRequesterMenu && StockRequesterMenu.fluidSwitchable(f))
+                || (menu instanceof BusMenu bus && !bus.isFormation() && BusMenu.fluidSwitchable(f));
+        if (canSwitchFluid) {
+            // keep/filter the filled containers themselves or the fluid in them (in mB), as the Interface's mode button does
             addRenderableWidget(new GolemButton(left + 8, top + h - 22, 70, 16,
-                    () -> Component.translatable(FluidGhostItem.is(filter()) ? "gui.golem_logix.interface.mode_fluid" : "gui.golem_logix.interface.mode_item"),
+                    () -> Component.translatable(isFluid(filter()) ? "gui.golem_logix.interface.mode_fluid" : "gui.golem_logix.interface.mode_item"),
                     () -> TOGGLE_MODE_TIP, () -> false,
-                    b -> PacketDistributor.sendToServer(new FilterSlotPayload(menu.containerId, slot, StockRequesterMenu.TOGGLE_FLUID))));
+                    b -> {
+                        if (keep) {
+                            apply();
+                        }
+                        PacketDistributor.sendToServer(new FilterSlotPayload(menu.containerId, slot, StockRequesterMenu.TOGGLE_FLUID));
+                    }));
         }
         addRenderableWidget(new GolemButton(left + 80, top + h - 22, 42, 16, SlotAmountHelper.CLEAR_LABEL, b -> {
             PacketDistributor.sendToServer(new FilterSlotPayload(menu.containerId, slot, -1));
@@ -125,24 +130,31 @@ public class FilterSlotScreen extends Screen {
         }));
     }
 
+    private int minAmount() {
+        return count || menu instanceof StockManometerMenu ? 1 : 0;
+    }
+
     private void initAmountControls(ItemStack f, boolean modeChanged) {
         int serverAmount = currentAmount(f);
         String initial = amount != null && !modeChanged ? amount.getValue() : Integer.toString(serverAmount);
         syncedAmount = serverAmount;
-        amount = SlotAmountHelper.createAmountBox(font, left + 62, top + 50, 58, 8, "\\d{1,7}[bBвВ]?", initial);
+        amount = SlotAmountHelper.createAmountBox(font, left + 62, top + 50, 66, 11, "\\d{1,10}[bBвВ]?", initial);
         addRenderableWidget(amount);
         setInitialFocus(amount);
 
+        int min = minAmount();
         int[] deltas = fluid ? SlotAmountHelper.FLUID_DELTAS : SlotAmountHelper.ITEM_DELTAS;
         for (int k = 0; k < deltas.length; k++) {
             int d = deltas[k];
             addRenderableWidget(new GolemButton(left + 8 + k * 27, top + 70, 25, 14,
                     Component.literal(SlotAmountHelper.deltaLabel(d)),
-                    b -> set(SlotAmountHelper.stepAmount(value(), d, fluid, 0, Integer.MAX_VALUE))));
+                    b -> set(SlotAmountHelper.stepAmount(value(), d, fluid, min, Integer.MAX_VALUE))));
         }
         int stack = Math.max(1, f.getMaxStackSize());
+        boolean manometer = menu instanceof StockManometerMenu;
         int[] presets = count ? (fluid ? new int[]{100, 250, 1000, 4000, 16_000} : new int[]{1, 2, 4, 8, 16, 64})
-                : fluid ? new int[]{0, 1000, 4000, 16_000, 64_000} : new int[]{0, Math.max(1, stack / 4), stack, stack * 4, stack * 16};
+                : manometer ? (fluid ? new int[]{1000, 4000, 16_000, 64_000, 256_000} : SlotAmountHelper.itemThresholdPresets(stack))
+                : fluid ? new int[]{0, 1000, 4000, 16_000, 64_000} : SlotAmountHelper.itemKeepPresets(stack);
         int pw = (160 - (presets.length - 1) * 2) / presets.length;
         for (int k = 0; k < presets.length; k++) {
             int p = presets[k];
@@ -153,16 +165,20 @@ public class FilterSlotScreen extends Screen {
     }
 
     private int value() {
-        return SlotAmountHelper.parseAmount(amount.getValue(), fluid, 0);
+        return SlotAmountHelper.parseAmount(amount.getValue(), fluid, syncedAmount);
     }
 
     private void set(int v) {
-        amount.setValue(Integer.toString(Math.max(count ? 1 : 0, count && !fluid ? Math.min(99, v) : v)));
+        amount.setValue(Integer.toString(Math.max(minAmount(), count && !fluid ? Math.min(99, v) : v)));
     }
 
     private void apply() {
-        if (keep) {
-            PacketDistributor.sendToServer(new FilterSlotPayload(menu.containerId, slot, value()));
+        if (keep && amount != null) {
+            int parsed = SlotAmountHelper.parseAmount(amount.getValue(), fluid, -1);
+            if (parsed >= 0) {
+                int clamped = Math.max(minAmount(), count && !fluid ? Math.min(99, parsed) : parsed);
+                PacketDistributor.sendToServer(new FilterSlotPayload(menu.containerId, slot, clamped));
+            }
         }
     }
 
@@ -202,7 +218,7 @@ public class FilterSlotScreen extends Screen {
         GolemGui.panel(g, left, top, W, h);
         GolemGui.slot(g, left + 8, top + 20);
         if (keep) {
-            GolemGui.inset(g, left + 58, top + 46, 66, 16);
+            GolemGui.inset(g, left + 58, top + 46, 74, 16);
         }
         if (picker != null) {
             picker.background(g);
@@ -247,7 +263,7 @@ public class FilterSlotScreen extends Screen {
         g.drawString(font, lang.getVisualOrder(font.substrByWidth(what, W - 38)), left + 30, top + 30, 0xFFA89880, false);
         if (keep) {
             GolemGui.drawFitted(g, font, count ? LABEL_COUNT : LABEL_KEEP, left + 8, top + 50, 48, GolemGui.PARCHMENT, false);
-            g.drawString(font, fluid ? SlotAmountHelper.UNIT_MB : SlotAmountHelper.UNIT_ITEMS, left + 128, top + 50, 0xFFA89880, false);
+            g.drawString(font, fluid ? SlotAmountHelper.UNIT_MB : SlotAmountHelper.UNIT_ITEMS, left + 136, top + 50, 0xFFA89880, false);
             int v = value();
             Component info = count ? INFO_COUNT
                     : v == 0 ? INFO_KEEP_NONE
@@ -258,7 +274,13 @@ public class FilterSlotScreen extends Screen {
             picker.render(g, font, cfg, mouseX, mouseY);
         }
         if (mouseX >= left + 8 && mouseX < left + 26 && mouseY >= top + 20 && mouseY < top + 38) {
-            g.renderTooltip(font, cfg, mouseX, mouseY);
+            if (!count && FluidGhostItem.is(cfg) && minecraft != null) {
+                java.util.List<Component> lines = new java.util.ArrayList<>(Screen.getTooltipFromItem(minecraft, cfg));
+                lines.removeIf(GolemScreen::isFluidGhostAmountLine);
+                GolemGui.tooltip(g, font, lines, mouseX, mouseY);
+            } else {
+                g.renderTooltip(font, cfg, mouseX, mouseY);
+            }
         }
     }
 

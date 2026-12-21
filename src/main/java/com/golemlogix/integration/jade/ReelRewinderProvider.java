@@ -36,6 +36,10 @@ public enum ReelRewinderProvider implements IBlockComponentProvider, IServerData
             t.putBoolean("fluid", DiskStorage.isFluidDisk(disk));
             t.putLong("stored", DiskStorage.storedItems(disk));
             t.putInt("cap", DiskStorage.capacity(disk));
+        } else if (ReelRewinderBlockEntity.isAnyMusicDisc(disk)) {
+            t.putBoolean("hasMusicDisc", true);
+            t.putInt("stored", be.activeDiscProgress());
+            t.putInt("cap", com.golemlogix.system.ReelRewinderMath.DISC_RECORD_SOURCE);
         }
         data.put(TAG, t);
     }
@@ -49,10 +53,13 @@ public enum ReelRewinderProvider implements IBlockComponentProvider, IServerData
         int dir = t.contains("dir") ? t.getInt("dir") : ReelRewinderBlockEntity.REEL_TO_NETWORK;
         int speed = t.getInt("speed");
         int status = t.contains("status") ? t.getInt("status") : ReelRewinderBlockEntity.STATUS_NO_DISK;
+        boolean hasMusicDisc = t.getBoolean("hasMusicDisc");
 
-        String dirKey = dir == ReelRewinderBlockEntity.REEL_TO_NETWORK
-                ? "gui.golem_logix.rewinder.dir.reel_to_net"
-                : "gui.golem_logix.rewinder.dir.net_to_reel";
+        String dirKey = hasMusicDisc
+                ? "gui.golem_logix.rewinder.dir.disc_record"
+                : (dir == ReelRewinderBlockEntity.REEL_TO_NETWORK
+                        ? "gui.golem_logix.rewinder.dir.reel_to_net"
+                        : "gui.golem_logix.rewinder.dir.net_to_reel");
         tooltip.add(Component.translatable("jade.golem_logix.rewinder.dir", Component.translatable(dirKey))
                 .withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("jade.golem_logix.rewinder.accelerators", speed, 28)
@@ -64,6 +71,10 @@ public enum ReelRewinderProvider implements IBlockComponentProvider, IServerData
             int cap = t.getInt("cap");
             String key = fluid ? "jade.golem_logix.rewinder.cassette_fluid" : "jade.golem_logix.rewinder.cassette_item";
             tooltip.add(Component.translatable(key, stored, cap).withStyle(ChatFormatting.GOLD));
+        } else if (hasMusicDisc) {
+            int stored = t.getInt("stored");
+            int cap = t.contains("cap") ? t.getInt("cap") : com.golemlogix.system.ReelRewinderMath.DISC_RECORD_SOURCE;
+            tooltip.add(Component.translatable("jade.golem_logix.rewinder.disc_recording", stored, cap).withStyle(ChatFormatting.GOLD));
         } else {
             tooltip.add(Component.translatable("jade.golem_logix.rewinder.no_cassette").withStyle(ChatFormatting.DARK_GRAY));
         }
@@ -73,7 +84,10 @@ public enum ReelRewinderProvider implements IBlockComponentProvider, IServerData
             case ReelRewinderBlockEntity.STATUS_OFFLINE, ReelRewinderBlockEntity.STATUS_NO_SOURCE -> ChatFormatting.RED;
             default -> ChatFormatting.GOLD;
         };
-        tooltip.add(Component.translatable("gui.golem_logix.rewinder.status." + status).withStyle(statusColor));
+        String statusKey = hasMusicDisc && status == ReelRewinderBlockEntity.STATUS_WORKING
+                ? "gui.golem_logix.rewinder.status.disc_working"
+                : "gui.golem_logix.rewinder.status." + status;
+        tooltip.add(Component.translatable(statusKey).withStyle(statusColor));
     }
 
     @Override

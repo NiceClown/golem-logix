@@ -1,3 +1,22 @@
 {
-  "parent": "golem_logix:block/copper_tank"
+  "parent": "golem_logix:block/copper_tank",
+  "display": {
+    "gui": {
+      "rotation": [
+        23,
+        159,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.675,
+        0.675,
+        0.675
+      ]
+    }
+  }
 }

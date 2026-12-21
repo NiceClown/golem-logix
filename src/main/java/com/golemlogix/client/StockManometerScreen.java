@@ -36,6 +36,7 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
     private EditBox low, high;
     /** What this window last sent: a field is overwritten from the server only when someone else changed the value. */
     private int sentLow, sentHigh;
+    private boolean updatingFields;
     private final Block[] cachedNeighbourBlocks = new Block[6];
     private final ItemStack[] cachedNeighbourIcons = new ItemStack[6];
     private static final Component OFF_HINT = Component.translatable("gui.golem_logix.manometer.off.hint");
@@ -125,8 +126,8 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
     private EditBox number(int x, int y, int value) {
         EditBox box = new EditBox(font, x, y, 44, 12, Component.empty());
         box.setBordered(false);
-        box.setMaxLength(7);
-        box.setFilter(s -> s.matches("\\d{0,7}"));
+        box.setMaxLength(10);
+        box.setFilter(s -> s.matches("\\d{0,10}"));
         box.setTextColor(GolemGui.PARCHMENT);
         box.setValue(Integer.toString(value));
         box.setResponder(s -> send());
@@ -143,7 +144,7 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
     }
 
     private void send() {
-        if (low == null || high == null) {
+        if (updatingFields || low == null || high == null) {
             return;
         }
         int t = Math.max(1, parse(low, sentLow)), h = parse(high, 0);
@@ -201,11 +202,11 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
         // a change from elsewhere (the slot window's amount, another player): the field follows it
         if (menu.getThreshold() != sentLow && !low.isFocused()) {
             sentLow = menu.getThreshold();
-            low.setValue(Integer.toString(sentLow));
+            setFieldSilently(low, sentLow);
         }
         if (menu.getHysteresis() != sentHigh && !high.isFocused()) {
             sentHigh = menu.getHysteresis();
-            high.setValue(Integer.toString(sentHigh));
+            setFieldSilently(high, sentHigh);
         }
         high.visible = menu.getMode() != StockManometerBlockEntity.MODE_ANALOG;
         if (!high.visible && high.isFocused()) {
@@ -221,6 +222,35 @@ public class StockManometerScreen extends GolemScreen<StockManometerMenu> {
     @Override
     protected boolean keepsAmounts() {
         return true;
+    }
+
+    private void setFieldSilently(EditBox box, int value) {
+        updatingFields = true;
+        try {
+            box.setValue(Integer.toString(value));
+        } finally {
+            updatingFields = false;
+        }
+    }
+
+    @Override
+    protected int currentSlotKeep(int slot, ItemStack stack) {
+        if (low != null) {
+            int fallback = sentLow > 0 ? sentLow : menu.getThreshold();
+            return Math.max(1, parse(low, fallback));
+        }
+        return menu.getThreshold();
+    }
+
+    @Override
+    protected void onSlotKeepScrolled(int slot, int nextAmount) {
+        sentLow = Math.max(1, nextAmount);
+        if (low != null) {
+            if (low.isFocused()) {
+                low.setFocused(false);
+            }
+            setFieldSilently(low, sentLow);
+        }
     }
 
     @Override

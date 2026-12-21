@@ -23,6 +23,9 @@ a built-in fallback when none is installed. Includes an in-game guide book in En
 [[accessTransformers]]
 file="META-INF/accesstransformer.cfg"
 
+[[mixins]]
+config="golem_logix.mixins.json"
+
 [[dependencies.golem_logix]]
     modId="neoforge"
     type="required"

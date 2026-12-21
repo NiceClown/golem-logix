@@ -149,7 +149,7 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
         boolean active = !disabled && !paused && (be.clientWorking || be.clientReceiving || fillFrac > 0.01f);
 
         Meshes baked = meshes();
-        RenderType solid = Sprites.blocksCutoutNoCull();
+        RenderType solid = Sprites.blocksCutout();
         VertexConsumer vc = buffers.getBuffer(solid);
 
         // World-aligned overhead brass-and-ice conduit connecting to any adjacent horizontal Cryo-Source Jar
@@ -214,12 +214,8 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
         int tint = scaledRgb(0xFFFFFF, pulse);
 
         PoseStack.Pose bp = pose.last();
-        quad(vc, bp,
-                2.0f, y, 14.0f,
-                14.0f, y, 14.0f,
-                14.0f, y, 2.0f,
-                2.0f, y, 2.0f,
-                pool.getU0(), pool.getV0(), pool.getU1(), pool.getV1(), tint, poolLight, 0f, 1f, 0f);
+        float angle = time * (Mth.TWO_PI / 240f) + fillFrac * 0.35f;
+        BasinSurface.draw(vc, bp, pool, y, 6f, angle, tint, poolLight);
     }
 
     private static void renderHopperhockEffects(VertexConsumer vc, PoseStack pose, float time, float work,
@@ -299,12 +295,19 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
             }
             PoseStack.Pose sp = pose.last();
             quad(vc, sp,
-                    -half, -half, 0f,
-                    half, -half, 0f,
-                    half, half, 0f,
-                    -half, half, 0f,
+                    -half, -half, 0.01f,
+                    half, -half, 0.01f,
+                    half, half, 0.01f,
+                    -half, half, 0.01f,
                     rune.getU0(), rune.getV1(), rune.getU1(), rune.getV0(),
                     col, LightTexture.FULL_BRIGHT, 0f, 0f, 1f);
+            quad(vc, sp,
+                    half, -half, -0.01f,
+                    -half, -half, -0.01f,
+                    -half, half, -0.01f,
+                    half, half, -0.01f,
+                    rune.getU0(), rune.getV1(), rune.getU1(), rune.getV0(),
+                    col, LightTexture.FULL_BRIGHT, 0f, 0f, -1f);
             pose.popPose();
         }
         pose.popPose();
@@ -404,7 +407,7 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
 
     /** Green leaf-druid shoulder mantle &amp; cape anchored in CopperGolemPuppet's head/shoulder frame (+Y down, face -Z, back +Z). */
     private static void renderDruidLeafMantle(PoseStack pose, MultiBufferSource buffers, int light) {
-        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
         PoseStack.Pose p = pose.last();
         TextureAtlasSprite cape = sprite(Sc16Tex.DRUID_CAPE);
         // Sculpted leafy druid shoulder collar + flowing multi-tier green cloak draping down the golem's back
@@ -417,7 +420,7 @@ public class LogicalManaReceiverRenderer implements BlockEntityRenderer<LogicalM
 
     /** Livingwood stirring oar dipping from the copper golem's hand into the cryo-mana pool (-Z forward in hand frame). */
     private static void renderStirringPaddle(PoseStack pose, MultiBufferSource buffers, int light) {
-        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutoutNoCull());
+        VertexConsumer vc = buffers.getBuffer(Sprites.blocksCutout());
         PoseStack.Pose p = pose.last();
         box(vc, p, -0.55f, -0.55f, -11.5f, 0.55f, 0.55f, 2.2f, Sc16Tex.LIVINGWOOD, WHITE, light);
         box(vc, p, -0.75f, -0.75f, -1.8f, 0.75f, 0.75f, -0.9f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);

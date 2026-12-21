@@ -99,17 +99,57 @@ public class BusScreen extends GolemScreen<BusMenu> {
         return menu.isExport();
     }
 
-    /** The Export Bus shows each slot's keep amount in its corner, as a stack count over the ghost. */
+    @Override
+    protected boolean labelFluidGhosts() {
+        return false;
+    }
+
+    /** The Export Bus shows each slot's keep amount scaled cleanly inside the 16x16 slot cell without overlapping fluid icons. */
     @Override
     protected void renderSlot(GuiGraphics g, net.minecraft.world.inventory.Slot slot) {
         super.renderSlot(g, slot);
         int keep = menu.isExport() && slot.index < com.golemlogix.blockentity.BusBlockEntity.FILTER_SLOTS ? menu.keepAt(slot.index) : 0;
-        if (keep > 0) {
-            boolean fluid = com.golemlogix.items.FluidGhostItem.is(slot.getItem())
-                    || net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(slot.getItem()).filter(f -> !f.isEmpty()).isPresent();
-            String text = fluid ? InterfaceSlotScreen.bucketText(keep) : keep >= 10_000 ? keep / 1000 + "k" : Integer.toString(keep);
-            g.renderItemDecorations(font, slot.getItem(), slot.x, slot.y, text);
+        if (keep > 0 && slot.hasItem()) {
+            boolean fluid = BusMenu.isFluidFilter(slot.getItem());
+            String text = fluid ? SlotAmountHelper.bucketText(keep) : keep >= 1000 ? GolemGui.formatCount(keep) : Integer.toString(keep);
+            SlotAmountHelper.drawKeepCount(g, font, text, slot.x, slot.y);
         }
+    }
+
+    @Override
+    protected java.util.List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        java.util.List<Component> lines = super.getTooltipFromContainerItem(stack);
+        if (hoveredSlot == null || hoveredSlot.index >= com.golemlogix.blockentity.BusBlockEntity.FILTER_SLOTS || hoveredSlot.getItem() != stack) {
+            return lines;
+        }
+        boolean switchable = !menu.isFormation() && BusMenu.fluidSwitchable(stack);
+        if (!menu.isExport() && !switchable) {
+            return lines;
+        }
+        lines = new java.util.ArrayList<>(lines);
+        int insertAt = Math.min(1, lines.size());
+        if (switchable) {
+            boolean fluid = BusMenu.isFluidFilter(stack);
+            lines.add(insertAt++, Component.translatable(fluid
+                            ? "tooltip.golem_logix.bus.mode_fluid"
+                            : "tooltip.golem_logix.bus.mode_item")
+                    .withStyle(fluid ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GOLD));
+        }
+        if (menu.isExport()) {
+            int keep = menu.keepAt(hoveredSlot.index);
+            if (keep > 0) {
+                boolean fluid = BusMenu.isFluidFilter(stack);
+                String formatted = fluid ? SlotAmountHelper.bucketText(keep) + " (" + keep + " mB)" : Integer.toString(keep);
+                lines.add(insertAt, Component.translatable("tooltip.golem_logix.bus.keep_active", formatted)
+                        .withStyle(net.minecraft.ChatFormatting.GOLD));
+            } else {
+                lines.add(insertAt, Component.translatable("tooltip.golem_logix.bus.keep_unlimited")
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+            lines.add(Component.translatable("tooltip.golem_logix.bus.scroll_limit_hint")
+                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        }
+        return lines;
     }
 
     @Override
@@ -117,7 +157,8 @@ public class BusScreen extends GolemScreen<BusMenu> {
         GolemGui.inset(g, leftPos + BusMenu.FILTER_X, topPos + 18, 56, 56);
         Component hint = Component.translatable(menu.isFormation() ? "gui.golem_logix.bus.formation_hint" : menu.isPeriscope() ? "gui.golem_logix.bus.periscope_hint"
                 : menu.isExport() ? "gui.golem_logix.bus.export_hint" : "gui.golem_logix.bus.import_hint");
-        g.drawWordWrap(font, hint, leftPos + 8, topPos + 88, imageWidth - 16, GolemGui.HINT_TEXT);
+        GolemGui.drawWrappedBounded(g, font, hint, leftPos + 8, topPos + 88, imageWidth - 16,
+                inventoryLabelY - 2 - 88, GolemGui.HINT_TEXT);
     }
 
     @Override

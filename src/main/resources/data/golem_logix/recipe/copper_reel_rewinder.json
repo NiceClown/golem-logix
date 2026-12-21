@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "C": { "item": "minecraft:copper_ingot" },
-    "G": { "item": "golem_logix:raw_copper_mind" },
+    "G": { "item": "golem_logix:copper_disk_1k" },
     "M": { "item": "golem_logix:flattened_copper_matrix" },
     "P": { "item": "golem_logix:copper_punch_card" },
     "S": { "item": "golem_logix:flattened_cryo_substrate" }

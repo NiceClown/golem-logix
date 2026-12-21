@@ -334,7 +334,7 @@ public class SnowPipeRenderer implements BlockEntityRenderer<PipeBlockEntity> {
     private static void bakeSemaphoreArm(VertexConsumer vc, PoseStack pose) {
         PoseStack.Pose p = pose.last();
         box(vc, p, -0.07f, -0.22f, -0.46f, 0.07f, -0.04f, 0.00f, AP16_TALLY_WALNUT, WHITE, 0);
-        box(vc, p, -0.06f, -0.24f, -0.62f, 0.06f, -0.08f, -0.46f, AP16_TALLY_WALNUT, WHITE, 0);
+        box(vc, p, -0.06f, -0.24f, -0.61f, 0.06f, -0.08f, -0.46f, AP16_TALLY_WALNUT, WHITE, 0);
         box(vc, p, -0.05f, -0.24f, -0.71f, 0.05f, 0.60f, -0.61f, AP16_TALLY_BRASS, WHITE, 0);
         TextureAtlasSprite flag = sprite(AP16_TALLY_FLAG);
         float u0 = flag.getU0(), v0 = flag.getV0(), u1 = flag.getU1(), v1 = flag.getV1();

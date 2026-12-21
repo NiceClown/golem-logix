@@ -14,12 +14,14 @@ import com.golemlogix.client.InterfaceScreen;
 import com.golemlogix.client.OuijaBoardScreen;
 import com.golemlogix.client.PatternEncoderScreen;
 import com.golemlogix.client.RecipeMonitorScreen;
+import com.golemlogix.client.ReelRewinderScreen;
 import com.golemlogix.client.StockManometerScreen;
 import com.golemlogix.client.StockRequesterScreen;
 import com.golemlogix.client.TerminalScreen;
 import com.golemlogix.init.ModBlocks;
 import com.golemlogix.init.ModItems;
 import com.golemlogix.init.ModRecipes;
+import com.golemlogix.integration.ars.ArsCompat;
 import com.golemlogix.integration.ars.ArsImbuement;
 import com.golemlogix.integration.occultism.OccultismCompat;
 import com.golemlogix.recipe.AnvilCrushingRecipe;
@@ -136,10 +138,22 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         // the fluid ghost is a marker for ghost slots, not an item a player can have
         jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
                 List.of(new ItemStack(ModItems.FLUID_GHOST.get())));
-        // the Co-Processor half way through Create's assembly line exists only with Create
+        // Ars Nouveau Dispel intermediates exist only with Ars Nouveau
+        if (!ArsCompat.isLoaded()) {
+            jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
+                    List.of(
+                            new ItemStack(ModItems.RAW_IRON_MIND.get()),
+                            new ItemStack(ModItems.RAW_COPPER_MIND.get()),
+                            new ItemStack(ModItems.RAW_SNOW_MIND.get())));
+        }
+        // Create assembly-line intermediates exist only with Create
         if (!SourceHelper.createLoaded()) {
             jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
-                    List.of(new ItemStack(ModItems.INCOMPLETE_COMPRESSED_COPROCESSOR.get())));
+                    List.of(
+                            new ItemStack(ModItems.INCOMPLETE_COMPRESSED_COPROCESSOR.get()),
+                            new ItemStack(ModItems.TORN_IRON_MIND.get()),
+                            new ItemStack(ModItems.TORN_COPPER_MIND.get()),
+                            new ItemStack(ModItems.TORN_SNOW_MIND.get())));
         }
         // the Chilled Copper Golem fallback is hidden whenever a mod adding copper golems is installed
         if (SourceHelper.hasCopperGolemMod()) {
@@ -369,6 +383,9 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipeClickArea(CryoMixerScreen.class,
                 CryoMixerScreen.ARROW_X, CryoMixerScreen.ARROW_Y, CryoMixerScreen.ARROW_W, CryoMixerScreen.ARROW_H,
                 CryoMixerCategory.TYPE);
+        registration.addRecipeClickArea(ReelRewinderScreen.class,
+                35, 22, 42, 13,
+                ReelRewinderDiscCategory.TYPE);
         registration.addGuiContainerHandler(PatternEncoderScreen.class, new IGuiContainerHandler<>() {
             @Override
             public Collection<IGuiClickableArea> getGuiClickableAreas(PatternEncoderScreen screen, double guiMouseX, double guiMouseY) {
@@ -438,6 +455,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                 new HandForgingCategory(guiHelper),
                 new EndRodRitualCategory(guiHelper),
                 new CryoMixerCategory(guiHelper),
+                new ReelRewinderDiscCategory(guiHelper),
                 new OuijaRecipeCategory(guiHelper)
         );
     }
@@ -453,6 +471,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModItems.FORGE_HAMMER.get()), EndRodRitualCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MANA_SATURATOR.get()), EndRodRitualCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYO_MIXER.get()), CryoMixerCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.COPPER_REEL_REWINDER.get()), ReelRewinderDiscCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.INJECTOR_EXPORT_BUS.get()), CryoSourceSupplyCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.PATTERN_PROVIDER.get()), CryoSourceSupplyCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.GOLEM_INTERFACE.get()), CryoSourceSupplyCategory.TYPE);
@@ -474,6 +493,7 @@ public class GolemLogixJeiPlugin implements IModPlugin {
         registration.addRecipes(CryoSourceSupplyCategory.TYPE, CryoSourceSupplyCategory.recipes());
         registration.addRecipes(EndRodRitualCategory.TYPE, EndRodRitualCategory.recipes());
         registration.addRecipes(CryoMixerCategory.TYPE, CryoMixerCategory.recipes());
+        registration.addRecipes(ReelRewinderDiscCategory.TYPE, ReelRewinderDiscCategory.recipes());
         registerOuijaRecipes(registration, level);
     }
 
@@ -510,6 +530,15 @@ public class GolemLogixJeiPlugin implements IModPlugin {
             registration.addIngredientInfo(new ItemStack(ModItems.HOLLOW_GOLEM_HEAD.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.hollow_golem_head"));
         }
+        if (ArsCompat.isLoaded()) {
+            for (ItemStack mind : List.of(
+                    new ItemStack(ModItems.RAW_IRON_MIND.get()),
+                    new ItemStack(ModItems.RAW_COPPER_MIND.get()),
+                    new ItemStack(ModItems.RAW_SNOW_MIND.get()))) {
+                registration.addIngredientInfo(mind, VanillaTypes.ITEM_STACK,
+                        Component.translatable("jei.golem_logix.info.raw_minds"));
+            }
+        }
         if (OccultismCompat.isLoaded()) {
             registration.addIngredientInfo(new ItemStack(ModBlocks.OUIJA_BOARD.get()),
                     VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.ouija_board"));
@@ -530,6 +559,8 @@ public class GolemLogixJeiPlugin implements IModPlugin {
                 VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.cryo_void_valve"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.COPPER_REEL_REWINDER.get()),
                 VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.copper_reel_rewinder"));
+        registration.addIngredientInfo(new ItemStack(ModItems.MUSIC_DISC_CLOCKWORK.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.music_disc_clockwork"));
         registration.addIngredientInfo(new ItemStack(ModItems.BRASS_SETTING_CALIPER.get()),
                 VanillaTypes.ITEM_STACK, Component.translatable("jei.golem_logix.info.brass_setting_caliper"));
         registration.addIngredientInfo(new ItemStack(ModItems.DIAMOND_PUNCH_CARD.get()),

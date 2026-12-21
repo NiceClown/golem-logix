@@ -115,7 +115,7 @@ public class SecurityTerminalRenderer implements BlockEntityRenderer<SecurityTer
         box(vc, p, -4.65f, -3.15f, -5.85f, 4.65f, -2.50f, -5.15f, iron, WHITE, 0);
         // Brass central crest ridge & front nose-bridge guard
         box(vc, p, -1.15f, -5.95f, -5.55f, 1.15f, -5.55f, 5.55f, brass, WHITE, 0);
-        box(vc, p, -1.15f, -5.55f, -5.85f, 1.15f, -2.50f, -5.45f, brass, WHITE, 0);
+        box(vc, p, -1.15f, -5.55f, -5.85f, 1.15f, -3.15f, -5.45f, brass, WHITE, 0);
     }
 
     private static void bakeWatchmanMonocle(VertexConsumer vc, PoseStack pose) {

@@ -135,12 +135,12 @@ final class GigaJarRenderer {
         for (float[] c : TANK_CORNERS) {
             float cx = c[0] < 16 ? 1f : 29f;
             float cz = c[1] < 16 ? 1f : 29f;
-            box(vc, p, cx, 7f, cz, cx + 2f, 28f, cz + 2f, Sc16Tex.BRONZE, WHITE, light);
+            box(vc, p, cx, 8.2f, cz, cx + 2f, 26.8f, cz + 2f, Sc16Tex.BRONZE, WHITE, light);
         }
-        box(vc, p, 15.6f, 7.4f, 1.8f, 16.4f, 27.6f, 2.6f, Sc16Tex.BRONZE, WHITE, light);
-        box(vc, p, 15.6f, 7.4f, 29.4f, 16.4f, 27.6f, 30.2f, Sc16Tex.BRONZE, WHITE, light);
-        box(vc, p, 1.8f, 7.4f, 15.6f, 2.6f, 27.6f, 16.4f, Sc16Tex.BRONZE, WHITE, light);
-        box(vc, p, 29.4f, 7.4f, 15.6f, 30.2f, 27.6f, 16.4f, Sc16Tex.BRONZE, WHITE, light);
+        box(vc, p, 15.6f, 8.2f, 1.8f, 16.4f, 26.8f, 2.6f, Sc16Tex.BRONZE, WHITE, light);
+        box(vc, p, 15.6f, 8.2f, 29.4f, 16.4f, 26.8f, 30.2f, Sc16Tex.BRONZE, WHITE, light);
+        box(vc, p, 1.8f, 8.2f, 15.6f, 2.6f, 26.8f, 16.4f, Sc16Tex.BRONZE, WHITE, light);
+        box(vc, p, 29.4f, 8.2f, 15.6f, 30.2f, 26.8f, 16.4f, Sc16Tex.BRONZE, WHITE, light);
         box(vc, p, 1f, 7f, 1f, 31f, 8.2f, 31f, Sc16Tex.BRONZE, WHITE, light);
 
         // upper deck with lip, snow patches, icicles, ladder and catwalks
@@ -148,7 +148,7 @@ final class GigaJarRenderer {
         box(vc, p, 2f, 28.4f, 2f, 30f, 30.8f, 30f, Sc16Tex.BRICK, WHITE, light);
         box(vc, p, 1f, 30.8f, 1f, 31f, 31.6f, 31f, Sc16Tex.BRONZE, WHITE, light);
         for (float[] s : DECK_SNOW) {
-            box(vc, p, s[0], 31.62f, s[1], s[2], 32.12f, s[3], Sc16Tex.SNOW, WHITE, light);
+            box(vc, p, s[0], 31.6f, s[1], s[2], 32.12f, s[3], Sc16Tex.SNOW, WHITE, light);
         }
         if (detail) {
             for (float[] i : DECK_ICICLES) {
@@ -156,7 +156,7 @@ final class GigaJarRenderer {
             }
             JarWholeRenderer.ladder(vc, p, 31.2f, 7.4f, 31.3f, 17.6f, 22.0f, light);
             for (float gz : new float[]{17.65f, 21.35f}) {
-                box(vc, p, 31.35f, 31.3f, gz, 32.05f, 34.8f, gz + 0.6f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
+                box(vc, p, 31.35f, 31.3f, gz, 32.05f, 34.3f, gz + 0.6f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
                 box(vc, p, 30.3f, 34.3f, gz, 32.05f, 34.8f, gz + 0.6f, Sc16Tex.BRASS, WHITE, light);
                 box(vc, p, 30.3f, 31.6f, gz, 30.85f, 34.3f, gz + 0.6f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
             }
@@ -167,7 +167,7 @@ final class GigaJarRenderer {
 
             JarWholeRenderer.catwalk(vc, pose, 30.4f, 36.6f, 22.0f, 29.6f, 30.8f, 30.4f, 25.4f, light);
             box(vc, p, 36.45f, 33.1f, 22.2f, 36.75f, 33.45f, 29.35f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
-            box(vc, p, 30.85f, 31.3f, 28.95f, 31.35f, 35.2f, 29.45f, Sc16Tex.BRASS, WHITE, light);
+            box(vc, p, 30.85f, 31.3f, 28.95f, 31.35f, 35.0f, 29.45f, Sc16Tex.BRASS, WHITE, light);
             box(vc, p, 30.85f, 35.0f, 28.95f, 36.35f, 35.5f, 29.45f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
             box(vc, p, 31.35f, 33.1f, 29.05f, 36.45f, 33.45f, 29.35f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, light);
 

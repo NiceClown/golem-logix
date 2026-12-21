@@ -80,7 +80,7 @@ public class DistillationTowerRenderer implements BlockEntityRenderer<Distillati
                     Baked.bake(DistillationTowerRenderer::bakeCoilRing),
                     Baked.bake((vc, p) -> {
                         box(vc, p.last(), -1f, 14f, 3f, 1f, 34f, 5f, Sc16Tex.COPPER, WHITE, 0);
-                        box(vc, p.last(), -5f, 17f, 2f, 1f, 18f, 6f, Sc16Tex.IRON, WHITE, 0);
+                        box(vc, p.last(), -5f, 17f, 2f, -1f, 18f, 6f, Sc16Tex.IRON, WHITE, 0);
                     }),
                     Baked.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.4f, 0f, 0)));
         }

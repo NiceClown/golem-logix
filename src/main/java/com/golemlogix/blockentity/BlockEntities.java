@@ -89,9 +89,9 @@ final class BlockEntities {
         }
     }
 
-    /** Extracts the fluid represented by a ghost fluid item or filled fluid container, or {@link FluidStack#EMPTY}. */
+    /** Extracts the fluid represented by a ghost fluid item or fluid-mode container, or {@link FluidStack#EMPTY} when in item mode. */
     static FluidStack ghostFluid(ItemStack stack) {
-        if (stack.isEmpty()) {
+        if (stack.isEmpty() || com.golemlogix.menu.BusMenu.isItemMode(stack)) {
             return FluidStack.EMPTY;
         }
         FluidStack ghost = FluidGhostItem.fluid(stack);

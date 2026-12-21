@@ -37,6 +37,9 @@ public class ReelRewinderRenderer implements BlockEntityRenderer<ReelRewinderBlo
     private static final ResourceLocation J16_COPPER = modBlock("j16_copper");
     private static final ResourceLocation J16_BRASS = modBlock("j16_brass");
     private static final ResourceLocation J16_FROST_GLOW = modBlock("j16_frost_glow");
+    private static final ResourceLocation REEL = modBlock("rew16_reel");
+    private static final ResourceLocation HUB = modBlock("rew16_hub");
+    private static final ResourceLocation RIM = modBlock("rew16_rim");
 
     private static final int WHITE = 0xFFFFFFFF;
     private static final int DIM_CYAN = 0xFF285866;
@@ -156,12 +159,16 @@ public class ReelRewinderRenderer implements BlockEntityRenderer<ReelRewinderBlo
         pose.translate(cx * PIXEL, cy * PIXEL, cz * PIXEL);
         pose.mulPose(Axis.YP.rotationDegrees(angleDeg));
         PoseStack.Pose rp = pose.last();
-        box(vc, rp, -2.0f, 0.0f, -1.0f, 2.0f, 1.0f, 1.0f, J16_COPPER, WHITE, light);
-        box(vc, rp, -1.0f, 0.02f, -2.0f, 1.0f, 0.98f, 2.0f, J16_COPPER, WHITE, light);
-        box(vc, rp, -1.0f, 0.0f, -1.0f, 1.0f, 1.5f, 1.0f, J16_BRASS, WHITE, light);
-        if (showTape) {
-            box(vc, rp, -1.5f, 0.08f, -1.5f, 1.5f, 0.88f, 1.5f, J16_FROST_GLOW, glowColor, glowLight);
-        }
+        // Thin copper reel flanges and a recessed centre band. Keep the spokes legible at rest.
+        box(vc, rp, -2.15f, 0.04f, -1.35f, 2.15f, 0.40f, 1.35f, REEL, WHITE, light);
+        box(vc, rp, -1.35f, 0.04f, -2.15f, 1.35f, 0.40f, -1.35f, REEL, WHITE, light);
+        box(vc, rp, -1.35f, 0.04f, 1.35f, 1.35f, 0.40f, 2.15f, REEL, WHITE, light);
+        box(vc, rp, -1.38f, 0.40f, -1.38f, 1.38f, 0.82f, 1.38f,
+                showTape ? J16_FROST_GLOW : HUB, showTape ? glowColor : WHITE, showTape ? glowLight : light);
+        box(vc, rp, -1.98f, 0.82f, -0.4f, 1.98f, 1.15f, 0.4f, RIM, WHITE, light);
+        box(vc, rp, -0.4f, 0.82f, -1.98f, 0.4f, 1.15f, -0.4f, RIM, WHITE, light);
+        box(vc, rp, -0.4f, 0.82f, 0.4f, 0.4f, 1.15f, 1.98f, RIM, WHITE, light);
+        box(vc, rp, -0.64f, 1.15f, -0.64f, 0.64f, 1.54f, 0.64f, REEL, WHITE, light);
         pose.popPose();
     }
 }

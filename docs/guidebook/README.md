@@ -2,8 +2,8 @@
 
 The in-game guide book (the *Occult Grimoire of Logistics*) is written here in Markdown, one file per language:
 
-- [en_us.md](en_us.md) — English
-- [ru_ru.md](ru_ru.md) — Russian
+- [en_us.md](en_us.md) - English
+- [ru_ru.md](ru_ru.md) - Russian
 
 The build turns every `<lang>.md` in this folder into `assets/golem_logix/book/<lang>.json`, the file the game reads
 (`gradle/guidebook.gradle`, run before `processResources`). Nothing else needs to change: edit the Markdown, build, and the book
@@ -47,6 +47,7 @@ A paragraph: one line, one paragraph of the page.
 - A page's fields: `"type"` (`text` when left out, `crafting`, `ritual`, `table`, `image`, `blueprint`, `checklist`, `tasks`) and
   what the type needs - a `"recipe"`, a ritual's `"station"`, `"inputs"` and `"outputs"`, an image's `"texture"`...
 - A ritual's condition line is a quote under its title: `> 1000 Source per ritual.`
+- A shaded **Old Master's Notes** block at the end of an entry uses `>> `: `>> First-person bench notes from the old master.`
 - A table page is a Markdown table; its column widths (in book pixels) are the `"widths"` field.
 - Colours other than the copper emphasis stay in Minecraft's codes: `&2green&r`, `&6amber&r`, `&4red&r`.
 - Each paragraph is one line; a blank line between paragraphs is only for reading.

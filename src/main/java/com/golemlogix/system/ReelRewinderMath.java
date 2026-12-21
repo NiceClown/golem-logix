@@ -14,6 +14,7 @@ public final class ReelRewinderMath {
     public static final int BASE_FLUID_PER_OP = 4_000;
     public static final int MAX_FLUID_PER_OP = 256_000;
     public static final int MAX_SOURCE_COST_PER_OP = 200;
+    public static final int DISC_RECORD_SOURCE = 1_000;
 
     private ReelRewinderMath() {
     }
@@ -73,5 +74,40 @@ public final class ReelRewinderMath {
             return 0;
         }
         return (int) Math.max(1L, Math.min(MAX_SOURCE_COST_PER_OP, (units + 1023L) / 1024L));
+    }
+
+    /** Cryo-Source engraved per pass when overwriting a music disc into Clockwork (50 at 0 -> 1,000 at 28). */
+    public static int discSourcePerOperation(int speed) {
+        int s = clampSpeed(speed);
+        if (s == 0) {
+            return 50;
+        }
+        if (s >= MAX_SPEED) {
+            return DISC_RECORD_SOURCE;
+        }
+        return Math.min(DISC_RECORD_SOURCE, 50 + (int) Math.round(950.0 * s / MAX_SPEED));
+    }
+
+    /** Formats per-tick rate without truncating fractional rates such as 50 Source / 4 ticks -> "12.5". */
+    public static String formatPerTick(int perOperation, int interval) {
+        int safeInterval = Math.max(1, interval);
+        int safeOp = Math.max(0, perOperation);
+        if (safeOp == 0) {
+            return "0";
+        }
+        double perTick = (double) safeOp / safeInterval;
+        if (perTick >= 1000.0) {
+            return String.format(java.util.Locale.ROOT, "%.1fk", perTick / 1000.0);
+        }
+        if (safeOp % safeInterval == 0) {
+            return Integer.toString(safeOp / safeInterval);
+        }
+        int tenths = Math.max(1, (int) Math.round(perTick * 10.0));
+        if (tenths >= 10_000) {
+            return String.format(java.util.Locale.ROOT, "%.1fk", tenths / 10_000.0);
+        }
+        return tenths % 10 == 0
+                ? Integer.toString(tenths / 10)
+                : (tenths / 10) + "." + (tenths % 10);
     }
 }

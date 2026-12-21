@@ -1,5 +1,6 @@
 {
   "values": [
+    "golem_logix:chilled_copper_golem",
     {"id": "minecraft:copper_golem_statue", "required": false},
     {"id": "minecraft:exposed_copper_golem_statue", "required": false},
     {"id": "minecraft:weathered_copper_golem_statue", "required": false},

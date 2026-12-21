@@ -315,10 +315,10 @@ public class ManaSaturatorRenderer implements BlockEntityRenderer<ManaSaturatorB
         box(vc, p, -16f, 8f, 1f, 32f, 9f, 31f, SAT16_BRONZE, WHITE, 0);
         box(vc, p, -15f, 9f, 2f, 31f, 11f, 30f, SAT16_BRONZE, WHITE, 0);
         box(vc, p, -16f, 11f, 1f, 32f, 12f, 31f, SAT16_IRON, WHITE, 0);
-        box(vc, p, -16f, 8.2f, 0.7f, -12.5f, 11.8f, 1.2f, SAT16_BRASS, WHITE, 0);
-        box(vc, p, 28.5f, 8.2f, 0.7f, 32f, 11.8f, 1.2f, SAT16_BRASS, WHITE, 0);
-        box(vc, p, -16f, 8.2f, 30.8f, -12.5f, 11.8f, 31.3f, SAT16_BRASS, WHITE, 0);
-        box(vc, p, 28.5f, 8.2f, 30.8f, 32f, 11.8f, 31.3f, SAT16_BRASS, WHITE, 0);
+        box(vc, p, -16.125f, 8.2f, 0.7f, -12.5f, 11.8f, 1.2f, SAT16_BRASS, WHITE, 0);
+        box(vc, p, 28.5f, 8.2f, 0.7f, 32.125f, 11.8f, 1.2f, SAT16_BRASS, WHITE, 0);
+        box(vc, p, -16.125f, 8.2f, 30.8f, -12.5f, 11.8f, 31.3f, SAT16_BRASS, WHITE, 0);
+        box(vc, p, 28.5f, 8.2f, 30.8f, 32.125f, 11.8f, 31.3f, SAT16_BRASS, WHITE, 0);
         box(vc, p, -12.5f, 11.2f, 0.8f, 28.5f, 11.9f, 1.2f, SAT16_BRASS, WHITE, 0);
         box(vc, p, -12.5f, 8.1f, 0.8f, 28.5f, 8.8f, 1.2f, SAT16_BRASS, WHITE, 0);
         box(vc, p, -12.5f, 8.8f, 0.9f, -0.5f, 11.2f, 2f, SAT16_COPPER, WHITE, 0);

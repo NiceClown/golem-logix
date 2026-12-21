@@ -205,6 +205,7 @@ public class GolemLogixClientEvents {
         public static void onRecipesUpdated(net.neoforged.neoforge.client.event.RecipesUpdatedEvent event) {
             com.golemlogix.integration.ars.ArsImbuement.clearCache();
             com.golemlogix.system.Fuzzy.clearCache();
+            com.golemlogix.system.RecipeConflicts.clearCache();
         }
 
         /** Clear world-bound client caches when leaving a world / server. */

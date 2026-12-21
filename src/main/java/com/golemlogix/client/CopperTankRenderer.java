@@ -2,6 +2,7 @@ package com.golemlogix.client;
 
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.blockentity.CopperTankBlockEntity;
+import com.golemlogix.blocks.CopperTankBlock;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
@@ -72,7 +74,12 @@ public class CopperTankRenderer implements BlockEntityRenderer<CopperTankBlockEn
     public void render(CopperTankBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         FluidStack fluid = be.fluid();
         float fill = fluid.isEmpty() ? 0f : Math.min(1f, fluid.getAmount() / (float) Math.max(1, be.capacity()));
+        pose.pushPose();
+        if (be.getBlockState().getValue(CopperTankBlock.GAUGE_AXIS) == Direction.Axis.X) {
+            Quads.faceModel(pose, Direction.EAST);
+        }
         needle(pose.last(), buffers, fill, light);
+        pose.popPose();
         if (fluid.isEmpty()) {
             return;
         }

@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.golemlogix.mixin",
+  "plugin": "com.golemlogix.mixin.DevShotsMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "client.WindowDevShotsMixin",
+    "client.MouseHandlerDevShotsMixin",
+    "client.InputConstantsDevShotsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

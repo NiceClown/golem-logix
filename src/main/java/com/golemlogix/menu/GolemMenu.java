@@ -427,6 +427,11 @@ public abstract class GolemMenu extends AbstractContainerMenu {
         return slotId >= 0 && slotId < this.slots.size() && this.slots.get(slotId) instanceof GhostSlot;
     }
 
+    /** True only for ghost slots whose ItemStack count itself encodes a recipe quantity (Pattern Encoder processing mode). */
+    public boolean countsGhostStack(int slotId) {
+        return false;
+    }
+
     /** A ghost from JEI (GhostSetPayload packet): a copy goes into the slot, the player does not need the item itself. */
     public void setGhost(Player player, int slotId, ItemStack stack) {
         if (!isGhost(slotId)) {
@@ -445,14 +450,15 @@ public abstract class GolemMenu extends AbstractContainerMenu {
             slot.set(FluidGhostItem.withAmount(stack, mb));
             return;
         }
-        slot.set(stack.copyWithCount(Math.clamp(stack.getCount(), 1, slot.getMaxStackSize())));
+        int count = countsGhostStack(slotId) ? Math.clamp(stack.getCount(), 1, slot.getMaxStackSize()) : 1;
+        slot.set(stack.copyWithCount(count));
     }
 
     /**
      * A click on a ghost slot:
-     * with an item on the cursor it sets a copy (left-click: 1, +1 if it is the same item; right-click: decreases);
-     * without an item, left-click +1, right-click -1, Shift clears.
-     * Returns true if the click was handled.
+     * with an item on the cursor it sets a copy (in countable processing grids, repeated clicks adjust count);
+     * without an item, countable grids adjust count (+1 / -1), while unit filter slots clear on right-click or Shift-click
+     * and leave bare left-click free for opening the client slot settings dialog.
      */
     protected boolean handleGhostClick(int slotId, int button, ClickType clickType) {
         if (!isGhost(slotId)) {
@@ -470,14 +476,19 @@ public abstract class GolemMenu extends AbstractContainerMenu {
             return true;
         }
         carried = ghostFor(carried);
+        boolean countable = countsGhostStack(slotId);
         if (!carried.isEmpty()) {
-            if (!cur.isEmpty() && Ingredients.key(cur).equals(Ingredients.key(carried))) {
+            if (countable && !cur.isEmpty() && Ingredients.key(cur).equals(Ingredients.key(carried))) {
                 adjust(slot, cur, button == 1 ? -1 : 1);
             } else {
                 slot.set(carried.copyWithCount(1));
             }
         } else if (!cur.isEmpty()) {
-            adjust(slot, cur, button == 1 ? -1 : 1);
+            if (countable) {
+                adjust(slot, cur, button == 1 ? -1 : 1);
+            } else if (button == 1) {
+                slot.set(ItemStack.EMPTY);
+            }
         }
         return true;
     }

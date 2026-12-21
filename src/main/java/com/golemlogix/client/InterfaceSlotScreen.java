@@ -242,7 +242,13 @@ public class InterfaceSlotScreen extends Screen {
             picker.render(g, font, cfg, mouseX, mouseY);
         }
         if (mouseX >= left + 8 && mouseX < left + 26 && mouseY >= top + 20 && mouseY < top + 38) {
-            g.renderTooltip(font, cfg, mouseX, mouseY);
+            if (FluidGhostItem.is(cfg) && minecraft != null) {
+                List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, cfg));
+                lines.removeIf(GolemScreen::isFluidGhostAmountLine);
+                GolemGui.tooltip(g, font, lines, mouseX, mouseY);
+            } else {
+                g.renderTooltip(font, cfg, mouseX, mouseY);
+            }
         }
     }
 

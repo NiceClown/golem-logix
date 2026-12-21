@@ -68,6 +68,10 @@ neoForge {
             if (project.hasProperty('devshotsWorld')) {
                 systemProperty 'golemlogix.devshots.world', project.property('devshotsWorld').toString()
             }
+            // keep the test window on screen instead of moving it out of the way: gradle -PdevshotsWindow=keep runDevShots
+            if (project.hasProperty('devshotsWindow')) {
+                systemProperty 'golemlogix.devshots.window', project.property('devshotsWindow').toString()
+            }
             // the window size: gradle -PdevshotsSize=1920x1080 runDevShots (default 1280x720)
             def size = (project.findProperty('devshotsSize') ?: '1280x720').toString().split('x')
             programArguments.addAll '--width', size[0], '--height', size[1]
@@ -204,6 +208,26 @@ dependencies {
 
 test {
     useJUnitPlatform()
+}
+
+// DevShots must never open FML's pre-Mixin early splash window (which defaults to GLFW_FOCUSED = true and steals desktop focus).
+tasks.matching { it.name == 'prepareDevShotsRun' || it.name == 'runDevShots' }.configureEach {
+    doFirst {
+        def fmlToml = file('run/devshots/config/fml.toml')
+        fmlToml.parentFile.mkdirs()
+        if (fmlToml.exists()) {
+            def text = fmlToml.getText('UTF-8')
+            def updated = (text =~ /(?m)^(\s*earlyWindowControl\s*=\s*)true\b/).replaceAll('$1false')
+            if (!(updated =~ /(?m)^\s*earlyWindowControl\s*=/)) {
+                updated = 'earlyWindowControl = false\n' + updated
+            }
+            if (updated != text) {
+                fmlToml.setText(updated, 'UTF-8')
+            }
+        } else {
+            fmlToml.setText('earlyWindowControl = false\n', 'UTF-8')
+        }
+    }
 }
 
 // game tests are only needed for runGameTestServer (it takes classes from build/classes, not from the jar)

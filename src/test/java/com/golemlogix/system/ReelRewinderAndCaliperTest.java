@@ -5,6 +5,11 @@ import com.golemlogix.upgrade.UpgradeSpec;
 import com.golemlogix.upgrade.UpgradeType;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -111,5 +116,70 @@ class ReelRewinderAndCaliperTest {
         assertEquals(0, CaliperRotations.DialMath.stepIndex(5, 1, 6));
         assertEquals(6, CaliperRotations.DialMath.stepIndex(-1, -1, 7));
         assertEquals(-1, CaliperRotations.DialMath.stepIndex(0, 1, 0));
+    }
+
+    @Test
+    void rewinderDiscRecordingBudgetScalesSmoothlyTo1000Source() {
+        assertEquals(1_000, ReelRewinderMath.DISC_RECORD_SOURCE);
+        assertEquals(50, ReelRewinderMath.discSourcePerOperation(0));
+        assertEquals(1_000, ReelRewinderMath.discSourcePerOperation(28));
+        assertEquals(50, ReelRewinderMath.discSourcePerOperation(-3));
+        assertEquals(1_000, ReelRewinderMath.discSourcePerOperation(99));
+
+        double prevRate = 0.0;
+        for (int s = 0; s <= UpgradeSpec.BUS_MAX_SPEED; s++) {
+            int perOp = ReelRewinderMath.discSourcePerOperation(s);
+            assertTrue(perOp >= 50 && perOp <= ReelRewinderMath.DISC_RECORD_SOURCE);
+            double rate = (double) perOp / ReelRewinderMath.interval(s);
+            assertTrue(rate > prevRate, "disc Source/t must increase at speed " + s);
+            prevRate = rate;
+        }
+
+        assertEquals("0", ReelRewinderMath.formatPerTick(0, 4));
+        assertEquals("0.3", ReelRewinderMath.formatPerTick(1, 4));
+        assertEquals("0.5", ReelRewinderMath.formatPerTick(2, 4));
+        assertEquals("12.5", ReelRewinderMath.formatPerTick(50, 4));
+        assertEquals("32", ReelRewinderMath.formatPerTick(128, 4));
+        assertEquals("39.3", ReelRewinderMath.formatPerTick(118, 3));
+        assertEquals("999.8", ReelRewinderMath.formatPerTick(3_999, 4));
+        assertEquals("1.0k", ReelRewinderMath.formatPerTick(39_999, 40));
+        assertEquals("1.0k", ReelRewinderMath.formatPerTick(4_000, 4));
+        assertEquals("1.0k", ReelRewinderMath.formatPerTick(1_000, 1));
+        assertEquals("256.0k", ReelRewinderMath.formatPerTick(256_000, 1));
+    }
+
+    @Test
+    void unconditionalCoreRecipesUseNoIntegrationOnlyItems() throws Exception {
+        Path recipeDir = Path.of("src/main/resources/data/golem_logix/recipe");
+        assertTrue(Files.isDirectory(recipeDir), "Recipe directory missing: " + recipeDir.toAbsolutePath());
+
+        Path rewinder = recipeDir.resolve("copper_reel_rewinder.json");
+        assertTrue(Files.isRegularFile(rewinder), "Missing copper_reel_rewinder.json");
+        String rewinderJson = Files.readString(rewinder);
+        assertTrue(rewinderJson.contains("\"golem_logix:copper_disk_1k\""),
+                "copper_reel_rewinder.json must use golem_logix:copper_disk_1k");
+        assertFalse(rewinderJson.contains("raw_copper_mind"),
+                "copper_reel_rewinder.json must not reference raw_copper_mind");
+
+        List<String> forbidden = List.of(
+                "raw_iron_mind", "raw_copper_mind", "raw_snow_mind",
+                "torn_iron_mind", "torn_copper_mind", "torn_snow_mind",
+                "ars_nouveau:", "create:", "botania:", "occultism:", "thaumaturge:", "neovitae:"
+        );
+        int scanned = 0;
+        try (Stream<Path> files = Files.list(recipeDir)) {
+            for (Path file : files.filter(p -> Files.isRegularFile(p) && p.toString().endsWith(".json")).toList()) {
+                String content = Files.readString(file);
+                if (content.contains("\"neoforge:conditions\"")) {
+                    continue;
+                }
+                scanned++;
+                for (String token : forbidden) {
+                    assertFalse(content.contains(token),
+                            file.getFileName() + " has no neoforge:conditions but references " + token);
+                }
+            }
+        }
+        assertTrue(scanned >= 10, "Expected at least 10 unconditional core recipes, scanned " + scanned);
     }
 }

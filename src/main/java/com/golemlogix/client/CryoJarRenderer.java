@@ -68,7 +68,7 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
                     Baked.bake(CryoJarRenderer::bakeSingleBody),
                     Baked.bake((vc, p) -> {
                         box(vc, p.last(), 1f, 9f, 2f, 2f, 21f, 3f, Sc16Tex.COPPER, WHITE, 0);
-                        box(vc, p.last(), -3f, 10f, 1f, 2f, 11f, 5f, Sc16Tex.IRON, WHITE, 0);
+                        box(vc, p.last(), -3f, 10f, 1f, 1f, 11f, 5f, Sc16Tex.IRON, WHITE, 0);
                         box(vc, p.last(), -3f, 9f, 2f, 1f, 10f, 4f, Sc16Tex.BRONZE, WHITE, 0);
                     }),
                     Baked.bake((vc, p) -> MachineParts.wheelX(vc, p, 0f, 0f, 0f, 2.0f, 0f, 0)));
@@ -237,18 +237,19 @@ public class CryoJarRenderer implements BlockEntityRenderer<CryoJarBlockEntity> 
         fitWall(vc, p, 2f, 4f, 6f, 8f, 0.8f, Sc16Tex.GAUGE, WHITE, 0);
         // 4 integer verdigris/bronze corner posts & flask rings
         for (int[] c : new int[][]{{2, 2}, {13, 2}, {2, 13}, {13, 13}}) {
-            box(vc, p, c[0], 8f, c[1], c[0] + 1f, 22f, c[1] + 1f, Sc16Tex.FRAME, WHITE, 0);
+            box(vc, p, c[0], 9f, c[1], c[0] + 1f, 21f, c[1] + 1f, Sc16Tex.FRAME, WHITE, 0);
         }
         box(vc, p, 2f, 8f, 2f, 14f, 9f, 14f, Sc16Tex.BRONZE, WHITE, 0);
         box(vc, p, 2f, 21f, 2f, 14f, 22f, 14f, Sc16Tex.BRONZE, WHITE, 0);
         // Louvred aged-brass cap + snow crown + crisp frost icicles
-        box(vc, p, 2f, 22f, 2f, 14f, 28f, 14f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        // The core ends under the last louvre. The ice hangs in front of the brass lip.
+        box(vc, p, 2f, 22f, 2f, 14f, 27f, 14f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
         for (int y = 23; y <= 27; y += 2) {
             box(vc, p, 1f, y, 1f, 15f, y + 1f, 15f, Sc16Tex.BRASS, WHITE, 0);
         }
         box(vc, p, 1f, 28f, 1f, 15f, 29f, 15f, Sc16Tex.SNOW, WHITE, 0);
         for (int[] ic : new int[][]{{2, 2}, {6, 1}, {10, 2}, {13, 1}}) {
-            box(vc, p, ic[0], 28f - ic[1], 1f, ic[0] + 1f, 28f, 2f, Sc16Tex.ICE, WHITE, 0);
+            box(vc, p, ic[0], 28f - ic[1], 0.4375f, ic[0] + 1f, 28f, 1f, Sc16Tex.ICE, WHITE, 0);
         }
     }
 }

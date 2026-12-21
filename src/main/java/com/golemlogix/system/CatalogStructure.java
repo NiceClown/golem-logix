@@ -92,7 +92,7 @@ public final class CatalogStructure {
         }
         if (isStatueCell(cell)) {
             Block statue = BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace("copper_golem_statue"));
-            return statue == Blocks.AIR ? Blocks.COPPER_BLOCK : statue;
+            return statue == Blocks.AIR ? ModBlocks.CHILLED_COPPER_GOLEM.get() : statue;
         }
         return Blocks.COPPER_BLOCK;
     }

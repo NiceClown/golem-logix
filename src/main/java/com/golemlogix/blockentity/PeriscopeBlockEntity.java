@@ -116,10 +116,13 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
         boolean fuzzy = upgrades.has(UpgradeType.FUZZY), any = false;
         for (int i = 0; i < FILTER_SLOTS; i++) {
             ItemStack f = filters.getItem(i);
-            if (f.isEmpty() || !BlockEntities.ghostFluid(f).isEmpty()) {
+            if (f.isEmpty()) {
                 continue;
             }
             any = true;
+            if (!BlockEntities.ghostFluid(f).isEmpty()) {
+                continue;
+            }
             if (Fuzzy.matches(f, stack, fuzzy)) {
                 return !denyList;
             }
@@ -130,11 +133,15 @@ public class PeriscopeBlockEntity extends BlockEntity implements Clearable {
     public boolean passes(FluidStack fluid) {
         boolean fuzzy = upgrades.has(UpgradeType.FUZZY), any = false;
         for (int i = 0; i < FILTER_SLOTS; i++) {
-            FluidStack f = BlockEntities.ghostFluid(filters.getItem(i));
-            if (f.isEmpty()) {
+            ItemStack raw = filters.getItem(i);
+            if (raw.isEmpty()) {
                 continue;
             }
             any = true;
+            FluidStack f = BlockEntities.ghostFluid(raw);
+            if (f.isEmpty()) {
+                continue;
+            }
             boolean match = fuzzy ? FluidStack.isSameFluid(f, fluid) : FluidStack.isSameFluidSameComponents(f, fluid);
             if (match) {
                 return !denyList;

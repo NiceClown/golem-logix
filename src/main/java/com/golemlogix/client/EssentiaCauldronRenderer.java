@@ -26,11 +26,11 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static com.golemlogix.client.MachineParts.CRYO;
 import static com.golemlogix.client.MachineParts.WHITE;
 import static com.golemlogix.client.render.PixelMesh.PIXEL;
 import static com.golemlogix.client.render.PixelMesh.box;
 import static com.golemlogix.client.render.PixelMesh.mcBlock;
+import static com.golemlogix.client.render.PixelMesh.modBlock;
 import static com.golemlogix.client.render.PixelMesh.scaledRgb;
 import static com.golemlogix.client.render.PixelMesh.sprite;
 
@@ -47,7 +47,7 @@ import static com.golemlogix.client.render.PixelMesh.sprite;
 public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCauldronBlockEntity> {
     private static final ResourceLocation GLOW = mcBlock("white_concrete");
     private static final ResourceLocation ROBE = mcBlock("purple_wool");
-    private static final ResourceLocation WATER = mcBlock("water_still");
+    private static final ResourceLocation BREW = modBlock("sc16_brew");
 
     private static final int ROBE_MAIN = 0xFF6B36B8;
     private static final int ROBE_DARK = 0xFF4A2088;
@@ -219,8 +219,8 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
         int leftCol = boilOff ? scaledRgb(0xFF28C8, pulse) : scaledRgb(auram > 0 ? 0xA85CFF : 0x3894A8, pulse * 0.65f);
         int rightCol = boilOff ? scaledRgb(0xFF28C8, pulse) : scaledRgb(gelum > 0 ? 0x4CEEFF : 0x7A48B8, pulse * 0.65f);
         // Subtle recessed glints inside the hollow dark sockets (left eye +X = 10.6..12.0, right eye -X = 4.0..5.4)
-        box(vc, p, 10.7f, 9.6f, 1.28f, 11.9f, 10.5f, 1.44f, glowSprite, leftCol, LightTexture.FULL_BRIGHT);
-        box(vc, p, 4.1f, 9.6f, 1.28f, 5.3f, 10.5f, 1.44f, glowSprite, rightCol, LightTexture.FULL_BRIGHT);
+        box(vc, p, 10.7f, 9.6f, 1.15f, 11.9f, 10.5f, 1.44f, glowSprite, leftCol, LightTexture.FULL_BRIGHT);
+        box(vc, p, 4.1f, 9.6f, 1.15f, 5.3f, 10.5f, 1.44f, glowSprite, rightCol, LightTexture.FULL_BRIGHT);
     }
 
     private static void renderHeatSteam(VertexConsumer vc, PoseStack.Pose p, boolean boilOff, float time) {
@@ -248,33 +248,29 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
 
         // Liquid tint: violet Auram + frosty Gelum -> swirling luminous cyan Cryo-Source, or angry violet-magenta on boil-off
         int liquidTint;
-        ResourceLocation liquidTex;
         boolean fullBright = true;
         if (boilOff) {
             float flash = 0.80f + 0.20f * Mth.sin(time * 0.5f);
             liquidTint = scaledRgb(0xE82EF0, flash);
-            liquidTex = GLOW;
         } else if (auram > 0 && gelum > 0) {
             float swirl = 0.5f + 0.5f * Mth.sin(time * 0.12f);
             int r = (int) Mth.lerp(swirl, 0x54, 0x98);
             int g = (int) Mth.lerp(swirl, 0xF2, 0xD8);
             int b = 0xFF;
             liquidTint = 0xFF000000 | (r << 16) | (g << 8) | b;
-            liquidTex = CRYO;
         } else if (auram > 0) {
             liquidTint = 0xFF9E4CF2;
-            liquidTex = GLOW;
         } else if (gelum > 0) {
             liquidTint = 0xFF8CEEFF;
-            liquidTex = CRYO;
         } else {
-            liquidTint = 0xFF283A48;
-            liquidTex = WATER;
+            liquidTint = 0xFF558695;
             fullBright = false;
         }
 
-        // Solid luminous cauldron surface slab so the brew pops vividly against the shadowed iron cavity
-        box(vc, p, 3.65f, 6.25f, 3.65f, 12.35f, surfaceY + wave, 12.35f, liquidTex, liquidTint,
+        // The brass rim is wider than the iron basin. Keep the surface flush with both.
+        float y = surfaceY + wave;
+        float turn = -time * (Mth.TWO_PI / 300f) - phase;
+        BasinSurface.draw(vc, p, sprite(BREW), y, y > 16f ? 5f : 4f, turn, liquidTint,
                 fullBright ? LightTexture.FULL_BRIGHT : light);
 
         // Swirling glowing vortex crest & rising frost/essentia bubbles or purple Flux fumes
@@ -451,24 +447,25 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
 
         // 1. Heavy cast-iron & aged-brass cryo heat-sink base (Y 0..4)
         box(vc, p, 1f, 0f, 1f, 15f, 2f, 15f, darkSprite, WHITE, 0);
-        box(vc, p, 2f, 2f, 2f, 14f, 4f, 14f, darkSprite, Sc16Tex.IRON_TINT, 0);
+        box(vc, p, 2f, 3f, 2f, 14f, 3.2f, 14f, darkSprite, Sc16Tex.IRON_TINT, 0);
         box(vc, p, 1f, 2f, 1f, 15f, 3f, 15f, brassSprite, Sc16Tex.BRASS_DIM, 0);
         box(vc, p, 1f, 3.2f, 1f, 15f, 4f, 15f, brassSprite, WHITE, 0);
 
         // 2. Integer-voxel Hollowed Iron Golem Head Cauldron (Y 4..16, cavity 4..12)
-        box(vc, p, 2f, 4f, 2f, 14f, 6f, 14f, cavitySprite, WHITE, 0);
+        // Fit the floor and lining between the four walls so the dark interior never shares an outer face.
+        box(vc, p, 4f, 4f, 4f, 12f, 6f, 12f, cavitySprite, WHITE, 0);
         box(vc, p, 2f, 4f, 2f, 14f, 16f, 4f, ironSprite, WHITE, 0);
         box(vc, p, 2f, 4f, 12f, 14f, 16f, 14f, ironSprite, WHITE, 0);
         box(vc, p, 12f, 4f, 4f, 14f, 16f, 12f, ironSprite, WHITE, 0);
         box(vc, p, 2f, 4f, 4f, 4f, 16f, 12f, ironSprite, WHITE, 0);
-        box(vc, p, 3.9f, 6.02f, 3.9f, 12.1f, 15.96f, 4.02f, cavitySprite, WHITE, 0);
-        box(vc, p, 3.9f, 6.02f, 11.98f, 12.1f, 15.96f, 12.1f, cavitySprite, WHITE, 0);
-        box(vc, p, 11.98f, 6.02f, 4.02f, 12.1f, 15.96f, 11.98f, cavitySprite, WHITE, 0);
-        box(vc, p, 3.9f, 6.02f, 4.02f, 4.02f, 15.96f, 11.98f, cavitySprite, WHITE, 0);
+        box(vc, p, 4f, 6f, 4f, 12f, 16f, 4.125f, cavitySprite, WHITE, 0);
+        box(vc, p, 4f, 6f, 11.875f, 12f, 16f, 12f, cavitySprite, WHITE, 0);
+        box(vc, p, 11.875f, 6f, 4.125f, 12f, 16f, 11.875f, cavitySprite, WHITE, 0);
+        box(vc, p, 4f, 6f, 4.125f, 4.125f, 16f, 11.875f, cavitySprite, WHITE, 0);
 
         // 3. Embossed Iron Golem Face (-Z)
         box(vc, p, 1f, 11f, 1f, 15f, 14f, 2f, ironSprite, WHITE, 0);
-        box(vc, p, 6f, 5f, 0f, 10f, 12f, 2f, ironSprite, WHITE, 0);
+        box(vc, p, 6f, 5f, 0f, 10f, 11f, 2f, ironSprite, WHITE, 0);
         box(vc, p, 3f, 9f, 1.3f, 6f, 11f, 2f, eyeSprite, WHITE, 0);
         box(vc, p, 10f, 9f, 1.3f, 13f, 11f, 2f, eyeSprite, WHITE, 0);
         box(vc, p, 2f, 8f, 1.2f, 6f, 9f, 2f, darkSprite, WHITE, 0);
@@ -482,9 +479,9 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
 
         // 5. Left (+X Auram) & Right (-X Gelum) brass Essentia suction nozzles
         box(vc, p, 14f, 5f, 5f, 15f, 11f, 11f, brassSprite, Sc16Tex.BRASS_DIM, 0);
-        box(vc, p, 15f, 5.5f, 5.5f, 16f, 10.5f, 10.5f, brassSprite, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, 15f, 5.5f, 5.5f, 15.625f, 10.5f, 10.5f, brassSprite, Sc16Tex.BRASS_HI, 0);
         box(vc, p, 1f, 5f, 5f, 2f, 11f, 11f, brassSprite, Sc16Tex.BRASS_DIM, 0);
-        box(vc, p, 0f, 5.5f, 5.5f, 1f, 10.5f, 10.5f, brassSprite, Sc16Tex.BRASS_HI, 0);
+        box(vc, p, 0.375f, 5.5f, 5.5f, 1f, 10.5f, 10.5f, brassSprite, Sc16Tex.BRASS_HI, 0);
     }
 
     private static void bakeFrostRing(VertexConsumer vc, PoseStack pose) {
@@ -494,7 +491,8 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
                 {4, 0, 2, 2}, {10, 0, 2, 2}, {4, 14, 2, 2}, {10, 14, 2, 2},
                 {0, 4, 2, 2}, {0, 10, 2, 2}, {14, 4, 2, 2}, {14, 10, 2, 2}};
         for (int[] s : shards) {
-            box(vc, p, s[0], 0f, s[1], s[0] + s[2], s[3], s[1] + s[2], iceSprite, WHITE, 0);
+            box(vc, p, s[0] + 0.0625f, 0.125f, s[1] + 0.0625f,
+                    s[0] + s[2] - 0.0625f, s[3] + 0.125f, s[1] + s[2] - 0.0625f, iceSprite, WHITE, 0);
         }
     }
 
@@ -502,14 +500,14 @@ public class EssentiaCauldronRenderer implements BlockEntityRenderer<EssentiaCau
         PoseStack.Pose p = pose.last();
         box(vc, p, -5f, 17f, 5f, 1f, 17.7f, 11f, Sc16Tex.WALNUT, WHITE, 0);
         box(vc, p, -5.3f, 16.8f, 4.6f, -4.8f, 17.9f, 11.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
-        box(vc, p, -5f, 16.8f, 4.6f, 1.2f, 17.9f, 5f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
-        box(vc, p, -5f, 16.8f, 11f, 1.2f, 17.9f, 11.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
-        box(vc, p, 1f, 13.5f, 5f, 1.8f, 17.8f, 11f, Sc16Tex.BRONZE, WHITE, 0);
+        box(vc, p, -4.8f, 16.8f, 4.6f, 1f, 17.9f, 5f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, -4.8f, 16.8f, 11f, 1f, 17.9f, 11.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_DIM, 0);
+        box(vc, p, 1f, 13.5f, 5f, 1.8f, 16f, 11f, Sc16Tex.BRONZE, WHITE, 0);
         com.golemlogix.client.render.PixelMesh.limb(vc, pose, -4.6f, 17f, 5.2f, 1.1f, 13.8f, 5.2f, 0.65f, Sc16Tex.BRASS, 0);
         com.golemlogix.client.render.PixelMesh.limb(vc, pose, -4.6f, 17f, 10.8f, 1.1f, 13.8f, 10.8f, 0.65f, Sc16Tex.BRASS, 0);
         box(vc, p, -5.3f, 17.9f, 4.6f, -4.7f, 20f, 5.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
         box(vc, p, -5.3f, 17.9f, 10.8f, -4.7f, 20f, 11.4f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, 0);
-        box(vc, p, -5.2f, 19.6f, 5f, -4.8f, 20f, 11f, Sc16Tex.COPPER, WHITE, 0);
+        box(vc, p, -5.2f, 19.6f, 5.2f, -4.8f, 20f, 10.8f, Sc16Tex.COPPER, WHITE, 0);
     }
 
     /** Overhead brass-and-ice outlet pipes auto-connecting from the cauldron rim to adjacent Cryo-Source Jars. */

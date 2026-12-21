@@ -234,13 +234,13 @@ public class PrometheusCageRenderer implements BlockEntityRenderer<PrometheusCag
         if (rightClear) {
             baked.sidePedestalRight().draw(buffers, solid, p, light, 0);
         } else {
-            box(vc, p, 0.2f, 0.0f, -4.4f, 4.2f, 3.6f, 0.2f, Sc16Tex.IRON, WHITE, light);
+            box(vc, p, 0.2f, 0.0f, -4.4f, 4.2f, 3.2f, 0.2f, Sc16Tex.IRON, WHITE, light);
             box(vc, p, 0.0f, 3.2f, -4.6f, 4.4f, 3.7f, 0.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
         }
         if (leftClear) {
             baked.sidePedestalLeft().draw(buffers, solid, p, light, 0);
         } else {
-            box(vc, p, 11.8f, 0.0f, -4.4f, 15.8f, 3.6f, 0.2f, Sc16Tex.IRON, WHITE, light);
+            box(vc, p, 11.8f, 0.0f, -4.4f, 15.8f, 3.2f, 0.2f, Sc16Tex.IRON, WHITE, light);
             box(vc, p, 11.6f, 3.2f, -4.6f, 16.0f, 3.7f, 0.2f, Sc16Tex.BRASS, Sc16Tex.BRASS_HI, light);
         }
 

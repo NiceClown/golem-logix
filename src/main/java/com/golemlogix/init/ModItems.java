@@ -3,7 +3,11 @@ package com.golemlogix.init;
 import com.golemlogix.GolemLogixMod;
 import com.golemlogix.items.*;
 import com.golemlogix.upgrade.UpgradeType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -75,6 +79,11 @@ public class ModItems {
     // Guide Book / Occult Grimoire
     public static final DeferredItem<GuideBookItem> GUIDE_BOOK = ITEMS.register("guide_book",
             () -> new GuideBookItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<Item> MUSIC_DISC_CLOCKWORK = ITEMS.register("music_disc_clockwork",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)
+                    .jukeboxPlayable(ResourceKey.create(Registries.JUKEBOX_SONG,
+                            ResourceLocation.fromNamespaceAndPath(GolemLogixMod.MOD_ID, "music_disc_clockwork")))));
 
     // Logistics & Autocrafting Items
     public static final DeferredItem<CopperPunchCardItem> COPPER_PUNCH_CARD = ITEMS.register("copper_punch_card",

@@ -29,7 +29,7 @@ class BookDualColumnAndCompactionTest {
     private static final Pattern QUOTED = Pattern.compile("\"([^\"]+)\"");
 
     private record ParsedEntry(String id, String categoryId, int x, int y, List<String> parents,
-                               String requires, String secret, List<String> textLines) {
+                               String requires, String secret, List<String> textLines, List<List<String>> pages) {
     }
 
     private record ParsedCategory(String id, boolean rightSide, List<ParsedEntry> entries) {
@@ -86,10 +86,74 @@ class BookDualColumnAndCompactionTest {
         }
     }
 
+    private static final Pattern META_LORE_WORD = Pattern.compile(
+            "(?iu)(?<![\\p{L}])(\u043b\u043e\u0440[\u0430-\u044f\u0451]*|lore)(?![\\p{L}])");
+    private static final Pattern FOURTH_WALL_NOTE_WORD = Pattern.compile(
+            "(?iu)(?<![\\p{L}])(minecraft|modpack[s]?|gameplay|vanilla|spawn[s]?|drops|flat\\s+wither|"
+                    + "\u043a\u0440\u0435\u043c\u043d\u0438[\u0439\u044f\u044e\u0435\u043c]|\u0440\u0430\u0434\u0438\u0441\u0442[\u0430-\u044f\u0451]*|\u043c\u043e\u0431[\u0430-\u044f\u0451]*|\u0441\u043f\u0430\u0432\u043d[\u0430-\u044f\u0451]*|\u0434\u0440\u043e\u043f[\u0430-\u044f\u0451]*|\u043c\u043e\u0434\u043f\u0430\u043a[\u0430-\u044f\u0451]*)(?![\\p{L}])");
+
+    @Test
+    void grimoireUsesInWorldOldMasterNotesWithoutMetaLoreFraming() throws IOException {
+        String enLang = Files.readString(Path.of("src/main/resources/assets/golem_logix/lang/en_us.json"), StandardCharsets.UTF_8);
+        String ruLang = Files.readString(Path.of("src/main/resources/assets/golem_logix/lang/ru_ru.json"), StandardCharsets.UTF_8);
+        assertTrue(enLang.contains("\"gui.golem_logix.book.lore\": \"Old Master's Notes\""),
+                "en_us.json must use Old Master's Notes header");
+        assertTrue(ruLang.contains("\"gui.golem_logix.book.lore\": \"\u0417\u0430\u043f\u0438\u0441\u043a\u0438 \u0441\u0442\u0430\u0440\u043e\u0433\u043e \u043c\u0430\u0441\u0442\u0435\u0440\u0430\""),
+                "ru_ru.json must use the localized Old Master's Notes heading");
+        assertFalse(enLang.contains("Workshop Lore"), "en_us.json must not expose meta 'Workshop Lore'");
+        assertFalse(ruLang.contains("\u041b\u043e\u0440 \u043c\u0430\u0441\u0442\u0435\u0440\u0441\u043a\u043e\u0439"), "ru_ru.json must not show the old placeholder heading");
+
+        for (Path mdPath : List.of(Path.of("docs/guidebook/en_us.md"), Path.of("docs/guidebook/ru_ru.md"))) {
+            boolean inComment = false;
+            int lineNo = 0;
+            for (String raw : Files.readAllLines(mdPath, StandardCharsets.UTF_8)) {
+                lineNo++;
+                String line = raw.trim();
+                if (line.startsWith("<!--") && !line.endsWith("-->")) {
+                    inComment = true;
+                    continue;
+                }
+                if (inComment) {
+                    if (line.endsWith("-->")) {
+                        inComment = false;
+                    }
+                    continue;
+                }
+                if (line.startsWith("<!--") && line.endsWith("-->")) {
+                    continue;
+                }
+                assertFalse(META_LORE_WORD.matcher(line).find(),
+                        mdPath + ":" + lineNo + " must not contain the internal lore label: " + line);
+                if (line.startsWith(">> ")) {
+                    assertFalse(line.contains("Golem Logix"),
+                            mdPath + ":" + lineNo + " master's note must stay in-world without mod title: " + line);
+                    assertFalse(FOURTH_WALL_NOTE_WORD.matcher(line).find(),
+                            mdPath + ":" + lineNo + " master's note must avoid gamer slang or modern silicon/radio anachronisms: " + line);
+                }
+            }
+        }
+    }
+
     @Test
     void dualColumnStructureAndGeneratorVerticalLanesAreValidInEnAndRu() throws IOException {
-        List<ParsedCategory> en = parseMarkdown(Path.of("docs/guidebook/en_us.md"));
-        List<ParsedCategory> ru = parseMarkdown(Path.of("docs/guidebook/ru_ru.md"));
+        Path enPath = Path.of("docs/guidebook/en_us.md");
+        Path ruPath = Path.of("docs/guidebook/ru_ru.md");
+        for (Path checkNoEmDash : List.of(
+                enPath,
+                ruPath,
+                Path.of("docs/guidebook/README.md"),
+                Path.of("CHANGELOG.md"),
+                Path.of("src/main/resources/assets/golem_logix/lang/en_us.json"),
+                Path.of("src/main/resources/assets/golem_logix/lang/ru_ru.json")
+        )) {
+            if (Files.exists(checkNoEmDash)) {
+                assertFalse(Files.readString(checkNoEmDash, StandardCharsets.UTF_8).contains("\u2014"),
+                        checkNoEmDash + " must not contain em-dashes (U+2014)");
+            }
+        }
+
+        List<ParsedCategory> en = parseMarkdown(enPath);
+        List<ParsedCategory> ru = parseMarkdown(ruPath);
 
         assertBookStructure(en, "en_us");
         assertBookStructure(ru, "ru_ru");
@@ -110,6 +174,9 @@ class BookDualColumnAndCompactionTest {
                 assertEquals(e1.parents(), e2.parents());
                 assertEquals(e1.requires(), e2.requires());
                 assertEquals(e1.secret(), e2.secret());
+                boolean enHasLore = e1.textLines().stream().anyMatch(l -> l.startsWith(">> "));
+                boolean ruHasLore = e2.textLines().stream().anyMatch(l -> l.startsWith(">> "));
+                assertEquals(enHasLore, ruHasLore, "EN/RU >> lore presence mismatch on entry " + e1.id());
             }
         }
     }
@@ -170,13 +237,33 @@ class BookDualColumnAndCompactionTest {
             }
         }
 
-        if ("ru_ru".equals(lang)) {
-            for (ParsedEntry e : genCat.entries()) {
-                for (String line : e.textLines()) {
-                    assertFalse(line.contains("—"), "ru_ru cryo_generators entry " + e.id() + " must not contain em-dashes: " + line);
+        int loreEntries = 0;
+        for (ParsedEntry e : entriesById.values()) {
+            for (String line : e.textLines()) {
+                assertFalse(line.contains("—"), lang + ": entry " + e.id() + " must not contain em-dashes: " + line);
+            }
+            boolean hasEntryLore = false;
+            List<List<String>> pages = e.pages();
+            for (int pi = 0; pi < pages.size(); pi++) {
+                boolean seenLoreOnPage = false;
+                for (String pLine : pages.get(pi)) {
+                    if (pLine.startsWith(">> ")) {
+                        seenLoreOnPage = true;
+                        hasEntryLore = true;
+                        if (!"lore".equals(e.id()) && !"secret_hint".equals(e.id())) {
+                            assertEquals(pages.size() - 1, pi,
+                                    lang + ": lore block must appear on the final page of entry " + e.id());
+                        }
+                    } else if (seenLoreOnPage) {
+                        throw new AssertionError(lang + ": mechanic line follows lore block in " + e.id() + ": " + pLine);
+                    }
                 }
             }
+            if (hasEntryLore) {
+                loreEntries++;
+            }
         }
+        assertTrue(loreEntries >= 30, lang + ": expected dedicated >> lore blocks across at least 30 entries, got " + loreEntries);
     }
 
     private static List<ParsedCategory> parseMarkdown(Path path) throws IOException {
@@ -184,6 +271,7 @@ class BookDualColumnAndCompactionTest {
         List<ParsedCategory> cats = new ArrayList<>();
         ParsedCategory currentCat = null;
         ParsedEntry currentEntry = null;
+        List<String> currentPageLines = null;
         String pendingTarget = null;
         boolean inComment = false;
 
@@ -219,8 +307,13 @@ class BookDualColumnAndCompactionTest {
                                 parentsField(body),
                                 strField(body, "requires"),
                                 strField(body, "secret"),
+                                new ArrayList<>(),
                                 new ArrayList<>());
                         currentCat.entries().add(currentEntry);
+                        currentPageLines = null;
+                    } else if (pendingTarget == null && currentEntry != null) {
+                        currentPageLines = new ArrayList<>();
+                        currentEntry.pages().add(currentPageLines);
                     }
                 }
                 pendingTarget = null;
@@ -230,12 +323,21 @@ class BookDualColumnAndCompactionTest {
             if (line.startsWith("## ")) {
                 pendingTarget = "cat";
                 currentEntry = null;
+                currentPageLines = null;
             } else if (line.startsWith("### ")) {
                 pendingTarget = "entry";
+                currentPageLines = null;
             } else if (line.startsWith("#### ")) {
                 pendingTarget = "page";
+                if (currentEntry != null) {
+                    currentPageLines = new ArrayList<>();
+                    currentEntry.pages().add(currentPageLines);
+                }
             } else if (!line.startsWith("# ") && currentEntry != null) {
                 currentEntry.textLines().add(line);
+                if (currentPageLines != null) {
+                    currentPageLines.add(line);
+                }
             }
         }
         return cats;

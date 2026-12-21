@@ -1,5 +1,11 @@
 {
   "variants": {
-    "": {"model": "golem_logix:block/copper_tank"}
+    "axis=z": {
+      "model": "golem_logix:block/copper_tank"
+    },
+    "axis=x": {
+      "model": "golem_logix:block/copper_tank",
+      "y": 90
+    }
   }
 }

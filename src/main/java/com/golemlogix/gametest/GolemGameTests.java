@@ -1192,8 +1192,9 @@ public class GolemGameTests {
     }
 
     static Block statue(String prefix) {
-        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+        Block block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
                 net.minecraft.resources.ResourceLocation.withDefaultNamespace(prefix + "copper_golem_statue"));
+        return block == Blocks.AIR ? ModBlocks.CHILLED_COPPER_GOLEM.get() : block;
     }
 
     /** A north-facing Punch Card Catalog with the owner at ctl: shelves, copper at the back, pedestals and statues (the right one oxidized). */
@@ -1218,11 +1219,8 @@ public class GolemGameTests {
      */
     @GameTest(template = T, timeoutTicks = 300)
     public static void catalogStoresCraftingCards(GameTestHelper helper) {
-        if (statue("") == Blocks.AIR || statue("oxidized_") == Blocks.AIR) {
-            // no mod with copper golem statues (Copper Age Backport is optional): the Catalog cannot be built here
-            helper.succeed();
-            return;
-        }
+        var materials = com.golemlogix.system.CatalogBlueprint.requirements();
+        helper.assertTrue(materials.getOrDefault(statue("").asItem(), 0) == 2, "blueprint lists both usable statues");
         BlockPos bay = baseNetwork(helper);
         BlockPos ctl = new BlockPos(5, 1, 1);
         int[] channelsBefore = new int[1];
@@ -1238,7 +1236,8 @@ public class GolemGameTests {
             helper.assertTrue(helper.getBlockState(new BlockPos(4, 2, 1)).is(ModBlocks.CATALOG_PART.get())
                     && helper.getBlockState(new BlockPos(7, 2, 1)).is(ModBlocks.CATALOG_PART.get()), "shelves and statues became parts");
             var cat = (com.golemlogix.blockentity.CardCatalogBlockEntity) helper.getBlockEntity(ctl);
-            helper.assertTrue(cat.golemOxidation(1) == 3 && cat.golemOxidation(0) == 0, "golems take the statues' oxidation");
+            int oxidation = statue("oxidized_") == ModBlocks.CHILLED_COPPER_GOLEM.get() ? 0 : 3;
+            helper.assertTrue(cat.golemOxidation(1) == oxidation && cat.golemOxidation(0) == 0, "golems take the statues' oxidation");
             ServerPlayer player = testPlayer(helper);
             var menu = new com.golemlogix.menu.CardCatalogMenu(93, player.getInventory(), cat, net.minecraft.world.inventory.ContainerLevelAccess.NULL);
             ItemStack plankCard = card(craftingPattern(new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.OAK_LOG)));
@@ -1287,7 +1286,7 @@ public class GolemGameTests {
             helper.getLevel().destroyBlock(helper.absolutePos(new BlockPos(4, 1, 1)), true);
             helper.assertTrue(!helper.getBlockState(ctl).getValue(com.golemlogix.blocks.CardCatalogBlock.FORMED), "disassembled");
             helper.assertTrue(helper.getBlockState(new BlockPos(6, 2, 1)).is(Blocks.BOOKSHELF), "shelves are back");
-            helper.assertTrue(helper.getBlockState(new BlockPos(7, 2, 1)).is(statue("oxidized_")), "the oxidized statue is back");
+            helper.assertTrue(helper.getBlockState(new BlockPos(7, 2, 1)).is(statue("oxidized_")), "the original right-hand statue is back");
             helper.assertTrue(helper.getBlockState(new BlockPos(4, 1, 2)).is(Blocks.WAXED_WEATHERED_COPPER), "waxed copper is back as it was");
             helper.assertTrue(!net(helper, bay).canCraft(ItemKey.of(planks)), "an unassembled catalog gives no patterns");
             var cat = (com.golemlogix.blockentity.CardCatalogBlockEntity) helper.getBlockEntity(ctl);
@@ -4562,9 +4561,19 @@ public class GolemGameTests {
             holder.cancelJob();
             h.assertTrue(!holder.isIdle() && holder.getJob() != null, "second cancel keeps unreturned fluid");
             invVerBeforePartial[0] = holder.getJob().inventoryVersion();
-            h.getLevel().getChunkAt(holder.cpuPos()).setUnsaved(false);
-            // Free only 1000mB -> next tick partially drains 1000mB while staying DELIVERING
-            n.extractFluid(new FluidStack(Fluids.LAVA, 1), 1000, false);
+            h.assertTrue(n.extractFluid(new FluidStack(Fluids.LAVA, 1), 1000, false).getAmount() == 1000, "free 1000mB for a partial refund");
+            // Check the actual refund tick before an intervening chunk save can clear the dirty flag.
+            BlockPos pos = holder.cpuPos();
+            var chunk = h.getLevel().getChunkAt(pos);
+            chunk.setUnsaved(false);
+            if (holder == calc) {
+                CryoCalculatorBlockEntity.serverTick(h.getLevel(), pos, calc.getBlockState(), calc);
+            } else {
+                com.golemlogix.blockentity.CryoMainframeBlockEntity.serverTick(h.getLevel(), pos, mf.getBlockState(), mf);
+            }
+            h.assertTrue(holder.getJob() != null && holder.getJob().inventoryVersion() > invVerBeforePartial[0],
+                    "partial refund changed the job inventory");
+            h.assertTrue(chunk.isUnsaved(), "chunk marked dirty on partial DELIVERING drain");
         });
 
         h.runAfterDelay(45, () -> {
@@ -4578,7 +4587,6 @@ public class GolemGameTests {
                     && holder.getJob().status() == com.golemlogix.crafting.CraftingJob.Status.DELIVERING,
                     "remaining 1000mB still in DELIVERING");
             h.assertTrue(holder.getJob().inventoryVersion() > invVerBeforePartial[0], "inventoryVersion bumped on partial drain");
-            h.assertTrue(h.getLevel().getChunkAt(holder.cpuPos()).isUnsaved(), "chunk marked dirty on partial DELIVERING drain");
             // Free remaining 3000mB lava so remaining 1000mB water drains
             n.extractFluid(new FluidStack(Fluids.LAVA, 1), 3000, false);
         });

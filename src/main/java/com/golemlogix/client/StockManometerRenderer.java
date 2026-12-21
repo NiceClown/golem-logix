@@ -132,7 +132,8 @@ public class StockManometerRenderer implements BlockEntityRenderer<StockManomete
 
         double ratio = be.getThreshold() <= 0 ? 0.0 : (double) be.getStockCount() / Math.max(1.0, 2.0 * be.getThreshold());
         float targetAngle = (float) (-135.0 + Math.clamp(ratio, 0.0, 1.0) * 270.0);
-        pose.mulPose(Axis.ZP.rotationDegrees(-targetAngle));
+        // Local +X is screen left. Sweep from the low mark on the left to red on the right.
+        pose.mulPose(Axis.ZP.rotationDegrees(targetAngle));
 
         VertexConsumer vc = buffers.getBuffer(needleType());
         float r = 4.1f * PIXEL;
