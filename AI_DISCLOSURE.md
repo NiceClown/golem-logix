@@ -4,14 +4,6 @@ Golem Logix is designed, directed, and maintained by **NiceClown**. **Most of th
 
 **No AI image, 3D-mesh, or audio generators** (such as Midjourney, Stable Diffusion, DALL-E, or Meshy) are used for any textures, models, icons, screenshots, or sounds shipped in the mod.
 
-## A note from NiceClown about Claude
-
-I used Claude extensively while developing earlier versions of Golem Logix. It helped me implement and test features such as automatic crafting and the larger Source jars. I stopped using Claude because I disagree with Anthropic's policies. I want the record of its contribution to stay public.
-
-This screenshot shows how GitHub credited Claude during development of [version 2.1.3](https://github.com/NiceClown/golem-logix/commits/v2.1.3/). You can still read the original commits for [autocrafting](https://github.com/NiceClown/golem-logix/commit/08e928ee331a46315f7cdf6f74c5227ba9201200) and [Source jars](https://github.com/NiceClown/golem-logix/commit/3bbd9e595337d3a3ee11393487999c07434f9724).
-
-![GitHub history for v2.1.3 showing NiceClown and Claude on five commits, with the original Claude Opus 5.5 credit expanded](docs/claude-commits-v2.1.3.jpg)
-
 ## At a Glance
 
 | Part of the mod | How it is made | AI image / 3D / audio generators used? |
@@ -52,3 +44,11 @@ Readers sometimes ask how a mod can both have "no AI-generated art" and list "pr
 ## Quality and Transparency
 
 The source code is public under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). The author takes full responsibility for the mod's design, code quality, security, and ongoing maintenance.
+
+## A note from NiceClown about Claude
+
+I used Claude extensively while developing earlier versions of Golem Logix. It helped me implement and test features such as automatic crafting and the larger Source jars. I stopped using Claude because I disagree with Anthropic's policies. I want the record of its contribution to stay public.
+
+This screenshot shows how GitHub credited Claude during development of [version 2.1.3](https://github.com/NiceClown/golem-logix/commits/v2.1.3/). You can still read the original commits for [autocrafting](https://github.com/NiceClown/golem-logix/commit/08e928ee331a46315f7cdf6f74c5227ba9201200) and [Source jars](https://github.com/NiceClown/golem-logix/commit/3bbd9e595337d3a3ee11393487999c07434f9724).
+
+![GitHub history for v2.1.3 showing NiceClown and Claude on five commits, with the original Claude Opus 5.5 credit expanded](docs/claude-commits-v2.1.3.jpg)
