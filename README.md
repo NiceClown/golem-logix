@@ -164,7 +164,9 @@ game test checks that both books have the same structure.
 
 ## Credits and license
 
-MIT, see `LICENSE` (third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). The copper golem model and textures come from *Copper Age Backport* (CC0).
+Golem Logix is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Section 2 excludes Anthropic and related parties as defined there. Releases through 3.0.3a retain their original MIT license.
+
+Third-party assets retain their own terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The copper golem model and textures come from *Copper Age Backport* (CC0).
 
 Community & feedback: [Discord](https://discord.gg/qJ8fvNzFkA) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/golem-logix) · [Issue Tracker](https://github.com/NiceClown/golem-logix/issues).
 
@@ -174,6 +176,5 @@ The channel system follows the design of [Applied Energistics 2](https://github.
 by AlgorithmX2 and TeamAppliedEnergistics (its code is LGPL-3.0): channels are handed out from the controller along the shortest
 routes with dense cables first, a device carries as much as a normal cable, and the Jade tooltips use the same wording
 ("Device Online", "Device Missing Channel", "X of Y Channels"). Golem Logix contains no AE2 code: `system/ChannelCalculation`
-is an independent implementation written for this mod's blocks, so the mod stays under MIT. Thanks to the AE2 team for the
-reference design.
+is an independent implementation written for this mod's blocks. Thanks to the AE2 team for the reference design.
 

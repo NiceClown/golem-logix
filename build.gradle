@@ -232,6 +232,7 @@ tasks.matching { it.name == 'prepareDevShotsRun' || it.name == 'runDevShots' }.c
 
 // game tests are only needed for runGameTestServer (it takes classes from build/classes, not from the jar)
 tasks.named('jar') {
+    from('LICENSE', 'THIRD_PARTY_NOTICES.md')
     exclude 'com/golemlogix/gametest/**'
     exclude 'com/golemlogix/devtest/**'
     exclude '**/NetworkStorageGameTests*.class'
@@ -247,9 +248,9 @@ tasks.named('jar') {
     }
 }
 
-// the version in neoforge.mods.toml comes from gradle (${mod_version})
+// Keep the packaged version and license in sync with gradle.properties.
 tasks.named('processResources', ProcessResources) {
-    var replaceProperties = [mod_version: project.version]
+    var replaceProperties = [mod_version: project.version, mod_license: project.mod_license]
     inputs.properties replaceProperties
     filesMatching('META-INF/neoforge.mods.toml') {
         expand replaceProperties
