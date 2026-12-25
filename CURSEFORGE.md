@@ -218,4 +218,4 @@ Install on both client and server.
 
 ---
 
-*Licensed under MIT. Source code and issue tracker on [GitHub](https://github.com/NiceClown/golem-logix) · Join our [Discord](https://discord.gg/qJ8fvNzFkA).*
+*Licensed under [MITNC-1.0](https://github.com/NiceClown/golem-logix/blob/main/LICENSE). Source code and issue tracker on [GitHub](https://github.com/NiceClown/golem-logix) · Join our [Discord](https://discord.gg/qJ8fvNzFkA).*
